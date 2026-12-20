@@ -38,10 +38,64 @@ pub enum Command {
     Login(LoginArgs),
     /// List connected Android devices and their streaming resolutions
     Devices(DevicesArgs),
+    /// Pair with an Android 11+ device over wireless debugging (prompts for pairing code)
+    Pair(PairArgs),
+    /// Connect to a wireless ADB endpoint (<ip:port> or emulator preset: mumu|ldplayer|nox|bluestacks)
+    Connect(ConnectArgs),
+    /// Inject an Android navigation gesture (back|home|recents|notifications) for debugging
+    Nav(NavArgs),
     /// Start a real-time voice/text control session
     Run(RunArgs),
     /// Run a local HTTP API that submits text tasks and returns action logs
     Serve(ServeArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct PairArgs {
+    /// Wireless debugging pairing endpoint shown on the phone (ip:pair_port)
+    pub endpoint: String,
+
+    /// 6-digit pairing code (prompted without echo when omitted)
+    #[arg(long, env = "SKYPHONE_PAIR_CODE")]
+    pub code: Option<String>,
+
+    /// Also connect to <ip:connect_port> after pairing succeeds
+    #[arg(long)]
+    pub connect: Option<String>,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct ConnectArgs {
+    /// Target <ip:port> or emulator preset (mumu, ldplayer, nox, bluestacks)
+    pub target: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum NavAction {
+    Back,
+    Home,
+    Recents,
+    Notifications,
+    Pinch,
+    Fling,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct NavArgs {
+    #[arg(value_enum)]
+    pub action: NavAction,
+
+    /// Device serial (auto-selected when exactly one device is online)
+    #[arg(long, short = 'd')]
+    pub device: Option<String>,
+
+    /// Logical display ID to target
+    #[arg(long)]
+    pub display: Option<u32>,
+
+    /// Use gesture-navigation swipe (default) instead of keyevents where applicable
+    #[arg(long, num_args = 0..=1, default_value_t = true, default_missing_value = "true")]
+    pub gesture: bool,
 }
 
 #[derive(Debug, clap::Args)]
@@ -80,6 +134,10 @@ pub struct DevicesArgs {
     /// Output device information as JSON
     #[arg(long)]
     pub json: bool,
+
+    /// Enumerate logical/physical displays for each device
+    #[arg(long)]
+    pub displays: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -119,13 +177,25 @@ pub struct RunArgs {
     #[arg(long, default_value_t = 1056)]
     pub max_long_edge: u32,
 
-    /// Maximum video frame rate
-    #[arg(long, default_value_t = 20)]
-    pub fps: u32,
+    /// Maximum video frame rate (defaults: USB 24 fps, wireless 15 fps)
+    #[arg(long)]
+    pub fps: Option<u32>,
 
-    /// H.264 video bitrate in bits per second
-    #[arg(long, default_value_t = 3_000_000)]
-    pub bitrate: u32,
+    /// Video bitrate in bits per second (defaults: USB 4000000, wireless 2000000)
+    #[arg(long)]
+    pub bitrate: Option<u32>,
+
+    /// Logical display ID to capture (auto-follows active display on foldables when omitted)
+    #[arg(long)]
+    pub display: Option<u32>,
+
+    /// Video codec (h265 is attempted as fallback if h264 initialization fails)
+    #[arg(long, value_enum, default_value_t = crate::scrcpy::VideoCodec::H264)]
+    pub video_codec: crate::scrcpy::VideoCodec,
+
+    /// Disable automatic fallback to H.265 when H.264 fails
+    #[arg(long)]
+    pub no_codec_fallback: bool,
 
     /// Model reasoning effort
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
@@ -134,6 +204,26 @@ pub struct RunArgs {
     /// Computer platform reported to Skydive (must be macos or windows)
     #[arg(long, value_parser = ["macos", "windows"], default_value = "macos", hide = true)]
     pub platform: String,
+
+    /// Exit automatically when the model issues computer.stop
+    #[arg(long)]
+    pub once: bool,
+
+    /// Maximum session duration in seconds before graceful shutdown
+    #[arg(long)]
+    pub max_duration: Option<f64>,
+
+    /// Reconnect strategy on disconnect (defaults to `never` with --once, otherwise `always`)
+    #[arg(long, value_enum)]
+    pub reconnect_policy: Option<crate::reconnect::ReconnectPolicy>,
+
+    /// Maximum automatic reconnect attempts
+    #[arg(long, default_value_t = 6)]
+    pub max_retries: u32,
+
+    /// Disable RTCP-driven adaptive bitrate/fps adjustments
+    #[arg(long)]
+    pub no_adaptive_bitrate: bool,
 
     /// Connect to the phone's scrcpy stream, measure FPS, and exit without contacting OpenAI
     #[arg(long)]
@@ -166,13 +256,21 @@ pub struct ServeArgs {
     #[arg(long, default_value_t = 1056)]
     pub max_long_edge: u32,
 
-    /// Maximum video frame rate
-    #[arg(long, default_value_t = 20)]
-    pub fps: u32,
+    /// Maximum video frame rate (defaults: USB 24 fps, wireless 15 fps)
+    #[arg(long)]
+    pub fps: Option<u32>,
 
-    /// H.264 video bitrate in bits per second
-    #[arg(long, default_value_t = 3_000_000)]
-    pub bitrate: u32,
+    /// Video bitrate in bits per second (defaults: USB 4000000, wireless 2000000)
+    #[arg(long)]
+    pub bitrate: Option<u32>,
+
+    /// Logical display ID to capture
+    #[arg(long)]
+    pub display: Option<u32>,
+
+    /// Video codec
+    #[arg(long, value_enum, default_value_t = crate::scrcpy::VideoCodec::H264)]
+    pub video_codec: crate::scrcpy::VideoCodec,
 
     /// Model reasoning effort
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
@@ -229,8 +327,8 @@ mod tests {
                 assert_eq!(r.text.as_deref(), Some("open settings"));
                 assert!(r.voice);
                 assert_eq!(r.max_long_edge, 1056);
-                assert_eq!(r.fps, 20);
-                assert_eq!(r.bitrate, 3_000_000);
+                assert_eq!(r.fps, Some(20));
+                assert_eq!(r.bitrate, Some(3_000_000));
                 assert_eq!(r.reasoning, ReasoningEffort::Xhigh);
             }
             _ => panic!("expected run"),
@@ -256,6 +354,81 @@ mod tests {
             Command::Run(r) => {
                 assert!(!r.secure_hint);
                 assert!(r.no_clipboard_restore);
+            }
+            _ => panic!("expected run"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod phase1_tests {
+    use super::*;
+
+    #[test]
+    fn parses_phase1_commands_and_flags() {
+        let cli = Cli::try_parse_from(["skyphone", "pair", "192.168.1.5:39127"]).unwrap();
+        assert!(
+            matches!(cli.command, Command::Pair(PairArgs { endpoint, code: None, .. }) if endpoint == "192.168.1.5:39127")
+        );
+
+        let cli = Cli::try_parse_from(["skyphone", "connect", "mumu"]).unwrap();
+        assert!(
+            matches!(cli.command, Command::Connect(ConnectArgs { target }) if target == "mumu")
+        );
+
+        let cli = Cli::try_parse_from(["skyphone", "devices", "--displays"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Devices(DevicesArgs { displays: true, .. })
+        ));
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "nav",
+            "recents",
+            "--device",
+            "cd198c0",
+            "--display",
+            "1",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Nav(NavArgs {
+                action: NavAction::Recents,
+                display: Some(1),
+                ..
+            })
+        ));
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "run",
+            "--text",
+            "open camera",
+            "--once",
+            "--max-duration",
+            "45",
+            "--display",
+            "0",
+            "--video-codec",
+            "h265",
+            "--reconnect-policy",
+            "scrcpy-only",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert!(r.once);
+                assert_eq!(r.max_duration, Some(45.0));
+                assert_eq!(r.display, Some(0));
+                assert_eq!(r.video_codec, crate::scrcpy::VideoCodec::H265);
+                assert_eq!(r.fps, None);
+                assert_eq!(r.bitrate, None);
+                assert_eq!(
+                    r.reconnect_policy,
+                    Some(crate::reconnect::ReconnectPolicy::ScrcpyOnly)
+                );
             }
             _ => panic!("expected run"),
         }

@@ -12,6 +12,7 @@ use tokio::sync::Mutex;
 
 use crate::adb::Adb;
 use crate::cli::ServeArgs;
+use crate::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use crate::scrcpy::ScrcpyConfig;
 use crate::skydive::{run_session, ActionLogEntry, SessionOptions, SessionSummary};
 
@@ -47,13 +48,16 @@ struct TaskResponse {
 
 pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String) -> Result<()> {
     let serial = adb.select_serial(args.device.as_deref()).await?;
+    let tier = StreamTier::default_for(ConnectionKind::from_serial(&serial));
     let state = AppState {
         adb,
         serial,
         scrcpy: ScrcpyConfig {
             max_long_edge: args.max_long_edge,
-            fps: args.fps,
-            bitrate: args.bitrate,
+            fps: args.fps.unwrap_or(tier.fps),
+            bitrate: args.bitrate.unwrap_or(tier.bitrate),
+            display_id: args.display,
+            video_codec: args.video_codec,
         },
         reasoning: args.reasoning.as_str().to_owned(),
         sd_url,
@@ -104,6 +108,12 @@ async fn handle_task(
         action_log: Some(Arc::clone(&log)),
         secure_hint: state.secure_hint,
         restore_clipboard: state.restore_clipboard,
+        once: true,
+        max_duration: Some(req.wait_ms as f64 / 1000.0),
+        reconnect_policy: ReconnectPolicy::ScrcpyOnly,
+        max_retries: 3,
+        adaptive_bitrate: true,
+        codec_fallback: true,
     };
     let wait = Duration::from_millis(req.wait_ms.clamp(1_000, 300_000));
     let summary = tokio::time::timeout(wait, run_session(opts))

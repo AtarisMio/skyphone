@@ -254,6 +254,228 @@ impl Adb {
         self.shell(serial, &cmds.join("; ")).await?;
         Ok(())
     }
+
+    pub async fn pair(&self, endpoint: &str, code: &str) -> Result<String> {
+        validate_host_port(endpoint)?;
+        if code.trim().is_empty() {
+            bail!("pairing code must not be empty");
+        }
+        let out = self.output(&["pair", endpoint, code.trim()]).await?;
+        let text = out.trim().to_owned();
+        if !text.to_ascii_lowercase().contains("success") {
+            bail!("adb pair {endpoint} failed: {text}");
+        }
+        Ok(text)
+    }
+
+    pub async fn connect(&self, endpoint: &str) -> Result<String> {
+        validate_host_port(endpoint)?;
+        let out = self.output(&["connect", endpoint]).await?;
+        let text = out.trim().to_owned();
+        let lower = text.to_ascii_lowercase();
+        if lower.contains("connected to") {
+            Ok(endpoint.to_owned())
+        } else {
+            bail!("adb connect {endpoint} failed: {text}")
+        }
+    }
+
+    pub async fn get_state(&self, serial: &str) -> Result<String> {
+        Ok(self
+            .output(&["-s", serial, "get-state"])
+            .await?
+            .trim()
+            .to_owned())
+    }
+
+    pub async fn rom_family(&self, serial: &str) -> Result<crate::adapt::RomFamily> {
+        const KEYS: &[&str] = &[
+            "ro.product.brand",
+            "ro.build.display.id",
+            "ro.miui.ui.version.name",
+            "ro.mi.os.version.name",
+            "ro.build.version.oplusrom",
+            "ro.oplus.version",
+            "ro.vivo.os.version",
+            "ro.vivo.os.build.display.id",
+            "ro.build.version.emui",
+        ];
+        let mut script = String::new();
+        for (i, k) in KEYS.iter().enumerate() {
+            script.push_str(&format!("echo __K{i}__; getprop {k}; "));
+        }
+        let out = self.shell(serial, &script).await?;
+        let sections = parse_sections(&out);
+        let props: Vec<(String, String)> = KEYS
+            .iter()
+            .enumerate()
+            .map(|(i, k)| {
+                (
+                    (*k).to_owned(),
+                    first_line(&sections, &format!("__K{i}__")).unwrap_or_default(),
+                )
+            })
+            .collect();
+        Ok(crate::adapt::detect_rom_family(&props))
+    }
+
+    pub async fn list_displays(&self, serial: &str) -> Result<Vec<DisplayInfo>> {
+        let script = "echo __SF__; dumpsys SurfaceFlinger --display-id 2>/dev/null; echo __DISPLAY__; dumpsys display 2>/dev/null | grep -E 'DisplayInfo\\{|^  Display [0-9]+ \\['";
+        let out = self.shell(serial, script).await?;
+        let sections = parse_sections(&out);
+        let sf = sections
+            .iter()
+            .find(|(k, _)| k == "__SF__")
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("");
+        let disp = sections
+            .iter()
+            .find(|(k, _)| k == "__DISPLAY__")
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("");
+        Ok(parse_displays(disp, sf))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DisplayInfo {
+    pub id: u32,
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub density: u32,
+    pub state: String,
+    pub is_default: bool,
+    pub physical_id: Option<String>,
+}
+
+pub fn emulator_presets(name: &str) -> Option<Vec<&'static str>> {
+    match name.trim().to_ascii_lowercase().as_str() {
+        "mumu" | "mumuplayer" => Some(vec!["127.0.0.1:16384", "127.0.0.1:5555"]),
+        "ldplayer" | "ld" | "leidian" => Some(vec!["127.0.0.1:5555", "127.0.0.1:5557"]),
+        "nox" | "yeshen" => Some(vec!["127.0.0.1:62001", "127.0.0.1:62025"]),
+        "bluestacks" | "bs" => Some(vec!["127.0.0.1:5555"]),
+        _ => None,
+    }
+}
+
+pub fn emulator_hint_text() -> &'static str {
+    "Emulator quick-connect: `skyphone connect mumu` (127.0.0.1:16384/5555), `skyphone connect ldplayer` (5555), `skyphone connect nox` (62001), `skyphone connect bluestacks` (5555), or `skyphone pair <ip:port>` for Android 11+ wireless debugging."
+}
+
+fn validate_host_port(endpoint: &str) -> Result<()> {
+    let (host, port) = endpoint
+        .trim()
+        .rsplit_once(':')
+        .with_context(|| format!("expected <ip:port>, got '{endpoint}'"))?;
+    if host.is_empty() || port.parse::<u16>().map(|p| p == 0).unwrap_or(true) {
+        bail!("invalid endpoint '{endpoint}' (expected <ip:port>)");
+    }
+    Ok(())
+}
+
+fn extract_between<'a>(text: &'a str, start: &str, end: &str) -> Option<&'a str> {
+    let idx = text.find(start)? + start.len();
+    let rest = &text[idx..];
+    let stop = rest.find(end)?;
+    Some(&rest[..stop])
+}
+
+fn parse_display_info_line(line: &str) -> Option<DisplayInfo> {
+    let brace = line.find("DisplayInfo{\"")?;
+    let name = extract_between(&line[brace..], "DisplayInfo{\"", "\",")?.to_owned();
+    let id: u32 = extract_between(line, "displayId ", ",")?
+        .trim()
+        .parse()
+        .ok()?;
+    let (width, height) = extract_between(line, ", app ", ",")
+        .and_then(parse_dimension_pair)
+        .or_else(|| extract_between(line, ", real ", ",").and_then(parse_dimension_pair))?;
+    let density: u32 = extract_between(line, ", density ", " ")
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(0);
+    let state = extract_between(line, "committedState ", ",")
+        .or_else(|| extract_between(line, "state ", ","))
+        .unwrap_or("UNKNOWN")
+        .trim()
+        .to_owned();
+    let unique_id = extract_between(line, "uniqueId \"", "\"").map(str::to_owned);
+    let is_override = line.contains("mOverrideDisplayInfo=");
+    Some(DisplayInfo {
+        id,
+        name,
+        width,
+        height,
+        density,
+        state,
+        is_default: id == 0 || is_override,
+        physical_id: unique_id.and_then(|u| u.strip_prefix("local:").map(str::to_owned)),
+    })
+}
+
+pub fn parse_displays(display_dump: &str, sf_dump: &str) -> Vec<DisplayInfo> {
+    let mut map: std::collections::BTreeMap<u32, DisplayInfo> = std::collections::BTreeMap::new();
+    for line in display_dump.lines() {
+        if let Some(mut info) = parse_display_info_line(line) {
+            let is_override = line.contains("mOverrideDisplayInfo=");
+            map.entry(info.id)
+                .and_modify(|existing| {
+                    if is_override {
+                        info.is_default = existing.id == 0;
+                        *existing = info.clone();
+                    }
+                })
+                .or_insert_with(|| {
+                    info.is_default = info.id == 0;
+                    info
+                });
+        }
+    }
+    if map.is_empty() {
+        for line in display_dump.lines() {
+            let t = line.trim();
+            if let Some(rest) = t.strip_prefix("Display ") {
+                if let Some(id_str) = rest.split_whitespace().next() {
+                    if let Ok(id) = id_str.parse::<u32>() {
+                        let state = extract_between(t, "state=", ",")
+                            .unwrap_or("UNKNOWN")
+                            .to_owned();
+                        map.entry(id).or_insert(DisplayInfo {
+                            id,
+                            name: format!("Display {id}"),
+                            width: 0,
+                            height: 0,
+                            density: 0,
+                            state,
+                            is_default: t.contains("isFirst=true") || id == 0,
+                            physical_id: None,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    let sf_ids: Vec<String> = sf_dump
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("Display "))
+        .filter_map(|r| r.split_whitespace().next())
+        .map(str::to_owned)
+        .collect();
+    for info in map.values_mut() {
+        if info.physical_id.is_none() && sf_ids.len() == 1 {
+            info.physical_id = Some(sf_ids[0].clone());
+        }
+    }
+    map.into_values().collect()
+}
+
+pub fn active_display_id(displays: &[DisplayInfo]) -> Option<u32> {
+    displays
+        .iter()
+        .find(|d| d.state == "ON")
+        .or_else(|| displays.iter().find(|d| d.is_default))
+        .or_else(|| displays.first())
+        .map(|d| d.id)
 }
 
 fn is_executable_file(p: &Path) -> bool {
@@ -391,5 +613,46 @@ mod tests {
                    abc123 unauthorized\n\
                    127.0.0.1:5555 device product:emu\n\n";
         assert_eq!(parse_adb_devices(out), vec!["cd198c0", "127.0.0.1:5555"]);
+    }
+}
+
+#[cfg(test)]
+mod phase1_tests {
+    use super::*;
+
+    #[test]
+    fn parses_phy110_and_foldable_displays() {
+        let phy110_disp = r#"    mDisplayId=0
+    mBaseDisplayInfo=DisplayInfo{"内置屏幕", displayId 0, displayGroupId 0, FLAG_SECURE, real 1440 x 3168, largest app 1440 x 3168, smallest app 1440 x 3168, rotation 0, state OFF, committedState OFF, type INTERNAL, uniqueId "local:4630946994637926275", app 1440 x 3168, density 640 (515.154 x 509.286) dpi, layerStack 0}
+    mOverrideDisplayInfo=DisplayInfo{"内置屏幕", displayId 0, displayGroupId 0, real 1440 x 3168, largest app 3168 x 3168, smallest app 1440 x 1440, rotation 0, state OFF, committedState ON, type INTERNAL, uniqueId "local:4630946994637926275", app 1440 x 3168, density 640 (515.154 x 509.286) dpi, layerStack 0}"#;
+        let phy110_sf =
+            r#"Display 4630946994637926275 (HWC display 0): port=131 pnpId=QCM displayName="""#;
+        let list = parse_displays(phy110_disp, phy110_sf);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].id, 0);
+        assert_eq!(list[0].name, "内置屏幕");
+        assert_eq!((list[0].width, list[0].height), (1440, 3168));
+        assert_eq!(list[0].density, 640);
+        assert_eq!(list[0].state, "ON");
+        assert!(list[0].is_default);
+        assert_eq!(list[0].physical_id.as_deref(), Some("4630946994637926275"));
+
+        let fold_dump = r#"    mBaseDisplayInfo=DisplayInfo{"Cover screen", displayId 0, real 1080 x 2520, state OFF, app 1080 x 2520, density 480 (420.0 x 420.0) dpi, uniqueId "local:100"}
+    mBaseDisplayInfo=DisplayInfo{"Inner screen", displayId 1, real 2208 x 1768, state ON, app 2208 x 1768, density 420 (380.0 x 380.0) dpi, uniqueId "local:101"}"#;
+        let fold_sf = "Display 100 (HWC display 0): port=1\nDisplay 101 (HWC display 1): port=2\n";
+        let fold = parse_displays(fold_dump, fold_sf);
+        assert_eq!(fold.len(), 2);
+        assert_eq!(active_display_id(&fold), Some(1));
+        assert_eq!((fold[1].width, fold[1].height), (2208, 1768));
+        assert_eq!(fold[1].physical_id.as_deref(), Some("101"));
+    }
+
+    #[test]
+    fn emulator_preset_addresses() {
+        assert_eq!(emulator_presets("mumu").unwrap()[0], "127.0.0.1:16384");
+        assert_eq!(emulator_presets("ldplayer").unwrap()[0], "127.0.0.1:5555");
+        assert_eq!(emulator_presets("nox").unwrap()[0], "127.0.0.1:62001");
+        assert_eq!(emulator_presets("bluestacks").unwrap()[0], "127.0.0.1:5555");
+        assert!(emulator_presets("127.0.0.1:5555").is_none());
     }
 }
