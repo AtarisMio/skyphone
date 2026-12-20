@@ -1,16 +1,20 @@
 use std::process::ExitCode;
 
+use anyhow::{bail, Context};
 use clap::Parser;
-use futures_util::future::join_all;
 use serde_json::json;
 use skyphone::adb::{emulator_hint_text, Adb};
-use skyphone::auth::{default_auth_file, import_codex, login_browser, OAuthConfig};
-use skyphone::cli::{Cli, Command};
+use skyphone::auth::{default_auth_file, import_codex, login_browser, login_manual, OAuthConfig};
+use skyphone::cli::{Cli, Command, McpCommand, SkillCommand};
+use skyphone::daemon::DaemonRegistry;
+use skyphone::doctor::{print_human_report, run_doctor, DoctorOptions};
 use skyphone::mcp::{serve_stdio, McpContext};
-use skyphone::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
+use skyphone::mcp_install::{install_mcp, render_snippet, McpInstallOutcome};
 use skyphone::scrcpy::ScrcpyConfig;
 use skyphone::session::SessionRegistry;
-use skyphone::skydive::{dry_run_device, run_nav_action, run_session, SessionOptions};
+use skyphone::skill::{install_skill, print_install_entries, SKILL_MD};
+use skyphone::skydive::run_nav_action;
+use skyphone::up::{run_foreground_sessions, run_up};
 use skyphone::wireless::{connect_target, pair_and_optionally_connect};
 use tracing_subscriber::EnvFilter;
 
@@ -23,13 +27,13 @@ async fn main() -> ExitCode {
              srtp=error,dtls=error,ice=error,stun=error,turn=error,interceptor=error,warn",
         )
     });
-    // MCP uses stdout exclusively for JSON-RPC; route tracing to stderr when `mcp` is invoked.
-    let is_mcp = std::env::args().any(|a| a == "mcp");
+    // MCP stdio and machine-readable --json/--print outputs must keep stdout free of log lines.
+    let machine_stdout = std::env::args().any(|a| a == "mcp" || a == "--json" || a == "--print");
     let subscriber = tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_target(false)
         .compact();
-    if is_mcp {
+    if machine_stdout {
         subscriber.with_writer(std::io::stderr).init();
     } else {
         subscriber.init();
@@ -37,7 +41,7 @@ async fn main() -> ExitCode {
 
     let cli = Cli::parse();
     match dispatch(cli).await {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(e) => {
             eprintln!("Error: {e:#}");
             ExitCode::FAILURE
@@ -45,27 +49,7 @@ async fn main() -> ExitCode {
     }
 }
 
-fn scrcpy_config_for_serial(
-    serial: &str,
-    max_long_edge: u32,
-    fps: Option<u32>,
-    bitrate: Option<u32>,
-    display_id: Option<u32>,
-    video_codec: skyphone::scrcpy::VideoCodec,
-    phone_audio: bool,
-) -> ScrcpyConfig {
-    let tier = StreamTier::default_for(ConnectionKind::from_serial(serial));
-    ScrcpyConfig {
-        max_long_edge,
-        fps: fps.unwrap_or(tier.fps),
-        bitrate: bitrate.unwrap_or(tier.bitrate),
-        display_id,
-        video_codec,
-        phone_audio,
-    }
-}
-
-async fn dispatch(cli: Cli) -> anyhow::Result<()> {
+async fn dispatch(cli: Cli) -> anyhow::Result<ExitCode> {
     let auth_file = match cli.auth_file {
         Some(p) => p,
         None => default_auth_file()?,
@@ -82,7 +66,11 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                     token_url: args.token_url,
                     callback_port: args.callback_port,
                 };
-                login_browser(&auth_file, &cfg).await?
+                if args.manual {
+                    login_manual(&auth_file, &cfg).await?
+                } else {
+                    login_browser(&auth_file, &cfg).await?
+                }
             };
             println!(
                 "Signed in. Credentials saved to {} (account_id={}, plan={}).",
@@ -90,9 +78,34 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 creds.account_id,
                 creds.plan_type.as_deref().unwrap_or("unknown")
             );
-            Ok(())
         }
         Command::Mcp(args) => {
+            if let Some(McpCommand::Install(install)) = args.command {
+                if install.print {
+                    print!("{}", render_snippet(install.agent));
+                    return Ok(ExitCode::SUCCESS);
+                }
+                let home = std::env::home_dir().context("could not determine home directory")?;
+                let res = install_mcp(install.agent, &home, install.dir.as_deref())?;
+                match res.outcome {
+                    McpInstallOutcome::Installed => {
+                        println!("Installed skyphone MCP config: {}", res.target.display());
+                    }
+                    McpInstallOutcome::Updated => {
+                        println!("Updated skyphone MCP config: {}", res.target.display());
+                        if let Some(bak) = res.backup {
+                            println!("Backup saved to: {}", bak.display());
+                        }
+                    }
+                    McpInstallOutcome::SkippedExists => {
+                        println!(
+                            "skyphone MCP server already configured in {} (skipped).",
+                            res.target.display()
+                        );
+                    }
+                }
+                return Ok(ExitCode::SUCCESS);
+            }
             let adb = Adb::discover(cli.adb.as_deref())?;
             let ctx = McpContext {
                 adb,
@@ -105,30 +118,27 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 },
                 default_uiautomator: args.uiautomator,
             };
-            serve_stdio(ctx).await
+            serve_stdio(ctx).await?;
         }
         Command::Open(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
             let serial = adb.select_serial(args.device.as_deref()).await?;
             let msg = skyphone::apps::launch_app(&adb, &serial, &args.app).await?;
             println!("{msg}");
-            Ok(())
         }
         Command::Pair(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
             pair_and_optionally_connect(&adb, &args.endpoint, args.code, args.connect.as_deref())
                 .await?;
-            Ok(())
         }
         Command::Connect(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
             connect_target(&adb, &args.target).await?;
-            Ok(())
         }
         Command::Nav(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
             let serial = adb.select_serial(args.device.as_deref()).await?;
-            run_nav_action(&adb, &serial, args.display, args.action, args.gesture).await
+            run_nav_action(&adb, &serial, args.display, args.action, args.gesture).await?;
         }
         Command::Devices(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
@@ -149,14 +159,14 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 } else {
                     println!("{}", serde_json::to_string_pretty(&devices)?);
                 }
-                return Ok(());
+                return Ok(ExitCode::SUCCESS);
             }
             if devices.is_empty() {
                 println!(
                     "No online Android devices found. Connect a device and check `adb devices -l`."
                 );
                 println!("{}", emulator_hint_text());
-                return Ok(());
+                return Ok(ExitCode::SUCCESS);
             }
             for (idx, d) in devices.iter().enumerate() {
                 let phys = d
@@ -202,105 +212,113 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                     }
                 }
             }
-            Ok(())
         }
         Command::Run(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
-            let serials = match &args.device {
-                Some(list) if !list.is_empty() => {
-                    for s in list {
-                        adb.select_serial(Some(s)).await?;
-                    }
-                    list.clone()
-                }
-                _ => vec![adb.select_serial(None).await?],
-            };
-            if args.dry_run {
-                let results = join_all(serials.iter().map(|serial| {
-                    let cfg = scrcpy_config_for_serial(
-                        serial,
-                        args.max_long_edge,
-                        args.fps,
-                        args.bitrate,
-                        args.display,
-                        args.video_codec,
-                        args.phone_audio,
-                    );
-                    dry_run_device(&adb, serial, cfg, args.dry_run_secs)
-                }))
-                .await;
-                for res in results {
-                    let report = res?;
-                    println!("{}", serde_json::to_string(&report)?);
-                }
-                return Ok(());
-            }
-            let has_text = args.text.is_some();
-            let voice = args.voice || (!has_text && !args.once && serials.len() == 1);
-            if serials.len() > 1 && args.voice {
-                eprintln!("Note: microphone voice is enabled only on the first device in multi-device mode.");
-            }
-            let policy = args.reconnect_policy.unwrap_or(if args.once {
-                ReconnectPolicy::Never
-            } else {
-                ReconnectPolicy::Always
-            });
-            let tasks = serials.iter().enumerate().map(|(idx, serial)| {
-                let scrcpy = scrcpy_config_for_serial(
-                    serial,
-                    args.max_long_edge,
-                    args.fps,
-                    args.bitrate,
-                    args.display,
-                    args.video_codec,
-                    args.phone_audio,
-                );
-                let text = if serials.len() > 1 {
-                    args.text.clone().map(|t| format!("[Device {serial}] {t}"))
-                } else {
-                    args.text.clone()
-                };
-                run_session(SessionOptions {
-                    adb: adb.clone(),
-                    serial: serial.clone(),
-                    scrcpy,
-                    platform: args.platform.clone(),
-                    reasoning: args.reasoning.as_str().to_owned(),
-                    text,
-                    voice: voice && idx == 0,
-                    interactive_stdin: !args.once && serials.len() == 1,
-                    sd_url: cli.sd_url.clone(),
-                    auth_file: auth_file.clone(),
-                    action_log: None,
-                    secure_hint: args.secure_hint,
-                    restore_clipboard: !args.no_clipboard_restore,
-                    once: args.once,
-                    max_duration: args.max_duration,
-                    reconnect_policy: policy,
-                    max_retries: args.max_retries,
-                    adaptive_bitrate: !args.no_adaptive_bitrate,
-                    codec_fallback: !args.no_codec_fallback,
-                    uiautomator: args.uiautomator,
-                    phone_audio: args.phone_audio,
-                    instruction_rx: None,
-                    stop_rx: None,
-                    shared_control: None,
-                    shared_geometry: None,
-                })
-            });
-            let summaries = join_all(tasks).await;
-            for summary in summaries {
-                let summary = summary?;
-                println!(
-                    "Session ended ({}): {} frames, {} actions.",
-                    summary.stop_reason, summary.frames_received, summary.actions_executed
-                );
-            }
-            Ok(())
+            run_foreground_sessions(adb, &args, auth_file, cli.sd_url).await?;
         }
         Command::Serve(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
-            skyphone::serve::serve(adb, args, auth_file, cli.sd_url).await
+            skyphone::serve::serve(adb, args, auth_file, cli.sd_url).await?;
         }
+        Command::Doctor(args) => {
+            let opts =
+                DoctorOptions::from_env(auth_file, cli.adb, args.device, args.prefetch, args.fix)?;
+            let report = run_doctor(&opts).await;
+            if args.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print_human_report(&report);
+            }
+            return Ok(if report.has_failures() {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            });
+        }
+        Command::Up(args) => {
+            run_up(&args, &auth_file, cli.adb.as_deref(), &cli.sd_url).await?;
+        }
+        Command::Status(args) => {
+            let reg = DaemonRegistry::default_dir()?;
+            let sessions = reg.list(args.device.as_deref());
+            if args.json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&json!({ "sessions": sessions }))?
+                );
+                return Ok(ExitCode::SUCCESS);
+            }
+            if sessions.is_empty() {
+                println!("No background skyphone sessions running.");
+                return Ok(ExitCode::SUCCESS);
+            }
+            for s in sessions {
+                let state = if s.running { "running" } else { "exited" };
+                let mode = if s.voice {
+                    "voice"
+                } else if s.text.is_some() {
+                    "text"
+                } else {
+                    "idle"
+                };
+                println!("{}  pid={}  {}  mode={}", s.serial, s.pid, state, mode);
+                println!("  log: {}", s.log_path.display());
+                if let Some(tail) = s.log_tail.as_deref().filter(|t| !t.is_empty()) {
+                    for line in tail
+                        .lines()
+                        .rev()
+                        .take(2)
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                    {
+                        println!("  | {line}");
+                    }
+                }
+            }
+        }
+        Command::Stop(args) => {
+            let reg = DaemonRegistry::default_dir()?;
+            let report = reg.stop(args.device.as_deref(), args.all);
+            if args.device.is_some()
+                && report.stopped.is_empty()
+                && report.stale_cleaned.is_empty()
+                && report.still_running.is_empty()
+            {
+                bail!(
+                    "no background skyphone session found for device '{}'",
+                    args.device.as_deref().unwrap_or_default()
+                );
+            }
+            for serial in &report.stopped {
+                println!("Stopped background session for {serial}");
+            }
+            for serial in &report.stale_cleaned {
+                println!("Cleaned up stale pid file for {serial} (process already exited)");
+            }
+            for serial in &report.still_running {
+                eprintln!("Session for {serial} is still shutting down; check `skyphone status`");
+            }
+            if report.stopped.is_empty()
+                && report.stale_cleaned.is_empty()
+                && report.still_running.is_empty()
+            {
+                println!("No background skyphone sessions to stop.");
+            }
+        }
+        Command::Skill(args) => match args.command {
+            SkillCommand::Install(install) => {
+                if install.print {
+                    print!("{SKILL_MD}");
+                    return Ok(ExitCode::SUCCESS);
+                }
+                let home = std::env::home_dir().context("could not determine home directory")?;
+                let entries =
+                    install_skill(install.agent, &home, install.dir.as_deref(), install.force)?;
+                print_install_entries(&entries);
+            }
+        },
     }
+    Ok(ExitCode::SUCCESS)
 }

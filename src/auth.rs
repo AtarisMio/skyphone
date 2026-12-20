@@ -53,6 +53,23 @@ impl AuthCredentials {
     }
 }
 
+pub fn plan_warning(creds: &AuthCredentials) -> Option<String> {
+    let plan_label = creds.plan_type.as_deref().unwrap_or("unknown");
+    let supported = creds
+        .plan_type
+        .as_deref()
+        .map(|p| matches!(p.trim().to_ascii_lowercase().as_str(), "pro" | "promax"))
+        .unwrap_or(false);
+    if supported {
+        None
+    } else {
+        Some(format!(
+            "ChatGPT plan '{plan_label}' may not include Skydive computer-use access; \
+             Pro/ProMax is required (Plus currently returns HTTP 403)."
+        ))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JwtProfile {
     pub account_id: Option<String>,
@@ -75,6 +92,14 @@ pub fn default_auth_file() -> Result<PathBuf> {
     }
     let home = env::home_dir().context("could not determine home directory")?;
     Ok(home.join(".skyphone").join("auth.json"))
+}
+
+pub fn codex_auth_path() -> PathBuf {
+    let base = env::var_os("CODEX_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| env::home_dir().unwrap_or_default().join(".codex"));
+    base.join("auth.json")
 }
 
 pub fn generate_pkce() -> (String, String) {
@@ -387,24 +412,8 @@ pub async fn login_browser(auth_file: &Path, config: &OAuthConfig) -> Result<Aut
     let _ = open_browser(&url);
 
     let code = wait_for_callback(&listener, &state, Duration::from_secs(180)).await?;
-    let client = crate::http::build_http_client()?;
-    let resp = client
-        .post(&config.token_url)
-        .form(&[
-            ("grant_type", "authorization_code"),
-            ("client_id", CLIENT_ID),
-            ("code", code.as_str()),
-            ("redirect_uri", redirect_uri.as_str()),
-            ("code_verifier", verifier.as_str()),
-        ])
-        .send()
-        .await
-        .context("OAuth token exchange request failed")?;
-    if !resp.status().is_success() {
-        bail!("OAuth token exchange failed with HTTP {}", resp.status());
-    }
-    let token_resp: TokenResponse = resp.json().await.context("invalid OAuth token response")?;
-    let creds = credentials_from_token_response(token_resp, None, None)?;
+    let creds =
+        exchange_authorization_code(&config.token_url, &code, &redirect_uri, &verifier).await?;
     save_credentials(auth_file, &creds)?;
     Ok(creds)
 }
@@ -589,15 +598,96 @@ pub async fn ensure_valid_credentials(
     Ok(creds)
 }
 
+pub fn parse_manual_callback_input(input: &str, expected_state: &str) -> Result<String> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        bail!("no authorization code provided");
+    }
+    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        let query = trimmed.split_once('?').map(|(_, q)| q).unwrap_or("");
+        let mut code = None;
+        let mut state = None;
+        let mut error = None;
+        for pair in query.split('&') {
+            if let Some((k, v)) = pair.split_once('=') {
+                match k {
+                    "code" => code = Some(url_decode(v)),
+                    "state" => state = Some(url_decode(v)),
+                    "error" => error = Some(url_decode(v)),
+                    _ => {}
+                }
+            }
+        }
+        if let Some(err) = error {
+            bail!("OAuth authorization failed: {err}");
+        }
+        if let Some(s) = state {
+            if s != expected_state {
+                bail!("OAuth state mismatch; copy the full redirect URL from this login attempt");
+            }
+        }
+        let code = code
+            .filter(|c| !c.is_empty())
+            .context("callback URL missing code")?;
+        return Ok(code);
+    }
+    Ok(trimmed.to_owned())
+}
+
+pub async fn exchange_authorization_code(
+    token_url: &str,
+    code: &str,
+    redirect_uri: &str,
+    verifier: &str,
+) -> Result<AuthCredentials> {
+    let client = crate::http::build_http_client()?;
+    let resp = client
+        .post(token_url)
+        .form(&[
+            ("grant_type", "authorization_code"),
+            ("client_id", CLIENT_ID),
+            ("code", code),
+            ("redirect_uri", redirect_uri),
+            ("code_verifier", verifier),
+        ])
+        .send()
+        .await
+        .context("OAuth token exchange request failed")?;
+    if !resp.status().is_success() {
+        bail!("OAuth token exchange failed with HTTP {}", resp.status());
+    }
+    let token_resp: TokenResponse = resp.json().await.context("invalid OAuth token response")?;
+    credentials_from_token_response(token_resp, None, None)
+}
+
+pub async fn login_manual(auth_file: &Path, config: &OAuthConfig) -> Result<AuthCredentials> {
+    use std::io::BufRead;
+
+    let redirect_uri = format!("http://localhost:{}/auth/callback", config.callback_port);
+    let (verifier, challenge) = generate_pkce();
+    let state = generate_state();
+    let url = build_authorize_url(&config.authorize_url, &redirect_uri, &challenge, &state);
+    println!("Open this URL in a browser on any machine to sign in with ChatGPT:\n\n  {url}\n");
+    println!(
+        "After signing in, the browser will redirect to localhost (the page may fail to load). \
+         Copy the full URL from the address bar (or just the code= value) and paste it below:"
+    );
+    let mut line = String::new();
+    std::io::stdin()
+        .lock()
+        .read_line(&mut line)
+        .context("failed to read authorization callback from stdin")?;
+    let code = parse_manual_callback_input(&line, &state)?;
+    let creds =
+        exchange_authorization_code(&config.token_url, &code, &redirect_uri, &verifier).await?;
+    save_credentials(auth_file, &creds)?;
+    Ok(creds)
+}
+
 pub async fn import_codex(source: Option<&Path>, dest: &Path) -> Result<AuthCredentials> {
     let src = match source {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
-        _ => {
-            let base = env::var_os("CODEX_HOME")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| env::home_dir().unwrap_or_default().join(".codex"));
-            base.join("auth.json")
-        }
+        _ => codex_auth_path(),
     };
     let raw = fs::read_to_string(&src)
         .with_context(|| format!("failed to read Codex credentials at {}", src.display()))?;
@@ -703,6 +793,33 @@ mod tests {
         assert_eq!(parent_mode, 0o700);
         let loaded = load_credentials(&path).unwrap();
         assert_eq!(loaded.account_id, "a1");
+    }
+
+    #[test]
+    fn parses_manual_callback_url_or_raw_code() {
+        assert_eq!(
+            parse_manual_callback_input(
+                "http://localhost:1455/auth/callback?code=my%20code&state=st-1",
+                "st-1"
+            )
+            .unwrap(),
+            "my code"
+        );
+        assert_eq!(
+            parse_manual_callback_input("  raw-code-123 \n", "st-1").unwrap(),
+            "raw-code-123"
+        );
+        assert!(parse_manual_callback_input(
+            "http://localhost:1455/auth/callback?code=abc&state=wrong",
+            "st-1"
+        )
+        .is_err());
+        assert!(parse_manual_callback_input(
+            "http://localhost:1455/auth/callback?error=access_denied&state=st-1",
+            "st-1"
+        )
+        .is_err());
+        assert!(parse_manual_callback_input("   ", "st-1").is_err());
     }
 
     #[tokio::test]

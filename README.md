@@ -28,6 +28,44 @@ Test the phone video/audio pipeline without signing in:
 skyphone run --dry-run --phone-audio
 ```
 
+## Use with AI Agents (Codex / Claude Code)
+
+Install the bundled agent skill and MCP server config once, then let your coding agent diagnose and drive your phone by itself:
+
+```sh
+# 1. Install SKILL.md into existing agent roots (~/.codex, ~/.claude, ~/.agents)
+#    Use `--agent codex|claude|agents`, `--force`, or `--print` as needed.
+skyphone skill install
+
+# 2. Register the skyphone MCP server (`skyphone mcp`)
+#    Codex appends [mcp_servers.skyphone] to ~/.codex/config.toml (backs up to .bak);
+#    Claude Code / Cursor write or merge .mcp.json in the current directory.
+skyphone mcp install --agent codex
+# skyphone mcp install --agent claude
+# skyphone mcp install --agent cursor
+
+# 3. Optional: check everything up front (outputs actionable `fix` commands)
+skyphone doctor --json
+```
+
+After that, just ask Codex or Claude Code in natural language — for example:
+
+> **“连上我的手机帮我打开设置”** (or *"Connect to my phone and open Settings"*)
+
+The agent will:
+1. Run `skyphone doctor --json` and follow each failing check's `fix` command (e.g. `skyphone login --import-codex` inside Codex, `skyphone connect mumu` for a running emulator, or `skyphone doctor --prefetch`).
+2. Execute a single bounded task with `skyphone run --text "打开设置" --once --max-duration 60`, or use MCP tools (`list_devices`, `screenshot`, `tap_text`, `launch_app`) directly.
+3. For continuous voice/interactive control, start `skyphone up --voice --daemon`, inspect it with `skyphone status`, and clean up with `skyphone stop --all` and `skyphone nav home`.
+
+One-command launch from your own terminal (auto-imports Codex credentials when non-interactive, starts adb, auto-connects emulators, prefetches scrcpy-server, and cleans up leftovers):
+
+```sh
+skyphone up --voice                 # foreground
+skyphone up --voice --daemon        # background (~/.skyphone/run/<serial>.pid + .log)
+skyphone status [--json]
+skyphone stop [--device <serial> | --all]
+```
+
 ## Feature matrix
 
 | Capability | Android (USB / Wireless) | Emulators (MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`, experimental) |
@@ -65,8 +103,16 @@ skyphone run --dry-run --phone-audio
 
 ## Command reference
 
-- `skyphone login [--import-codex [<path>]]`
-  - Browser OAuth 2.0 PKCE login against ChatGPT (`~/.skyphone/auth.json`, `0600`, auto-refresh). Global `--auth-file` / `SKYPHONE_AUTH_FILE`.
+- `skyphone login [--import-codex [<path>]] [--manual]`
+  - Browser OAuth 2.0 PKCE login against ChatGPT (`~/.skyphone/auth.json`, `0600`, auto-refresh). Global `--auth-file` / `SKYPHONE_AUTH_FILE`. `--manual` prints the URL and accepts a pasted callback URL/code for SSH/headless hosts.
+- `skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`
+  - Agent-oriented health check (`binary`, `auth`, `network`, `adb`, `devices`, `scrcpy_server`, `device_state`, `microphone`) returning `ok`/`warn`/`fail` plus executable `fix` commands. `--prefetch` downloads scrcpy-server; `--fix` cleans orphaned scrcpy `app_process` and stale `adb forward` entries. Exits non-zero if any check fails.
+- `skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>]`
+  - One-command startup: login check (auto-imports `~/.codex/auth.json` with `--import-codex` or non-interactive stdin), `adb start-server`, emulator auto-connect, scrcpy-server prefetch, residue cleanup, then `run`. `--daemon` detaches into `~/.skyphone/run/<serial>.pid` and `.log`.
+- `skyphone status [--device <serial>] [--json]` / `skyphone stop [--device <serial> | --all]`
+  - Inspect and gracefully stop (`SIGTERM`) background `up --daemon` sessions.
+- `skyphone skill install [--agent codex|claude|agents|all] [--dir <path>] [--print] [--force]`
+  - Installs the bundled [`skills/skyphone/SKILL.md`](skills/skyphone/SKILL.md) into existing agent skill directories (`all` by default). Never overwrites unless `--force` is passed.
 - `skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`
   - Android 11+ wireless debugging pairing with no-echo code prompt.
 - `skyphone connect <ip:port|preset>`
@@ -81,8 +127,8 @@ skyphone run --dry-run --phone-audio
   - Starts one or more concurrent real-time sessions. Defaults: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`, with RTCP loss/RTT adaptive bitrate.
 - `skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--uiautomator] [--phone-audio]`
   - HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000}`), `POST /stop` (`{"serial": "..."}` or `{}` for all).
-- `skyphone mcp [--uiautomator] [--phone-audio]`
-  - Stdio MCP (JSON-RPC 2.0, `2024-11-05`) server exposing `list_devices`, `screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`, `start_session`, `send_instruction`, `stop_session` to Claude Code / Codex / other MCP clients.
+- `skyphone mcp [--uiautomator] [--phone-audio]` / `skyphone mcp install [--agent codex|claude|cursor] [--print] [--dir <path>]`
+  - Stdio MCP (JSON-RPC 2.0, `2024-11-05`) server exposing `list_devices`, `screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`, `start_session`, `send_instruction`, `stop_session` to Claude Code / Codex / other MCP clients. `mcp install` writes/merges client config (backing up existing files to `.bak`, skipping if already configured).
 
 ## iOS adaptation layer (experimental, `--features ios`)
 

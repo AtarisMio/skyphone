@@ -126,6 +126,26 @@ fn verify_server_file(path: &Path) -> Result<u64> {
     Ok(bytes.len() as u64)
 }
 
+pub fn server_binary_path() -> Result<PathBuf> {
+    if let Ok(custom) = env::var("SKYPHONE_SCRCPY_SERVER") {
+        let trimmed = custom.trim();
+        if !trimmed.is_empty() {
+            return Ok(PathBuf::from(trimmed));
+        }
+    }
+    default_cached_server()
+}
+
+pub fn verify_server_at(path: &Path) -> Result<u64> {
+    verify_server_file(path)
+}
+
+pub fn cached_server_path_for_home(home: &Path) -> PathBuf {
+    home.join(".skyphone")
+        .join("bin")
+        .join(format!("scrcpy-server-v{SCRCPY_VERSION}"))
+}
+
 fn default_cached_server() -> Result<PathBuf> {
     let home = env::home_dir().context("could not determine home directory")?;
     Ok(home
@@ -136,9 +156,12 @@ fn default_cached_server() -> Result<PathBuf> {
 
 pub async fn ensure_server_binary() -> Result<(PathBuf, u64)> {
     if let Ok(custom) = env::var("SKYPHONE_SCRCPY_SERVER") {
-        let p = PathBuf::from(custom.trim());
-        let len = verify_server_file(&p)?;
-        return Ok((p, len));
+        let trimmed = custom.trim();
+        if !trimmed.is_empty() {
+            let p = PathBuf::from(trimmed);
+            let len = verify_server_file(&p)?;
+            return Ok((p, len));
+        }
     }
     let cached = default_cached_server()?;
     if cached.is_file() {
