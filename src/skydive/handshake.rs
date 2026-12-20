@@ -7,6 +7,29 @@ use crate::auth::AuthCredentials;
 pub const DEFAULT_SD_URL: &str = "https://chatgpt.com/realtime/sd";
 pub const SKYDIVE_USER_AGENT: &str = "Skydive/1.0 (macOS) SkydiveEvents/1";
 pub const OAI_CLIENT_VERSION: &str = "26.1212.21740";
+pub const DEFAULT_MODEL: &str = "sd-fast";
+pub const ULTRAFAST_MODEL: &str = "sd-ultrafast";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionConfig {
+    pub platform: String,
+    pub reasoning_effort: String,
+    pub model: Option<String>,
+}
+
+pub fn is_valid_model_slug(slug: &str) -> bool {
+    let bytes = slug.as_bytes();
+    if bytes.is_empty() || bytes.len() > 64 {
+        return false;
+    }
+    let first = bytes[0];
+    if !first.is_ascii_lowercase() && !first.is_ascii_digit() {
+        return false;
+    }
+    bytes[1..]
+        .iter()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_' || *b == b'-')
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct HandshakeResponse {
@@ -42,16 +65,18 @@ pub enum SkydiveError {
 }
 
 pub fn build_handshake_body(offer_sdp: &str, platform: &str, reasoning_effort: &str) -> Value {
-    build_handshake_body_with_model(offer_sdp, platform, reasoning_effort, None)
+    build_handshake_body_with_config(
+        offer_sdp,
+        &SessionConfig {
+            platform: platform.to_owned(),
+            reasoning_effort: reasoning_effort.to_owned(),
+            model: None,
+        },
+    )
 }
 
-pub fn build_handshake_body_with_model(
-    offer_sdp: &str,
-    platform: &str,
-    reasoning_effort: &str,
-    model: Option<&str>,
-) -> Value {
-    let platform = if platform == "windows" {
+pub fn build_handshake_body_with_config(offer_sdp: &str, config: &SessionConfig) -> Value {
+    let platform = if config.platform == "windows" {
         "windows"
     } else {
         "macos"
@@ -60,14 +85,19 @@ pub fn build_handshake_body_with_model(
         "type": "skydive",
         "computer": {
             "platform": platform,
-            "reasoning_effort": reasoning_effort,
+            "reasoning_effort": config.reasoning_effort,
             "drawing": {"supported": []},
             "previews": [],
             "timing": {"client_action_freshness": 1}
         }
     });
-    if let Some(slug) = model.map(str::trim).filter(|s| !s.is_empty()) {
-        session["model"] = Value::String(slug.to_owned());
+    if let Some(model) = config
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        session["model"] = json!(model);
     }
     json!({
         "session": session,
@@ -86,28 +116,28 @@ pub async fn create_session(
     platform: &str,
     reasoning_effort: &str,
 ) -> Result<HandshakeResponse, SkydiveError> {
-    create_session_with_model(
+    create_session_with_config(
         client,
         sd_url,
         creds,
         offer_sdp,
-        platform,
-        reasoning_effort,
-        None,
+        &SessionConfig {
+            platform: platform.to_owned(),
+            reasoning_effort: reasoning_effort.to_owned(),
+            model: None,
+        },
     )
     .await
 }
 
-pub async fn create_session_with_model(
+pub async fn create_session_with_config(
     client: &reqwest::Client,
     sd_url: &str,
     creds: &AuthCredentials,
     offer_sdp: &str,
-    platform: &str,
-    reasoning_effort: &str,
-    model: Option<&str>,
+    config: &SessionConfig,
 ) -> Result<HandshakeResponse, SkydiveError> {
-    let body = build_handshake_body_with_model(offer_sdp, platform, reasoning_effort, model);
+    let body = build_handshake_body_with_config(offer_sdp, config);
     let resp = client
         .post(sd_url)
         .header("Authorization", format!("Bearer {}", creds.access_token))
@@ -180,24 +210,77 @@ mod tests {
     }
 
     #[test]
-    fn handshake_body_includes_speed_or_explicit_model_slug() {
-        let fast = build_handshake_body_with_model("v=0\r\n", "macos", "low", Some("sd-fast"));
-        assert_eq!(fast["session"]["model"], "sd-fast");
-        let ultra =
-            build_handshake_body_with_model("v=0\r\n", "macos", "low", Some("sd-ultrafast"));
-        assert_eq!(ultra["session"]["model"], "sd-ultrafast");
-        let custom =
-            build_handshake_body_with_model("v=0\r\n", "macos", "low", Some("custom-model-v1"));
-        assert_eq!(custom["session"]["model"], "custom-model-v1");
-        let blank = build_handshake_body_with_model("v=0\r\n", "macos", "low", Some("  "));
-        assert!(blank["session"].get("model").is_none());
-    }
-
-    #[test]
     fn forbidden_error_explains_plan_requirement() {
         let err = SkydiveError::Forbidden("forbidden".to_owned()).to_string();
         assert!(err.contains("403"));
         assert!(err.contains("Plus"));
         assert!(err.contains("Pro"));
+    }
+
+    #[test]
+    fn session_config_serializes_optional_model() {
+        let without_model = build_handshake_body_with_config(
+            "v=0\r\n",
+            &SessionConfig {
+                platform: "macos".to_owned(),
+                reasoning_effort: "low".to_owned(),
+                model: None,
+            },
+        );
+        assert!(without_model["session"].get("model").is_none());
+
+        let blank = build_handshake_body_with_config(
+            "v=0\r\n",
+            &SessionConfig {
+                platform: "macos".to_owned(),
+                reasoning_effort: "low".to_owned(),
+                model: Some("  ".to_owned()),
+            },
+        );
+        assert!(blank["session"].get("model").is_none());
+
+        for slug in [
+            DEFAULT_MODEL,
+            ULTRAFAST_MODEL,
+            "sd-custom_v2",
+            "custom-model-v1",
+        ] {
+            let body = build_handshake_body_with_config(
+                "v=0\r\n",
+                &SessionConfig {
+                    platform: "macos".to_owned(),
+                    reasoning_effort: "low".to_owned(),
+                    model: Some(format!("  {slug}  ")),
+                },
+            );
+            assert_eq!(body["session"]["model"], json!(slug));
+            assert_eq!(body["session"]["type"], "skydive");
+        }
+    }
+
+    #[test]
+    fn model_slug_validation_matches_official_grammar() {
+        for ok in [
+            "sd-fast",
+            "sd-ultrafast",
+            "a",
+            "0",
+            "sd_custom-1",
+            &"a".repeat(64),
+        ] {
+            assert!(is_valid_model_slug(ok), "expected valid slug: {ok:?}");
+        }
+        for bad in [
+            "",
+            "-sd-fast",
+            "_sd",
+            "SD-FAST",
+            "sd.fast",
+            "sd fast",
+            "sd/fast",
+            &"a".repeat(65),
+        ] {
+            assert!(!is_valid_model_slug(bad), "expected invalid slug: {bad:?}");
+        }
     }
 }

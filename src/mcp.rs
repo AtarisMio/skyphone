@@ -136,7 +136,8 @@ pub fn tool_definitions() -> Value {
                     },
                     "model": {
                         "type": "string",
-                        "description": "Explicit Skydive session.model slug (overrides speed)."
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+                        "description": "Explicit Skydive session.model slug (overrides speed; must match ^[a-z0-9][a-z0-9_-]{0,63}$)."
                     }
                 }
             }
@@ -422,17 +423,17 @@ impl McpContext {
                     .unwrap_or(false);
                 let max_duration = args.get("max_duration").and_then(|v| v.as_f64());
                 let speed = match args.get("speed").and_then(|v| v.as_str()) {
-                    None => crate::cli::SpeedMode::Default,
-                    Some(raw) => crate::cli::SpeedMode::parse_opt(raw).ok_or_else(|| {
+                    None => crate::cli::SpeedTier::Default,
+                    Some(raw) => crate::cli::SpeedTier::parse_opt(raw).ok_or_else(|| {
                         format!("invalid speed '{raw}' (expected 'default' or 'ultrafast')")
                     })?,
                 };
-                let model = args
-                    .get("model")
-                    .and_then(|v| v.as_str())
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_owned);
+                let model = match args.get("model").and_then(|v| v.as_str()) {
+                    Some(raw) if !raw.trim().is_empty() => {
+                        Some(crate::cli::parse_model_slug(raw.trim())?)
+                    }
+                    _ => None,
+                };
                 let (itx, irx) = tokio::sync::mpsc::unbounded_channel();
                 let (stx, srx) = tokio::sync::watch::channel(false);
                 let (ctx, crx) = tokio::sync::watch::channel(None);
@@ -553,7 +554,7 @@ impl McpContext {
         let _ = crate::skydive::preflight_wake_and_lock(&self.adb, serial, &ctrl, &mut guard).await;
         let shared = crate::skydive::SharedVideo::new();
         shared
-            .attach(session.video, Arc::clone(&geometry), cfg, false)
+            .attach(session.video, Arc::clone(&geometry), cfg, false, &ctrl)
             .await;
         let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(8);
         while geometry.load().rotation_epoch == 0 && tokio::time::Instant::now() < deadline {
@@ -715,7 +716,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn start_session_rejects_invalid_speed() {
+    async fn start_session_rejects_invalid_speed_and_model() {
         let tmp = tempfile::tempdir().unwrap();
         let fake_adb = tmp.path().join("adb");
         #[cfg(unix)]
@@ -751,6 +752,22 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("invalid speed"));
+
+        let bad_model = JsonRpcRequest {
+            jsonrpc: "2.0".to_owned(),
+            id: Some(json!(10)),
+            method: "tools/call".to_owned(),
+            params: json!({
+                "name": "start_session",
+                "arguments": {"serial": "emu-1", "model": "SD.Bad"}
+            }),
+        };
+        let resp = ctx.dispatch(bad_model).await.unwrap();
+        assert_eq!(resp.result.as_ref().unwrap()["isError"], true);
+        assert!(resp.result.unwrap()["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("invalid model slug"));
     }
 
     #[tokio::test]

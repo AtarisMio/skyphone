@@ -1,6 +1,6 @@
 # skyphone
 
-Control any Android phone or emulator in real time with your voice or text — powered by ChatGPT Skydive over a zero-transcode H.264/H.265 WebRTC bridge, with UIAutomator hybrid grounding, phone-audio uplink, MCP tools, and an experimental iOS adapter layer.
+Control any Android phone or emulator in real time with your voice or text — powered by ChatGPT Skydive over a zero-transcode H.264 WebRTC bridge (with H.265/HEVC capture for `--dry-run` or endpoints that negotiate H.265), with UIAutomator hybrid grounding, phone-audio uplink, MCP tools, and an experimental iOS adapter layer.
 
 ## Sign in
 
@@ -84,8 +84,8 @@ skyphone stop [--device <serial> | --all]
 
 | Capability | Android (USB / Wireless) | Emulators (MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`, experimental) |
 | --- | --- | --- | --- |
-| Zero-transcode H.264 video (`packetization-mode=1`) | Yes (scrcpy v5.1) | Yes | Adapter trait + MJPEG/WDA transport |
-| H.265 / HEVC fallback (`--video-codec h265`) | Yes (SDP-verified) | Yes | No |
+| Zero-transcode H.264 video (`packetization-mode=1`) | Yes (scrcpy v5.1; Skydive `/realtime/sd`) | Yes | Adapter trait + MJPEG/WDA transport |
+| H.265 / HEVC capture (`--video-codec h265`) | `--dry-run` or endpoints whose SDP answer negotiates H.265 (Skydive currently H.264-only) | Yes | No |
 | Any resolution / portrait / landscape / foldable multi-display | Yes (`--displays`, `--display`, auto-follow) | Yes | Display trait |
 | Touch, drag, scroll, system gestures, pinch, fling, long-press | Yes (32B multi-pointer scrcpy control) | Yes | WDA W3C Actions |
 | Voice input (`cpal` + Opus 48 kHz) | Yes (`--voice` / default) | Yes | Yes |
@@ -139,10 +139,12 @@ skyphone stop [--device <serial> | --all]
   - Injects system navigation gestures or keyevents for debugging.
 - `skyphone open <app|package> [--device <serial>]`
   - Quick-launches apps by package or alias (`微信`/`wechat` → `com.tencent.mm`, `支付宝`/`alipay`, `相机`/`camera` probed by brand, `设置`/`settings`, `抖音`, `淘宝`, `高德地图`, `bilibili`, `小红书`, ...).
-- `skyphone run [--device A --device B ...] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--reasoning low|medium|high|xhigh] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run]`
-  - Starts one or more concurrent real-time sessions. Defaults: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`, with RTCP loss/RTT adaptive bitrate. `--speed ultrafast` selects `session.model=sd-ultrafast` for lower latency (up to 10x quota usage vs default `sd-fast`); `--model <slug>` overrides the model explicitly.
-- `skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--uiautomator] [--phone-audio]`
-  - HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000}`), `POST /stop` (`{"serial": "..."}` or `{}` for all).
+- `skyphone run [--device A --device B ...] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run]`
+  - Starts one or more concurrent real-time sessions. Defaults: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`, with RTCP loss/RTT adaptive bitrate.
+  - **Speed tier (`session.model`)**: `--speed default` uses the official `sd-fast` tier; `--speed ultrafast` uses `sd-ultrafast` for lower latency (OpenAI notes up to **10x quota consumption**). `--model <slug>` overrides `--speed` with a custom slug matching `^[a-z0-9][a-z0-9_-]{0,63}$`.
+  - **Video codec & fallback**: OpenAI Skydive (`/realtime/sd`) currently negotiates **H.264 only**; keep the default `--video-codec h264` for Skydive sessions. `--video-codec h265` is intended for local capture (`--dry-run`) or other endpoints whose SDP answer negotiates `video/H265`. If H.264 produces no decodable frames after a full 6s grace window (restarted on stream metadata/resolution changes and encoder restarts), automatic fallback switches to H.265 **only** when the current session's SDP answer negotiated H.265; otherwise it logs a warning and restarts H.264 capture without tearing down the WebRTC session. `--no-codec-fallback` disables this automatic fallback/restart entirely.
+- `skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--uiautomator] [--phone-audio] [--speed default|ultrafast] [--model <slug>]`
+  - HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop` (`{"serial": "..."}` or `{}` for all).
 - `skyphone mcp [--uiautomator] [--phone-audio]` / `skyphone mcp install [--agent codex|claude|cursor] [--print] [--dir <path>]`
   - Stdio MCP (JSON-RPC 2.0, `2024-11-05`) server exposing `list_devices`, `screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`, `start_session`, `send_instruction`, `stop_session` to Claude Code / Codex / other MCP clients. `mcp install` writes/merges client config (backing up existing files to `.bak`, skipping if already configured).
 
@@ -166,6 +168,7 @@ cargo test --all-features
 - **Rust** 1.85+, **libopus** & **pkg-config** (`brew install opus pkg-config` on macOS; `sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev` on Ubuntu), **adb** (PATH, `SKYPHONE_ADB`, or MuMu bundled adb).
 - **scrcpy-server v5.1**: auto-downloaded to `~/.skyphone/bin/scrcpy-server-v5.1` with SHA-256 verification (`SKYPHONE_SCRCPY_SERVER` to override).
 - **Plan requirement**: as of December 2026, ChatGPT Plus returns `403 forbidden` on `/realtime/sd`; Pro / ProMax is required.
+- **Skydive video codec**: `/realtime/sd` SDP answers currently negotiate H.264 only. H.265 (`--video-codec h265`) is supported for `--dry-run` and non-Skydive endpoints that negotiate H.265; automatic H.265 fallback is gated on the remote SDP answer and session rebuilds fall back to H.264 when the endpoint does not support H.265.
 - **Chinese OEM ROMs**: Xiaomi/Redmi/POCO require "USB debugging (Security settings)"; OPPO/OnePlus/realme require USB simulated taps / disabling permission monitoring; vivo/iQOO require "USB simulated clicks". `skyphone` detects input failures and logs brand-specific guidance without blocking.
 - **`FLAG_SECURE`**: banking/password screens deliver black frames by Android design; `skyphone` logs a hint and continues.
 - **macOS microphone**: bare CLI binaries without an `Info.plist` may need terminal microphone permission granted in System Settings, or use `--text`.

@@ -189,12 +189,12 @@ pub struct UpArgs {
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
     pub reasoning: ReasoningEffort,
 
-    /// Skydive speed tier (default=sd-fast; ultrafast=sd-ultrafast, lower latency with up to 10x quota usage)
-    #[arg(long, value_enum, default_value_t = SpeedMode::Default)]
-    pub speed: SpeedMode,
+    /// Skydive speed tier: default (sd-fast) or ultrafast (sd-ultrafast, lower latency, up to 10x quota usage)
+    #[arg(long, value_enum, default_value_t = SpeedTier::Default)]
+    pub speed: SpeedTier,
 
-    /// Explicit Skydive session.model slug (overrides --speed)
-    #[arg(long)]
+    /// Custom Skydive session.model slug overriding --speed (must match ^[a-z0-9][a-z0-9_-]{0,63}$)
+    #[arg(long, value_parser = parse_model_slug)]
     pub model: Option<String>,
 }
 
@@ -367,13 +367,13 @@ pub struct DevicesArgs {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
-pub enum SpeedMode {
+pub enum SpeedTier {
     #[default]
     Default,
     Ultrafast,
 }
 
-impl SpeedMode {
+impl SpeedTier {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Default => "default",
@@ -383,8 +383,8 @@ impl SpeedMode {
 
     pub fn model_slug(self) -> &'static str {
         match self {
-            Self::Default => "sd-fast",
-            Self::Ultrafast => "sd-ultrafast",
+            Self::Default => crate::skydive::handshake::DEFAULT_MODEL,
+            Self::Ultrafast => crate::skydive::handshake::ULTRAFAST_MODEL,
         }
     }
 
@@ -395,6 +395,24 @@ impl SpeedMode {
             _ => None,
         }
     }
+}
+
+pub fn parse_model_slug(raw: &str) -> Result<String, String> {
+    if crate::skydive::handshake::is_valid_model_slug(raw) {
+        Ok(raw.to_owned())
+    } else {
+        Err(format!(
+            "invalid model slug {raw:?}: must match ^[a-z0-9][a-z0-9_-]{{0,63}}$"
+        ))
+    }
+}
+
+pub fn resolve_model(speed: SpeedTier, model_override: Option<&str>) -> String {
+    model_override
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| speed.model_slug())
+        .to_owned()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -446,11 +464,11 @@ pub struct RunArgs {
     #[arg(long)]
     pub display: Option<u32>,
 
-    /// Video codec (h265 is attempted as fallback if h264 initialization fails)
+    /// Video codec: Skydive (/realtime/sd) currently negotiates H.264 only; h265 is for --dry-run or endpoints that negotiate H.265 in their SDP answer
     #[arg(long, value_enum, default_value_t = crate::scrcpy::VideoCodec::H264)]
     pub video_codec: crate::scrcpy::VideoCodec,
 
-    /// Disable automatic fallback to H.265 when H.264 fails
+    /// Disable automatic H.265 fallback when H.264 stalls (auto-fallback only switches if the remote SDP answer negotiated H.265; otherwise H.264 capture is restarted)
     #[arg(long)]
     pub no_codec_fallback: bool,
 
@@ -458,12 +476,12 @@ pub struct RunArgs {
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
     pub reasoning: ReasoningEffort,
 
-    /// Skydive speed tier (default=sd-fast; ultrafast=sd-ultrafast, lower latency with up to 10x quota usage)
-    #[arg(long, value_enum, default_value_t = SpeedMode::Default)]
-    pub speed: SpeedMode,
+    /// Skydive speed tier: default (sd-fast) or ultrafast (sd-ultrafast, lower latency, up to 10x quota usage)
+    #[arg(long, value_enum, default_value_t = SpeedTier::Default)]
+    pub speed: SpeedTier,
 
-    /// Explicit Skydive session.model slug (overrides --speed)
-    #[arg(long)]
+    /// Custom Skydive session.model slug overriding --speed (must match ^[a-z0-9][a-z0-9_-]{0,63}$)
+    #[arg(long, value_parser = parse_model_slug)]
     pub model: Option<String>,
 
     /// Computer platform reported to Skydive (must be macos or windows)
@@ -541,13 +559,21 @@ pub struct ServeArgs {
     #[arg(long)]
     pub display: Option<u32>,
 
-    /// Video codec
+    /// Video codec (Skydive currently negotiates H.264 only; h265 requires an endpoint that negotiates H.265 in its SDP answer)
     #[arg(long, value_enum, default_value_t = crate::scrcpy::VideoCodec::H264)]
     pub video_codec: crate::scrcpy::VideoCodec,
 
     /// Model reasoning effort
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
     pub reasoning: ReasoningEffort,
+
+    /// Skydive speed tier: default (sd-fast) or ultrafast (sd-ultrafast, lower latency, up to 10x quota usage)
+    #[arg(long, value_enum, default_value_t = SpeedTier::Default)]
+    pub speed: SpeedTier,
+
+    /// Custom Skydive session.model slug overriding --speed (must match ^[a-z0-9][a-z0-9_-]{0,63}$)
+    #[arg(long, value_parser = parse_model_slug)]
+    pub model: Option<String>,
 
     /// Warn when the video stream looks blank/FLAG_SECURE
     #[arg(long, num_args = 0..=1, default_value_t = true, default_missing_value = "true")]
@@ -685,8 +711,81 @@ mod tests {
             Command::Run(r) => {
                 assert!(!r.secure_hint);
                 assert!(r.no_clipboard_restore);
+                assert!(!r.no_codec_fallback);
+                assert_eq!(r.video_codec, crate::scrcpy::VideoCodec::H264);
             }
             _ => panic!("expected run"),
+        }
+
+        let cli = Cli::try_parse_from(["skyphone", "run", "--no-codec-fallback"]).unwrap();
+        match cli.command {
+            Command::Run(r) => assert!(r.no_codec_fallback),
+            _ => panic!("expected run"),
+        }
+    }
+
+    #[test]
+    fn parses_speed_and_model_flags_and_validates_slug() {
+        let cli = Cli::try_parse_from(["skyphone", "run"]).unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert_eq!(r.speed, SpeedTier::Default);
+                assert_eq!(r.model, None);
+                assert_eq!(resolve_model(r.speed, r.model.as_deref()), "sd-fast");
+            }
+            _ => panic!("expected run"),
+        }
+
+        let cli = Cli::try_parse_from(["skyphone", "run", "--speed", "ultrafast"]).unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert_eq!(r.speed, SpeedTier::Ultrafast);
+                assert_eq!(resolve_model(r.speed, r.model.as_deref()), "sd-ultrafast");
+            }
+            _ => panic!("expected run"),
+        }
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "run",
+            "--speed",
+            "ultrafast",
+            "--model",
+            "sd-custom_2",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert_eq!(r.model.as_deref(), Some("sd-custom_2"));
+                assert_eq!(resolve_model(r.speed, r.model.as_deref()), "sd-custom_2");
+            }
+            _ => panic!("expected run"),
+        }
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "serve",
+            "--speed",
+            "ultrafast",
+            "--model",
+            "sd-serve_1",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Serve(s) => {
+                assert_eq!(s.speed, SpeedTier::Ultrafast);
+                assert_eq!(resolve_model(s.speed, s.model.as_deref()), "sd-serve_1");
+            }
+            _ => panic!("expected serve"),
+        }
+
+        for sub in ["run", "up", "serve"] {
+            for bad in ["-bad", "SD-FAST", "sd.fast", ""] {
+                assert!(
+                    Cli::try_parse_from(["skyphone", sub, "--model", bad]).is_err(),
+                    "expected invalid --model {bad:?} on {sub} to be rejected"
+                );
+            }
         }
     }
 }
@@ -926,14 +1025,14 @@ mod agent_onboarding_tests {
         .unwrap();
         assert!(matches!(
             cli.command,
-            Command::Run(RunArgs { speed: SpeedMode::Ultrafast, model: Some(m), .. }) if m == "custom-sd"
+            Command::Run(RunArgs { speed: SpeedTier::Ultrafast, model: Some(m), .. }) if m == "custom-sd"
         ));
 
         let cli = Cli::try_parse_from(["skyphone", "up", "--speed", "ultrafast"]).unwrap();
         assert!(matches!(
             cli.command,
             Command::Up(UpArgs {
-                speed: SpeedMode::Ultrafast,
+                speed: SpeedTier::Ultrafast,
                 model: None,
                 ..
             })

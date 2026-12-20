@@ -255,6 +255,97 @@ pub struct CommandUpdate {
     pub command: ComputerCommand,
 }
 
+pub fn is_preview_op(op: &str) -> bool {
+    matches!(op, "begin" | "delta" | "cancelled" | "cancel")
+}
+
+pub fn is_executable_op(op: &str) -> bool {
+    op.is_empty() || op == "ready"
+}
+
+fn fmt_coord(c: &Coord) -> String {
+    match c {
+        Coord::Absolute { absolute } => format!("abs:{absolute:.0}"),
+        Coord::Relative { relative } => format!("rel:{relative:.0}"),
+        Coord::Scalar(v) => format!("{v:.0}"),
+    }
+}
+
+fn fmt_opt_coord(c: &Option<Coord>) -> String {
+    c.as_ref()
+        .map(fmt_coord)
+        .unwrap_or_else(|| "cursor".to_owned())
+}
+
+pub fn summarize_command(cmd: &ComputerCommand) -> String {
+    match cmd {
+        ComputerCommand::Move { x, y } => format!("x={} y={}", fmt_coord(x), fmt_coord(y)),
+        ComputerCommand::Click { button, x, y } => format!(
+            "x={} y={} button={}",
+            fmt_opt_coord(x),
+            fmt_opt_coord(y),
+            button.as_deref().unwrap_or("left")
+        ),
+        ComputerCommand::Drag { x, y } => {
+            format!("x={} y={}", fmt_opt_coord(x), fmt_opt_coord(y))
+        }
+        ComputerCommand::Release => String::new(),
+        ComputerCommand::Scroll { dx, dy, x, y } => format!(
+            "dx={} dy={} x={} y={}",
+            fmt_opt_coord(dx),
+            fmt_opt_coord(dy),
+            fmt_opt_coord(x),
+            fmt_opt_coord(y)
+        ),
+        ComputerCommand::Sleep { ms } => format!("ms={}", ms.unwrap_or(0.0)),
+        ComputerCommand::Press { key, name } => {
+            format!("key={}", key.as_deref().or(name.as_deref()).unwrap_or(""))
+        }
+        ComputerCommand::Text { text } => format!(
+            "chars={} bytes={} ascii={}",
+            text.chars().count(),
+            text.len(),
+            text.is_ascii()
+        ),
+        ComputerCommand::Stop | ComputerCommand::Wait => String::new(),
+        ComputerCommand::Fling {
+            x,
+            y,
+            dx,
+            dy,
+            duration_ms,
+        } => format!(
+            "x={} y={} dx={} dy={} duration_ms={:?}",
+            fmt_opt_coord(x),
+            fmt_opt_coord(y),
+            fmt_opt_coord(dx),
+            fmt_opt_coord(dy),
+            duration_ms
+        ),
+        ComputerCommand::Pinch {
+            x,
+            y,
+            scale,
+            span,
+            duration_ms,
+        } => format!(
+            "x={} y={} scale={:?} span={:?} duration_ms={:?}",
+            fmt_opt_coord(x),
+            fmt_opt_coord(y),
+            scale,
+            span,
+            duration_ms
+        ),
+        ComputerCommand::LongPress { x, y, ms } => {
+            format!("x={} y={} ms={:?}", fmt_opt_coord(x), fmt_opt_coord(y), ms)
+        }
+        ComputerCommand::Gesture { name } => format!("name={name}"),
+        ComputerCommand::LaunchApp { app } => format!("app={app}"),
+        ComputerCommand::TapText { text } => format!("chars={}", text.chars().count()),
+        ComputerCommand::Unknown => String::new(),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ServerEvent {
     SessionCreated(Value),
@@ -307,6 +398,18 @@ impl ServerEvent {
                         let input_video_capture_ntp_ms = item
                             .get("input_video_capture_ntp_ms")
                             .and_then(|c| c.as_u64());
+                        if is_preview_op(&op) {
+                            tracing::debug!(
+                                "computer.commands streaming preview update: op={op} command_id={command_id}"
+                            );
+                            continue;
+                        }
+                        if !is_executable_op(&op) {
+                            tracing::debug!(
+                                "ignoring non-ready computer.commands update: op={op} command_id={command_id}"
+                            );
+                            continue;
+                        }
                         match item.get("command").cloned() {
                             Some(cmd_val) => match ComputerCommand::from_value(cmd_val) {
                                 Ok(command) => updates.push(CommandUpdate {
@@ -317,7 +420,9 @@ impl ServerEvent {
                                 }),
                                 Err(e) => tracing::warn!("failed to decode computer command: {e}"),
                             },
-                            None => tracing::warn!("computer.commands update missing command"),
+                            None => tracing::warn!(
+                                "computer.commands update missing command (op={op}, command_id={command_id})"
+                            ),
                         }
                     }
                 }
@@ -498,6 +603,47 @@ mod tests {
         assert_eq!(updates[12].command, ComputerCommand::Stop);
         assert_eq!(updates[13].command, ComputerCommand::Wait);
         assert_eq!(updates[14].command, ComputerCommand::Unknown);
+    }
+
+    #[test]
+    fn streaming_preview_ops_are_filtered_without_executable_updates() {
+        let raw = json!({
+            "type": "computer.commands",
+            "batch_seq": 9,
+            "updates": [
+                {"op":"begin","command_id":"prev_1","field":"search","preview":"适"},
+                {"op":"delta","command_id":"prev_1","append":"乐肤"},
+                {"op":"delta","command_id":"prev_1","append":" PM乳","command":{"type":"computer.text","text":"ignored preview"}} ,
+                {"op":"cancelled","command_id":"prev_2","preview":""},
+                {"op":"ready","command_id":"cmd_real","command":{"type":"computer.text","text":"适乐肤 PM乳"}}
+            ]
+        });
+        let ServerEvent::ComputerCommands { batch_seq, updates } = ServerEvent::from_value(raw)
+        else {
+            panic!("expected ComputerCommands");
+        };
+        assert_eq!(batch_seq, Some(9));
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].command_id, "cmd_real");
+        assert_eq!(updates[0].op, "ready");
+    }
+
+    #[test]
+    fn summarize_command_reports_lengths_and_coordinates() {
+        let text = summarize_command(&ComputerCommand::Text {
+            text: "适乐肤 PM乳".to_owned(),
+        });
+        assert!(text.contains("chars=7"));
+        assert!(text.contains("ascii=false"));
+
+        let click = summarize_command(&ComputerCommand::Click {
+            button: Some("left".to_owned()),
+            x: Some(Coord::Absolute { absolute: 240.0 }),
+            y: None,
+        });
+        assert!(click.contains("x=abs:240"));
+        assert!(click.contains("y=cursor"));
+        assert!(click.contains("button=left"));
     }
 
     #[test]

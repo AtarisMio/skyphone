@@ -202,12 +202,25 @@ impl InputWatchdog {
     }
 }
 
-/// Bitstream-level blank / FLAG_SECURE detector for H.264 passthrough (no decoder needed).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BlankObservation {
+    None,
+    RequestKeyframe,
+    SecurePage(String),
+}
+
+/// Bitstream-level FLAG_SECURE / solid-black detector for H.264 passthrough (no decoder needed).
+/// Distinguishes true secure surfaces (solid-black IDR + tiny P-frames) from normal static pages
+/// (healthy IDR followed by tiny static P-frames) by probing a fresh keyframe before warning.
 #[derive(Debug)]
 pub struct BlankStreamDetector {
     window: Vec<usize>,
     total_bytes: usize,
     first_frame: Option<Instant>,
+    tiny_since: Option<Instant>,
+    last_idr_bytes: Option<usize>,
+    solid_idr_count: u32,
+    probe_requested: bool,
     blank_active: bool,
 }
 
@@ -217,6 +230,10 @@ impl Default for BlankStreamDetector {
             window: Vec::with_capacity(24),
             total_bytes: 0,
             first_frame: None,
+            tiny_since: None,
+            last_idr_bytes: None,
+            solid_idr_count: 0,
+            probe_requested: false,
             blank_active: false,
         }
     }
@@ -226,28 +243,54 @@ impl BlankStreamDetector {
     pub const WINDOW_LEN: usize = 24;
     pub const MAX_AVG_BYTES: usize = 260;
     pub const MAX_FRAME_BYTES: usize = 600;
+    pub const SOLID_IDR_MAX_BYTES: usize = 1_200;
+    pub const NORMAL_IDR_MIN_BYTES: usize = 2_000;
+    pub const STATIC_PROBE_DELAY: Duration = Duration::from_millis(1500);
+    pub const MIN_SUSTAINED_TINY: Duration = Duration::from_millis(1500);
 
     pub fn reset(&mut self) {
         self.window.clear();
         self.total_bytes = 0;
         self.first_frame = None;
+        self.tiny_since = None;
+        self.last_idr_bytes = None;
+        self.solid_idr_count = 0;
+        self.probe_requested = false;
         self.blank_active = false;
     }
 
-    /// Returns an informational warning on transition into a sustained blank stream; never blocks input.
-    pub fn observe(&mut self, frame_bytes: usize, keyframe: bool) -> Option<String> {
-        if keyframe && frame_bytes >= 2_000 {
-            self.blank_active = false;
-            self.window.clear();
-            self.total_bytes = 0;
+    /// Returns an informational observation; never blocks input.
+    pub fn observe(&mut self, frame_bytes: usize, keyframe: bool) -> BlankObservation {
+        let now = Instant::now();
+        if self.first_frame.is_none() {
+            self.first_frame = Some(now);
         }
-        if keyframe && self.first_frame.is_none() {
-            self.first_frame = Some(Instant::now());
-            if frame_bytes < 600 {
+        if keyframe {
+            self.last_idr_bytes = Some(frame_bytes);
+            self.probe_requested = false;
+            if frame_bytes >= Self::NORMAL_IDR_MIN_BYTES {
+                self.blank_active = false;
+                self.solid_idr_count = 0;
                 self.window.clear();
                 self.total_bytes = 0;
+                self.tiny_since = None;
+                return BlankObservation::None;
+            } else if frame_bytes < Self::SOLID_IDR_MAX_BYTES {
+                self.solid_idr_count += 1;
+            } else {
+                self.solid_idr_count = 0;
             }
         }
+
+        if frame_bytes < Self::MAX_FRAME_BYTES {
+            if self.tiny_since.is_none() {
+                self.tiny_since = Some(now);
+            }
+        } else {
+            self.tiny_since = None;
+            self.probe_requested = false;
+        }
+
         if self.window.len() >= Self::WINDOW_LEN {
             if let Some(old) = self.window.first().copied() {
                 self.total_bytes = self.total_bytes.saturating_sub(old);
@@ -259,26 +302,52 @@ impl BlankStreamDetector {
             self.window.remove(0);
         }
         if self.window.len() < Self::WINDOW_LEN {
-            return None;
+            return BlankObservation::None;
         }
-        let elapsed = self.first_frame?.elapsed();
-        if elapsed < Duration::from_millis(1500) {
-            return None;
-        }
+
         let avg = self.total_bytes / self.window.len();
         let max = self.window.iter().copied().max().unwrap_or(0);
-        if avg < Self::MAX_AVG_BYTES && max < Self::MAX_FRAME_BYTES {
-            if !self.blank_active {
+        if avg >= Self::MAX_AVG_BYTES || max >= Self::MAX_FRAME_BYTES {
+            if avg > 1_000 {
+                self.blank_active = false;
+            }
+            return BlankObservation::None;
+        }
+
+        if self.blank_active {
+            return BlankObservation::None;
+        }
+
+        let tiny_elapsed = self.tiny_since.map(|t| t.elapsed()).unwrap_or_default();
+        let has_solid_idr_evidence = self.solid_idr_count > 0
+            || matches!(self.last_idr_bytes, Some(b) if b < Self::SOLID_IDR_MAX_BYTES)
+            || self.last_idr_bytes.is_none();
+
+        if has_solid_idr_evidence {
+            let required = if self.last_idr_bytes.is_some() {
+                Self::MIN_SUSTAINED_TINY
+            } else {
+                Duration::from_secs(4)
+            };
+            if tiny_elapsed >= required {
                 self.blank_active = true;
-                return Some(format!(
-                    "Hint: 当前页面可能禁止投屏 (FLAG_SECURE) — video stream looks blank/solid ({avg} bytes/frame over {} frames). Continuing normally.",
+                let idr_desc = self
+                    .last_idr_bytes
+                    .map(|b| format!("{b}B"))
+                    .unwrap_or_else(|| "none".to_owned());
+                return BlankObservation::SecurePage(format!(
+                    "检测到系统禁止投屏的安全页面（如密码/支付页），请手动输入，页面恢复后会话自动继续 (FLAG_SECURE: avg={avg}B over {} frames, IDR={idr_desc})",
                     self.window.len()
                 ));
             }
-        } else if avg > 1_000 {
-            self.blank_active = false;
+            return BlankObservation::None;
         }
-        None
+
+        if tiny_elapsed >= Self::STATIC_PROBE_DELAY && !self.probe_requested {
+            self.probe_requested = true;
+            return BlankObservation::RequestKeyframe;
+        }
+        BlankObservation::None
     }
 }
 
@@ -327,29 +396,70 @@ mod tests {
     }
 
     #[test]
-    fn blank_detector_flags_tiny_solid_stream_not_normal_video() {
-        let mut normal = BlankStreamDetector {
-            first_frame: Some(Instant::now() - Duration::from_secs(3)),
-            ..Default::default()
-        };
+    fn blank_detector_distinguishes_static_page_from_secure_black_surface() {
+        let mut normal = BlankStreamDetector::default();
+        assert_eq!(normal.observe(18_000, true), BlankObservation::None);
         for _ in 0..30 {
-            assert!(normal.observe(18_000, false).is_none());
+            assert_eq!(normal.observe(18_000, false), BlankObservation::None);
         }
 
-        let mut blank = BlankStreamDetector {
-            first_frame: Some(Instant::now() - Duration::from_secs(3)),
+        // Static input page: healthy IDR followed by tiny P-frames (e.g. 257B) must NOT warn;
+        // it requests one verification keyframe, and a healthy probe IDR resets the window.
+        let mut static_page = BlankStreamDetector {
+            tiny_since: Some(Instant::now() - Duration::from_secs(5)),
             ..Default::default()
         };
+        assert_eq!(static_page.observe(14_000, true), BlankObservation::None);
+        static_page.tiny_since = Some(Instant::now() - Duration::from_secs(5));
+        let mut probes = 0;
+        for _ in 0..40 {
+            match static_page.observe(257, false) {
+                BlankObservation::RequestKeyframe => probes += 1,
+                BlankObservation::SecurePage(msg) => {
+                    panic!("static input page must not trigger FLAG_SECURE: {msg}")
+                }
+                BlankObservation::None => {}
+            }
+        }
+        assert_eq!(probes, 1, "should probe a fresh IDR at most once");
+        assert_eq!(static_page.observe(9_500, true), BlankObservation::None);
+        for _ in 0..24 {
+            assert_ne!(
+                static_page.observe(257, false),
+                BlankObservation::RequestKeyframe,
+                "no new probe until another sustained static window"
+            );
+        }
+
+        // True FLAG_SECURE page (e.g. WeChat password): solid-black IDR + tiny P-frames warns once.
+        let mut secure = BlankStreamDetector::default();
+        assert_eq!(secure.observe(240, true), BlankObservation::None);
+        secure.tiny_since = Some(Instant::now() - Duration::from_secs(2));
         let mut got = None;
         for i in 0..30 {
-            if let Some(w) = blank.observe(90 + (i % 20), false) {
+            if let BlankObservation::SecurePage(w) = secure.observe(30 + (i % 8), false) {
                 got = Some(w);
                 break;
             }
         }
-        let msg = got.expect("expected blank warning");
-        assert!(msg.contains("FLAG_SECURE"));
-        assert!(blank.observe(80, false).is_none());
+        let msg = got.expect("expected FLAG_SECURE warning for solid-black IDR");
+        assert!(msg.contains(
+            "检测到系统禁止投屏的安全页面（如密码/支付页），请手动输入，页面恢复后会话自动继续"
+        ));
+        assert_eq!(secure.observe(35, false), BlankObservation::None);
+
+        // Recovery: a healthy IDR clears the state so a later secure page warns again.
+        assert_eq!(secure.observe(11_000, true), BlankObservation::None);
+        assert_eq!(secure.observe(210, true), BlankObservation::None);
+        secure.tiny_since = Some(Instant::now() - Duration::from_secs(2));
+        let mut warned_again = false;
+        for _ in 0..30 {
+            if matches!(secure.observe(28, false), BlankObservation::SecurePage(_)) {
+                warned_again = true;
+                break;
+            }
+        }
+        assert!(warned_again);
     }
 
     #[test]

@@ -361,7 +361,7 @@ mod tests {
             uiautomator: false,
             phone_audio: false,
             reasoning: ReasoningEffort::Low,
-            speed: crate::cli::SpeedMode::Default,
+            speed: crate::cli::SpeedTier::Default,
             model: None,
         };
         let r = up_to_run_args(&base, "cd198c0");
@@ -379,9 +379,9 @@ mod tests {
         assert_eq!(r.device, Some(vec!["cd198c0".to_owned()]));
 
         let mut fast = up_to_run_args(&text_task, "cd198c0");
-        fast.speed = crate::cli::SpeedMode::Ultrafast;
+        fast.speed = crate::cli::SpeedTier::Ultrafast;
         fast.model = Some("sd-ultrafast".into());
-        assert_eq!(fast.speed, crate::cli::SpeedMode::Ultrafast);
+        assert_eq!(fast.speed, crate::cli::SpeedTier::Ultrafast);
         assert_eq!(fast.model.as_deref(), Some("sd-ultrafast"));
     }
 

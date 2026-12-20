@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 use crate::adb::Adb;
-use crate::cli::ServeArgs;
+use crate::cli::{parse_model_slug, ServeArgs, SpeedTier};
 use crate::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use crate::scrcpy::ScrcpyConfig;
 use crate::session::SessionRegistry;
@@ -24,6 +24,8 @@ struct AppState {
     default_serial: Option<String>,
     scrcpy: ScrcpyConfig,
     reasoning: String,
+    speed: SpeedTier,
+    model: Option<String>,
     sd_url: String,
     auth_file: PathBuf,
     secure_hint: bool,
@@ -41,6 +43,10 @@ struct TaskRequest {
     serial: Option<String>,
     #[serde(default = "default_wait_ms")]
     wait_ms: u64,
+    #[serde(default)]
+    speed: Option<String>,
+    #[serde(default)]
+    model: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -79,6 +85,8 @@ pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String
             phone_audio: args.phone_audio,
         },
         reasoning: args.reasoning.as_str().to_owned(),
+        speed: args.speed,
+        model: args.model,
         sd_url,
         auth_file,
         secure_hint: args.secure_hint,
@@ -129,6 +137,24 @@ async fn handle_task(
             "`text` must not be empty".to_owned(),
         ));
     }
+    let speed = match req.speed.as_deref() {
+        Some(raw) => SpeedTier::parse_opt(raw).ok_or_else(|| {
+            (
+                StatusCode::BAD_REQUEST,
+                format!("invalid speed '{raw}' (expected 'default' or 'ultrafast')"),
+            )
+        })?,
+        None => state.speed,
+    };
+    let model = match req
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => Some(parse_model_slug(raw).map_err(|e| (StatusCode::BAD_REQUEST, e))?),
+        None => state.model.clone(),
+    };
     crate::auth::ensure_valid_credentials(&state.auth_file, crate::auth::DEFAULT_TOKEN_URL)
         .await
         .map_err(|e| (StatusCode::UNAUTHORIZED, format!("{e:#}")))?;
@@ -180,8 +206,8 @@ async fn handle_task(
         scrcpy,
         platform: "macos".to_owned(),
         reasoning: state.reasoning.clone(),
-        speed: crate::cli::SpeedMode::Default,
-        model: None,
+        speed,
+        model,
         text: Some(req.text),
         voice: false,
         interactive_stdin: false,

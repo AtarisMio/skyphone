@@ -15,9 +15,10 @@ use webrtc::rtcp::payload_feedbacks::full_intra_request::FullIntraRequest;
 use webrtc::rtcp::payload_feedbacks::picture_loss_indication::PictureLossIndication;
 use webrtc::rtcp::receiver_report::ReceiverReport;
 use webrtc::rtp_transceiver::rtp_codec::{
-    RTCRtpCodecCapability, RTCRtpHeaderExtensionCapability, RTPCodecType,
+    RTCRtpCodecCapability, RTCRtpCodecParameters, RTCRtpHeaderExtensionCapability, RTPCodecType,
 };
 use webrtc::rtp_transceiver::rtp_sender::RTCRtpSender;
+use webrtc::rtp_transceiver::RTCPFeedback;
 use webrtc::track::track_local::track_local_static_sample::TrackLocalStaticSample;
 use webrtc::track::track_local::TrackLocal;
 
@@ -45,6 +46,67 @@ pub struct RtcPeer {
 pub fn configure_media_engine() -> Result<MediaEngine> {
     let mut media_engine = MediaEngine::default();
     media_engine.register_default_codecs()?;
+    register_common_header_extensions(&mut media_engine)?;
+    Ok(media_engine)
+}
+
+pub fn configure_media_engine_for_codec(codec: VideoCodec) -> Result<MediaEngine> {
+    let mut media_engine = MediaEngine::default();
+    media_engine.register_codec(
+        RTCRtpCodecParameters {
+            capability: RTCRtpCodecCapability {
+                mime_type: MIME_TYPE_OPUS.to_owned(),
+                clock_rate: 48_000,
+                channels: 2,
+                sdp_fmtp_line: "minptime=10;useinbandfec=1".to_owned(),
+                rtcp_feedback: vec![],
+            },
+            payload_type: 111,
+            ..Default::default()
+        },
+        RTPCodecType::Audio,
+    )?;
+    let (mime_type, fmtp, payload_type) = match codec {
+        VideoCodec::H264 => (MIME_TYPE_H264, H264_FMTP, 125),
+        VideoCodec::H265 => (MIME_TYPE_HEVC, "", 126),
+    };
+    let rtcp_feedback = vec![
+        RTCPFeedback {
+            typ: "goog-remb".to_owned(),
+            parameter: String::new(),
+        },
+        RTCPFeedback {
+            typ: "ccm".to_owned(),
+            parameter: "fir".to_owned(),
+        },
+        RTCPFeedback {
+            typ: "nack".to_owned(),
+            parameter: String::new(),
+        },
+        RTCPFeedback {
+            typ: "nack".to_owned(),
+            parameter: "pli".to_owned(),
+        },
+    ];
+    media_engine.register_codec(
+        RTCRtpCodecParameters {
+            capability: RTCRtpCodecCapability {
+                mime_type: mime_type.to_owned(),
+                clock_rate: 90_000,
+                channels: 0,
+                sdp_fmtp_line: fmtp.to_owned(),
+                rtcp_feedback,
+            },
+            payload_type,
+            ..Default::default()
+        },
+        RTPCodecType::Video,
+    )?;
+    register_common_header_extensions(&mut media_engine)?;
+    Ok(media_engine)
+}
+
+fn register_common_header_extensions(media_engine: &mut MediaEngine) -> Result<()> {
     for kind in [RTPCodecType::Audio, RTPCodecType::Video] {
         media_engine.register_header_extension(
             RTCRtpHeaderExtensionCapability {
@@ -54,7 +116,7 @@ pub fn configure_media_engine() -> Result<MediaEngine> {
             None,
         )?;
     }
-    Ok(media_engine)
+    Ok(())
 }
 
 pub async fn create_peer_and_offer() -> Result<(RtcPeer, String)> {
@@ -62,7 +124,7 @@ pub async fn create_peer_and_offer() -> Result<(RtcPeer, String)> {
 }
 
 pub async fn create_peer_and_offer_with_codec(codec: VideoCodec) -> Result<(RtcPeer, String)> {
-    let mut media_engine = configure_media_engine()?;
+    let mut media_engine = configure_media_engine_for_codec(codec)?;
 
     let mut registry = Registry::new();
     registry = register_default_interceptors(registry, &mut media_engine)?;
@@ -161,14 +223,17 @@ impl RtcPeer {
 
     pub async fn apply_answer_with_codec(&self, answer_sdp: &str, codec: VideoCodec) -> Result<()> {
         if !answer_supports_codec(answer_sdp, codec) {
-            anyhow::bail!(
-                "remote WebRTC peer did not negotiate {} in its SDP answer; \
-                 H.265/HEVC is not supported by this endpoint (retry with --video-codec h264)",
-                match codec {
-                    VideoCodec::H264 => "video/H264",
-                    VideoCodec::H265 => "video/H265",
+            let label = match codec {
+                VideoCodec::H264 => "video/H264",
+                VideoCodec::H265 => "video/H265",
+            };
+            let hint = match codec {
+                VideoCodec::H264 => "this endpoint did not accept H.264 video",
+                VideoCodec::H265 => {
+                    "this endpoint does not support H.265/HEVC (Skydive currently negotiates H.264 only; use --video-codec h264)"
                 }
-            );
+            };
+            anyhow::bail!("remote WebRTC peer did not negotiate {label} in its SDP answer; {hint}");
         }
         let answer = RTCSessionDescription::answer(answer_sdp.to_owned())
             .context("invalid SDP answer from Skydive")?;
@@ -230,18 +295,75 @@ impl RtcPeer {
 }
 
 pub fn answer_supports_codec(answer_sdp: &str, codec: VideoCodec) -> bool {
-    let needle = match codec {
-        VideoCodec::H264 => "H264/90000",
-        VideoCodec::H265 => "H265/90000",
+    let needles: &[&str] = match codec {
+        VideoCodec::H264 => &["H264/90000"],
+        VideoCodec::H265 => &["H265/90000", "HEVC/90000"],
     };
     let mut in_video = false;
     for line in answer_sdp.lines() {
         let line = line.trim();
         if let Some(m) = line.strip_prefix("m=") {
-            in_video = m.starts_with("video ") && !m.starts_with("video 0 ");
-        } else if in_video && line.to_ascii_uppercase().contains(needle) {
-            return true;
+            let mut cols = m.split_whitespace();
+            in_video = cols.next() == Some("video") && cols.next().is_some_and(|port| port != "0");
+        } else if in_video {
+            let upper = line.to_ascii_uppercase();
+            if let Some(rtpmap) = upper.strip_prefix("A=RTPMAP:") {
+                if needles.iter().any(|needle| rtpmap.contains(needle)) {
+                    return true;
+                }
+            }
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_negotiated_video_codecs_in_sdp_answer() {
+        let h264_only = "v=0\r\n\
+            m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n\
+            a=rtpmap:111 opus/48000/2\r\n\
+            m=video 9 UDP/TLS/RTP/SAVPF 102\r\n\
+            a=rtpmap:102 H264/90000\r\n\
+            a=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n";
+        assert!(answer_supports_codec(h264_only, VideoCodec::H264));
+        assert!(!answer_supports_codec(h264_only, VideoCodec::H265));
+
+        let h265_negotiated = "v=0\r\n\
+            m=video 9 UDP/TLS/RTP/SAVPF 116\r\n\
+            a=rtpmap:116 H265/90000\r\n";
+        assert!(answer_supports_codec(h265_negotiated, VideoCodec::H265));
+        assert!(!answer_supports_codec(h265_negotiated, VideoCodec::H264));
+
+        let hevc_alias = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 116\r\na=rtpmap:116 hevc/90000\r\n";
+        assert!(answer_supports_codec(hevc_alias, VideoCodec::H265));
+
+        let rejected_video = "v=0\r\n\
+            m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n\
+            a=rtpmap:111 opus/48000/2\r\n\
+            m=video 0 UDP/TLS/RTP/SAVPF 116\r\n\
+            a=rtpmap:116 H265/90000\r\n";
+        assert!(!answer_supports_codec(rejected_video, VideoCodec::H265));
+        assert!(!answer_supports_codec(rejected_video, VideoCodec::H264));
+    }
+
+    #[tokio::test]
+    async fn offer_advertises_only_requested_video_codec() {
+        let (h264_peer, h264_offer) = create_peer_and_offer_with_codec(VideoCodec::H264)
+            .await
+            .unwrap();
+        assert!(h264_offer.contains("H264/90000"));
+        assert!(!h264_offer.contains("H265/90000"));
+        let _ = h264_peer.pc.close().await;
+
+        let (h265_peer, h265_offer) = create_peer_and_offer_with_codec(VideoCodec::H265)
+            .await
+            .unwrap();
+        assert!(h265_offer.contains("H265/90000"));
+        assert!(!h265_offer.contains("H264/90000"));
+        let _ = h265_peer.pc.close().await;
+    }
 }

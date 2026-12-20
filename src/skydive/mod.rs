@@ -19,22 +19,83 @@ use crate::adb::{active_display_id, Adb};
 use crate::auth::{ensure_valid_credentials, DEFAULT_TOKEN_URL};
 use crate::geometry::{compute_stream_size, GeometrySnapshot, GeometryTracker};
 use crate::media::audio::{MicrophoneCapture, OpusVoipEncoder};
-use crate::media::h264::H264ConfigCache;
+use crate::media::h264::{contains_idr, H264ConfigCache};
 use crate::media::hevc::{is_hevc_keyframe, HevcConfigCache};
-use crate::media::webrtc::{create_peer_and_offer_with_codec, RtcpStats};
+use crate::media::webrtc::{answer_supports_codec, create_peer_and_offer_with_codec, RtcpStats};
 use crate::reconnect::{
     AdaptiveBitrate, BitrateAdjustment, ConnectionKind, DisconnectKind, ReconnectDecision,
     ReconnectMachine, ReconnectPolicy, StreamTier,
 };
-use crate::scrcpy::control::{ActionExecutor, ControlHandle};
+use crate::scrcpy::control::{ActionExecutor, ControlHandle, WeakControlHandle};
 use crate::scrcpy::protocol::{read_video_packet, VideoPacket};
 use crate::scrcpy::{start_scrcpy, ScrcpyConfig, ScrcpyGuard, ScrcpySession, VideoCodec};
 
 use self::events::{
-    build_command_results, build_input_text_append, unix_millis_f64, CommandResult,
-    ComputerCommand, ServerEvent,
+    build_command_results, build_input_text_append, is_executable_op, summarize_command,
+    unix_millis_f64, CommandResult, ComputerCommand, ServerEvent,
 };
-use self::handshake::create_session_with_model;
+use self::handshake::{create_session_with_config, SessionConfig, DEFAULT_MODEL, ULTRAFAST_MODEL};
+
+const NO_FRAME_GRACE: Duration = Duration::from_secs(6);
+
+#[derive(Debug, Clone, Copy)]
+struct CodecPolicy {
+    requested: VideoCodec,
+    fallback_enabled: bool,
+    remote_h265: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NoFrameRecovery {
+    Disabled,
+    RestartH264,
+    SwitchToH265,
+}
+
+impl CodecPolicy {
+    fn new(requested: VideoCodec, fallback_enabled: bool) -> Self {
+        Self {
+            requested,
+            fallback_enabled,
+            remote_h265: None,
+        }
+    }
+
+    fn observe_answer(&mut self, answer_sdp: &str) {
+        self.remote_h265 = Some(answer_supports_codec(answer_sdp, VideoCodec::H265));
+    }
+
+    fn allow_startup_h265_fallback(&self) -> bool {
+        self.fallback_enabled && self.remote_h265 != Some(false)
+    }
+
+    fn codec_for_offer(&self, current: VideoCodec) -> VideoCodec {
+        if current == VideoCodec::H265 && self.remote_h265 == Some(false) {
+            VideoCodec::H264
+        } else {
+            current
+        }
+    }
+
+    fn should_retry_as_h264(&self, current: VideoCodec, answer_sdp: &str) -> bool {
+        current == VideoCodec::H265
+            && self.requested == VideoCodec::H264
+            && self.fallback_enabled
+            && !answer_supports_codec(answer_sdp, VideoCodec::H265)
+            && answer_supports_codec(answer_sdp, VideoCodec::H264)
+    }
+
+    fn on_no_frames(&self, current: VideoCodec) -> NoFrameRecovery {
+        if current != VideoCodec::H264 || !self.fallback_enabled {
+            return NoFrameRecovery::Disabled;
+        }
+        if self.remote_h265 == Some(true) {
+            NoFrameRecovery::SwitchToH265
+        } else {
+            NoFrameRecovery::RestartH264
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ActionLogEntry {
@@ -51,7 +112,7 @@ pub struct SessionOptions {
     pub scrcpy: ScrcpyConfig,
     pub platform: String,
     pub reasoning: String,
-    pub speed: crate::cli::SpeedMode,
+    pub speed: crate::cli::SpeedTier,
     pub model: Option<String>,
     pub text: Option<String>,
     pub voice: bool,
@@ -89,7 +150,7 @@ impl SessionOptions {
             scrcpy,
             platform: "macos".to_owned(),
             reasoning: "low".to_owned(),
-            speed: crate::cli::SpeedMode::Default,
+            speed: crate::cli::SpeedTier::Default,
             model: None,
             text: None,
             voice: false,
@@ -115,12 +176,7 @@ impl SessionOptions {
     }
 
     pub fn effective_model(&self) -> String {
-        self.model
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| self.speed.model_slug().to_owned())
+        crate::cli::resolve_model(self.speed, self.model.as_deref())
     }
 }
 
@@ -191,6 +247,8 @@ struct VideoFeed {
     frame_count: u64,
     session_frames: u64,
     keyframe_count: u64,
+    awaiting_idr: bool,
+    encoder_started_at: Instant,
 }
 
 impl VideoFeed {
@@ -206,6 +264,8 @@ impl VideoFeed {
             frame_count: 0,
             session_frames: 0,
             keyframe_count: 0,
+            awaiting_idr: true,
+            encoder_started_at: Instant::now(),
         }
     }
 
@@ -213,9 +273,16 @@ impl VideoFeed {
         self.h264_cache.reset();
         self.hevc_cache.reset();
         self.blank_detector.reset();
+        self.latest = None;
         self.last_pts_us = None;
         self.last_idr = None;
         self.session_frames = 0;
+        self.awaiting_idr = true;
+        self.encoder_started_at = Instant::now();
+    }
+
+    fn no_frames_expired(&self, now: Instant, grace: Duration) -> bool {
+        self.session_frames == 0 && now.saturating_duration_since(self.encoder_started_at) >= grace
     }
 
     fn config_ready(&self, codec: VideoCodec) -> bool {
@@ -255,34 +322,68 @@ impl SharedVideo {
         geometry: Arc<GeometryTracker>,
         cfg: ScrcpyConfig,
         secure_hint: bool,
+        control: &ControlHandle,
     ) {
+        self.attach_reader(video, geometry, cfg, secure_hint, Some(control.downgrade()))
+            .await;
+    }
+
+    async fn attach_reader<R>(
+        self: &Arc<Self>,
+        video: R,
+        geometry: Arc<GeometryTracker>,
+        cfg: ScrcpyConfig,
+        secure_hint: bool,
+        control: Option<WeakControlHandle>,
+    ) where
+        R: tokio::io::AsyncRead + Unpin + Send + 'static,
+    {
         self.eof.store(false, Ordering::SeqCst);
         {
             let mut feed = self.feed.lock().await;
             feed.reset_encoder();
         }
         let gen = self.reader_gen.fetch_add(1, Ordering::SeqCst) + 1;
-        spawn_video_reader(video, Arc::clone(self), gen, geometry, cfg, secure_hint);
+        spawn_video_reader(
+            video,
+            Arc::clone(self),
+            gen,
+            geometry,
+            cfg,
+            secure_hint,
+            control,
+        );
         self.notify.notify_waiters();
     }
 }
 
-fn spawn_video_reader(
-    mut session_video: tokio::net::TcpStream,
+#[allow(clippy::too_many_arguments)]
+fn spawn_video_reader<R>(
+    mut session_video: R,
     shared: Arc<SharedVideo>,
     gen: u64,
     geometry: Arc<GeometryTracker>,
     cfg: ScrcpyConfig,
     secure_hint: bool,
-) {
+    control: Option<WeakControlHandle>,
+) where
+    R: tokio::io::AsyncRead + Unpin + Send + 'static,
+{
     let default_dur = Duration::from_secs_f64(1.0 / cfg.fps.max(1) as f64);
     tokio::spawn(async move {
         loop {
             if shared.reader_gen.load(Ordering::SeqCst) != gen {
                 return;
             }
-            match read_video_packet(&mut session_video).await {
+            let packet = read_video_packet(&mut session_video).await;
+            if shared.reader_gen.load(Ordering::SeqCst) != gen {
+                return;
+            }
+            match packet {
                 Ok(Some(VideoPacket::StreamMeta { width, height })) => {
+                    if width == 0 || height == 0 {
+                        continue;
+                    }
                     let prev = geometry.load();
                     let changed =
                         prev.rotation_epoch == 0 || prev.video_w != width || prev.video_h != height;
@@ -293,10 +394,10 @@ fn spawn_video_reader(
                     }
                     geometry.update_video_size(width, height);
                     let mut feed = shared.feed.lock().await;
-                    if prev.rotation_epoch > 0 && (prev.video_w != width || prev.video_h != height)
-                    {
+                    if changed {
                         feed.reset_encoder();
                     }
+                    drop(feed);
                     shared.notify.notify_waiters();
                 }
                 Ok(Some(VideoPacket::CodecConfig { data })) => {
@@ -319,20 +420,38 @@ fn spawn_video_reader(
                     data,
                 })) => {
                     let mut feed = shared.feed.lock().await;
+                    let is_key = match cfg.video_codec {
+                        VideoCodec::H264 => keyframe || contains_idr(&data),
+                        VideoCodec::H265 => keyframe || is_hevc_keyframe(&data),
+                    };
+                    if feed.awaiting_idr && !is_key {
+                        tracing::trace!(
+                            "ignoring non-keyframe before first IDR after encoder start/reset ({} bytes)",
+                            data.len()
+                        );
+                        continue;
+                    }
                     let dur = match feed.last_pts_us {
                         Some(prev) if pts_us > prev => Duration::from_micros(pts_us - prev),
                         _ => default_dur,
                     }
                     .min(Duration::from_millis(500));
                     feed.last_pts_us = Some(pts_us);
-                    let is_key = match cfg.video_codec {
-                        VideoCodec::H264 => keyframe,
-                        VideoCodec::H265 => keyframe || is_hevc_keyframe(&data),
-                    };
                     if secure_hint {
-                        if let Some(warn) = feed.blank_detector.observe(data.len(), is_key) {
-                            tracing::warn!("{warn}");
-                            eprintln!("Warning: {warn}");
+                        match feed.blank_detector.observe(data.len(), is_key) {
+                            crate::adapt::BlankObservation::SecurePage(warn) => {
+                                tracing::warn!("{warn}");
+                                eprintln!("Warning: {warn}");
+                            }
+                            crate::adapt::BlankObservation::RequestKeyframe => {
+                                tracing::debug!(
+                                    "sustained tiny P-frames after normal IDR; requesting keyframe to verify FLAG_SECURE"
+                                );
+                                if let Some(ctrl) = &control {
+                                    let _ = ctrl.request_keyframe();
+                                }
+                            }
+                            crate::adapt::BlankObservation::None => {}
                         }
                     }
                     if feed.session_frames == 0 {
@@ -348,6 +467,7 @@ fn spawn_video_reader(
                     };
                     if let Some(prepared) = prepared {
                         if is_key {
+                            feed.awaiting_idr = false;
                             feed.keyframe_count += 1;
                             feed.last_idr = Some(prepared.clone());
                         }
@@ -381,7 +501,6 @@ struct DeviceStream {
     control: ControlHandle,
     audio: Option<tokio::net::TcpStream>,
     display_id: Option<u32>,
-    started_at: Instant,
 }
 
 pub async fn preflight_wake_and_lock(
@@ -436,7 +555,7 @@ pub async fn dry_run_device(
     let mut executor = ActionExecutor::new(control.clone(), Arc::clone(&geometry));
     let shared_video = SharedVideo::new();
     shared_video
-        .attach(video, Arc::clone(&geometry), scrcpy_cfg, true)
+        .attach(video, Arc::clone(&geometry), scrcpy_cfg, true, &control)
         .await;
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .context("failed to install SIGTERM handler")?;
@@ -636,7 +755,7 @@ pub async fn run_nav_action(
     let _screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
     let shared = SharedVideo::new();
     shared
-        .attach(video, Arc::clone(&geometry), cfg, false)
+        .attach(video, Arc::clone(&geometry), cfg, false, &control)
         .await;
     let wait_meta = async {
         loop {
@@ -748,12 +867,13 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
     let shared_video = SharedVideo::new();
     let auto_display = opts.scrcpy.display_id.is_none();
     let mut cfg = opts.scrcpy;
+    let mut codec_policy = CodecPolicy::new(opts.scrcpy.video_codec, opts.codec_fallback);
     let (mut stream, initial_screen) = open_stream_attached(
         &opts.adb,
         &opts.serial,
         &mut cfg,
         auto_display,
-        opts.codec_fallback,
+        &codec_policy,
         &geometry,
         &shared_video,
         opts.secure_hint,
@@ -774,6 +894,7 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
         &creds,
         &mut stream,
         &mut cfg,
+        &mut codec_policy,
         auto_display,
         &geometry,
         &shared_video,
@@ -794,7 +915,7 @@ async fn open_stream_attached(
     serial: &str,
     cfg: &mut ScrcpyConfig,
     auto_display: bool,
-    codec_fallback: bool,
+    codec_policy: &CodecPolicy,
     geometry: &Arc<GeometryTracker>,
     shared: &Arc<SharedVideo>,
     secure_hint: bool,
@@ -807,21 +928,33 @@ async fn open_stream_attached(
             }
         }
     }
+    let allow_h265 = codec_policy.allow_startup_h265_fallback();
     let mut session = match start_scrcpy(adb, serial, *cfg).await {
         Ok(s) => s,
-        Err(e) if cfg.video_codec == VideoCodec::H264 && codec_fallback => {
-            tracing::warn!("H.264 scrcpy startup failed ({e}); falling back to H.265");
+        Err(e) if cfg.video_codec == VideoCodec::H264 && allow_h265 => {
+            tracing::warn!("H.264 scrcpy startup failed ({e}); probing H.265 fallback");
             eprintln!("Warning: H.264 encoder failed ({e}); trying H.265 fallback...");
             cfg.video_codec = VideoCodec::H265;
             start_scrcpy(adb, serial, *cfg).await.map_err(|e2| {
                 anyhow::anyhow!("H.264 failed ({e}); H.265 fallback also failed: {e2}")
             })?
         }
-        Err(e) => return Err(e),
+        Err(e) => {
+            if cfg.video_codec == VideoCodec::H264
+                && codec_policy.fallback_enabled
+                && codec_policy.remote_h265 == Some(false)
+            {
+                tracing::warn!(
+                    "H.264 scrcpy startup failed ({e}); skipping H.265 fallback because the remote SDP answer did not negotiate H.265"
+                );
+            }
+            return Err(e);
+        }
     };
     if &session.handshake.codec_id != cfg.video_codec.codec_id() {
         session.guard.cleanup().await;
-        if cfg.video_codec == VideoCodec::H264 && codec_fallback {
+        if cfg.video_codec == VideoCodec::H264 && allow_h265 {
+            tracing::warn!("scrcpy did not negotiate H.264; probing H.265 fallback");
             cfg.video_codec = VideoCodec::H265;
             session = start_scrcpy(adb, serial, *cfg).await?;
         } else {
@@ -841,7 +974,7 @@ async fn open_stream_attached(
     guard.power_snapshot = power_snap;
     let screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
     shared
-        .attach(video, Arc::clone(geometry), *cfg, secure_hint)
+        .attach(video, Arc::clone(geometry), *cfg, secure_hint, &control)
         .await;
     Ok((
         DeviceStream {
@@ -849,12 +982,12 @@ async fn open_stream_attached(
             control,
             audio,
             display_id: cfg.display_id,
-            started_at: Instant::now(),
         },
         screen,
     ))
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn reopen_scrcpy_preserving_session(
     opts: &SessionOptions,
     stream: &mut DeviceStream,
@@ -863,6 +996,7 @@ async fn reopen_scrcpy_preserving_session(
     executor: &Arc<Mutex<ActionExecutor>>,
     geometry: &Arc<GeometryTracker>,
     shared_video: &Arc<SharedVideo>,
+    codec_policy: &CodecPolicy,
 ) -> Result<crate::adapt::ScreenState> {
     stream.guard.cleanup().await;
     let (new_stream, screen) = open_stream_attached(
@@ -870,7 +1004,7 @@ async fn reopen_scrcpy_preserving_session(
         &opts.serial,
         cfg,
         auto_display,
-        opts.codec_fallback,
+        codec_policy,
         geometry,
         shared_video,
         opts.secure_hint,
@@ -941,12 +1075,48 @@ impl StopReason {
     }
 }
 
+fn spawn_phone_audio_task(
+    mut audio_stream: tokio::net::TcpStream,
+    phone_pcm_tx: mpsc::UnboundedSender<Vec<i16>>,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        use crate::media::audio::PhoneAudioDecoder;
+        use crate::scrcpy::audio::{is_opus_head, read_audio_packet, AudioPacket};
+        let mut decoder = match PhoneAudioDecoder::new() {
+            Ok(d) => d,
+            Err(e) => {
+                tracing::warn!("phone audio decoder init failed: {e}");
+                return;
+            }
+        };
+        while let Ok(Some(pkt)) = read_audio_packet(&mut audio_stream).await {
+            match pkt {
+                AudioPacket::Config { data } => {
+                    tracing::debug!(
+                        "phone audio config packet ({} bytes, opus_head={})",
+                        data.len(),
+                        is_opus_head(&data)
+                    );
+                }
+                AudioPacket::Frame { data, .. } => {
+                    if let Ok(frames) = decoder.decode_to_mono_frames(&data) {
+                        for frame in frames {
+                            let _ = phone_pcm_tx.send(frame);
+                        }
+                    }
+                }
+            }
+        }
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn run_session_supervisor(
     opts: &mut SessionOptions,
     creds: &crate::auth::AuthCredentials,
     stream: &mut DeviceStream,
     cfg: &mut ScrcpyConfig,
+    codec_policy: &mut CodecPolicy,
     auto_display: bool,
     geometry: &Arc<GeometryTracker>,
     shared_video: &Arc<SharedVideo>,
@@ -959,7 +1129,6 @@ async fn run_session_supervisor(
     if let Some(tx) = &opts.shared_control {
         let _ = tx.send(Some(stream.control.clone()));
     }
-    let mut phone_audio_stream = stream.audio.take();
     let mut instruction_rx = opts.instruction_rx.take();
     let mut stop_rx = opts.stop_rx.take();
     let executor = Arc::new(Mutex::new(ActionExecutor::with_options(
@@ -968,6 +1137,7 @@ async fn run_session_supervisor(
         opts.restore_clipboard,
     )));
     let mut input_watchdog = crate::adapt::InputWatchdog::default();
+    let mut pending_paste: Option<(Instant, u64)> = None;
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .context("failed to install SIGTERM handler")?;
     let http_client = crate::http::build_http_client()?;
@@ -976,12 +1146,47 @@ async fn run_session_supervisor(
     let mut last_session_id: Option<String> = None;
     let mut initial_prompt_sent = false;
     let stop_reason = StopReason::default();
+    let (mic_pcm_tx, mic_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
+    let mic_pcm_rx = Arc::new(Mutex::new(mic_pcm_rx));
+    let mut _mic = None;
+    let mut mic_attempted = false;
+    let session_model = opts.effective_model();
+    if session_model == ULTRAFAST_MODEL {
+        tracing::warn!(
+            "speed=ultrafast (model={ULTRAFAST_MODEL}): lowest latency, OpenAI quota usage can be up to 10x higher than {DEFAULT_MODEL}"
+        );
+        eprintln!(
+            "Note: --speed ultrafast (model={ULTRAFAST_MODEL}) uses up to 10x quota compared with the default {DEFAULT_MODEL} tier."
+        );
+    }
 
     'session: loop {
         if let Some(max_secs) = opts.max_duration {
             if started_at.elapsed().as_secs_f64() >= max_secs.max(0.1) {
                 stop_reason.set("max_duration");
                 break 'session;
+            }
+        }
+
+        let offer_codec = codec_policy.codec_for_offer(cfg.video_codec);
+        if offer_codec != cfg.video_codec {
+            tracing::warn!(
+                "remote SDP answer did not negotiate H.265; forcing H.264 for Skydive session rebuild"
+            );
+            cfg.video_codec = offer_codec;
+            if let Ok(sc) = reopen_scrcpy_preserving_session(
+                opts,
+                stream,
+                cfg,
+                auto_display,
+                &executor,
+                geometry,
+                shared_video,
+                codec_policy,
+            )
+            .await
+            {
+                screen = sc;
             }
         }
 
@@ -1031,15 +1236,16 @@ async fn run_session_supervisor(
                 Box::pin(async move {})
             }));
 
-        let session_model = opts.effective_model();
-        let hs = match create_session_with_model(
+        let hs = match create_session_with_config(
             &http_client,
             &opts.sd_url,
             creds,
             &offer_sdp,
-            &opts.platform,
-            &opts.reasoning,
-            Some(&session_model),
+            &SessionConfig {
+                platform: opts.platform.clone(),
+                reasoning_effort: opts.reasoning.clone(),
+                model: Some(session_model.clone()),
+            },
         )
         .await
         {
@@ -1070,11 +1276,44 @@ async fn run_session_supervisor(
         );
         last_session_id = Some(session_id);
 
+        codec_policy.observe_answer(&hs.transport.sdp);
         if let Err(e) = peer
             .apply_answer_with_codec(&hs.transport.sdp, cfg.video_codec)
             .await
         {
             let _ = peer.pc.close().await;
+            if codec_policy.should_retry_as_h264(cfg.video_codec, &hs.transport.sdp) {
+                tracing::warn!(
+                    "remote SDP answer did not negotiate H.265 ({e}); recovering with H.264"
+                );
+                eprintln!(
+                    "Warning: remote endpoint did not negotiate H.265; retrying session with H.264..."
+                );
+                cfg.video_codec = VideoCodec::H264;
+                match reopen_scrcpy_preserving_session(
+                    opts,
+                    stream,
+                    cfg,
+                    auto_display,
+                    &executor,
+                    geometry,
+                    shared_video,
+                    codec_policy,
+                )
+                .await
+                {
+                    Ok(sc) => {
+                        screen = sc;
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        continue 'session;
+                    }
+                    Err(reopen_err) => {
+                        return Err(anyhow::anyhow!(
+                            "{e}; automatic H.264 recovery failed to restart scrcpy: {reopen_err}"
+                        ));
+                    }
+                }
+            }
             return Err(e);
         }
 
@@ -1144,10 +1383,9 @@ async fn run_session_supervisor(
             }
         });
 
-        let (mic_pcm_tx, mut mic_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
-        let mut _mic = None;
-        if opts.voice {
-            match MicrophoneCapture::start_pcm(mic_pcm_tx) {
+        if opts.voice && !mic_attempted {
+            mic_attempted = true;
+            match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
                 Ok(mic) => {
                     println!("Voice input active. Speak to control your phone (Ctrl+C to stop).");
                     _mic = Some(mic);
@@ -1165,44 +1403,27 @@ async fn run_session_supervisor(
         }
 
         let (phone_pcm_tx, mut phone_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
-        let phone_audio_task = phone_audio_stream.take().map(|mut audio_stream| {
-            tokio::spawn(async move {
-                use crate::media::audio::PhoneAudioDecoder;
-                use crate::scrcpy::audio::{is_opus_head, read_audio_packet, AudioPacket};
-                let mut decoder = match PhoneAudioDecoder::new() {
-                    Ok(d) => d,
-                    Err(e) => {
-                        tracing::warn!("phone audio decoder init failed: {e}");
-                        return;
-                    }
-                };
-                while let Ok(Some(pkt)) = read_audio_packet(&mut audio_stream).await {
-                    match pkt {
-                        AudioPacket::Config { data } => {
-                            tracing::debug!(
-                                "phone audio config packet ({} bytes, opus_head={})",
-                                data.len(),
-                                is_opus_head(&data)
-                            );
-                        }
-                        AudioPacket::Frame { data, .. } => {
-                            if let Ok(frames) = decoder.decode_to_mono_frames(&data) {
-                                for frame in frames {
-                                    let _ = phone_pcm_tx.send(frame);
-                                }
-                            }
-                        }
-                    }
-                }
-            })
-        });
-        let phone_audio_enabled = phone_audio_task.is_some();
-        if phone_audio_enabled {
+        let phone_audio_active = Arc::new(AtomicBool::new(false));
+        let mut phone_audio_task = stream.audio.take().map(|audio_stream| {
+            phone_audio_active.store(true, Ordering::SeqCst);
             println!("Phone audio capture active (48kHz Opus -> WebRTC uplink).");
-        }
+            spawn_phone_audio_task(audio_stream, phone_pcm_tx.clone())
+        });
+        let phone_audio_for_task = Arc::clone(&phone_audio_active);
+        let reattach_phone_audio = |task: &mut Option<tokio::task::JoinHandle<()>>,
+                                    stream: &mut DeviceStream| {
+            if let Some(audio_stream) = stream.audio.take() {
+                if let Some(old) = task.take() {
+                    old.abort();
+                }
+                phone_audio_active.store(true, Ordering::SeqCst);
+                *task = Some(spawn_phone_audio_task(audio_stream, phone_pcm_tx.clone()));
+            }
+        };
 
         let audio_track = Arc::clone(&peer.audio_track);
         let voice_enabled = _mic.is_some();
+        let mic_rx_for_task = Arc::clone(&mic_pcm_rx);
         let audio_task = tokio::spawn(async move {
             use crate::media::audio::mix_pcm_i16;
             let mut encoder = match OpusVoipEncoder::new() {
@@ -1216,7 +1437,7 @@ async fn run_session_supervisor(
             let mut latest_phone: Option<Vec<i16>> = None;
             loop {
                 tokio::select! {
-                    Some(mic_frame) = mic_pcm_rx.recv(), if voice_enabled => {
+                    Some(mic_frame) = async { mic_rx_for_task.lock().await.recv().await }, if voice_enabled => {
                         if let Some(enc) = encoder.as_mut() {
                             let pcm = mix_pcm_i16(Some(&mic_frame), latest_phone.as_deref());
                             if let Ok(pkt) = enc.encode_frame(&pcm) {
@@ -1231,7 +1452,7 @@ async fn run_session_supervisor(
                             }
                         }
                     }
-                    Some(phone_frame) = phone_pcm_rx.recv(), if phone_audio_enabled => {
+                    Some(phone_frame) = phone_pcm_rx.recv() => {
                         latest_phone = Some(phone_frame);
                         if !voice_enabled {
                             if let Some(enc) = encoder.as_mut() {
@@ -1250,7 +1471,7 @@ async fn run_session_supervisor(
                             }
                         }
                     }
-                    _ = tick.tick(), if !voice_enabled && !phone_audio_enabled => {
+                    _ = tick.tick(), if !voice_enabled && !phone_audio_for_task.load(Ordering::SeqCst) => {
                         if let Some(enc) = encoder.as_mut() {
                             if let Ok(pkt) = enc.encode_silence() {
                                 let sample = Sample {
@@ -1300,14 +1521,15 @@ async fn run_session_supervisor(
         let mut adaptive_tick = tokio::time::interval(Duration::from_secs(4));
         adaptive_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut tick_count = 0u32;
-        let deadline_sleep = tokio::time::sleep(
-            opts.max_duration
-                .map(|s| Duration::from_secs_f64(s.max(0.1)))
-                .unwrap_or(Duration::from_secs(365 * 24 * 3600)),
-        );
+        let remaining = opts
+            .max_duration
+            .map(|s| Duration::from_secs_f64(s.max(0.1)).saturating_sub(started_at.elapsed()))
+            .unwrap_or(Duration::from_secs(365 * 24 * 3600));
+        let deadline_sleep = tokio::time::sleep(remaining);
         tokio::pin!(deadline_sleep);
         let mut exit_all = false;
         let mut reconnect_session = false;
+        let mut codec_rebuild = false;
 
         'bridge: loop {
             tokio::select! {
@@ -1406,13 +1628,24 @@ async fn run_session_supervisor(
                             let mut results = Vec::with_capacity(updates.len());
                             let mut stop_after_batch = false;
                             for u in updates {
+                                if !is_executable_op(&u.op) {
+                                    tracing::debug!(
+                                        "skipping non-ready computer.commands update op={} command_id={}",
+                                        u.op,
+                                        u.command_id
+                                    );
+                                    continue;
+                                }
                                 let cmd_type = command_type_name(&u.command);
+                                let cmd_summary = summarize_command(&u.command);
+                                let action_start = Instant::now();
                                 let ts = unix_millis_f64();
+                                let mut extra_timing = String::new();
                                 let outcome = match &u.command {
                                     ComputerCommand::LaunchApp { app } => {
                                         crate::apps::launch_app(&opts.adb, &opts.serial, app)
                                             .await
-                                            .map(|msg| println!("[action] {msg}"))
+                                            .map(|msg| tracing::info!("[action] computer.launch_app app={app} -> {msg}"))
                                             .map_err(|e| e.to_string())
                                     }
                                     ComputerCommand::TapText { text } => {
@@ -1429,21 +1662,62 @@ async fn run_session_supervisor(
                                             let snap = geometry.load();
                                             let (wx, wy) = el.center_wire(physical_size.0, physical_size.1, &snap);
                                             let (vx, vy) = snap.map_point(wx as f64, wy as f64);
+                                            extra_timing = format!("video_xy=({vx},{vy})");
                                             let ctrl = executor.lock().await.control_handle();
                                             ctrl.tap_pixel(vx, vy, snap.video_w, snap.video_h).await
                                         }
                                         .await;
                                         res.map_err(|e| e.to_string())
                                     }
+                                    ComputerCommand::Text { text } if !text.is_empty() => {
+                                        let ex = executor.lock().await;
+                                        match ex.execute_text(text).await {
+                                            Ok(t) => {
+                                                extra_timing = if text.is_ascii() {
+                                                    format!("inject={:.1}ms", t.paste_ms)
+                                                } else {
+                                                    format!(
+                                                        "get_clipboard={:.1}ms(ok={}) set_clipboard={:.1}ms(ack={}) paste={:.1}ms",
+                                                        t.get_clipboard_ms,
+                                                        t.get_clipboard_ok,
+                                                        t.set_clipboard_ms,
+                                                        t.set_clipboard_ack,
+                                                        t.paste_ms
+                                                    )
+                                                };
+                                                Ok(())
+                                            }
+                                            Err(e) => Err(e),
+                                        }
+                                    }
                                     _ => {
                                         let mut ex = executor.lock().await;
+                                        let cursor_click = matches!(
+                                            u.command,
+                                            ComputerCommand::Click { x: None, y: None, .. }
+                                        );
+                                        if cursor_click {
+                                            let (vx, vy) = ex.cursor_video_pos();
+                                            extra_timing = format!("video_xy=({vx},{vy})");
+                                        }
                                         ex.execute(&u.command)
                                     }
                                 };
+                                let elapsed_ms = action_start.elapsed().as_secs_f64() * 1000.0;
                                 let entry = match outcome {
                                     Ok(()) => {
                                         if !matches!(u.command, ComputerCommand::Move { .. }) {
-                                            println!("[action] {cmd_type}");
+                                            let detail = match (cmd_summary.is_empty(), extra_timing.is_empty()) {
+                                                (false, false) => format!("{cmd_summary} {extra_timing}"),
+                                                (false, true) => cmd_summary.clone(),
+                                                (true, false) => extra_timing.clone(),
+                                                (true, true) => String::new(),
+                                            };
+                                            if detail.is_empty() {
+                                                tracing::info!("[action] {cmd_type} ({elapsed_ms:.1}ms)");
+                                            } else {
+                                                tracing::info!("[action] {cmd_type} {detail} ({elapsed_ms:.1}ms)");
+                                            }
                                         }
                                         if matches!(
                                             u.command,
@@ -1456,6 +1730,9 @@ async fn run_session_supervisor(
                                         ) {
                                             let seq = shared_video.feed.lock().await.seq;
                                             input_watchdog.record_action(seq);
+                                            if matches!(u.command, ComputerCommand::Text { .. }) {
+                                                pending_paste = Some((Instant::now(), seq));
+                                            }
                                         }
                                         actions_executed.fetch_add(1, Ordering::SeqCst);
                                         if matches!(u.command, ComputerCommand::Stop) && opts.once {
@@ -1520,27 +1797,66 @@ async fn run_session_supervisor(
                 }
                 _ = watchdog_tick.tick() => {
                     tick_count += 1;
-                    let (seq, session_frames) = {
+                    let (seq, no_frames_expired) = {
                         let f = shared_video.feed.lock().await;
-                        (f.seq, f.session_frames)
+                        (f.seq, f.no_frames_expired(Instant::now(), NO_FRAME_GRACE))
                     };
                     if let Some(hint) = input_watchdog.poll(seq, screen.is_awake(), rom_hint) {
                         tracing::warn!("{hint}");
                         eprintln!("Warning: {hint}");
                     }
+                    if let Some((paste_at, paste_seq)) = pending_paste {
+                        if seq != paste_seq {
+                            pending_paste = None;
+                        } else if paste_at.elapsed() >= Duration::from_millis(1200) {
+                            tracing::debug!(
+                                "no video change 1.2s after text input/paste; current IME or field may ignore clipboard KEYCODE_PASTE"
+                            );
+                            pending_paste = None;
+                        }
+                    }
 
-                    if cfg.video_codec == VideoCodec::H264
-                        && opts.codec_fallback
-                        && screen.is_awake()
-                        && session_frames == 0
-                        && stream.started_at.elapsed() >= Duration::from_secs(6)
-                    {
-                        tracing::warn!("H.264 produced 0 frames for 6s; falling back to H.265");
-                        eprintln!("Warning: H.264 produced no frames for 6s; switching to H.265 fallback...");
-                        cfg.video_codec = VideoCodec::H265;
-                        if reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await.is_ok() {
-                            reconnect_session = true;
-                            break 'bridge;
+                    if screen.is_awake() && no_frames_expired {
+                        match codec_policy.on_no_frames(cfg.video_codec) {
+                            NoFrameRecovery::Disabled => {}
+                            NoFrameRecovery::SwitchToH265 => {
+                                tracing::warn!(
+                                    "H.264 produced 0 frames for {}s; remote SDP negotiated H.265, switching to H.265",
+                                    NO_FRAME_GRACE.as_secs()
+                                );
+                                eprintln!("Warning: H.264 produced no frames; switching to H.265 fallback...");
+                                cfg.video_codec = VideoCodec::H265;
+                                match reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
+                                    Ok(sc) => {
+                                        screen = sc;
+                                        codec_rebuild = true;
+                                        break 'bridge;
+                                    }
+                                    Err(e) => {
+                                        tracing::warn!("H.265 scrcpy restart failed ({e}); reverting to H.264");
+                                        cfg.video_codec = VideoCodec::H264;
+                                        if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
+                                            screen = sc;
+                                            reattach_phone_audio(&mut phone_audio_task, stream);
+                                        }
+                                    }
+                                }
+                            }
+                            NoFrameRecovery::RestartH264 => {
+                                tracing::warn!(
+                                    "H.264 produced 0 frames for {}s, but remote SDP answer did not negotiate H.265; keeping H.264 and restarting scrcpy",
+                                    NO_FRAME_GRACE.as_secs()
+                                );
+                                eprintln!(
+                                    "Warning: H.264 produced no frames, but the remote endpoint did not negotiate H.265 in its SDP answer; restarting H.264 capture without switching codec."
+                                );
+                                if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
+                                    screen = sc;
+                                    reconnect.on_connected();
+                                    reattach_phone_audio(&mut phone_audio_task, stream);
+                                    println!("scrcpy H.264 stream restarted (WebRTC session preserved).");
+                                }
+                            }
                         }
                     }
 
@@ -1553,9 +1869,10 @@ async fn run_session_supervisor(
                                     let present = fwds.lines().any(|l| l.split_whitespace().any(|c| c == needle));
                                     if !present {
                                         println!("adb forward {needle} lost; reconnecting scrcpy...");
-                                        if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await {
+                                        if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
                                             screen = sc;
                                             reconnect.on_connected();
+                                            reattach_phone_audio(&mut phone_audio_task, stream);
                                             println!("scrcpy stream reconnected (WebRTC session preserved).");
                                         }
                                     }
@@ -1575,8 +1892,10 @@ async fn run_session_supervisor(
                                 if let Some(active) = active_display_id(&displays) {
                                     if Some(active) != stream.display_id {
                                         println!("Fold/display switch detected: display {:?} -> {active}; following active screen...", stream.display_id);
-                                        if reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await.is_ok() {
+                                        if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
+                                            screen = sc;
                                             reconnect.on_connected();
+                                            reattach_phone_audio(&mut phone_audio_task, stream);
                                         }
                                     }
                                 }
@@ -1598,8 +1917,10 @@ async fn run_session_supervisor(
                             );
                             cfg.bitrate = tier.bitrate;
                             cfg.fps = tier.fps;
-                            if reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await.is_ok() {
+                            if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
+                                screen = sc;
                                 reconnect.on_connected();
+                                reattach_phone_audio(&mut phone_audio_task, stream);
                             }
                         }
                     }
@@ -1624,10 +1945,11 @@ async fn run_session_supervisor(
                                     let _ = opts.adb.connect(&opts.serial).await;
                                 }
                             }
-                            match reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await {
+                            match reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
                                 Ok(sc) => {
                                     screen = sc;
                                     reconnect.on_connected();
+                                    reattach_phone_audio(&mut phone_audio_task, stream);
                                     println!("scrcpy stream reconnected (WebRTC session preserved).");
                                 }
                                 Err(e) => {
@@ -1653,10 +1975,23 @@ async fn run_session_supervisor(
         if let Some(t) = stdin_task {
             t.abort();
         }
+        if exit_all {
+            let flush_dc = async {
+                while peer.data_channel.buffered_amount().await > 0 {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            };
+            let _ = tokio::time::timeout(Duration::from_millis(500), flush_dc).await;
+        }
         let _ = peer.pc.close().await;
 
         if exit_all {
             break 'session;
+        }
+        if codec_rebuild {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            continue 'session;
         }
         if reconnect_session {
             match reconnect.on_disconnect(DisconnectKind::SessionClosed) {
@@ -1728,9 +2063,10 @@ fn command_type_name(cmd: &ComputerCommand) -> &'static str {
 }
 
 #[cfg(test)]
-mod model_selection_tests {
+mod tests {
     use super::*;
-    use crate::cli::SpeedMode;
+    use crate::cli::SpeedTier;
+    use crate::scrcpy::protocol::{FLAG_CODEC_CONFIG, FLAG_KEYFRAME, FLAG_STREAM_META};
 
     #[test]
     fn effective_model_maps_speed_and_honors_explicit_override() {
@@ -1743,7 +2079,7 @@ mod model_selection_tests {
         );
         assert_eq!(opts.effective_model(), "sd-fast");
 
-        opts.speed = SpeedMode::Ultrafast;
+        opts.speed = SpeedTier::Ultrafast;
         assert_eq!(opts.effective_model(), "sd-ultrafast");
 
         opts.model = Some("  sd-custom-2  ".to_owned());
@@ -1751,5 +2087,235 @@ mod model_selection_tests {
 
         opts.model = Some("   ".to_owned());
         assert_eq!(opts.effective_model(), "sd-ultrafast");
+    }
+    use tokio::io::AsyncWriteExt;
+
+    const H264_CFG: &[u8] = b"\x00\x00\x00\x01\x67\x42\x00\x1f\x00\x00\x00\x01\x68\xce\x06";
+    const H264_IDR: &[u8] = b"\x00\x00\x00\x01\x65\x88\x84\x21";
+    const H264_P: &[u8] = b"\x00\x00\x00\x01\x41\x9a\x22";
+
+    fn push_meta(buf: &mut Vec<u8>, w: u32, h: u32) {
+        buf.extend_from_slice(&(FLAG_STREAM_META | u64::from(w)).to_be_bytes());
+        buf.extend_from_slice(&h.to_be_bytes());
+    }
+
+    fn push_config(buf: &mut Vec<u8>, data: &[u8]) {
+        buf.extend_from_slice(&FLAG_CODEC_CONFIG.to_be_bytes());
+        buf.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        buf.extend_from_slice(data);
+    }
+
+    fn push_frame(buf: &mut Vec<u8>, keyframe: bool, pts_us: u64, data: &[u8]) {
+        let flags = if keyframe {
+            FLAG_KEYFRAME | pts_us
+        } else {
+            pts_us
+        };
+        buf.extend_from_slice(&flags.to_be_bytes());
+        buf.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        buf.extend_from_slice(data);
+    }
+
+    #[tokio::test]
+    async fn rotation_metadata_resets_grace_window_and_skips_pre_idr_frames() {
+        let shared = SharedVideo::new();
+        let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
+        let (mut writer, reader) = tokio::io::duplex(64 * 1024);
+        shared
+            .attach_reader(
+                reader,
+                Arc::clone(&geometry),
+                ScrcpyConfig::default(),
+                false,
+                None,
+            )
+            .await;
+
+        let mut initial = Vec::new();
+        push_meta(&mut initial, 480, 1056);
+        push_config(&mut initial, H264_CFG);
+        push_frame(&mut initial, true, 1_000, H264_IDR);
+        push_frame(&mut initial, false, 41_000, H264_P);
+        writer.write_all(&initial).await.unwrap();
+
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if shared.feed.lock().await.session_frames == 2 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap();
+
+        // Simulate a long-running stream (>6s since scrcpy started), then rotate 480x1056 -> 1056x480.
+        let mut rotation = Vec::new();
+        push_meta(&mut rotation, 1056, 480);
+        writer.write_all(&rotation).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if geometry.load().video_w == 1056 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap();
+
+        let rotated_at = {
+            let f = shared.feed.lock().await;
+            assert_eq!(f.session_frames, 0);
+            assert_eq!(f.frame_count, 2);
+            assert!(f.awaiting_idr);
+            assert!(f.latest.is_none());
+            assert!(f.last_idr.is_none());
+            assert!(!f.no_frames_expired(Instant::now(), NO_FRAME_GRACE));
+            f.encoder_started_at
+        };
+
+        // 25ms (the incident timing) and 5.9s after rotation must still be inside the grace window.
+        assert!(!shared
+            .feed
+            .lock()
+            .await
+            .no_frames_expired(rotated_at + Duration::from_millis(25), NO_FRAME_GRACE));
+        assert!(!shared
+            .feed
+            .lock()
+            .await
+            .no_frames_expired(rotated_at + Duration::from_millis(5_999), NO_FRAME_GRACE));
+        assert!(shared
+            .feed
+            .lock()
+            .await
+            .no_frames_expired(rotated_at + NO_FRAME_GRACE, NO_FRAME_GRACE));
+
+        // Non-keyframes arriving before the first IDR at the new resolution must not bump counters.
+        let mut after_rotation = Vec::new();
+        push_frame(&mut after_rotation, false, 42_000, H264_P);
+        push_config(&mut after_rotation, H264_CFG);
+        push_frame(&mut after_rotation, false, 43_000, H264_P);
+        // Duplicate unchanged metadata must not reset encoder state either.
+        push_meta(&mut after_rotation, 1056, 480);
+        push_frame(&mut after_rotation, true, 44_000, H264_IDR);
+        push_frame(&mut after_rotation, false, 45_000, H264_P);
+        writer.write_all(&after_rotation).await.unwrap();
+        drop(writer);
+
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while !shared.is_eof() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap();
+
+        let f = shared.feed.lock().await;
+        assert_eq!(f.frame_count, 4, "pre-IDR P-frames must not be counted");
+        assert_eq!(f.session_frames, 2);
+        assert_eq!(f.keyframe_count, 2);
+        assert!(!f.awaiting_idr);
+        assert!(!f.no_frames_expired(rotated_at + Duration::from_secs(120), NO_FRAME_GRACE));
+        let snap = geometry.load();
+        assert_eq!((snap.video_w, snap.video_h), (1056, 480));
+        assert_eq!(snap.rotation_epoch, 2);
+    }
+
+    #[tokio::test]
+    async fn encoder_reattach_restarts_full_grace_period() {
+        let shared = SharedVideo::new();
+        let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
+        let (_w1, r1) = tokio::io::duplex(1024);
+        shared
+            .attach_reader(
+                r1,
+                Arc::clone(&geometry),
+                ScrcpyConfig::default(),
+                false,
+                None,
+            )
+            .await;
+        let first_start = shared.feed.lock().await.encoder_started_at;
+
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        let (_w2, r2) = tokio::io::duplex(1024);
+        shared
+            .attach_reader(
+                r2,
+                Arc::clone(&geometry),
+                ScrcpyConfig::default(),
+                false,
+                None,
+            )
+            .await;
+        let second_start = shared.feed.lock().await.encoder_started_at;
+        assert!(second_start > first_start);
+        assert!(!shared
+            .feed
+            .lock()
+            .await
+            .no_frames_expired(first_start + NO_FRAME_GRACE, NO_FRAME_GRACE));
+    }
+
+    #[test]
+    fn codec_policy_requires_sdp_h265_and_forces_h264_on_rebuild() {
+        let h264_answer = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 102\r\na=rtpmap:102 H264/90000\r\n";
+        let h265_answer = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 116\r\na=rtpmap:116 H265/90000\r\n";
+
+        let mut policy = CodecPolicy::new(VideoCodec::H264, true);
+        assert_eq!(policy.remote_h265, None);
+        assert_eq!(
+            policy.on_no_frames(VideoCodec::H264),
+            NoFrameRecovery::RestartH264
+        );
+
+        policy.observe_answer(h264_answer);
+        assert_eq!(policy.remote_h265, Some(false));
+        assert_eq!(
+            policy.on_no_frames(VideoCodec::H264),
+            NoFrameRecovery::RestartH264
+        );
+        assert_eq!(policy.codec_for_offer(VideoCodec::H265), VideoCodec::H264);
+        assert!(!policy.allow_startup_h265_fallback());
+        assert!(policy.should_retry_as_h264(VideoCodec::H265, h264_answer));
+        assert!(!policy.should_retry_as_h264(VideoCodec::H264, h264_answer));
+
+        policy.observe_answer(h265_answer);
+        assert_eq!(policy.remote_h265, Some(true));
+        assert_eq!(
+            policy.on_no_frames(VideoCodec::H264),
+            NoFrameRecovery::SwitchToH265
+        );
+        assert_eq!(policy.codec_for_offer(VideoCodec::H265), VideoCodec::H265);
+        assert!(policy.allow_startup_h265_fallback());
+        assert!(!policy.should_retry_as_h264(VideoCodec::H265, h265_answer));
+
+        let mut explicit_h265 = CodecPolicy::new(VideoCodec::H265, true);
+        explicit_h265.observe_answer(h264_answer);
+        assert!(!explicit_h265.should_retry_as_h264(VideoCodec::H265, h264_answer));
+        assert_eq!(
+            explicit_h265.codec_for_offer(VideoCodec::H265),
+            VideoCodec::H264
+        );
+    }
+
+    #[test]
+    fn no_codec_fallback_disables_all_automatic_h265_switches() {
+        let h265_answer = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 116\r\na=rtpmap:116 H265/90000\r\n";
+        let mut policy = CodecPolicy::new(VideoCodec::H264, false);
+        assert!(!policy.allow_startup_h265_fallback());
+        assert_eq!(
+            policy.on_no_frames(VideoCodec::H264),
+            NoFrameRecovery::Disabled
+        );
+        policy.observe_answer(h265_answer);
+        assert_eq!(
+            policy.on_no_frames(VideoCodec::H264),
+            NoFrameRecovery::Disabled
+        );
+        assert!(!policy.allow_startup_h265_fallback());
+        assert!(!policy.should_retry_as_h264(VideoCodec::H265, h265_answer));
     }
 }

@@ -372,7 +372,7 @@ impl DaemonRegistry {
         }
         run_args.push("--reasoning".into());
         run_args.push(args.reasoning.as_str().to_owned());
-        if args.speed != crate::cli::SpeedMode::Default {
+        if args.speed != crate::cli::SpeedTier::Default {
             run_args.push("--speed".into());
             run_args.push(args.speed.as_str().to_owned());
         }
