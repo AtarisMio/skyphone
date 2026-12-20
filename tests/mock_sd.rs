@@ -914,7 +914,8 @@ async fn actions_execute_normally_on_locked_or_blank_screen() {
             cfg_pkt.extend_from_slice(&(cfg.len() as u32).to_be_bytes());
             cfg_pkt.extend_from_slice(cfg);
             let _ = video.write_all(&cfg_pkt).await;
-            for i in 0..90 {
+            let mut i = 0u64;
+            loop {
                 let flags = if i == 0 {
                     (1u64 << 61) | 1000
                 } else {
@@ -928,6 +929,7 @@ async fn actions_execute_normally_on_locked_or_blank_screen() {
                 if video.write_all(&pkt).await.is_err() {
                     break;
                 }
+                i += 1;
                 tokio::time::sleep(Duration::from_millis(30)).await;
             }
         });
