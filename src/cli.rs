@@ -214,11 +214,11 @@ pub struct RunArgs {
     #[arg(long)]
     pub display: Option<u32>,
 
-    /// Video codec (h265 is attempted as fallback if h264 initialization fails)
+    /// Video codec: Skydive (/realtime/sd) currently negotiates H.264 only; h265 is for --dry-run or endpoints that negotiate H.265 in their SDP answer
     #[arg(long, value_enum, default_value_t = crate::scrcpy::VideoCodec::H264)]
     pub video_codec: crate::scrcpy::VideoCodec,
 
-    /// Disable automatic fallback to H.265 when H.264 fails
+    /// Disable automatic H.265 fallback when H.264 stalls (auto-fallback only switches if the remote SDP answer negotiated H.265; otherwise H.264 capture is restarted)
     #[arg(long)]
     pub no_codec_fallback: bool,
 
@@ -301,7 +301,7 @@ pub struct ServeArgs {
     #[arg(long)]
     pub display: Option<u32>,
 
-    /// Video codec
+    /// Video codec (Skydive currently negotiates H.264 only; h265 requires an endpoint that negotiates H.265 in its SDP answer)
     #[arg(long, value_enum, default_value_t = crate::scrcpy::VideoCodec::H264)]
     pub video_codec: crate::scrcpy::VideoCodec,
 
@@ -395,7 +395,15 @@ mod tests {
             Command::Run(r) => {
                 assert!(!r.secure_hint);
                 assert!(r.no_clipboard_restore);
+                assert!(!r.no_codec_fallback);
+                assert_eq!(r.video_codec, crate::scrcpy::VideoCodec::H264);
             }
+            _ => panic!("expected run"),
+        }
+
+        let cli = Cli::try_parse_from(["skyphone", "run", "--no-codec-fallback"]).unwrap();
+        match cli.command {
+            Command::Run(r) => assert!(r.no_codec_fallback),
             _ => panic!("expected run"),
         }
     }

@@ -208,7 +208,8 @@ elif args[0] == "shell" and "pidof app_process" in args[1]:
     log("kill_remote")
 elif args[0] == "shell" and "scid=" in args[1] and "app_process" in args[1]:
     scid = [p for p in args[1].split() if p.startswith("scid=")][0]
-    log(f"start {scid}")
+    codec = [p for p in args[1].split() if p.startswith("video_codec=")][0]
+    log(f"start {scid} {codec}")
     time.sleep(10)
 "#;
 
@@ -302,6 +303,17 @@ fn write_fake_adb(dir: &Path) -> (Adb, PathBuf) {
     std::fs::write(&script, FAKE_ADB_SCRIPT).unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     (Adb::new(script), state_dir)
+}
+
+fn write_fake_adb_awake(dir: &Path) -> (Adb, PathBuf) {
+    let (adb, state_dir) = write_fake_adb(dir);
+    let script_path = adb.path();
+    let script = std::fs::read_to_string(script_path).unwrap().replace(
+        "mWakefulness=Dozing\\nDisplay Power: state=OFF",
+        "mWakefulness=Awake\\nDisplay Power: state=ON",
+    );
+    std::fs::write(script_path, script).unwrap();
+    (adb, state_dir)
 }
 
 fn seed_scrcpy_cache(real_home: Option<&str>, dest: &Path) -> bool {
@@ -900,7 +912,7 @@ async fn actions_execute_normally_on_locked_or_blank_screen() {
             cfg_pkt.extend_from_slice(&(cfg.len() as u32).to_be_bytes());
             cfg_pkt.extend_from_slice(cfg);
             let _ = video.write_all(&cfg_pkt).await;
-            for i in 0..60 {
+            for i in 0..90 {
                 let flags = if i == 0 {
                     (1u64 << 61) | 1000
                 } else {
@@ -993,7 +1005,7 @@ async fn actions_execute_normally_on_locked_or_blank_screen() {
                         open_rx.recv().await;
                         let _ = dc.send_text(json!({"type":"session.created","session":{"id":"s"}}).to_string()).await;
                         // Let 24+ tiny frames arrive so the blank hint fires before commands.
-                        tokio::time::sleep(Duration::from_millis(1700)).await;
+                        tokio::time::sleep(Duration::from_millis(1000)).await;
                         let cmds = json!({
                             "type": "computer.commands",
                             "batch_seq": 1,
@@ -1059,4 +1071,589 @@ async fn actions_execute_normally_on_locked_or_blank_screen() {
             "action must not be blocked on lock/blank screen: {r}"
         );
     }
+}
+
+fn push_meta_pkt(out: &mut Vec<u8>, w: u32, h: u32) {
+    out.extend_from_slice(&((1u64 << 63) | u64::from(w)).to_be_bytes());
+    out.extend_from_slice(&h.to_be_bytes());
+}
+
+fn push_cfg_pkt(out: &mut Vec<u8>) {
+    let cfg = b"\x00\x00\x00\x01\x67\x42\x00\x1f\x00\x00\x00\x01\x68\xce\x06";
+    out.extend_from_slice(&(1u64 << 62).to_be_bytes());
+    out.extend_from_slice(&(cfg.len() as u32).to_be_bytes());
+    out.extend_from_slice(cfg);
+}
+
+fn push_h264_frame_pkt(out: &mut Vec<u8>, keyframe: bool, pts: u64) {
+    let flags = if keyframe { (1u64 << 61) | pts } else { pts };
+    let nal: &[u8] = if keyframe {
+        b"\x00\x00\x00\x01\x65\x88\x84\x21"
+    } else {
+        b"\x00\x00\x00\x01\x41\x9a\x22"
+    };
+    out.extend_from_slice(&flags.to_be_bytes());
+    out.extend_from_slice(&(nal.len() as u32).to_be_bytes());
+    out.extend_from_slice(nal);
+}
+
+async fn write_fake_scrcpy_head(video: &mut tokio::net::TcpStream, w: u32, h: u32) -> bool {
+    use tokio::io::AsyncWriteExt;
+    let mut hs = vec![0u8];
+    let mut name = [0u8; 64];
+    name[..11].copy_from_slice(b"OPPO PHY110");
+    hs.extend_from_slice(&name);
+    hs.extend_from_slice(b"h264");
+    if video.write_all(&hs).await.is_err() {
+        return false;
+    }
+    let mut head = Vec::new();
+    push_meta_pkt(&mut head, w, h);
+    push_cfg_pkt(&mut head);
+    video.write_all(&head).await.is_ok()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EndpointScript {
+    RotationStop,
+    CloseFirstThenHold,
+    Hold,
+}
+
+#[derive(Clone)]
+struct H264OnlyEndpoint {
+    script: EndpointScript,
+    offers: Arc<Mutex<Vec<String>>>,
+    video_packets: Arc<Mutex<Vec<Arc<std::sync::atomic::AtomicUsize>>>>,
+}
+
+impl H264OnlyEndpoint {
+    fn new(script: EndpointScript) -> Self {
+        Self {
+            script,
+            offers: Arc::new(Mutex::new(Vec::new())),
+            video_packets: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    async fn answer(&self, offer_sdp: String) -> Result<String, String> {
+        use std::sync::atomic::Ordering;
+        assert!(
+            offer_sdp.contains("H264/90000"),
+            "expected H.264 offer, got:\n{offer_sdp}"
+        );
+        assert!(
+            !offer_sdp.contains("H265/90000"),
+            "endpoint must never receive H.265 offer:\n{offer_sdp}"
+        );
+        let call_idx = {
+            let mut offers = self.offers.lock().await;
+            offers.push(offer_sdp.clone());
+            offers.len() - 1
+        };
+        let video_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        self.video_packets
+            .lock()
+            .await
+            .push(Arc::clone(&video_count));
+
+        let mut m = skyphone::media::webrtc::configure_media_engine_for_codec(
+            skyphone::scrcpy::VideoCodec::H264,
+        )
+        .map_err(|e| e.to_string())?;
+        let mut reg = Registry::new();
+        reg = register_default_interceptors(reg, &mut m).map_err(|e| e.to_string())?;
+        let api = APIBuilder::new()
+            .with_media_engine(m)
+            .with_interceptor_registry(reg)
+            .build();
+        let pc = Arc::new(
+            api.new_peer_connection(RTCConfiguration::default())
+                .await
+                .map_err(|e| e.to_string())?,
+        );
+        let (dc_tx, mut dc_rx) = mpsc::unbounded_channel::<Arc<RTCDataChannel>>();
+        pc.on_data_channel(Box::new(move |dc| {
+            let dc_tx = dc_tx.clone();
+            Box::pin(async move {
+                let _ = dc_tx.send(dc);
+            })
+        }));
+        pc.on_track(Box::new(move |track, _, _| {
+            let video_count = Arc::clone(&video_count);
+            tokio::spawn(async move {
+                let is_video = track.kind() == RTPCodecType::Video;
+                let mut buf = vec![0u8; 1500];
+                while track.read(&mut buf).await.is_ok() {
+                    if is_video {
+                        video_count.fetch_add(1, Ordering::SeqCst);
+                    }
+                }
+            });
+            Box::pin(async move {})
+        }));
+        pc.set_remote_description(
+            webrtc::peer_connection::sdp::session_description::RTCSessionDescription::offer(
+                offer_sdp,
+            )
+            .map_err(|e| e.to_string())?,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+        let answer = pc.create_answer(None).await.map_err(|e| e.to_string())?;
+        let mut gather = pc.gathering_complete_promise().await;
+        pc.set_local_description(answer)
+            .await
+            .map_err(|e| e.to_string())?;
+        let _ = tokio::time::timeout(Duration::from_secs(3), gather.recv()).await;
+        let sdp = pc.local_description().await.unwrap().sdp;
+        assert!(skyphone::media::webrtc::answer_supports_codec(
+            &sdp,
+            skyphone::scrcpy::VideoCodec::H264
+        ));
+        assert!(!skyphone::media::webrtc::answer_supports_codec(
+            &sdp,
+            skyphone::scrcpy::VideoCodec::H265
+        ));
+
+        let script = self.script;
+        tokio::spawn(async move {
+            let Some(dc) = dc_rx.recv().await else { return };
+            let (open_tx, mut open_rx) = mpsc::unbounded_channel::<()>();
+            dc.on_open(Box::new(move || {
+                let open_tx = open_tx.clone();
+                Box::pin(async move {
+                    let _ = open_tx.send(());
+                })
+            }));
+            let (ack_tx, mut ack_rx) = mpsc::unbounded_channel::<()>();
+            dc.on_message(Box::new(move |msg| {
+                let ack_tx = ack_tx.clone();
+                Box::pin(async move {
+                    if let Ok(v) = serde_json::from_slice::<Value>(&msg.data) {
+                        if v["type"] == "computer.command.results" {
+                            let _ = ack_tx.send(());
+                        }
+                    }
+                })
+            }));
+            if open_rx.recv().await.is_none() {
+                return;
+            }
+            let _ = dc
+                .send_text(
+                    json!({"type":"session.created","session":{"id":format!("sess-{call_idx}")}})
+                        .to_string(),
+                )
+                .await;
+            match (script, call_idx) {
+                (EndpointScript::RotationStop, _) => {
+                    tokio::time::sleep(Duration::from_millis(6_200)).await;
+                    let click = json!({
+                        "type": "computer.commands",
+                        "batch_seq": 1,
+                        "updates": [{"op":"ready","command_id":"click_landscape","command":{"type":"computer.click","button":"left"}}]
+                    });
+                    let _ = dc.send_text(click.to_string()).await;
+                    let _ = tokio::time::timeout(Duration::from_secs(2), ack_rx.recv()).await;
+                    tokio::time::sleep(Duration::from_millis(2_200)).await;
+                    let stop = json!({
+                        "type": "computer.commands",
+                        "batch_seq": 2,
+                        "updates": [{"op":"ready","command_id":"stop_after_rotation","command":{"type":"computer.stop"}}]
+                    });
+                    let _ = dc.send_text(stop.to_string()).await;
+                    let _ = tokio::time::timeout(Duration::from_secs(3), ack_rx.recv()).await;
+                }
+                (EndpointScript::CloseFirstThenHold, 0) => {
+                    tokio::time::sleep(Duration::from_millis(8_200)).await;
+                    let _ = dc.send_text(json!({"type":"closed"}).to_string()).await;
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                }
+                _ => {
+                    tokio::time::sleep(Duration::from_secs(12)).await;
+                }
+            }
+            let _ = pc.close().await;
+        });
+        Ok(sdp)
+    }
+}
+
+async fn serve_h264_only_endpoint(endpoint: H264OnlyEndpoint) -> String {
+    let app = Router::new().route(
+        "/realtime/sd",
+        post(move |Json(body): Json<Value>| {
+            let endpoint = endpoint.clone();
+            async move {
+                let offer = body["transport"]["sdp"].as_str().unwrap().to_owned();
+                match endpoint.answer(offer).await {
+                    Ok(sdp) => (
+                        StatusCode::CREATED,
+                        Json(json!({"session":{"id":"sess-h264"},"transport":{"sdp":sdp}})),
+                    ),
+                    Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"err": e}))),
+                }
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let sd_url = format!("http://{}/realtime/sd", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    sd_url
+}
+
+fn setup_awake_mock_env(tmp: &Path, real_home: Option<&str>) -> Option<(Adb, PathBuf, EnvGuard)> {
+    let (adb, state_dir) = write_fake_adb_awake(tmp);
+    let env = EnvGuard::set(&[
+        (
+            "FAKE_ADB_STATE_DIR",
+            state_dir.to_string_lossy().into_owned(),
+        ),
+        ("HOME", tmp.join("home").to_string_lossy().into_owned()),
+        ("NO_PROXY", "127.0.0.1,localhost".to_owned()),
+    ]);
+    let cached = tmp.join("home/.skyphone/bin/scrcpy-server-v5.1");
+    if !seed_scrcpy_cache(real_home, &cached) {
+        return None;
+    }
+    Some((adb, state_dir, env))
+}
+
+#[tokio::test]
+async fn landscape_rotation_after_6s_does_not_fall_back_to_h265() {
+    let _serial = ENV_LOCK.lock().await;
+    let real_home = std::env::var("HOME").ok();
+    let tmp = tempfile::tempdir().unwrap();
+    let Some((adb, state_dir, _env)) = setup_awake_mock_env(tmp.path(), real_home.as_deref())
+    else {
+        eprintln!("skipping rotation regression test: no scrcpy-server binary cached");
+        return;
+    };
+
+    // Portrait 480x1056 for >6s, then rotate to 1056x480 with a 750ms gap (spanning a watchdog tick)
+    // and a pre-IDR non-keyframe before the landscape config + IDR.
+    {
+        use tokio::io::AsyncWriteExt;
+        let std_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        std_listener.set_nonblocking(true).unwrap();
+        let port = std_listener.local_addr().unwrap().port();
+        std::fs::write(state_dir.join("listener_port"), port.to_string()).unwrap();
+        tokio::spawn(async move {
+            let listener = tokio::net::TcpListener::from_std(std_listener).unwrap();
+            while let Ok(((mut video, _), (mut ctrl, _))) = async {
+                let v = listener.accept().await?;
+                let c = listener.accept().await?;
+                Ok::<_, std::io::Error>((v, c))
+            }
+            .await
+            {
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 1024];
+                    while let Ok(n) = tokio::io::AsyncReadExt::read(&mut ctrl, &mut buf).await {
+                        if n == 0 {
+                            break;
+                        }
+                    }
+                });
+                tokio::spawn(async move {
+                    if !write_fake_scrcpy_head(&mut video, 480, 1056).await {
+                        return;
+                    }
+                    let mut pts = 1_000u64;
+                    for i in 0..150 {
+                        let mut pkt = Vec::new();
+                        push_h264_frame_pkt(&mut pkt, i % 25 == 0, pts);
+                        if video.write_all(&pkt).await.is_err() {
+                            return;
+                        }
+                        pts += 40_000;
+                        tokio::time::sleep(Duration::from_millis(40)).await;
+                    }
+                    let mut rot = Vec::new();
+                    push_meta_pkt(&mut rot, 1056, 480);
+                    if video.write_all(&rot).await.is_err() {
+                        return;
+                    }
+                    tokio::time::sleep(Duration::from_millis(750)).await;
+                    let mut pre_idr = Vec::new();
+                    push_h264_frame_pkt(&mut pre_idr, false, pts);
+                    push_cfg_pkt(&mut pre_idr);
+                    pts += 40_000;
+                    push_h264_frame_pkt(&mut pre_idr, true, pts);
+                    if video.write_all(&pre_idr).await.is_err() {
+                        return;
+                    }
+                    for _ in 0..150 {
+                        pts += 40_000;
+                        let mut pkt = Vec::new();
+                        push_h264_frame_pkt(&mut pkt, false, pts);
+                        if video.write_all(&pkt).await.is_err() {
+                            return;
+                        }
+                        tokio::time::sleep(Duration::from_millis(40)).await;
+                    }
+                });
+            }
+        });
+    }
+
+    let endpoint = H264OnlyEndpoint::new(EndpointScript::RotationStop);
+    let sd_url = serve_h264_only_endpoint(endpoint.clone()).await;
+    let auth_file = tmp.path().join("auth.json");
+    save_credentials(&auth_file, &test_creds()).unwrap();
+
+    let summary = tokio::time::timeout(
+        Duration::from_secs(18),
+        run_session(SessionOptions {
+            text: Some("Open a landscape app".to_owned()),
+            once: true,
+            max_duration: Some(14.0),
+            adaptive_bitrate: false,
+            codec_fallback: true,
+            ..SessionOptions::for_device(
+                adb,
+                "fake-serial",
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
+        }),
+    )
+    .await
+    .expect("rotation test timed out")
+    .expect("rotation session failed");
+
+    assert_eq!(summary.stop_reason, "computer_stop");
+    assert_eq!((summary.video_width, summary.video_height), (1056, 480));
+    assert!(
+        summary.frames_received >= 160,
+        "frames should continue after rotation, got {}",
+        summary.frames_received
+    );
+    assert_eq!(
+        endpoint.offers.lock().await.len(),
+        1,
+        "WebRTC session must not be rebuilt on rotation"
+    );
+    let events = std::fs::read_to_string(state_dir.join("events.log")).unwrap();
+    assert!(
+        !events.contains("video_codec=h265"),
+        "rotation must never start H.265 scrcpy:\n{events}"
+    );
+    assert_eq!(
+        events
+            .lines()
+            .filter(|l| l.starts_with("start scid=") && l.ends_with("video_codec=h264"))
+            .count(),
+        1,
+        "events:\n{events}"
+    );
+}
+
+#[tokio::test]
+async fn h264_only_sdp_watchdog_restarts_h264_and_rebuild_stays_h264() {
+    let _serial = ENV_LOCK.lock().await;
+    let real_home = std::env::var("HOME").ok();
+    let tmp = tempfile::tempdir().unwrap();
+    let Some((adb, state_dir, _env)) = setup_awake_mock_env(tmp.path(), real_home.as_deref())
+    else {
+        eprintln!("skipping H.264-only watchdog test: no scrcpy-server binary cached");
+        return;
+    };
+
+    // Connection 0 stalls with 0 frames; connection 1+ (after watchdog restart) streams H.264 normally.
+    {
+        use tokio::io::AsyncWriteExt;
+        let std_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        std_listener.set_nonblocking(true).unwrap();
+        let port = std_listener.local_addr().unwrap().port();
+        std::fs::write(state_dir.join("listener_port"), port.to_string()).unwrap();
+        tokio::spawn(async move {
+            let listener = tokio::net::TcpListener::from_std(std_listener).unwrap();
+            let mut conn_index = 0usize;
+            while let Ok(((mut video, _), (mut ctrl, _))) = async {
+                let v = listener.accept().await?;
+                let c = listener.accept().await?;
+                Ok::<_, std::io::Error>((v, c))
+            }
+            .await
+            {
+                let idx = conn_index;
+                conn_index += 1;
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 1024];
+                    while let Ok(n) = tokio::io::AsyncReadExt::read(&mut ctrl, &mut buf).await {
+                        if n == 0 {
+                            break;
+                        }
+                    }
+                });
+                tokio::spawn(async move {
+                    if !write_fake_scrcpy_head(&mut video, 480, 1056).await {
+                        return;
+                    }
+                    if idx == 0 {
+                        tokio::time::sleep(Duration::from_secs(15)).await;
+                        return;
+                    }
+                    let mut pts = 1_000u64;
+                    for i in 0..300 {
+                        let mut pkt = Vec::new();
+                        push_h264_frame_pkt(&mut pkt, i % 25 == 0, pts);
+                        if video.write_all(&pkt).await.is_err() {
+                            return;
+                        }
+                        pts += 40_000;
+                        tokio::time::sleep(Duration::from_millis(40)).await;
+                    }
+                });
+            }
+        });
+    }
+
+    let endpoint = H264OnlyEndpoint::new(EndpointScript::CloseFirstThenHold);
+    let sd_url = serve_h264_only_endpoint(endpoint.clone()).await;
+    let auth_file = tmp.path().join("auth.json");
+    save_credentials(&auth_file, &test_creds()).unwrap();
+
+    let summary = tokio::time::timeout(
+        Duration::from_secs(20),
+        run_session(SessionOptions {
+            text: Some("Wait for video".to_owned()),
+            once: false,
+            max_duration: Some(10.0),
+            reconnect_policy: skyphone::reconnect::ReconnectPolicy::Always,
+            max_retries: 3,
+            adaptive_bitrate: false,
+            codec_fallback: true,
+            ..SessionOptions::for_device(
+                adb,
+                "fake-serial",
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
+        }),
+    )
+    .await
+    .expect("H.264-only watchdog test timed out")
+    .expect("H.264-only watchdog session failed");
+
+    assert_eq!(summary.stop_reason, "max_duration");
+    assert!(summary.frames_received > 0);
+    let events = std::fs::read_to_string(state_dir.join("events.log")).unwrap();
+    assert!(
+        !events.contains("video_codec=h265"),
+        "H.264-only endpoint must never start H.265 scrcpy:\n{events}"
+    );
+    let h264_starts = events
+        .lines()
+        .filter(|l| l.starts_with("start scid=") && l.ends_with("video_codec=h264"))
+        .count();
+    assert!(
+        h264_starts >= 2,
+        "watchdog should restart H.264 scrcpy in place:\n{events}"
+    );
+    let offers = endpoint.offers.lock().await;
+    assert_eq!(
+        offers.len(),
+        2,
+        "expected initial session + supervisor rebuild"
+    );
+    let counts = endpoint.video_packets.lock().await;
+    assert_eq!(counts.len(), 2);
+    assert!(
+        counts[0].load(std::sync::atomic::Ordering::SeqCst) > 0,
+        "first WebRTC session should receive restarted H.264 video without being torn down"
+    );
+    assert!(
+        counts[1].load(std::sync::atomic::Ordering::SeqCst) > 0,
+        "rebuilt WebRTC session should resume H.264 video"
+    );
+}
+
+#[tokio::test]
+async fn no_codec_fallback_preserves_stalled_h264_without_restart() {
+    let _serial = ENV_LOCK.lock().await;
+    let real_home = std::env::var("HOME").ok();
+    let tmp = tempfile::tempdir().unwrap();
+    let Some((adb, state_dir, _env)) = setup_awake_mock_env(tmp.path(), real_home.as_deref())
+    else {
+        eprintln!("skipping --no-codec-fallback test: no scrcpy-server binary cached");
+        return;
+    };
+
+    {
+        let std_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        std_listener.set_nonblocking(true).unwrap();
+        let port = std_listener.local_addr().unwrap().port();
+        std::fs::write(state_dir.join("listener_port"), port.to_string()).unwrap();
+        tokio::spawn(async move {
+            let listener = tokio::net::TcpListener::from_std(std_listener).unwrap();
+            while let Ok(((mut video, _), (mut ctrl, _))) = async {
+                let v = listener.accept().await?;
+                let c = listener.accept().await?;
+                Ok::<_, std::io::Error>((v, c))
+            }
+            .await
+            {
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 1024];
+                    while let Ok(n) = tokio::io::AsyncReadExt::read(&mut ctrl, &mut buf).await {
+                        if n == 0 {
+                            break;
+                        }
+                    }
+                });
+                tokio::spawn(async move {
+                    if write_fake_scrcpy_head(&mut video, 480, 1056).await {
+                        tokio::time::sleep(Duration::from_secs(10)).await;
+                    }
+                });
+            }
+        });
+    }
+
+    let endpoint = H264OnlyEndpoint::new(EndpointScript::Hold);
+    let sd_url = serve_h264_only_endpoint(endpoint.clone()).await;
+    let auth_file = tmp.path().join("auth.json");
+    save_credentials(&auth_file, &test_creds()).unwrap();
+
+    let summary = tokio::time::timeout(
+        Duration::from_secs(15),
+        run_session(SessionOptions {
+            text: Some("No fallback".to_owned()),
+            once: false,
+            max_duration: Some(6.8),
+            reconnect_policy: skyphone::reconnect::ReconnectPolicy::Always,
+            max_retries: 3,
+            adaptive_bitrate: false,
+            codec_fallback: false,
+            ..SessionOptions::for_device(
+                adb,
+                "fake-serial",
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
+        }),
+    )
+    .await
+    .expect("--no-codec-fallback test timed out")
+    .expect("--no-codec-fallback session failed");
+
+    assert_eq!(summary.stop_reason, "max_duration");
+    assert_eq!(summary.frames_received, 0);
+    assert_eq!(endpoint.offers.lock().await.len(), 1);
+    let events = std::fs::read_to_string(state_dir.join("events.log")).unwrap();
+    assert!(!events.contains("video_codec=h265"));
+    assert_eq!(
+        events
+            .lines()
+            .filter(|l| l.starts_with("start scid="))
+            .count(),
+        1,
+        "--no-codec-fallback must not restart or switch codec on 0 frames:\n{events}"
+    );
 }
