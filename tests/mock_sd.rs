@@ -867,3 +867,232 @@ async fn scrcpy_drop_reconnects_with_backoff_preserving_webrtc_session() {
     assert_eq!(ack2["results"][0]["command_id"], "cmd_after_reconnect");
     assert_eq!(ack2["results"][0]["status"], "succeeded");
 }
+
+#[tokio::test]
+async fn actions_execute_normally_on_locked_or_blank_screen() {
+    let _serial = ENV_LOCK.lock().await;
+    let real_home = std::env::var("HOME").ok();
+    let tmp = tempfile::tempdir().unwrap();
+    let (adb, state_dir) = write_fake_adb(tmp.path());
+    // Simulate a locked device and tiny blank frames; actions must still run and ack succeeded.
+    let script_path = adb.path();
+    let script = std::fs::read_to_string(script_path)
+        .unwrap()
+        .replace("isKeyguardShowing=false", "isKeyguardShowing=true");
+    std::fs::write(script_path, script).unwrap();
+    let _env = EnvGuard::set(&[
+        (
+            "FAKE_ADB_STATE_DIR",
+            state_dir.to_string_lossy().into_owned(),
+        ),
+        (
+            "HOME",
+            tmp.path().join("home").to_string_lossy().into_owned(),
+        ),
+        ("NO_PROXY", "127.0.0.1,localhost".to_owned()),
+    ]);
+
+    // Fake scrcpy server emitting tiny 7-byte NAL frames (triggers blank hint, must not block input).
+    {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let std_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        std_listener.set_nonblocking(true).unwrap();
+        let port = std_listener.local_addr().unwrap().port();
+        std::fs::write(state_dir.join("listener_port"), port.to_string()).unwrap();
+        let ctrl_dir = state_dir.clone();
+        tokio::spawn(async move {
+            let listener = tokio::net::TcpListener::from_std(std_listener).unwrap();
+            let (mut video, _) = listener.accept().await.unwrap();
+            let (mut ctrl, _) = listener.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 4096];
+                let mut all = Vec::new();
+                while let Ok(n) = ctrl.read(&mut buf).await {
+                    if n == 0 {
+                        break;
+                    }
+                    all.extend_from_slice(&buf[..n]);
+                }
+                let _ = std::fs::write(ctrl_dir.join("control.bin"), all);
+            });
+            let mut hs = vec![0u8];
+            hs.extend_from_slice(&[0u8; 64]);
+            hs.extend_from_slice(b"h264");
+            let _ = video.write_all(&hs).await;
+            let mut meta = Vec::new();
+            meta.extend_from_slice(&((1u64 << 63) | 480).to_be_bytes());
+            meta.extend_from_slice(&1056u32.to_be_bytes());
+            let _ = video.write_all(&meta).await;
+            let cfg = b"\x00\x00\x00\x01\x67\x42\x00\x1f\x00\x00\x00\x01\x68\xce\x06";
+            let mut cfg_pkt = Vec::new();
+            cfg_pkt.extend_from_slice(&(1u64 << 62).to_be_bytes());
+            cfg_pkt.extend_from_slice(&(cfg.len() as u32).to_be_bytes());
+            cfg_pkt.extend_from_slice(cfg);
+            let _ = video.write_all(&cfg_pkt).await;
+            for i in 0..60 {
+                let flags = if i == 0 {
+                    (1u64 << 61) | 1000
+                } else {
+                    1000 + i * 50000
+                };
+                let nal: &[u8] = b"\x00\x00\x00\x01\x41\x9a\x22";
+                let mut pkt = Vec::new();
+                pkt.extend_from_slice(&flags.to_be_bytes());
+                pkt.extend_from_slice(&(nal.len() as u32).to_be_bytes());
+                pkt.extend_from_slice(nal);
+                if video.write_all(&pkt).await.is_err() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(30)).await;
+            }
+        });
+    }
+
+    let cached = tmp.path().join("home/.skyphone/bin/scrcpy-server-v5.1");
+    if !seed_scrcpy_cache(real_home.as_deref(), &cached) {
+        eprintln!("skipping non-blocking regression test: no scrcpy-server binary cached");
+        return;
+    }
+
+    let received_acks = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let app = Router::new().route(
+        "/realtime/sd",
+        post({
+            let received_acks = Arc::clone(&received_acks);
+            move |Json(body): Json<Value>| {
+                let received_acks = Arc::clone(&received_acks);
+                async move {
+                    let offer = body["transport"]["sdp"].as_str().unwrap().to_owned();
+                    let mut m = skyphone::media::webrtc::configure_media_engine().unwrap();
+                    let mut reg = Registry::new();
+                    reg = register_default_interceptors(reg, &mut m).unwrap();
+                    let api = APIBuilder::new()
+                        .with_media_engine(m)
+                        .with_interceptor_registry(reg)
+                        .build();
+                    let pc = Arc::new(
+                        api.new_peer_connection(RTCConfiguration::default())
+                            .await
+                            .unwrap(),
+                    );
+                    let (dc_tx, mut dc_rx) = mpsc::unbounded_channel::<Arc<RTCDataChannel>>();
+                    pc.on_data_channel(Box::new(move |dc| {
+                        let dc_tx = dc_tx.clone();
+                        Box::pin(async move {
+                            let _ = dc_tx.send(dc);
+                        })
+                    }));
+                    pc.on_track(Box::new(move |track, _, _| {
+                        tokio::spawn(async move {
+                            let mut buf = vec![0u8; 1500];
+                            while track.read(&mut buf).await.is_ok() {}
+                        });
+                        Box::pin(async move {})
+                    }));
+                    pc.set_remote_description(
+                        webrtc::peer_connection::sdp::session_description::RTCSessionDescription::offer(offer).unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                    let answer = pc.create_answer(None).await.unwrap();
+                    let mut gather = pc.gathering_complete_promise().await;
+                    pc.set_local_description(answer).await.unwrap();
+                    let _ = tokio::time::timeout(Duration::from_secs(3), gather.recv()).await;
+                    let sdp = pc.local_description().await.unwrap().sdp;
+                    tokio::spawn(async move {
+                        let Some(dc) = dc_rx.recv().await else { return };
+                        let (ack_tx, mut ack_rx) = mpsc::unbounded_channel::<Value>();
+                        dc.on_message(Box::new(move |msg| {
+                            let ack_tx = ack_tx.clone();
+                            Box::pin(async move {
+                                if let Ok(v) = serde_json::from_slice::<Value>(&msg.data) {
+                                    if v["type"] == "computer.command.results" {
+                                        let _ = ack_tx.send(v);
+                                    }
+                                }
+                            })
+                        }));
+                        let (open_tx, mut open_rx) = mpsc::unbounded_channel::<()>();
+                        dc.on_open(Box::new(move || {
+                            let open_tx = open_tx.clone();
+                            Box::pin(async move {
+                                let _ = open_tx.send(());
+                            })
+                        }));
+                        open_rx.recv().await;
+                        let _ = dc.send_text(json!({"type":"session.created","session":{"id":"s"}}).to_string()).await;
+                        // Let 24+ tiny frames arrive so the blank hint fires before commands.
+                        tokio::time::sleep(Duration::from_millis(1700)).await;
+                        let cmds = json!({
+                            "type": "computer.commands",
+                            "batch_seq": 1,
+                            "updates": [
+                                {"op":"ready","command_id":"c1","command":{"type":"computer.move","x":{"absolute":240},"y":{"absolute":800}}},
+                                {"op":"ready","command_id":"c2","command":{"type":"computer.drag"}},
+                                {"op":"ready","command_id":"c3","command":{"type":"computer.move","x":{"absolute":240},"y":{"absolute":400}}},
+                                {"op":"ready","command_id":"c4","command":{"type":"computer.release"}},
+                                {"op":"ready","command_id":"c5","command":{"type":"computer.click","x":{"absolute":100},"y":{"absolute":100}}},
+                                {"op":"ready","command_id":"c6","command":{"type":"computer.stop"}}
+                            ]
+                        });
+                        let _ = dc.send_text(cmds.to_string()).await;
+                        if let Some(ack) = tokio::time::timeout(Duration::from_secs(5), ack_rx.recv()).await.ok().flatten() {
+                            received_acks.lock().await.push(ack);
+                        }
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        let _ = pc.close().await;
+                    });
+                    (
+                        StatusCode::CREATED,
+                        Json(json!({"session":{"id":"s"},"transport":{"sdp":sdp}})),
+                    )
+                }
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let sd_url = format!("http://{}/realtime/sd", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let auth_file = tmp.path().join("auth.json");
+    save_credentials(&auth_file, &test_creds()).unwrap();
+    let summary = tokio::time::timeout(
+        Duration::from_secs(12),
+        run_session(SessionOptions {
+            adb,
+            serial: "fake-serial".to_owned(),
+            scrcpy: ScrcpyConfig::default(),
+            platform: "macos".to_owned(),
+            reasoning: "low".to_owned(),
+            text: Some("swipe up".to_owned()),
+            voice: false,
+            interactive_stdin: false,
+            sd_url,
+            auth_file,
+            action_log: None,
+            secure_hint: true,
+            restore_clipboard: true,
+            once: true,
+            max_duration: Some(10.0),
+            reconnect_policy: skyphone::reconnect::ReconnectPolicy::Never,
+            max_retries: 0,
+            adaptive_bitrate: false,
+            codec_fallback: false,
+        }),
+    )
+    .await
+    .expect("timed out")
+    .expect("session failed");
+
+    assert_eq!(summary.stop_reason, "computer_stop");
+    assert_eq!(summary.actions_executed, 6);
+    let acks = received_acks.lock().await;
+    let results = acks[0]["results"].as_array().unwrap();
+    assert_eq!(results.len(), 6);
+    for r in results {
+        assert_eq!(
+            r["status"], "succeeded",
+            "action must not be blocked on lock/blank screen: {r}"
+        );
+    }
+}

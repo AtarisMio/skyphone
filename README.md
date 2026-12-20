@@ -43,11 +43,10 @@ skyphone run --dry-run
 - **Any resolution, any orientation**: phones, foldables, and tablets are scaled proportionally to `--max-long-edge` (default `1056`) with 16-pixel alignment. An atomic `GeometrySnapshot` maps model wire coordinates to live video pixels and updates seamlessly across portrait/landscape and fold/unfold transitions.
 - **Multi-device safe**: each session uses an isolated random `scid` (`localabstract:scrcpy_<scid>`) and dynamically allocated `adb forward` port. On exit (`SIGINT`/`SIGTERM` or session end), `skyphone` removes the forward and terminates only its own device-side `app_process`.
 - **Full input fidelity & clipboard restore**: click, real-time drag, 10-step smooth scroll, key events, ASCII text injection, and non-ASCII (e.g. Chinese) input via scrcpy clipboard + `KEYCODE_PASTE`. Before pasting, `skyphone` snapshots the existing device clipboard and restores it afterwards (disable with `--no-clipboard-restore`).
-- **ROM & screen safeguards**:
-  - Preflights screen/lock state via `dumpsys power` / `dumpsys window`; wakes a sleeping screen with `KEYCODE_WAKEUP(224)` and restores display power and `stay_on_while_plugged_in` / `screen_off_timeout` on exit.
-  - Warns clearly when the lock screen is active (never attempts to unlock or guess passwords).
+- **Non-blocking compatibility hints**: if ADB can mirror the screen, `skyphone` lets the model operate it — no action blocking, confirmations, or app allow/block lists.
+  - Preflights screen/lock state via `dumpsys power` / `dumpsys window`; wakes a sleeping screen with `KEYCODE_WAKEUP(224)`, logs an info message on lock screens without pausing actions, and restores display power and `stay_on_while_plugged_in` / `screen_off_timeout` on exit.
   - Watches for blocked input injection and prints brand-specific Developer Options guidance (Xiaomi/Redmi/POCO, OPPO/OnePlus/realme, vivo/iQOO).
-  - Detects near-zero-residual (blank/solid) H.264 streams in passthrough mode and warns about `FLAG_SECURE` (disable with `--secure-hint false`).
+  - Detects near-zero-residual (blank/solid) H.264 streams in passthrough mode and logs an informational `FLAG_SECURE` hint without interrupting control (disable with `--secure-hint false`).
 
 ## Commands
 

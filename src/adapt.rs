@@ -234,11 +234,7 @@ impl BlankStreamDetector {
         self.blank_active = false;
     }
 
-    pub fn is_blank(&self) -> bool {
-        self.blank_active
-    }
-
-    /// Returns a warning on transition into a sustained blank stream; clears when real content resumes.
+    /// Returns an informational warning on transition into a sustained blank stream; never blocks input.
     pub fn observe(&mut self, frame_bytes: usize, keyframe: bool) -> Option<String> {
         if keyframe && frame_bytes >= 2_000 {
             self.blank_active = false;
@@ -275,7 +271,7 @@ impl BlankStreamDetector {
             if !self.blank_active {
                 self.blank_active = true;
                 return Some(format!(
-                    "当前页面可能禁止投屏 (FLAG_SECURE): video stream is blank/solid ({avg} bytes/frame over {} frames). Banking, payment, or password screens block Android capture; blind taps are blocked until content returns.",
+                    "Hint: 当前页面可能禁止投屏 (FLAG_SECURE) — video stream looks blank/solid ({avg} bytes/frame over {} frames). Continuing normally.",
                     self.window.len()
                 ));
             }

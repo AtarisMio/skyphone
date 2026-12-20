@@ -154,13 +154,6 @@ impl SharedVideo {
         })
     }
 
-    fn is_blank(&self) -> bool {
-        self.feed
-            .try_lock()
-            .map(|f| f.blank_detector.is_blank())
-            .unwrap_or(false)
-    }
-
     async fn attach(
         self: &Arc<Self>,
         video: tokio::net::TcpStream,
@@ -315,9 +308,7 @@ async fn preflight_wake_and_lock(
         let _ = control.wake_screen();
     }
     if screen.locked {
-        println!(
-            "Notice: device lock screen is active. Actions are paused until you unlock your phone manually; skyphone never attempts to bypass lock screens."
-        );
+        tracing::info!("device is currently on lock screen; streaming and input remain enabled");
     }
     screen
 }
@@ -439,13 +430,6 @@ pub async fn dry_run_device(
         if interrupted || fps >= 15.0 || pass == 1 {
             break;
         }
-        if screen.locked {
-            tracing::info!(
-                "screen static ({fps:.1} fps) while locked; requesting keyframe without touching lock screen"
-            );
-            let _ = executor.request_keyframe();
-            break;
-        }
         tracing::info!(
             "screen static ({fps:.1} fps); pressing HOME and performing reversible swipe to measure live capture"
         );
@@ -550,11 +534,7 @@ pub async fn run_nav_action(
         control,
     } = session;
     guard.power_snapshot = power_snap;
-    let screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
-    if screen.locked {
-        guard.cleanup().await;
-        anyhow::bail!("device is locked; unlock your phone manually before running `skyphone nav`");
-    }
+    let _screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
     let shared = SharedVideo::new();
     shared
         .attach(video, Arc::clone(&geometry), cfg, false)
@@ -1160,52 +1140,15 @@ async fn run_session_supervisor(
                         }
                         ServerEvent::ComputerCommands { batch_seq, updates } => {
                             tracing::debug!("event computer.commands batch_seq={batch_seq:?} count={}", updates.len());
-                            let needs_device = updates.iter().any(|u| !matches!(
-                                u.command,
-                                ComputerCommand::Wait | ComputerCommand::Sleep { .. } | ComputerCommand::Stop
-                            ));
-                            let mut locked_now = false;
-                            if needs_device && screen.locked {
-                                println!(
-                                    "Device is locked; pausing actions up to 15s. Please unlock your phone manually."
-                                );
-                                let wait_deadline = Instant::now() + Duration::from_secs(15);
-                                while Instant::now() < wait_deadline {
-                                    if let Ok(sc) = opts.adb.screen_state(&opts.serial).await {
-                                        screen = sc;
-                                        if !screen.locked {
-                                            println!("Device unlocked; resuming actions.");
-                                            break;
-                                        }
-                                    }
-                                    tokio::time::sleep(Duration::from_secs(1)).await;
-                                }
-                                locked_now = screen.locked;
-                                if locked_now {
-                                    tracing::warn!("device still locked; rejecting input commands with device_locked");
-                                }
+                            if screen.locked {
+                                tracing::info!("executing commands on lock screen");
                             }
-
-                            let blank_guard = opts.secure_hint && shared_video.is_blank();
                             let mut results = Vec::with_capacity(updates.len());
                             let mut stop_after_batch = false;
                             for u in updates {
                                 let cmd_type = command_type_name(&u.command);
                                 let ts = unix_millis_f64();
-                                let is_blind_touch = matches!(
-                                    u.command,
-                                    ComputerCommand::Click { .. }
-                                        | ComputerCommand::Drag { .. }
-                                        | ComputerCommand::LongPress { .. }
-                                        | ComputerCommand::Fling { .. }
-                                        | ComputerCommand::Pinch { .. }
-                                );
-                                let outcome = if locked_now && !matches!(u.command, ComputerCommand::Wait | ComputerCommand::Sleep { .. } | ComputerCommand::Stop) {
-                                    Err("device_locked".to_owned())
-                                } else if blank_guard && is_blind_touch {
-                                    tracing::warn!("当前页面禁止投屏 (FLAG_SECURE); blocked blind {cmd_type}");
-                                    Err("screen_protected_flag_secure".to_owned())
-                                } else {
+                                let outcome = {
                                     let mut ex = executor.lock().await;
                                     ex.execute(&u.command)
                                 };
@@ -1301,7 +1244,6 @@ async fn run_session_supervisor(
                     if cfg.video_codec == VideoCodec::H264
                         && opts.codec_fallback
                         && screen.is_awake()
-                        && !screen.locked
                         && session_frames == 0
                         && stream.started_at.elapsed() >= Duration::from_secs(6)
                     {
@@ -1336,11 +1278,11 @@ async fn run_session_supervisor(
                     if tick_count % 6 == 0 {
                         if let Ok(sc) = opts.adb.screen_state(&opts.serial).await {
                             if sc.locked && !screen.locked {
-                                println!("Notice: device locked. Actions are paused until manual unlock.");
+                                tracing::info!("device entered lock screen; streaming and input remain enabled");
                             }
                             screen = sc;
                         }
-                        if auto_display && !screen.locked {
+                        if auto_display {
                             if let Ok(displays) = opts.adb.list_displays(&opts.serial).await {
                                 if let Some(active) = active_display_id(&displays) {
                                     if Some(active) != stream.display_id {
