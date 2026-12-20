@@ -1,66 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="titleA descA">
-  <title id="titleA">skyphone Concept A — Origami Night Dive</title>
-  <desc id="descA">A faceted aurora paper plane dives along a sweeping arc into a minimal smartphone screen with tap ripples, set on a deep night-sky indigo squircle.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="logoTitle logoDesc">
+  <title id="logoTitle">skyphone logo</title>
+  <desc id="logoDesc">A rounded smartphone glowing with a soft cyan, azure, and indigo aurora gradient inside a frosted ice-blue glass squircle, with a delicate white diving arc landing on a deep sapphire tap point and ripple.</desc>
   <defs>
-    <linearGradient id="bgA" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0b1128" />
-      <stop offset="55%" stop-color="#172554" />
-      <stop offset="100%" stop-color="#1e1b4b" />
-    </linearGradient>
-    <radialGradient id="glowA1" cx="78%" cy="20%" r="65%">
-      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.32" />
-      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0" />
-    </radialGradient>
-    <radialGradient id="glowA2" cx="18%" cy="85%" r="65%">
-      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.38" />
-      <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="trailA" x1="0%" y1="80%" x2="100%" y2="10%">
-      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.1" />
-      <stop offset="45%" stop-color="#818cf8" />
-      <stop offset="100%" stop-color="#22d3ee" />
-    </linearGradient>
-    <linearGradient id="planeLight" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="frostBg" x1="15%" y1="0%" x2="85%" y2="100%">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="100%" stop-color="#a5f3fc" />
+      <stop offset="48%" stop-color="#eef5ff" />
+      <stop offset="100%" stop-color="#d3e3fa" />
     </linearGradient>
-    <linearGradient id="planeShade" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#22d3ee" />
-      <stop offset="100%" stop-color="#4f46e5" />
+    <radialGradient id="ambientHalo" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.48" />
+      <stop offset="65%" stop-color="#93c5fd" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="phoneAurora" x1="72%" y1="6%" x2="22%" y2="96%">
+      <stop offset="0%" stop-color="#a5f3fc" />
+      <stop offset="26%" stop-color="#38bdf8" />
+      <stop offset="62%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#4338ca" />
     </linearGradient>
-    <clipPath id="clipA">
-      <rect width="512" height="512" rx="116" />
-    </clipPath>
+    <radialGradient id="screenBloom" cx="42%" cy="34%" r="68%">
+      <stop offset="0%" stop-color="#e6ffff" stop-opacity="0.95" />
+      <stop offset="38%" stop-color="#67e8f9" stop-opacity="0.52" />
+      <stop offset="78%" stop-color="#3b82f6" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#312e81" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="glassRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="50%" stop-color="#cffafe" />
+      <stop offset="100%" stop-color="#60a5fa" />
+    </linearGradient>
+    <filter id="outerBloom" x="-35%" y="-25%" width="170%" height="150%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
   </defs>
 
-  <g clip-path="url(#clipA)">
-    <rect width="512" height="512" fill="url(#bgA)" />
-    <rect width="512" height="512" fill="url(#glowA1)" />
-    <rect width="512" height="512" fill="url(#glowA2)" />
+  <!-- Frosted ice-blue glass squircle -->
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#frostBg)" stroke="#bdd2ee" stroke-width="2" />
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#ambientHalo)" />
+  <rect x="13" y="13" width="486" height="486" rx="111" fill="none" stroke="#ffffff" stroke-opacity="0.92" stroke-width="5" />
 
-    <!-- Sweeping dive trajectory -->
-    <path d="M 92 348 C 52 196, 132 92, 264 96 C 314 98, 350 110, 376 128"
-          fill="none" stroke="url(#trailA)" stroke-width="20" stroke-linecap="round" />
+  <!-- Soft cyan aura behind phone -->
+  <rect x="142" y="68" width="228" height="376" rx="58" fill="#38bdf8" opacity="0.45" filter="url(#outerBloom)" />
 
-    <!-- Minimal smartphone -->
-    <rect x="156" y="148" width="200" height="284" rx="40"
-          fill="#0b132b" fill-opacity="0.82" stroke="#f1f5f9" stroke-width="20" />
-    <line x1="228" y1="178" x2="284" y2="178" stroke="#94a3b8" stroke-width="12" stroke-linecap="round" />
-    <line x1="224" y1="400" x2="288" y2="400" stroke="#94a3b8" stroke-width="12" stroke-linecap="round" />
+  <!-- Luminous glass phone -->
+  <rect x="142" y="68" width="228" height="376" rx="58" fill="url(#phoneAurora)" />
+  <rect x="142" y="68" width="228" height="376" rx="58" fill="url(#screenBloom)" />
+  <rect x="145" y="71" width="222" height="370" rx="55" fill="none" stroke="url(#glassRim)" stroke-width="7" />
+  <rect x="158" y="84" width="196" height="344" rx="44" fill="none" stroke="#e0f2fe" stroke-opacity="0.45" stroke-width="2.5" />
 
-    <!-- Tap ripples at dive point -->
-    <circle cx="256" cy="286" r="46" fill="none" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="10" />
-    <circle cx="256" cy="286" r="22" fill="#22d3ee" />
+  <!-- Speaker / sensor island -->
+  <rect x="214" y="96" width="84" height="18" rx="9" fill="#0f2060" fill-opacity="0.42" />
+  <rect x="214" y="96" width="84" height="18" rx="9" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5" />
 
-    <!-- Faceted origami paper plane diving down-left into the tap point -->
-    <g transform="translate(256, 286) rotate(-8)">
-      <path d="M 0 0 L 164 -146 L 52 38 Z" fill="url(#planeLight)" />
-      <path d="M 0 0 L 52 38 L 74 96 Z" fill="url(#planeShade)" />
-      <path d="M 52 38 L 164 -146 L 74 96 Z" fill="#67e8f9" />
-      <path d="M 0 0 L 164 -146 L 52 38 Z" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="4" stroke-linejoin="round" />
-    </g>
+  <!-- Diving light arc landing into the tap point -->
+  <path d="M 316 166 C 326 206, 298 236, 266 252" fill="none" stroke="#ffffff" stroke-opacity="0.94" stroke-width="10" stroke-linecap="round" />
+  <path d="M 316 166 L 319 184 M 316 166 L 299 171" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
 
-    <!-- Inner rim highlight -->
-    <rect x="6" y="6" width="500" height="500" rx="110" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="4" />
-  </g>
+  <!-- Minimal tap ripple + deep sapphire focal orb -->
+  <circle cx="256" cy="262" r="50" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="6" />
+  <circle cx="256" cy="262" r="34" fill="#e0f2fe" fill-opacity="0.28" />
+  <circle cx="256" cy="262" r="24" fill="#0b1e54" />
+  <circle cx="248" cy="254" r="6.5" fill="#38bdf8" opacity="0.75" />
+
+  <!-- Home indicator -->
+  <rect x="218" y="406" width="76" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.8" />
 </svg>
