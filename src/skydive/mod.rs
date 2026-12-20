@@ -26,15 +26,15 @@ use crate::reconnect::{
     AdaptiveBitrate, BitrateAdjustment, ConnectionKind, DisconnectKind, ReconnectDecision,
     ReconnectMachine, ReconnectPolicy, StreamTier,
 };
-use crate::scrcpy::control::{ActionExecutor, ControlHandle};
+use crate::scrcpy::control::{ActionExecutor, ControlHandle, WeakControlHandle};
 use crate::scrcpy::protocol::{read_video_packet, VideoPacket};
 use crate::scrcpy::{start_scrcpy, ScrcpyConfig, ScrcpyGuard, ScrcpySession, VideoCodec};
 
 use self::events::{
-    build_command_results, build_input_text_append, unix_millis_f64, CommandResult,
-    ComputerCommand, ServerEvent,
+    build_command_results, build_input_text_append, is_executable_op, summarize_command,
+    unix_millis_f64, CommandResult, ComputerCommand, ServerEvent,
 };
-use self::handshake::create_session;
+use self::handshake::{create_session_with_config, SessionConfig, DEFAULT_MODEL, ULTRAFAST_MODEL};
 
 const NO_FRAME_GRACE: Duration = Duration::from_secs(6);
 
@@ -112,6 +112,7 @@ pub struct SessionOptions {
     pub scrcpy: ScrcpyConfig,
     pub platform: String,
     pub reasoning: String,
+    pub model: Option<String>,
     pub text: Option<String>,
     pub voice: bool,
     pub interactive_stdin: bool,
@@ -148,6 +149,7 @@ impl SessionOptions {
             scrcpy,
             platform: "macos".to_owned(),
             reasoning: "low".to_owned(),
+            model: None,
             text: None,
             voice: false,
             interactive_stdin: false,
@@ -180,6 +182,7 @@ impl Clone for SessionOptions {
             scrcpy: self.scrcpy,
             platform: self.platform.clone(),
             reasoning: self.reasoning.clone(),
+            model: self.model.clone(),
             text: self.text.clone(),
             voice: self.voice,
             interactive_stdin: self.interactive_stdin,
@@ -312,8 +315,10 @@ impl SharedVideo {
         geometry: Arc<GeometryTracker>,
         cfg: ScrcpyConfig,
         secure_hint: bool,
+        control: &ControlHandle,
     ) {
-        self.attach_reader(video, geometry, cfg, secure_hint).await;
+        self.attach_reader(video, geometry, cfg, secure_hint, Some(control.downgrade()))
+            .await;
     }
 
     async fn attach_reader<R>(
@@ -322,6 +327,7 @@ impl SharedVideo {
         geometry: Arc<GeometryTracker>,
         cfg: ScrcpyConfig,
         secure_hint: bool,
+        control: Option<WeakControlHandle>,
     ) where
         R: tokio::io::AsyncRead + Unpin + Send + 'static,
     {
@@ -331,11 +337,20 @@ impl SharedVideo {
             feed.reset_encoder();
         }
         let gen = self.reader_gen.fetch_add(1, Ordering::SeqCst) + 1;
-        spawn_video_reader(video, Arc::clone(self), gen, geometry, cfg, secure_hint);
+        spawn_video_reader(
+            video,
+            Arc::clone(self),
+            gen,
+            geometry,
+            cfg,
+            secure_hint,
+            control,
+        );
         self.notify.notify_waiters();
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_video_reader<R>(
     mut session_video: R,
     shared: Arc<SharedVideo>,
@@ -343,6 +358,7 @@ fn spawn_video_reader<R>(
     geometry: Arc<GeometryTracker>,
     cfg: ScrcpyConfig,
     secure_hint: bool,
+    control: Option<WeakControlHandle>,
 ) where
     R: tokio::io::AsyncRead + Unpin + Send + 'static,
 {
@@ -415,9 +431,20 @@ fn spawn_video_reader<R>(
                     .min(Duration::from_millis(500));
                     feed.last_pts_us = Some(pts_us);
                     if secure_hint {
-                        if let Some(warn) = feed.blank_detector.observe(data.len(), is_key) {
-                            tracing::warn!("{warn}");
-                            eprintln!("Warning: {warn}");
+                        match feed.blank_detector.observe(data.len(), is_key) {
+                            crate::adapt::BlankObservation::SecurePage(warn) => {
+                                tracing::warn!("{warn}");
+                                eprintln!("Warning: {warn}");
+                            }
+                            crate::adapt::BlankObservation::RequestKeyframe => {
+                                tracing::debug!(
+                                    "sustained tiny P-frames after normal IDR; requesting keyframe to verify FLAG_SECURE"
+                                );
+                                if let Some(ctrl) = &control {
+                                    let _ = ctrl.request_keyframe();
+                                }
+                            }
+                            crate::adapt::BlankObservation::None => {}
                         }
                     }
                     if feed.session_frames == 0 {
@@ -521,7 +548,7 @@ pub async fn dry_run_device(
     let mut executor = ActionExecutor::new(control.clone(), Arc::clone(&geometry));
     let shared_video = SharedVideo::new();
     shared_video
-        .attach(video, Arc::clone(&geometry), scrcpy_cfg, true)
+        .attach(video, Arc::clone(&geometry), scrcpy_cfg, true, &control)
         .await;
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .context("failed to install SIGTERM handler")?;
@@ -721,7 +748,7 @@ pub async fn run_nav_action(
     let _screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
     let shared = SharedVideo::new();
     shared
-        .attach(video, Arc::clone(&geometry), cfg, false)
+        .attach(video, Arc::clone(&geometry), cfg, false, &control)
         .await;
     let wait_meta = async {
         loop {
@@ -940,7 +967,7 @@ async fn open_stream_attached(
     guard.power_snapshot = power_snap;
     let screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
     shared
-        .attach(video, Arc::clone(geometry), *cfg, secure_hint)
+        .attach(video, Arc::clone(geometry), *cfg, secure_hint, &control)
         .await;
     Ok((
         DeviceStream {
@@ -1103,6 +1130,7 @@ async fn run_session_supervisor(
         opts.restore_clipboard,
     )));
     let mut input_watchdog = crate::adapt::InputWatchdog::default();
+    let mut pending_paste: Option<(Instant, u64)> = None;
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .context("failed to install SIGTERM handler")?;
     let http_client = crate::http::build_http_client()?;
@@ -1115,6 +1143,14 @@ async fn run_session_supervisor(
     let mic_pcm_rx = Arc::new(Mutex::new(mic_pcm_rx));
     let mut _mic = None;
     let mut mic_attempted = false;
+    if opts.model.as_deref() == Some(ULTRAFAST_MODEL) {
+        tracing::warn!(
+            "speed=ultrafast (model={ULTRAFAST_MODEL}): lowest latency, OpenAI quota usage can be up to 10x higher than {DEFAULT_MODEL}"
+        );
+        eprintln!(
+            "Note: --speed ultrafast (model={ULTRAFAST_MODEL}) uses up to 10x quota compared with the default {DEFAULT_MODEL} tier."
+        );
+    }
 
     'session: loop {
         if let Some(max_secs) = opts.max_duration {
@@ -1192,13 +1228,16 @@ async fn run_session_supervisor(
                 Box::pin(async move {})
             }));
 
-        let hs = match create_session(
+        let hs = match create_session_with_config(
             &http_client,
             &opts.sd_url,
             creds,
             &offer_sdp,
-            &opts.platform,
-            &opts.reasoning,
+            &SessionConfig {
+                platform: opts.platform.clone(),
+                reasoning_effort: opts.reasoning.clone(),
+                model: opts.model.clone(),
+            },
         )
         .await
         {
@@ -1220,7 +1259,8 @@ async fn run_session_supervisor(
         let session_id = hs.session.id.clone();
         tracing::info!("Skydive session created: {session_id}");
         println!(
-            "Connected to Skydive session {session_id} (reasoning={}, codec={}, {}kbps@{}fps)",
+            "Connected to Skydive session {session_id} (model={}, reasoning={}, codec={}, {}kbps@{}fps)",
+            opts.model.as_deref().unwrap_or(DEFAULT_MODEL),
             opts.reasoning,
             cfg.video_codec.as_str(),
             cfg.bitrate / 1000,
@@ -1580,13 +1620,24 @@ async fn run_session_supervisor(
                             let mut results = Vec::with_capacity(updates.len());
                             let mut stop_after_batch = false;
                             for u in updates {
+                                if !is_executable_op(&u.op) {
+                                    tracing::debug!(
+                                        "skipping non-ready computer.commands update op={} command_id={}",
+                                        u.op,
+                                        u.command_id
+                                    );
+                                    continue;
+                                }
                                 let cmd_type = command_type_name(&u.command);
+                                let cmd_summary = summarize_command(&u.command);
+                                let action_start = Instant::now();
                                 let ts = unix_millis_f64();
+                                let mut extra_timing = String::new();
                                 let outcome = match &u.command {
                                     ComputerCommand::LaunchApp { app } => {
                                         crate::apps::launch_app(&opts.adb, &opts.serial, app)
                                             .await
-                                            .map(|msg| println!("[action] {msg}"))
+                                            .map(|msg| tracing::info!("[action] computer.launch_app app={app} -> {msg}"))
                                             .map_err(|e| e.to_string())
                                     }
                                     ComputerCommand::TapText { text } => {
@@ -1603,21 +1654,62 @@ async fn run_session_supervisor(
                                             let snap = geometry.load();
                                             let (wx, wy) = el.center_wire(physical_size.0, physical_size.1, &snap);
                                             let (vx, vy) = snap.map_point(wx as f64, wy as f64);
+                                            extra_timing = format!("video_xy=({vx},{vy})");
                                             let ctrl = executor.lock().await.control_handle();
                                             ctrl.tap_pixel(vx, vy, snap.video_w, snap.video_h).await
                                         }
                                         .await;
                                         res.map_err(|e| e.to_string())
                                     }
+                                    ComputerCommand::Text { text } if !text.is_empty() => {
+                                        let ex = executor.lock().await;
+                                        match ex.execute_text(text).await {
+                                            Ok(t) => {
+                                                extra_timing = if text.is_ascii() {
+                                                    format!("inject={:.1}ms", t.paste_ms)
+                                                } else {
+                                                    format!(
+                                                        "get_clipboard={:.1}ms(ok={}) set_clipboard={:.1}ms(ack={}) paste={:.1}ms",
+                                                        t.get_clipboard_ms,
+                                                        t.get_clipboard_ok,
+                                                        t.set_clipboard_ms,
+                                                        t.set_clipboard_ack,
+                                                        t.paste_ms
+                                                    )
+                                                };
+                                                Ok(())
+                                            }
+                                            Err(e) => Err(e),
+                                        }
+                                    }
                                     _ => {
                                         let mut ex = executor.lock().await;
+                                        let cursor_click = matches!(
+                                            u.command,
+                                            ComputerCommand::Click { x: None, y: None, .. }
+                                        );
+                                        if cursor_click {
+                                            let (vx, vy) = ex.cursor_video_pos();
+                                            extra_timing = format!("video_xy=({vx},{vy})");
+                                        }
                                         ex.execute(&u.command)
                                     }
                                 };
+                                let elapsed_ms = action_start.elapsed().as_secs_f64() * 1000.0;
                                 let entry = match outcome {
                                     Ok(()) => {
                                         if !matches!(u.command, ComputerCommand::Move { .. }) {
-                                            println!("[action] {cmd_type}");
+                                            let detail = match (cmd_summary.is_empty(), extra_timing.is_empty()) {
+                                                (false, false) => format!("{cmd_summary} {extra_timing}"),
+                                                (false, true) => cmd_summary.clone(),
+                                                (true, false) => extra_timing.clone(),
+                                                (true, true) => String::new(),
+                                            };
+                                            if detail.is_empty() {
+                                                tracing::info!("[action] {cmd_type} ({elapsed_ms:.1}ms)");
+                                            } else {
+                                                tracing::info!("[action] {cmd_type} {detail} ({elapsed_ms:.1}ms)");
+                                            }
                                         }
                                         if matches!(
                                             u.command,
@@ -1630,6 +1722,9 @@ async fn run_session_supervisor(
                                         ) {
                                             let seq = shared_video.feed.lock().await.seq;
                                             input_watchdog.record_action(seq);
+                                            if matches!(u.command, ComputerCommand::Text { .. }) {
+                                                pending_paste = Some((Instant::now(), seq));
+                                            }
                                         }
                                         actions_executed.fetch_add(1, Ordering::SeqCst);
                                         if matches!(u.command, ComputerCommand::Stop) && opts.once {
@@ -1701,6 +1796,16 @@ async fn run_session_supervisor(
                     if let Some(hint) = input_watchdog.poll(seq, screen.is_awake(), rom_hint) {
                         tracing::warn!("{hint}");
                         eprintln!("Warning: {hint}");
+                    }
+                    if let Some((paste_at, paste_seq)) = pending_paste {
+                        if seq != paste_seq {
+                            pending_paste = None;
+                        } else if paste_at.elapsed() >= Duration::from_millis(1200) {
+                            tracing::debug!(
+                                "no video change 1.2s after text input/paste; current IME or field may ignore clipboard KEYCODE_PASTE"
+                            );
+                            pending_paste = None;
+                        }
                     }
 
                     if screen.is_awake() && no_frames_expired {
@@ -1992,6 +2097,7 @@ mod tests {
                 Arc::clone(&geometry),
                 ScrcpyConfig::default(),
                 false,
+                None,
             )
             .await;
 
@@ -2093,14 +2199,26 @@ mod tests {
         let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
         let (_w1, r1) = tokio::io::duplex(1024);
         shared
-            .attach_reader(r1, Arc::clone(&geometry), ScrcpyConfig::default(), false)
+            .attach_reader(
+                r1,
+                Arc::clone(&geometry),
+                ScrcpyConfig::default(),
+                false,
+                None,
+            )
             .await;
         let first_start = shared.feed.lock().await.encoder_started_at;
 
         tokio::time::sleep(Duration::from_millis(5)).await;
         let (_w2, r2) = tokio::io::duplex(1024);
         shared
-            .attach_reader(r2, Arc::clone(&geometry), ScrcpyConfig::default(), false)
+            .attach_reader(
+                r2,
+                Arc::clone(&geometry),
+                ScrcpyConfig::default(),
+                false,
+                None,
+            )
             .await;
         let second_start = shared.feed.lock().await.encoder_started_at;
         assert!(second_start > first_start);

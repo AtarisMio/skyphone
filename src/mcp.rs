@@ -431,6 +431,7 @@ impl McpContext {
                     scrcpy: cfg,
                     platform: "macos".to_owned(),
                     reasoning: "low".to_owned(),
+                    model: None,
                     text,
                     voice,
                     interactive_stdin: false,
@@ -522,7 +523,7 @@ impl McpContext {
         let _ = crate::skydive::preflight_wake_and_lock(&self.adb, serial, &ctrl, &mut guard).await;
         let shared = crate::skydive::SharedVideo::new();
         shared
-            .attach(session.video, Arc::clone(&geometry), cfg, false)
+            .attach(session.video, Arc::clone(&geometry), cfg, false, &ctrl)
             .await;
         let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(8);
         while geometry.load().rotation_epoch == 0 && tokio::time::Instant::now() < deadline {

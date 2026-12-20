@@ -1657,3 +1657,171 @@ async fn no_codec_fallback_preserves_stalled_h264_without_restart() {
         "--no-codec-fallback must not restart or switch codec on 0 frames:\n{events}"
     );
 }
+
+#[tokio::test]
+async fn streaming_previews_are_not_acked_and_model_is_sent_in_handshake() {
+    let _serial = ENV_LOCK.lock().await;
+    let real_home = std::env::var("HOME").ok();
+    let tmp = tempfile::tempdir().unwrap();
+    let Some((adb, state_dir, _env)) = setup_awake_mock_env(tmp.path(), real_home.as_deref())
+    else {
+        eprintln!("skipping streaming preview test: no scrcpy-server binary cached");
+        return;
+    };
+    spawn_fake_scrcpy_server(&state_dir);
+
+    let seen_models = Arc::new(Mutex::new(Vec::<Option<String>>::new()));
+    let seen_acks = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let app = Router::new().route(
+        "/realtime/sd",
+        post({
+            let seen_models = Arc::clone(&seen_models);
+            let seen_acks = Arc::clone(&seen_acks);
+            move |Json(body): Json<Value>| {
+                let seen_models = Arc::clone(&seen_models);
+                let seen_acks = Arc::clone(&seen_acks);
+                async move {
+                    seen_models
+                        .lock()
+                        .await
+                        .push(body["session"]["model"].as_str().map(str::to_owned));
+                    let offer = body["transport"]["sdp"].as_str().unwrap().to_owned();
+                    let mut m =
+                        skyphone::media::webrtc::configure_media_engine_for_codec(
+                            skyphone::scrcpy::VideoCodec::H264,
+                        )
+                        .unwrap();
+                    let mut reg = Registry::new();
+                    reg = register_default_interceptors(reg, &mut m).unwrap();
+                    let api = APIBuilder::new()
+                        .with_media_engine(m)
+                        .with_interceptor_registry(reg)
+                        .build();
+                    let pc = Arc::new(
+                        api.new_peer_connection(RTCConfiguration::default())
+                            .await
+                            .unwrap(),
+                    );
+                    let (dc_tx, mut dc_rx) = mpsc::unbounded_channel::<Arc<RTCDataChannel>>();
+                    pc.on_data_channel(Box::new(move |dc| {
+                        let dc_tx = dc_tx.clone();
+                        Box::pin(async move {
+                            let _ = dc_tx.send(dc);
+                        })
+                    }));
+                    pc.on_track(Box::new(move |track, _, _| {
+                        tokio::spawn(async move {
+                            let mut buf = vec![0u8; 1500];
+                            while track.read(&mut buf).await.is_ok() {}
+                        });
+                        Box::pin(async move {})
+                    }));
+                    pc.set_remote_description(
+                        webrtc::peer_connection::sdp::session_description::RTCSessionDescription::offer(offer).unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                    let answer = pc.create_answer(None).await.unwrap();
+                    let mut gather = pc.gathering_complete_promise().await;
+                    pc.set_local_description(answer).await.unwrap();
+                    let _ = tokio::time::timeout(Duration::from_secs(3), gather.recv()).await;
+                    let sdp = pc.local_description().await.unwrap().sdp;
+                    tokio::spawn(async move {
+                        let Some(dc) = dc_rx.recv().await else { return };
+                        let (open_tx, mut open_rx) = mpsc::unbounded_channel::<()>();
+                        dc.on_open(Box::new(move || {
+                            let open_tx = open_tx.clone();
+                            Box::pin(async move {
+                                let _ = open_tx.send(());
+                            })
+                        }));
+                        let (ack_tx, mut ack_rx) = mpsc::unbounded_channel::<Value>();
+                        dc.on_message(Box::new(move |msg| {
+                            let ack_tx = ack_tx.clone();
+                            Box::pin(async move {
+                                if let Ok(v) = serde_json::from_slice::<Value>(&msg.data) {
+                                    if v["type"] == "computer.command.results" {
+                                        let _ = ack_tx.send(v);
+                                    }
+                                }
+                            })
+                        }));
+                        open_rx.recv().await;
+                        let _ = dc
+                            .send_text(json!({"type":"session.created","session":{"id":"s-prev"}}).to_string())
+                            .await;
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        let batch = json!({
+                            "type": "computer.commands",
+                            "batch_seq": 3,
+                            "updates": [
+                                {"op":"begin","command_id":"prev_a","field":"search","preview":"适"},
+                                {"op":"delta","command_id":"prev_a","append":"乐肤 PM乳"},
+                                {"op":"cancelled","command_id":"prev_b","preview":""},
+                                {"op":"ready","command_id":"real_text","command":{"type":"computer.text","text":"适乐肤 PM乳"}},
+                                {"op":"ready","command_id":"real_stop","command":{"type":"computer.stop"}}
+                            ]
+                        });
+                        let _ = dc.send_text(batch.to_string()).await;
+                        if let Ok(Some(ack)) =
+                            tokio::time::timeout(Duration::from_secs(5), ack_rx.recv()).await
+                        {
+                            seen_acks.lock().await.push(ack);
+                        }
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        let _ = pc.close().await;
+                    });
+                    (
+                        StatusCode::CREATED,
+                        Json(json!({"session":{"id":"s-prev"},"transport":{"sdp":sdp}})),
+                    )
+                }
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let sd_url = format!("http://{}/realtime/sd", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let auth_file = tmp.path().join("auth.json");
+    save_credentials(&auth_file, &test_creds()).unwrap();
+    let summary = tokio::time::timeout(
+        Duration::from_secs(12),
+        run_session(SessionOptions {
+            text: Some("search".to_owned()),
+            model: Some("sd-ultrafast".to_owned()),
+            once: true,
+            max_duration: Some(8.0),
+            adaptive_bitrate: false,
+            ..SessionOptions::for_device(
+                adb,
+                "fake-serial",
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
+        }),
+    )
+    .await
+    .expect("preview test timed out")
+    .expect("preview session failed");
+
+    assert_eq!(summary.stop_reason, "computer_stop");
+    assert_eq!(
+        summary.actions_executed, 2,
+        "only op=ready commands should execute"
+    );
+    assert_eq!(
+        seen_models.lock().await.as_slice(),
+        &[Some("sd-ultrafast".to_owned())]
+    );
+    let acks = seen_acks.lock().await;
+    assert_eq!(acks.len(), 1, "preview ops must not trigger extra ACKs");
+    let ids: Vec<&str> = acks[0]["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["command_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, vec!["real_text", "real_stop"]);
+}

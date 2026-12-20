@@ -266,6 +266,7 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                     scrcpy,
                     platform: args.platform.clone(),
                     reasoning: args.reasoning.as_str().to_owned(),
+                    model: skyphone::cli::resolve_model(args.speed, args.model.as_deref()),
                     text,
                     voice: voice && idx == 0,
                     interactive_stdin: !args.once && serials.len() == 1,

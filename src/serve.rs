@@ -177,6 +177,7 @@ async fn handle_task(
         scrcpy,
         platform: "macos".to_owned(),
         reasoning: state.reasoning.clone(),
+        model: None,
         text: Some(req.text),
         voice: false,
         interactive_stdin: false,

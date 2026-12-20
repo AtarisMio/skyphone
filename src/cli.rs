@@ -184,6 +184,33 @@ impl ReasoningEffort {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum SpeedTier {
+    #[default]
+    Default,
+    Ultrafast,
+}
+
+pub fn parse_model_slug(raw: &str) -> Result<String, String> {
+    if crate::skydive::handshake::is_valid_model_slug(raw) {
+        Ok(raw.to_owned())
+    } else {
+        Err(format!(
+            "invalid model slug {raw:?}: must match ^[a-z0-9][a-z0-9_-]{{0,63}}$"
+        ))
+    }
+}
+
+pub fn resolve_model(speed: SpeedTier, model_override: Option<&str>) -> Option<String> {
+    if let Some(slug) = model_override {
+        return Some(slug.to_owned());
+    }
+    match speed {
+        SpeedTier::Default => Some(crate::skydive::handshake::DEFAULT_MODEL.to_owned()),
+        SpeedTier::Ultrafast => Some(crate::skydive::handshake::ULTRAFAST_MODEL.to_owned()),
+    }
+}
+
 #[derive(Debug, clap::Args)]
 pub struct RunArgs {
     /// Device serial(s); repeat `--device A --device B` to control multiple devices concurrently
@@ -225,6 +252,14 @@ pub struct RunArgs {
     /// Model reasoning effort
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
     pub reasoning: ReasoningEffort,
+
+    /// Skydive speed tier: default (sd-fast) or ultrafast (sd-ultrafast, lower latency, up to 10x quota usage)
+    #[arg(long, value_enum, default_value_t = SpeedTier::Default)]
+    pub speed: SpeedTier,
+
+    /// Custom Skydive session.model slug overriding --speed (must match ^[a-z0-9][a-z0-9_-]{0,63}$)
+    #[arg(long, value_parser = parse_model_slug)]
+    pub model: Option<String>,
 
     /// Computer platform reported to Skydive (must be macos or windows)
     #[arg(long, value_parser = ["macos", "windows"], default_value = "macos", hide = true)]
@@ -405,6 +440,61 @@ mod tests {
         match cli.command {
             Command::Run(r) => assert!(r.no_codec_fallback),
             _ => panic!("expected run"),
+        }
+    }
+
+    #[test]
+    fn parses_speed_and_model_flags_and_validates_slug() {
+        let cli = Cli::try_parse_from(["skyphone", "run"]).unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert_eq!(r.speed, SpeedTier::Default);
+                assert_eq!(r.model, None);
+                assert_eq!(
+                    resolve_model(r.speed, r.model.as_deref()).as_deref(),
+                    Some("sd-fast")
+                );
+            }
+            _ => panic!("expected run"),
+        }
+
+        let cli = Cli::try_parse_from(["skyphone", "run", "--speed", "ultrafast"]).unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert_eq!(r.speed, SpeedTier::Ultrafast);
+                assert_eq!(
+                    resolve_model(r.speed, r.model.as_deref()).as_deref(),
+                    Some("sd-ultrafast")
+                );
+            }
+            _ => panic!("expected run"),
+        }
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "run",
+            "--speed",
+            "ultrafast",
+            "--model",
+            "sd-custom_2",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert_eq!(r.model.as_deref(), Some("sd-custom_2"));
+                assert_eq!(
+                    resolve_model(r.speed, r.model.as_deref()).as_deref(),
+                    Some("sd-custom_2")
+                );
+            }
+            _ => panic!("expected run"),
+        }
+
+        for bad in ["-bad", "SD-FAST", "sd.fast", ""] {
+            assert!(
+                Cli::try_parse_from(["skyphone", "run", "--model", bad]).is_err(),
+                "expected invalid --model {bad:?} to be rejected"
+            );
         }
     }
 }
