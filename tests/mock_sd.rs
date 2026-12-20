@@ -315,7 +315,6 @@ fn seed_scrcpy_cache(real_home: Option<&str>, dest: &Path) -> bool {
     if let Some(h) = real_home {
         candidates.push(PathBuf::from(h).join(".skyphone/bin/scrcpy-server-v5.1"));
     }
-    candidates.push(PathBuf::from("/tmp/skydive-mumu/scrcpy-server"));
     for c in candidates {
         if let Ok(bytes) = std::fs::read(&c) {
             if skyphone::scrcpy::sha256_hex(&bytes) == skyphone::scrcpy::SCRCPY_SERVER_SHA256 {
