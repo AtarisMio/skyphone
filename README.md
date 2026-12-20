@@ -42,7 +42,12 @@ skyphone run --dry-run
 - **Zero-transcode video**: the phone's hardware MediaCodec encodes H.264 once. `skyphone` packetizes Annex-B NAL units directly into WebRTC RTP (`packetization-mode=1`, STAP-A SPS/PPS + FU-A) with near-zero CPU overhead, and answers PLI/FIR with scrcpy keyframe resets.
 - **Any resolution, any orientation**: phones, foldables, and tablets are scaled proportionally to `--max-long-edge` (default `1056`) with 16-pixel alignment. An atomic `GeometrySnapshot` maps model wire coordinates to live video pixels and updates seamlessly across portrait/landscape and fold/unfold transitions.
 - **Multi-device safe**: each session uses an isolated random `scid` (`localabstract:scrcpy_<scid>`) and dynamically allocated `adb forward` port. On exit (`SIGINT`/`SIGTERM` or session end), `skyphone` removes the forward and terminates only its own device-side `app_process`.
-- **Full input fidelity**: click, real-time drag, 10-step smooth scroll, key events, ASCII text injection, and non-ASCII (e.g. Chinese) input via scrcpy clipboard + `KEYCODE_PASTE`.
+- **Full input fidelity & clipboard restore**: click, real-time drag, 10-step smooth scroll, key events, ASCII text injection, and non-ASCII (e.g. Chinese) input via scrcpy clipboard + `KEYCODE_PASTE`. Before pasting, `skyphone` snapshots the existing device clipboard and restores it afterwards (disable with `--no-clipboard-restore`).
+- **ROM & screen safeguards**:
+  - Preflights screen/lock state via `dumpsys power` / `dumpsys window`; wakes a sleeping screen with `KEYCODE_WAKEUP(224)` and restores display power and `stay_on_while_plugged_in` / `screen_off_timeout` on exit.
+  - Warns clearly when the lock screen is active (never attempts to unlock or guess passwords).
+  - Watches for blocked input injection and prints brand-specific Developer Options guidance (Xiaomi/Redmi/POCO, OPPO/OnePlus/realme, vivo/iQOO).
+  - Detects near-zero-residual (blank/solid) H.264 streams in passthrough mode and warns about `FLAG_SECURE` (disable with `--secure-hint false`).
 
 ## Commands
 
@@ -51,7 +56,7 @@ skyphone run --dry-run
   - Global `--auth-file <path>` or `SKYPHONE_AUTH_FILE` selects a custom credentials JSON.
 - `skyphone devices [--max-long-edge 1056] [--json]`
   - Lists online devices with brand/model, Android version, physical/override resolution, DPI, and target stream size.
-- `skyphone run [--device <serial>] [--text "<prompt>"] [--voice] [--max-long-edge 1056] [--fps 20] [--bitrate 3000000] [--reasoning low|medium|high|xhigh]`
+- `skyphone run [--device <serial>] [--text "<prompt>"] [--voice] [--max-long-edge 1056] [--fps 20] [--bitrate 3000000] [--reasoning low|medium|high|xhigh] [--secure-hint <true|false>] [--no-clipboard-restore]`
   - Starts a live control session. Without `--text`, microphone voice input and interactive terminal text input are enabled.
   - `--dry-run` connects to scrcpy, prints the negotiated resolution and measured FPS, and cleans up without contacting OpenAI.
 - `skyphone serve [--addr 127.0.0.1:8787]`

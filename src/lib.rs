@@ -1,3 +1,4 @@
+pub mod adapt;
 pub mod adb;
 pub mod auth;
 pub mod cli;

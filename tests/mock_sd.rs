@@ -164,9 +164,19 @@ def log(line):
 
 if args[:2] == ["devices", "-l"]:
     print("List of devices attached")
-    print("fake-serial\tdevice usb:1 product:test model:Pixel device:emu")
+    print("fake-serial\tdevice usb:1 product:test model:PHY110 device:emu")
 elif args[0] == "shell" and "__BRAND__" in args[1]:
-    print("__BRAND__\nGoogle\n__MODEL__\nPixel\n__ANDROID__\n16\n__SIZE__\nPhysical size: 1440x3168\n__DENSITY__\nPhysical density: 640")
+    print("__BRAND__\nOPPO\n__MODEL__\nPHY110\n__ANDROID__\n16\n__SIZE__\nPhysical size: 1440x3168\n__DENSITY__\nPhysical density: 640")
+elif args[0] == "shell" and "getprop ro.product.brand" in args[1]:
+    print("OPPO")
+elif args[0] == "shell" and "__POWER__" in args[1]:
+    print("__POWER__\nmWakefulness=Dozing\nDisplay Power: state=OFF\n__LOCK__\nisKeyguardShowing=false")
+elif args[0] == "shell" and "__STAYAWAKE__" in args[1]:
+    print("__STAYAWAKE__\n0\n__TIMEOUT__\n60000")
+elif args[0] == "shell" and "settings put" in args[1]:
+    log(f"restore_power {args[1]}")
+elif args[0] == "shell" and "input keyevent 223" in args[1]:
+    log("sleep_screen")
 elif args[0] == "shell" and "wc -c" in args[1]:
     print("734514")
 elif args[0] == "push":
@@ -333,6 +343,8 @@ async fn handshake_failure_cleans_up_scrcpy_and_adb_forward() {
         sd_url,
         auth_file,
         action_log: None,
+        secure_hint: true,
+        restore_clipboard: true,
     })
     .await
     .unwrap_err();
@@ -554,6 +566,8 @@ async fn full_webrtc_loopback_streams_video_audio_and_acks_commands() {
             sd_url,
             auth_file,
             action_log: None,
+            secure_hint: true,
+            restore_clipboard: true,
         }),
     )
     .await
@@ -594,15 +608,32 @@ async fn full_webrtc_loopback_streams_video_audio_and_acks_commands() {
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    assert!(ctrl_bytes.len() >= 64, "expected touch down/up packets");
-    let down = &ctrl_bytes[ctrl_bytes.len() - 64..ctrl_bytes.len() - 32];
-    let up = &ctrl_bytes[ctrl_bytes.len() - 32..];
+    assert!(
+        ctrl_bytes.len() >= 96,
+        "expected wake + touch down/up + power-off packets"
+    );
+    let down = &ctrl_bytes[ctrl_bytes.len() - 66..ctrl_bytes.len() - 34];
+    let up = &ctrl_bytes[ctrl_bytes.len() - 34..ctrl_bytes.len() - 2];
     assert_eq!((down[0], down[1]), (2, 0));
     assert_eq!((up[0], up[1]), (2, 1));
+
+    assert_eq!(
+        &ctrl_bytes[..2],
+        &[0, 0],
+        "first control packet should be KEYCODE_WAKEUP down"
+    );
+    assert_eq!(&ctrl_bytes[2..6], &224u32.to_be_bytes());
+    assert_eq!(
+        &ctrl_bytes[ctrl_bytes.len() - 2..],
+        &[10, 0],
+        "last control packet should restore display power off"
+    );
 
     let events = std::fs::read_to_string(state_dir.join("events.log")).unwrap();
     assert!(events.contains("remove tcp:"));
     assert!(events.contains("kill_remote"));
+    assert!(events.contains("restore_power"));
+    assert!(events.contains("sleep_screen"));
 }
 
 #[tokio::test]

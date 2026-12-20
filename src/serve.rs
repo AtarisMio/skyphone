@@ -23,6 +23,8 @@ struct AppState {
     reasoning: String,
     sd_url: String,
     auth_file: PathBuf,
+    secure_hint: bool,
+    restore_clipboard: bool,
     lock: Arc<Mutex<()>>,
 }
 
@@ -56,6 +58,8 @@ pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String
         reasoning: args.reasoning.as_str().to_owned(),
         sd_url,
         auth_file,
+        secure_hint: args.secure_hint,
+        restore_clipboard: !args.no_clipboard_restore,
         lock: Arc::new(Mutex::new(())),
     };
     let app = Router::new()
@@ -98,6 +102,8 @@ async fn handle_task(
         sd_url: state.sd_url.clone(),
         auth_file: state.auth_file.clone(),
         action_log: Some(Arc::clone(&log)),
+        secure_hint: state.secure_hint,
+        restore_clipboard: state.restore_clipboard,
     };
     let wait = Duration::from_millis(req.wait_ms.clamp(1_000, 300_000));
     let summary = tokio::time::timeout(wait, run_session(opts))

@@ -122,6 +122,8 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 sd_url: cli.sd_url,
                 auth_file,
                 action_log: None,
+                secure_hint: args.secure_hint,
+                restore_clipboard: !args.no_clipboard_restore,
             })
             .await?;
             println!(

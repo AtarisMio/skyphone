@@ -1,10 +1,11 @@
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Context, Result};
-use tokio::io::AsyncWriteExt;
-use tokio::net::tcp::OwnedWriteHalf;
-use tokio::sync::mpsc;
+use anyhow::{bail, Context, Result};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::sync::{mpsc, oneshot, Mutex, Notify};
 
 use crate::geometry::GeometryTracker;
 use crate::skydive::events::{ComputerCommand, Coord};
@@ -12,9 +13,15 @@ use crate::skydive::events::{ComputerCommand, Coord};
 pub const TYPE_INJECT_KEYCODE: u8 = 0;
 pub const TYPE_INJECT_TEXT: u8 = 1;
 pub const TYPE_INJECT_TOUCH_EVENT: u8 = 2;
+pub const TYPE_GET_CLIPBOARD: u8 = 8;
 pub const TYPE_SET_CLIPBOARD: u8 = 9;
 pub const TYPE_SET_DISPLAY_POWER: u8 = 10;
 pub const TYPE_RESET_VIDEO: u8 = 17;
+
+pub const DEVICE_MSG_CLIPBOARD: u8 = 0;
+pub const DEVICE_MSG_ACK_CLIPBOARD: u8 = 1;
+pub const DEVICE_MSG_UHID_OUTPUT: u8 = 2;
+pub const MAX_CLIPBOARD_BYTES: usize = 262_139;
 
 pub const ACTION_DOWN: u8 = 0;
 pub const ACTION_UP: u8 = 1;
@@ -22,6 +29,8 @@ pub const ACTION_MOVE: u8 = 2;
 pub const POINTER_ID_GENERIC_FINGER: i64 = -2;
 pub const INJECT_TEXT_MAX_BYTES: usize = 300;
 pub const KEYCODE_PASTE: u32 = 279;
+pub const KEYCODE_WAKEUP: u32 = 224;
+pub const KEYCODE_SLEEP: u32 = 223;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TouchAction {
@@ -86,14 +95,68 @@ pub fn encode_text(text: &str) -> Vec<u8> {
 
 /// scrcpy v5.1 TYPE_SET_CLIPBOARD: type(u8), sequence(i64), paste(u8), len(u32 BE), utf8.
 pub fn encode_set_clipboard(text: &str, paste: bool) -> Vec<u8> {
+    encode_set_clipboard_seq(0, text, paste)
+}
+
+pub fn encode_set_clipboard_seq(sequence: i64, text: &str, paste: bool) -> Vec<u8> {
     let bytes = text.as_bytes();
     let mut pkt = Vec::with_capacity(14 + bytes.len());
     pkt.push(TYPE_SET_CLIPBOARD);
-    pkt.extend_from_slice(&0i64.to_be_bytes());
+    pkt.extend_from_slice(&sequence.to_be_bytes());
     pkt.push(u8::from(paste));
     pkt.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
     pkt.extend_from_slice(bytes);
     pkt
+}
+
+/// TYPE_GET_CLIPBOARD: type(u8), copy_key(u8: 0=none, 1=copy, 2=cut).
+pub fn encode_get_clipboard(copy_key: u8) -> [u8; 2] {
+    [TYPE_GET_CLIPBOARD, copy_key]
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeviceMessage {
+    Clipboard { sequence: i64, text: String },
+    AckClipboard { sequence: i64 },
+}
+
+pub async fn read_device_message<R: AsyncRead + Unpin>(
+    reader: &mut R,
+) -> Result<Option<DeviceMessage>> {
+    loop {
+        let mut ty = [0u8; 1];
+        match reader.read_exact(&mut ty).await {
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+            Err(e) => return Err(e.into()),
+        }
+        match ty[0] {
+            DEVICE_MSG_CLIPBOARD => {
+                let sequence = reader.read_i64().await?;
+                let len = reader.read_u32().await? as usize;
+                if len > MAX_CLIPBOARD_BYTES {
+                    bail!("device clipboard message too large: {len}");
+                }
+                let mut buf = vec![0u8; len];
+                reader.read_exact(&mut buf).await?;
+                return Ok(Some(DeviceMessage::Clipboard {
+                    sequence,
+                    text: String::from_utf8_lossy(&buf).into_owned(),
+                }));
+            }
+            DEVICE_MSG_ACK_CLIPBOARD => {
+                let sequence = reader.read_i64().await?;
+                return Ok(Some(DeviceMessage::AckClipboard { sequence }));
+            }
+            DEVICE_MSG_UHID_OUTPUT => {
+                let _id = reader.read_u16().await?;
+                let size = reader.read_u8().await? as usize;
+                let mut buf = vec![0u8; size];
+                reader.read_exact(&mut buf).await?;
+            }
+            other => bail!("unknown scrcpy device message type: {other}"),
+        }
+    }
 }
 
 pub fn encode_reset_video() -> [u8; 1] {
@@ -141,6 +204,8 @@ pub fn map_keycode(name: &str) -> Option<u32> {
         "left" | "arrowleft" => Some(21),
         "right" | "arrowright" => Some(22),
         "paste" => Some(KEYCODE_PASTE),
+        "wakeup" | "wake" => Some(KEYCODE_WAKEUP),
+        "sleep" | "poweroff" => Some(KEYCODE_SLEEP),
         _ => None,
     }
 }
@@ -156,8 +221,20 @@ enum ControlMsg {
         screen_w: u32,
         screen_h: u32,
     },
-    PasteText(String),
+    PasteText {
+        text: String,
+        restore_clipboard: bool,
+    },
     Sleep(Duration),
+    Flush(oneshot::Sender<()>),
+}
+
+#[derive(Default)]
+struct ClipboardSync {
+    latest_clipboard: Option<String>,
+    clipboard_epoch: u64,
+    last_ack_seq: i64,
+    next_seq: AtomicI64,
 }
 
 #[derive(Clone)]
@@ -166,8 +243,45 @@ pub struct ControlHandle {
 }
 
 impl ControlHandle {
-    pub fn new(writer: OwnedWriteHalf) -> Self {
+    pub fn new(
+        mut reader: OwnedReadHalf,
+        writer: OwnedWriteHalf,
+        default_restore_clipboard: bool,
+    ) -> Self {
+        let sync = Arc::new(Mutex::new(ClipboardSync {
+            next_seq: AtomicI64::new(1),
+            ..Default::default()
+        }));
+        let notify = Arc::new(Notify::new());
         let (tx, mut rx) = mpsc::unbounded_channel::<ControlMsg>();
+
+        let reader_sync = Arc::clone(&sync);
+        let reader_notify = Arc::clone(&notify);
+        tokio::spawn(async move {
+            loop {
+                match read_device_message(&mut reader).await {
+                    Ok(Some(DeviceMessage::Clipboard { text, .. })) => {
+                        let mut g = reader_sync.lock().await;
+                        g.latest_clipboard = Some(text);
+                        g.clipboard_epoch += 1;
+                        drop(g);
+                        reader_notify.notify_waiters();
+                    }
+                    Ok(Some(DeviceMessage::AckClipboard { sequence })) => {
+                        let mut g = reader_sync.lock().await;
+                        g.last_ack_seq = sequence;
+                        drop(g);
+                        reader_notify.notify_waiters();
+                    }
+                    Ok(None) => break,
+                    Err(e) => {
+                        tracing::debug!("scrcpy device message reader ended: {e}");
+                        break;
+                    }
+                }
+            }
+        });
+
         tokio::spawn(async move {
             let mut writer = writer;
             while let Some(msg) = rx.recv().await {
@@ -217,23 +331,27 @@ impl ControlHandle {
                         }
                         r
                     }
-                    ControlMsg::PasteText(text) => {
-                        let pkt = encode_set_clipboard(&text, false);
-                        let mut r = writer.write_all(&pkt).await;
-                        if r.is_ok() {
-                            tokio::time::sleep(Duration::from_millis(50)).await;
-                            let down = encode_key(KeyAction::Down, KEYCODE_PASTE);
-                            let up = encode_key(KeyAction::Up, KEYCODE_PASTE);
-                            r = writer.write_all(&down).await;
-                            if r.is_ok() {
-                                r = writer.write_all(&up).await;
-                            }
-                        }
-                        r
+                    ControlMsg::PasteText {
+                        text,
+                        restore_clipboard,
+                    } => {
+                        paste_unicode(
+                            &mut writer,
+                            &sync,
+                            &notify,
+                            &text,
+                            restore_clipboard && default_restore_clipboard,
+                        )
+                        .await
                     }
                     ControlMsg::Sleep(dur) => {
                         tokio::time::sleep(dur).await;
                         Ok(())
+                    }
+                    ControlMsg::Flush(done) => {
+                        let r = writer.flush().await;
+                        let _ = done.send(());
+                        r
                     }
                 };
                 if let Err(e) = res {
@@ -252,14 +370,92 @@ impl ControlHandle {
             .context("control channel closed")
     }
 
-    pub fn turn_display_on(&self) -> Result<()> {
+    /// Wakes a sleeping screen via KEYCODE_WAKEUP(224) + display power ON + keyframe reset.
+    pub fn wake_screen(&self) -> Result<()> {
         self.tx
             .send(ControlMsg::Packets(vec![
+                encode_key(KeyAction::Down, KEYCODE_WAKEUP).to_vec(),
+                encode_key(KeyAction::Up, KEYCODE_WAKEUP).to_vec(),
                 encode_set_display_power(true).to_vec(),
                 encode_reset_video().to_vec(),
             ]))
             .context("control channel closed")
     }
+
+    pub async fn turn_display_off_and_flush(&self) {
+        let (done_tx, done_rx) = oneshot::channel();
+        let _ = self.tx.send(ControlMsg::Packets(vec![
+            encode_set_display_power(false).to_vec()
+        ]));
+        let _ = self.tx.send(ControlMsg::Flush(done_tx));
+        let _ = tokio::time::timeout(Duration::from_millis(400), done_rx).await;
+    }
+}
+
+async fn paste_unicode(
+    writer: &mut OwnedWriteHalf,
+    sync: &Mutex<ClipboardSync>,
+    notify: &Notify,
+    text: &str,
+    restore_clipboard: bool,
+) -> std::io::Result<()> {
+    let saved_clipboard = if restore_clipboard {
+        let start_epoch = sync.lock().await.clipboard_epoch;
+        writer.write_all(&encode_get_clipboard(0)).await?;
+        let deadline = tokio::time::Instant::now() + Duration::from_millis(250);
+        loop {
+            let notified = notify.notified();
+            let g = sync.lock().await;
+            if g.clipboard_epoch != start_epoch {
+                break g.latest_clipboard.clone();
+            }
+            drop(g);
+            if tokio::time::timeout_at(deadline, notified).await.is_err() {
+                tracing::debug!(
+                    "clipboard snapshot timed out; restoring empty clipboard after paste"
+                );
+                break None;
+            }
+        }
+    } else {
+        None
+    };
+
+    let seq = sync.lock().await.next_seq.fetch_add(1, Ordering::SeqCst);
+    writer
+        .write_all(&encode_set_clipboard_seq(seq, text, false))
+        .await?;
+
+    let ack_deadline = tokio::time::Instant::now() + Duration::from_millis(200);
+    loop {
+        let notified = notify.notified();
+        if sync.lock().await.last_ack_seq >= seq {
+            break;
+        }
+        if tokio::time::timeout_at(ack_deadline, notified)
+            .await
+            .is_err()
+        {
+            break;
+        }
+    }
+
+    writer
+        .write_all(&encode_key(KeyAction::Down, KEYCODE_PASTE))
+        .await?;
+    writer
+        .write_all(&encode_key(KeyAction::Up, KEYCODE_PASTE))
+        .await?;
+
+    if restore_clipboard {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        let restore_seq = sync.lock().await.next_seq.fetch_add(1, Ordering::SeqCst);
+        let original = saved_clipboard.as_deref().unwrap_or("");
+        writer
+            .write_all(&encode_set_clipboard_seq(restore_seq, original, false))
+            .await?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -282,11 +478,20 @@ impl Default for CursorState {
 pub struct ActionExecutor {
     control: ControlHandle,
     geometry: Arc<GeometryTracker>,
+    restore_clipboard: bool,
     pub cursor: CursorState,
 }
 
 impl ActionExecutor {
     pub fn new(control: ControlHandle, geometry: Arc<GeometryTracker>) -> Self {
+        Self::with_options(control, geometry, true)
+    }
+
+    pub fn with_options(
+        control: ControlHandle,
+        geometry: Arc<GeometryTracker>,
+        restore_clipboard: bool,
+    ) -> Self {
         let snap = geometry.load();
         let cursor = CursorState {
             wire_x: snap.wire_w as f64 / 2.0,
@@ -296,6 +501,7 @@ impl ActionExecutor {
         Self {
             control,
             geometry,
+            restore_clipboard,
             cursor,
         }
     }
@@ -304,8 +510,8 @@ impl ActionExecutor {
         self.control.request_keyframe()
     }
 
-    pub fn control_turn_on(&self) -> Result<()> {
-        self.control.turn_display_on()
+    pub fn control_wake_screen(&self) -> Result<()> {
+        self.control.wake_screen()
     }
 
     fn coord_value(c: &Coord) -> (Option<f64>, bool) {
@@ -486,7 +692,10 @@ impl ActionExecutor {
                 self.tx_send(ControlMsg::Packets(pkts))?;
             }
         } else {
-            self.tx_send(ControlMsg::PasteText(text.to_owned()))?;
+            self.tx_send(ControlMsg::PasteText {
+                text: text.to_owned(),
+                restore_clipboard: self.restore_clipboard,
+            })?;
         }
         Ok(())
     }
@@ -564,5 +773,120 @@ mod tests {
         let utf8_chunks = split_text_chunks(&repeated, 300);
         assert!(utf8_chunks.iter().all(|s| s.len() <= 300));
         assert_eq!(utf8_chunks.concat(), repeated);
+    }
+}
+
+#[cfg(test)]
+mod clipboard_tests {
+    use std::io::Cursor;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn parses_clipboard_and_ack_device_messages() {
+        let text = "original clipboard";
+        let mut raw = Vec::new();
+        raw.push(DEVICE_MSG_CLIPBOARD);
+        raw.extend_from_slice(&0i64.to_be_bytes());
+        raw.extend_from_slice(&(text.len() as u32).to_be_bytes());
+        raw.extend_from_slice(text.as_bytes());
+        raw.push(DEVICE_MSG_UHID_OUTPUT);
+        raw.extend_from_slice(&7u16.to_be_bytes());
+        raw.push(3);
+        raw.extend_from_slice(&[1, 2, 3]);
+        raw.push(DEVICE_MSG_ACK_CLIPBOARD);
+        raw.extend_from_slice(&42i64.to_be_bytes());
+
+        let mut cursor = Cursor::new(raw);
+        assert_eq!(
+            read_device_message(&mut cursor).await.unwrap(),
+            Some(DeviceMessage::Clipboard {
+                sequence: 0,
+                text: text.to_owned(),
+            })
+        );
+        assert_eq!(
+            read_device_message(&mut cursor).await.unwrap(),
+            Some(DeviceMessage::AckClipboard { sequence: 42 })
+        );
+        assert_eq!(read_device_message(&mut cursor).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn paste_unicode_saves_pastes_and_restores_clipboard() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let client = tokio::net::TcpStream::connect(addr).await.unwrap();
+        let (server, _) = listener.accept().await.unwrap();
+        let (rd, wr) = client.into_split();
+        let ctrl = ControlHandle::new(rd, wr, true);
+
+        let (mut srv_rd, mut srv_wr) = server.into_split();
+        let server_task = tokio::spawn(async move {
+            let mut observed = Vec::new();
+            loop {
+                let mut ty = [0u8; 1];
+                if srv_rd.read_exact(&mut ty).await.is_err() {
+                    break;
+                }
+                match ty[0] {
+                    TYPE_GET_CLIPBOARD => {
+                        let copy_key = srv_rd.read_u8().await.unwrap();
+                        assert_eq!(copy_key, 0);
+                        observed.push(("get".to_owned(), String::new()));
+                        let orig = b"user-clipboard";
+                        let mut msg = vec![DEVICE_MSG_CLIPBOARD];
+                        msg.extend_from_slice(&0i64.to_be_bytes());
+                        msg.extend_from_slice(&(orig.len() as u32).to_be_bytes());
+                        msg.extend_from_slice(orig);
+                        srv_wr.write_all(&msg).await.unwrap();
+                    }
+                    TYPE_SET_CLIPBOARD => {
+                        let seq = srv_rd.read_i64().await.unwrap();
+                        let paste = srv_rd.read_u8().await.unwrap();
+                        assert_eq!(paste, 0);
+                        let len = srv_rd.read_u32().await.unwrap() as usize;
+                        let mut buf = vec![0u8; len];
+                        srv_rd.read_exact(&mut buf).await.unwrap();
+                        let txt = String::from_utf8(buf).unwrap();
+                        observed.push((format!("set:{seq}"), txt));
+                        let mut ack = vec![DEVICE_MSG_ACK_CLIPBOARD];
+                        ack.extend_from_slice(&seq.to_be_bytes());
+                        srv_wr.write_all(&ack).await.unwrap();
+                    }
+                    TYPE_INJECT_KEYCODE => {
+                        let action = srv_rd.read_u8().await.unwrap();
+                        let kc = srv_rd.read_u32().await.unwrap();
+                        let _repeat = srv_rd.read_u32().await.unwrap();
+                        let _meta = srv_rd.read_u32().await.unwrap();
+                        assert_eq!(kc, KEYCODE_PASTE);
+                        observed.push((format!("key:{action}"), String::new()));
+                    }
+                    _ => break,
+                }
+            }
+            observed
+        });
+
+        let geometry =
+            GeometryTracker::new(crate::geometry::GeometrySnapshot::passthrough(480, 1056));
+        let mut ex = ActionExecutor::with_options(ctrl, geometry, true);
+        ex.execute(&ComputerCommand::Text {
+            text: "你好".to_owned(),
+        })
+        .unwrap();
+        drop(ex);
+        tokio::time::sleep(Duration::from_millis(900)).await;
+        let observed = server_task.await.unwrap();
+        assert_eq!(
+            observed,
+            vec![
+                ("get".to_owned(), String::new()),
+                ("set:1".to_owned(), "你好".to_owned()),
+                ("key:0".to_owned(), String::new()),
+                ("key:1".to_owned(), String::new()),
+                ("set:2".to_owned(), "user-clipboard".to_owned()),
+            ]
+        );
     }
 }

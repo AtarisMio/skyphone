@@ -142,6 +142,14 @@ pub struct RunArgs {
     /// Duration of a --dry-run capture in seconds
     #[arg(long, default_value_t = 3.0)]
     pub dry_run_secs: f64,
+
+    /// Warn when the video stream looks blank/FLAG_SECURE (pass `--secure-hint false` to disable)
+    #[arg(long, num_args = 0..=1, default_value_t = true, default_missing_value = "true")]
+    pub secure_hint: bool,
+
+    /// Do not restore the previous device clipboard after non-ASCII paste
+    #[arg(long)]
+    pub no_clipboard_restore: bool,
 }
 
 #[derive(Debug, clap::Args)]
@@ -169,6 +177,14 @@ pub struct ServeArgs {
     /// Model reasoning effort
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
     pub reasoning: ReasoningEffort,
+
+    /// Warn when the video stream looks blank/FLAG_SECURE
+    #[arg(long, num_args = 0..=1, default_value_t = true, default_missing_value = "true")]
+    pub secure_hint: bool,
+
+    /// Do not restore the previous device clipboard after non-ASCII paste
+    #[arg(long)]
+    pub no_clipboard_restore: bool,
 }
 
 #[cfg(test)]
@@ -227,5 +243,21 @@ mod tests {
 
         let cli = Cli::try_parse_from(["skyphone", "serve", "--addr", "127.0.0.1:8787"]).unwrap();
         assert!(matches!(cli.command, Command::Serve(_)));
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "run",
+            "--secure-hint",
+            "false",
+            "--no-clipboard-restore",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert!(!r.secure_hint);
+                assert!(r.no_clipboard_restore);
+            }
+            _ => panic!("expected run"),
+        }
     }
 }

@@ -52,6 +52,8 @@ pub struct SessionOptions {
     pub sd_url: String,
     pub auth_file: PathBuf,
     pub action_log: Option<Arc<Mutex<Vec<ActionLogEntry>>>>,
+    pub secure_hint: bool,
+    pub restore_clipboard: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -81,6 +83,7 @@ struct VideoFeed {
     seq: u64,
     last_pts_us: Option<u64>,
     cache: H264ConfigCache,
+    blank_detector: crate::adapt::BlankStreamDetector,
     frame_count: u64,
     keyframe_count: u64,
 }
@@ -92,6 +95,7 @@ impl VideoFeed {
             seq: 0,
             last_pts_us: None,
             cache: H264ConfigCache::default(),
+            blank_detector: crate::adapt::BlankStreamDetector::default(),
             frame_count: 0,
             keyframe_count: 0,
         }
@@ -129,6 +133,7 @@ fn spawn_video_reader(
     mut session_video: tokio::net::TcpStream,
     geometry: Arc<GeometryTracker>,
     fps: u32,
+    secure_hint: bool,
 ) -> Arc<SharedVideo> {
     let shared = Arc::new(SharedVideo {
         feed: Mutex::new(VideoFeed::new()),
@@ -151,6 +156,7 @@ fn spawn_video_reader(
                     if changed {
                         feed.cache.reset();
                         feed.last_pts_us = None;
+                        feed.blank_detector.reset();
                     }
                     shared_task.notify.notify_waiters();
                 }
@@ -170,6 +176,12 @@ fn spawn_video_reader(
                         _ => default_dur,
                     };
                     feed.last_pts_us = Some(pts_us);
+                    if secure_hint {
+                        if let Some(warn) = feed.blank_detector.observe(data.len(), keyframe) {
+                            tracing::warn!("{warn}");
+                            eprintln!("Warning: {warn}");
+                        }
+                    }
                     if feed.frame_count == 0 {
                         tracing::debug!(
                             "first scrcpy frame: keyframe={keyframe} bytes={} cache_ready={}",
@@ -217,6 +229,15 @@ pub async fn dry_run_device(
         .map(|(w, h)| compute_stream_size(w, h, scrcpy_cfg.max_long_edge))
         .unwrap_or((480, 1056));
     let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(est_w, est_h));
+    let screen = adb
+        .screen_state(serial)
+        .await
+        .unwrap_or(crate::adapt::ScreenState {
+            wakefulness: crate::adapt::Wakefulness::Unknown,
+            display_on: true,
+            locked: false,
+        });
+    let power_snap = adb.power_settings_snapshot(serial).await.ok();
     let session = start_scrcpy(adb, serial, scrcpy_cfg).await?;
     let ScrcpySession {
         mut guard,
@@ -224,13 +245,24 @@ pub async fn dry_run_device(
         video,
         control,
     } = session;
-    let mut executor = ActionExecutor::new(control, Arc::clone(&geometry));
-    let shared_video = spawn_video_reader(video, Arc::clone(&geometry), scrcpy_cfg.fps);
+    guard.power_snapshot = power_snap;
+    let mut executor = ActionExecutor::new(control.clone(), Arc::clone(&geometry));
+    if !screen.is_awake() {
+        println!("Screen was off; sending KEYCODE_WAKEUP(224).");
+        guard.woke_display = true;
+        let _ = executor.control_wake_screen();
+    }
+    if screen.locked {
+        println!(
+            "Notice: device lock screen is active. Please unlock your phone manually; skyphone never attempts to bypass lock screens."
+        );
+    }
+    let shared_video = spawn_video_reader(video, Arc::clone(&geometry), scrcpy_cfg.fps, true);
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .context("failed to install SIGTERM handler")?;
 
     let wait_first_frame = async {
-        let mut woke_display = false;
+        let mut woke_display = screen.is_awake();
         let last_wake = Instant::now();
         loop {
             let notified = shared_video.notify.notified();
@@ -240,9 +272,9 @@ pub async fn dry_run_device(
             }
             if !woke_display && last_wake.elapsed() >= Duration::from_millis(2500) {
                 tracing::info!(
-                    "no video frame yet; turning display power on and requesting keyframe"
+                    "no video frame yet; sending KEYCODE_WAKEUP(224) and requesting keyframe"
                 );
-                let _ = executor.control_turn_on();
+                let _ = executor.control_wake_screen();
                 woke_display = true;
             }
             if shared_video.eof.load(Ordering::SeqCst) {
@@ -314,6 +346,13 @@ pub async fn dry_run_device(
         if interrupted || fps >= 15.0 || pass == 1 {
             break;
         }
+        if screen.locked {
+            tracing::info!(
+                "screen static ({fps:.1} fps) while locked; requesting keyframe without touching lock screen"
+            );
+            let _ = executor.request_keyframe();
+            break;
+        }
         tracing::info!(
             "screen static ({fps:.1} fps); pressing HOME and performing reversible swipe to measure live capture"
         );
@@ -349,7 +388,7 @@ pub async fn dry_run_device(
 }
 
 async fn nudge_home_screen(executor: &mut ActionExecutor, geometry: &GeometryTracker) {
-    let _ = executor.control_turn_on();
+    let _ = executor.control_wake_screen();
     tokio::time::sleep(Duration::from_millis(400)).await;
     let _ = executor.execute(&ComputerCommand::Press {
         key: Some("home".to_owned()),
@@ -398,6 +437,16 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
     let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(est_w, est_h));
 
     let creds = ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await?;
+    let screen = opts
+        .adb
+        .screen_state(&opts.serial)
+        .await
+        .unwrap_or(crate::adapt::ScreenState {
+            wakefulness: crate::adapt::Wakefulness::Unknown,
+            display_on: true,
+            locked: false,
+        });
+    let power_snap = opts.adb.power_settings_snapshot(&opts.serial).await.ok();
     let session = start_scrcpy(&opts.adb, &opts.serial, opts.scrcpy).await?;
     let ScrcpySession {
         mut guard,
@@ -405,9 +454,34 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
         video,
         control,
     } = session;
-    let shared_video = spawn_video_reader(video, Arc::clone(&geometry), opts.scrcpy.fps);
+    guard.power_snapshot = power_snap;
+    if !screen.is_awake() {
+        println!("Screen was off; sending KEYCODE_WAKEUP(224).");
+        guard.woke_display = true;
+        let _ = control.wake_screen();
+    }
+    if screen.locked {
+        println!(
+            "Notice: device lock screen is active. Please unlock your phone manually; skyphone never attempts to bypass lock screens."
+        );
+    }
+    let shared_video = spawn_video_reader(
+        video,
+        Arc::clone(&geometry),
+        opts.scrcpy.fps,
+        opts.secure_hint,
+    );
 
-    let result = run_bridge(&opts, &creds, &control, geometry, shared_video).await;
+    let result = run_bridge(
+        &opts,
+        &creds,
+        &control,
+        geometry,
+        shared_video,
+        &info.brand,
+        screen.is_awake(),
+    )
+    .await;
     guard.cleanup().await;
     result
 }
@@ -418,20 +492,29 @@ async fn run_bridge(
     control: &crate::scrcpy::control::ControlHandle,
     geometry: Arc<GeometryTracker>,
     shared_video: Arc<SharedVideo>,
+    brand: &str,
+    screen_awake: bool,
 ) -> Result<SessionSummary> {
-    let executor = ActionExecutor::new(control.clone(), Arc::clone(&geometry));
+    let executor = ActionExecutor::with_options(
+        control.clone(),
+        Arc::clone(&geometry),
+        opts.restore_clipboard,
+    );
     executor.request_keyframe()?;
     {
         let wake_control = control.clone();
         let wake_video = Arc::clone(&shared_video);
         tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(1500)).await;
+            tokio::time::sleep(Duration::from_millis(2000)).await;
             if wake_video.feed.lock().await.frame_count == 0 {
-                tracing::info!("no video frame after 1.5s; turning display power on");
-                let _ = wake_control.turn_display_on();
+                tracing::info!("no video frame after 2s; sending KEYCODE_WAKEUP(224)");
+                let _ = wake_control.wake_screen();
             }
         });
     }
+    let mut input_watchdog = crate::adapt::InputWatchdog::default();
+    let mut watchdog_tick = tokio::time::interval(Duration::from_millis(500));
+    watchdog_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
     let (peer, offer_sdp) = create_peer_and_offer().await?;
     let dc_open = Arc::new(Notify::new());
@@ -740,6 +823,18 @@ async fn run_bridge(
                                     if !matches!(u.command, ComputerCommand::Move { .. }) {
                                         println!("[action] {cmd_type}");
                                     }
+                                    if matches!(
+                                        u.command,
+                                        ComputerCommand::Click { .. }
+                                            | ComputerCommand::Drag { .. }
+                                            | ComputerCommand::Release
+                                            | ComputerCommand::Scroll { .. }
+                                            | ComputerCommand::Press { .. }
+                                            | ComputerCommand::Text { .. }
+                                    ) {
+                                        let seq = shared_video.feed.lock().await.seq;
+                                        input_watchdog.record_action(seq);
+                                    }
                                     actions_executed.fetch_add(1, Ordering::SeqCst);
                                     CommandResult::succeeded(&u.command_id, ts)
                                 }
@@ -784,6 +879,13 @@ async fn run_bridge(
                     ServerEvent::Other { event_type, .. } => {
                         tracing::debug!("unhandled Skydive event '{event_type}'");
                     }
+                }
+            }
+            _ = watchdog_tick.tick() => {
+                let seq = shared_video.feed.lock().await.seq;
+                if let Some(hint) = input_watchdog.poll(seq, screen_awake, brand) {
+                    tracing::warn!("{hint}");
+                    eprintln!("Warning: {hint}");
                 }
             }
             _ = async {

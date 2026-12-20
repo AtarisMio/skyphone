@@ -61,7 +61,7 @@ pub fn build_server_command(scid: u32, config: &ScrcpyConfig) -> String {
          tunnel_forward=true audio=false control=true video_codec=h264 \
          max_size={} video_bit_rate={} max_fps={} \
          send_device_meta=true send_frame_meta=true send_dummy_byte=true \
-         cleanup=false log_level=warn {}",
+         clipboard_autosync=false cleanup=false log_level=warn {}",
         config.max_long_edge.max(16),
         config.bitrate.max(10_000),
         config.fps.max(1),
@@ -150,10 +150,30 @@ pub struct ScrcpyGuard {
     port: Option<u16>,
     scid: u32,
     child: Option<Child>,
+    pub control: Option<ControlHandle>,
+    pub woke_display: bool,
+    pub power_snapshot: Option<(Option<String>, Option<String>)>,
+}
+
+pub fn remote_kill_script(scid: u32) -> String {
+    let token = scid_arg(scid);
+    format!(
+        "for p in $(pidof app_process app_process32 app_process64 2>/dev/null); do \
+         grep -a -q '{token}' /proc/$p/cmdline 2>/dev/null && kill $p 2>/dev/null; done; \
+         sleep 0.15; \
+         for p in $(pidof app_process app_process32 app_process64 2>/dev/null); do \
+         grep -a -q '{token}' /proc/$p/cmdline 2>/dev/null && kill -9 $p 2>/dev/null; done; true"
+    )
 }
 
 impl ScrcpyGuard {
     pub async fn cleanup(&mut self) {
+        if self.woke_display {
+            if let Some(ctrl) = &self.control {
+                ctrl.turn_display_off_and_flush().await;
+            }
+        }
+        self.control = None;
         if let Some(mut child) = self.child.take() {
             let _ = child.kill().await;
             let _ = child.wait().await;
@@ -165,12 +185,20 @@ impl ScrcpyGuard {
                 .output(&["-s", &self.serial, "forward", "--remove", &spec])
                 .await;
         }
-        let kill_cmd = format!(
-            "for p in $(pidof app_process app_process32 app_process64 2>/dev/null); do \
-             grep -a -q '{}' /proc/$p/cmdline 2>/dev/null && kill $p 2>/dev/null; done; true",
-            scid_arg(self.scid)
-        );
-        let _ = self.adb.shell(&self.serial, &kill_cmd).await;
+        let _ = self
+            .adb
+            .shell(&self.serial, &remote_kill_script(self.scid))
+            .await;
+        if let Some((stay_awake, timeout)) = self.power_snapshot.take() {
+            let _ = self
+                .adb
+                .restore_power_settings(&self.serial, stay_awake.as_deref(), timeout.as_deref())
+                .await;
+        }
+        if self.woke_display {
+            self.woke_display = false;
+            let _ = self.adb.shell(&self.serial, "input keyevent 223").await;
+        }
     }
 }
 
@@ -183,7 +211,8 @@ impl Drop for ScrcpyGuard {
         let adb = self.adb.clone();
         let serial = self.serial.clone();
         let scid = self.scid;
-        let scid_token = scid_arg(scid);
+        let woke_display = self.woke_display;
+        let snapshot = self.power_snapshot.take();
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             handle.spawn(async move {
                 if let Some(port) = port {
@@ -192,17 +221,17 @@ impl Drop for ScrcpyGuard {
                         .output(&["-s", &serial, "forward", "--remove", &spec])
                         .await;
                 }
-                let kill_cmd = format!(
-                    "for p in $(pidof app_process app_process32 app_process64 2>/dev/null); do \
-                     grep -a -q '{scid_token}' /proc/$p/cmdline 2>/dev/null && kill $p 2>/dev/null; done; true"
-                );
-                let _ = adb.shell(&serial, &kill_cmd).await;
+                let _ = adb.shell(&serial, &remote_kill_script(scid)).await;
+                if let Some((stay_awake, timeout)) = snapshot {
+                    let _ = adb
+                        .restore_power_settings(&serial, stay_awake.as_deref(), timeout.as_deref())
+                        .await;
+                }
+                if woke_display {
+                    let _ = adb.shell(&serial, "input keyevent 223").await;
+                }
             });
         } else {
-            let kill_cmd = format!(
-                "for p in $(pidof app_process app_process32 app_process64 2>/dev/null); do \
-                 grep -a -q '{scid_token}' /proc/$p/cmdline 2>/dev/null && kill $p 2>/dev/null; done; true"
-            );
             if let Some(port) = port {
                 let _ = std::process::Command::new(adb.path())
                     .args(["-s", &serial, "forward", "--remove", &format!("tcp:{port}")])
@@ -212,11 +241,19 @@ impl Drop for ScrcpyGuard {
                     .status();
             }
             let _ = std::process::Command::new(adb.path())
-                .args(["-s", &serial, "shell", &kill_cmd])
+                .args(["-s", &serial, "shell", &remote_kill_script(scid)])
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status();
+            if woke_display {
+                let _ = std::process::Command::new(adb.path())
+                    .args(["-s", &serial, "shell", "input keyevent 223"])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
         }
     }
 }
@@ -294,10 +331,23 @@ pub async fn start_scrcpy_with_binary(
     let stderr_tail = Arc::new(Mutex::new(std::collections::VecDeque::<String>::new()));
     if let Some(stderr) = child.stderr.take() {
         let tail = Arc::clone(&stderr_tail);
+        let brand = adb
+            .shell(serial, "getprop ro.product.brand")
+            .await
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
         tokio::spawn(async move {
             let mut lines = tokio::io::BufReader::new(stderr).lines();
+            let mut warned_inject = false;
             while let Ok(Some(line)) = lines.next_line().await {
                 tracing::debug!(target: "scrcpy", "{line}");
+                if !warned_inject && crate::adapt::is_injection_failure_log(&line) {
+                    warned_inject = true;
+                    let hint = crate::adapt::rom_input_hint(&brand);
+                    tracing::warn!("scrcpy input injection error detected: {line}. {hint}");
+                    eprintln!("Warning: input injection may be blocked on this ROM. {hint}");
+                }
                 let mut guard = tail.lock().await;
                 if guard.len() >= 8 {
                     guard.pop_front();
@@ -313,6 +363,9 @@ pub async fn start_scrcpy_with_binary(
         port: Some(port),
         scid,
         child: Some(child),
+        control: None,
+        woke_display: false,
+        power_snapshot: None,
     };
 
     let addr = format!("127.0.0.1:{port}");
@@ -363,8 +416,9 @@ pub async fn start_scrcpy_with_binary(
         serial,
         handshake.device_name
     );
-    let (_read_half, write_half) = control_stream.into_split();
-    let control = ControlHandle::new(write_half);
+    let (read_half, write_half) = control_stream.into_split();
+    let control = ControlHandle::new(read_half, write_half, true);
+    guard.control = Some(control.clone());
     Ok(ScrcpySession {
         guard,
         handshake,

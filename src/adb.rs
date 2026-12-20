@@ -193,6 +193,67 @@ impl Adb {
         }
         Ok(devices)
     }
+
+    pub async fn screen_state(&self, serial: &str) -> Result<crate::adapt::ScreenState> {
+        let script = concat!(
+            "echo __POWER__; dumpsys power 2>/dev/null | grep -E 'mWakefulness=|Display Power: state='; ",
+            "echo __LOCK__; dumpsys window 2>/dev/null | grep -E 'mDreamingLockscreen=|isKeyguardShowing=|mShowingLockscreen='"
+        );
+        let out = self.shell(serial, script).await?;
+        let sections = parse_sections(&out);
+        let power = sections
+            .iter()
+            .find(|(k, _)| k == "__POWER__")
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("");
+        let lock = sections
+            .iter()
+            .find(|(k, _)| k == "__LOCK__")
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("");
+        let (wakefulness, display_on) = crate::adapt::parse_power_dump(power);
+        let locked = crate::adapt::parse_lock_dump(lock);
+        Ok(crate::adapt::ScreenState {
+            wakefulness,
+            display_on,
+            locked,
+        })
+    }
+
+    pub async fn power_settings_snapshot(
+        &self,
+        serial: &str,
+    ) -> Result<(Option<String>, Option<String>)> {
+        let script = "echo __STAYAWAKE__; settings get global stay_on_while_plugged_in; echo __TIMEOUT__; settings get system screen_off_timeout";
+        let out = self.shell(serial, script).await?;
+        let sections = parse_sections(&out);
+        let clean = |key: &str| first_line(&sections, key).filter(|v| !v.is_empty() && v != "null");
+        Ok((clean("__STAYAWAKE__"), clean("__TIMEOUT__")))
+    }
+
+    pub async fn restore_power_settings(
+        &self,
+        serial: &str,
+        stay_awake: Option<&str>,
+        screen_off_timeout: Option<&str>,
+    ) -> Result<()> {
+        let mut cmds = Vec::new();
+        if let Some(v) = stay_awake {
+            if v.bytes().all(|b| b.is_ascii_digit()) {
+                cmds.push(format!("settings put global stay_on_while_plugged_in {v}"));
+            }
+        }
+        if let Some(v) = screen_off_timeout {
+            if v.bytes().all(|b| b.is_ascii_digit()) {
+                cmds.push(format!("settings put system screen_off_timeout {v}"));
+            }
+        }
+        if cmds.is_empty() {
+            return Ok(());
+        }
+        self.shell(serial, &cmds.join("; ")).await?;
+        Ok(())
+    }
 }
 
 fn is_executable_file(p: &Path) -> bool {
