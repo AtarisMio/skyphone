@@ -102,25 +102,18 @@ async fn real_device_scrcpy_reconnects_after_forward_removal() {
     let summary = tokio::time::timeout(
         Duration::from_secs(20),
         run_session(SessionOptions {
-            adb: adb.clone(),
-            serial: serial.clone(),
-            scrcpy: ScrcpyConfig::default(),
-            platform: "macos".to_owned(),
-            reasoning: "low".to_owned(),
             text: Some("test reconnect".to_owned()),
-            voice: false,
-            interactive_stdin: false,
-            sd_url,
-            auth_file,
-            action_log: None,
-            secure_hint: true,
-            restore_clipboard: true,
-            once: true,
             max_duration: Some(5.5),
             reconnect_policy: ReconnectPolicy::ScrcpyOnly,
             max_retries: 3,
             adaptive_bitrate: false,
-            codec_fallback: true,
+            ..SessionOptions::for_device(
+                adb.clone(),
+                serial.clone(),
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
         }),
     )
     .await
@@ -221,4 +214,153 @@ async fn answer_once(
         }
     });
     Ok(sdp)
+}
+
+#[tokio::test]
+#[ignore = "requires SKYPHONE_TEST_SERIAL and a connected test device"]
+async fn real_device_uiautomator_dumps_launcher_and_enriches_instruction() {
+    let Ok(serial) = std::env::var("SKYPHONE_TEST_SERIAL") else {
+        eprintln!("SKYPHONE_TEST_SERIAL not set; skipping");
+        return;
+    };
+    let adb = Adb::discover(None).expect("adb discovery");
+    let els = skyphone::uiautomator::dump_elements(&adb, &serial, 1440, 3168)
+        .await
+        .expect("uiautomator dump");
+    assert!(!els.is_empty(), "expected launcher UI elements");
+    println!("[test] parsed {} launcher elements", els.len());
+
+    let tmp = tempfile::tempdir().unwrap();
+    let auth_file = tmp.path().join("auth.json");
+    skyphone::auth::save_credentials(
+        &auth_file,
+        &AuthCredentials {
+            access_token: "synthetic-local-test-token".to_owned(),
+            refresh_token: None,
+            account_id: "local-test-account".to_owned(),
+            expires_at: 4_102_444_800,
+            plan_type: None,
+        },
+    )
+    .unwrap();
+
+    let captured_text = Arc::new(Mutex::new(String::new()));
+    let captured_clone = Arc::clone(&captured_text);
+    let app = Router::new().route(
+        "/realtime/sd",
+        post(move |Json(body): Json<Value>| {
+            let captured = Arc::clone(&captured_clone);
+            async move {
+                let offer = body["transport"]["sdp"].as_str().unwrap().to_owned();
+                let mut m = skyphone::media::webrtc::configure_media_engine().unwrap();
+                let mut reg = Registry::new();
+                reg = register_default_interceptors(reg, &mut m).unwrap();
+                let api = APIBuilder::new()
+                    .with_media_engine(m)
+                    .with_interceptor_registry(reg)
+                    .build();
+                let pc = Arc::new(api.new_peer_connection(RTCConfiguration::default()).await.unwrap());
+                let (dc_tx, mut dc_rx) = mpsc::unbounded_channel::<Arc<RTCDataChannel>>();
+                pc.on_data_channel(Box::new(move |dc| {
+                    let dc_tx = dc_tx.clone();
+                    Box::pin(async move {
+                        let _ = dc_tx.send(dc);
+                    })
+                }));
+                pc.on_track(Box::new(move |track, _, _| {
+                    tokio::spawn(async move {
+                        let mut buf = vec![0u8; 1500];
+                        while track.read(&mut buf).await.is_ok() {}
+                    });
+                    Box::pin(async move {})
+                }));
+                pc.set_remote_description(
+                    webrtc::peer_connection::sdp::session_description::RTCSessionDescription::offer(offer).unwrap(),
+                )
+                .await
+                .unwrap();
+                let answer = pc.create_answer(None).await.unwrap();
+                let mut gather = pc.gathering_complete_promise().await;
+                pc.set_local_description(answer).await.unwrap();
+                let _ = tokio::time::timeout(Duration::from_secs(3), gather.recv()).await;
+                let sdp = pc.local_description().await.unwrap().sdp;
+                tokio::spawn(async move {
+                    let Some(dc) = dc_rx.recv().await else { return };
+                    let (open_tx, mut open_rx) = mpsc::unbounded_channel::<()>();
+                    dc.on_open(Box::new(move || {
+                        let open_tx = open_tx.clone();
+                        Box::pin(async move {
+                            let _ = open_tx.send(());
+                        })
+                    }));
+                    let dc_cb = Arc::clone(&dc);
+                    let captured_for_msg = Arc::clone(&captured);
+                    dc.on_message(Box::new(move |msg| {
+                        let captured = Arc::clone(&captured_for_msg);
+                        let dc = Arc::clone(&dc_cb);
+                        Box::pin(async move {
+                            if let Ok(v) = serde_json::from_slice::<Value>(&msg.data) {
+                                if v["type"] == "input.text.append" {
+                                    *captured.lock().await = v["text"].as_str().unwrap_or("").to_owned();
+                                    let stop = json!({
+                                        "type": "computer.commands",
+                                        "batch_seq": 1,
+                                        "updates": [{"op":"ready","command_id":"stop1","command":{"type":"computer.stop"}}]
+                                    });
+                                    let _ = dc.send_text(stop.to_string()).await;
+                                }
+                            }
+                        })
+                    }));
+                    open_rx.recv().await;
+                    let _ = dc.send_text(json!({"type":"session.created","session":{"id":"uia"}}).to_string()).await;
+                    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+                    while tokio::time::Instant::now() < deadline {
+                        if captured.lock().await.is_empty() {
+                            tokio::time::sleep(Duration::from_millis(50)).await;
+                        } else {
+                            break;
+                        }
+                    }
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    let _ = pc.close().await;
+                });
+                (
+                    StatusCode::CREATED,
+                    Json(json!({"session":{"id":"uia"},"transport":{"sdp":sdp}})),
+                )
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let sd_url = format!("http://{}/realtime/sd", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let summary = tokio::time::timeout(
+        Duration::from_secs(15),
+        run_session(SessionOptions {
+            text: Some("inspect screen".to_owned()),
+            uiautomator: true,
+            ..SessionOptions::for_device(
+                adb.clone(),
+                serial.clone(),
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
+        }),
+    )
+    .await
+    .expect("timed out")
+    .expect("session failed");
+    assert_eq!(summary.stop_reason, "computer_stop");
+    let text = captured_text.lock().await.clone();
+    assert!(
+        text.contains("[UIAutomator clickable elements"),
+        "missing UIAutomator context: {text}"
+    );
+    println!(
+        "[test] enriched instruction preview:\n{}",
+        text.chars().take(400).collect::<String>()
+    );
 }

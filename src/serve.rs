@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,26 +15,38 @@ use crate::adb::Adb;
 use crate::cli::ServeArgs;
 use crate::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use crate::scrcpy::ScrcpyConfig;
+use crate::session::SessionRegistry;
 use crate::skydive::{run_session, ActionLogEntry, SessionOptions, SessionSummary};
 
 #[derive(Clone)]
 struct AppState {
     adb: Adb,
-    serial: String,
+    default_serial: Option<String>,
     scrcpy: ScrcpyConfig,
     reasoning: String,
     sd_url: String,
     auth_file: PathBuf,
     secure_hint: bool,
     restore_clipboard: bool,
-    lock: Arc<Mutex<()>>,
+    uiautomator: bool,
+    phone_audio: bool,
+    registry: SessionRegistry,
+    device_locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
 }
 
 #[derive(Debug, Deserialize)]
 struct TaskRequest {
     text: String,
+    #[serde(default)]
+    serial: Option<String>,
     #[serde(default = "default_wait_ms")]
     wait_ms: u64,
+}
+
+#[derive(Debug, Deserialize)]
+struct StopRequest {
+    #[serde(default)]
+    serial: Option<String>,
 }
 
 fn default_wait_ms() -> u64 {
@@ -42,36 +55,47 @@ fn default_wait_ms() -> u64 {
 
 #[derive(Debug, Serialize)]
 struct TaskResponse {
+    serial: String,
     summary: Option<SessionSummary>,
     actions: Vec<ActionLogEntry>,
 }
 
 pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String) -> Result<()> {
-    let serial = adb.select_serial(args.device.as_deref()).await?;
-    let tier = StreamTier::default_for(ConnectionKind::from_serial(&serial));
+    let tier = StreamTier::default_for(
+        args.device
+            .as_deref()
+            .map(ConnectionKind::from_serial)
+            .unwrap_or(ConnectionKind::Usb),
+    );
     let state = AppState {
         adb,
-        serial,
+        default_serial: args.device,
         scrcpy: ScrcpyConfig {
             max_long_edge: args.max_long_edge,
             fps: args.fps.unwrap_or(tier.fps),
             bitrate: args.bitrate.unwrap_or(tier.bitrate),
             display_id: args.display,
             video_codec: args.video_codec,
+            phone_audio: args.phone_audio,
         },
         reasoning: args.reasoning.as_str().to_owned(),
         sd_url,
         auth_file,
         secure_hint: args.secure_hint,
         restore_clipboard: !args.no_clipboard_restore,
-        lock: Arc::new(Mutex::new(())),
+        uiautomator: args.uiautomator,
+        phone_audio: args.phone_audio,
+        registry: SessionRegistry::new(),
+        device_locks: Arc::new(Mutex::new(HashMap::new())),
     };
     let app = Router::new()
         .route(
             "/healthz",
             get(|| async { Json(serde_json::json!({"ok": true})) }),
         )
+        .route("/v1/sessions", get(list_sessions))
         .route("/v1/tasks", post(handle_task))
+        .route("/stop", post(handle_stop))
         .with_state(state);
     let listener = tokio::net::TcpListener::bind(args.addr).await?;
     println!(
@@ -80,6 +104,19 @@ pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String
     );
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+async fn list_sessions(State(state): State<AppState>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({"sessions": state.registry.list().await}))
+}
+
+async fn handle_stop(
+    State(state): State<AppState>,
+    body: Option<Json<StopRequest>>,
+) -> Json<serde_json::Value> {
+    let serial = body.and_then(|b| b.0.serial);
+    let stopped = state.registry.stop(serial.as_deref()).await;
+    Json(serde_json::json!({"stopped": stopped}))
 }
 
 async fn handle_task(
@@ -92,12 +129,52 @@ async fn handle_task(
             "`text` must not be empty".to_owned(),
         ));
     }
-    let _guard = state.lock.lock().await;
+    let serial = state
+        .adb
+        .select_serial(req.serial.as_deref().or(state.default_serial.as_deref()))
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+
+    // Per-serial mutex allows concurrent sessions across different devices while serializing per device.
+    let dev_lock = {
+        let mut locks = state.device_locks.lock().await;
+        locks
+            .entry(serial.clone())
+            .or_insert_with(|| Arc::new(Mutex::new(())))
+            .clone()
+    };
+    let _guard = dev_lock.lock().await;
+
+    let mut scrcpy = state.scrcpy;
+    let tier = StreamTier::default_for(ConnectionKind::from_serial(&serial));
+    scrcpy.fps = tier.fps;
+    scrcpy.bitrate = tier.bitrate;
     let log = Arc::new(Mutex::new(Vec::new()));
+    let (stx, srx) = tokio::sync::watch::channel(false);
+    let (ctx, crx) = tokio::sync::watch::channel(None);
+    let (itx, _irx) = tokio::sync::mpsc::unbounded_channel();
+    let summary_slot = Arc::new(Mutex::new(SessionSummary::default()));
+    state
+        .registry
+        .insert(
+            &serial,
+            Arc::new(crate::session::ActiveSession {
+                serial: serial.clone(),
+                instruction_tx: itx,
+                control_rx: crx,
+                geometry: crate::geometry::GeometryTracker::new(
+                    crate::geometry::GeometrySnapshot::passthrough(480, 1056),
+                ),
+                stop_tx: stx,
+                summary: Arc::clone(&summary_slot),
+            }),
+        )
+        .await;
+
     let opts = SessionOptions {
         adb: state.adb.clone(),
-        serial: state.serial.clone(),
-        scrcpy: state.scrcpy,
+        serial: serial.clone(),
+        scrcpy,
         platform: "macos".to_owned(),
         reasoning: state.reasoning.clone(),
         text: Some(req.text),
@@ -114,6 +191,12 @@ async fn handle_task(
         max_retries: 3,
         adaptive_bitrate: true,
         codec_fallback: true,
+        uiautomator: state.uiautomator,
+        phone_audio: state.phone_audio,
+        instruction_rx: None,
+        stop_rx: Some(srx),
+        shared_control: Some(ctx),
+        shared_geometry: None,
     };
     let wait = Duration::from_millis(req.wait_ms.clamp(1_000, 300_000));
     let summary = tokio::time::timeout(wait, run_session(opts))
@@ -121,5 +204,9 @@ async fn handle_task(
         .ok()
         .and_then(|r| r.ok());
     let actions = log.lock().await.clone();
-    Ok(Json(TaskResponse { summary, actions }))
+    Ok(Json(TaskResponse {
+        serial,
+        summary,
+        actions,
+    }))
 }

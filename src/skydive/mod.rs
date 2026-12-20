@@ -44,7 +44,7 @@ pub struct ActionLogEntry {
     pub timestamp_ms: f64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct SessionOptions {
     pub adb: Adb,
     pub serial: String,
@@ -65,6 +65,82 @@ pub struct SessionOptions {
     pub max_retries: u32,
     pub adaptive_bitrate: bool,
     pub codec_fallback: bool,
+    pub uiautomator: bool,
+    pub phone_audio: bool,
+    pub instruction_rx: Option<mpsc::UnboundedReceiver<String>>,
+    pub stop_rx: Option<tokio::sync::watch::Receiver<bool>>,
+    pub shared_control: Option<tokio::sync::watch::Sender<Option<ControlHandle>>>,
+    pub shared_geometry: Option<Arc<GeometryTracker>>,
+}
+
+impl SessionOptions {
+    pub fn for_device(
+        adb: Adb,
+        serial: impl Into<String>,
+        scrcpy: ScrcpyConfig,
+        auth_file: PathBuf,
+        sd_url: impl Into<String>,
+    ) -> Self {
+        Self {
+            adb,
+            serial: serial.into(),
+            scrcpy,
+            platform: "macos".to_owned(),
+            reasoning: "low".to_owned(),
+            text: None,
+            voice: false,
+            interactive_stdin: false,
+            sd_url: sd_url.into(),
+            auth_file,
+            action_log: None,
+            secure_hint: true,
+            restore_clipboard: true,
+            once: true,
+            max_duration: Some(15.0),
+            reconnect_policy: ReconnectPolicy::Never,
+            max_retries: 2,
+            adaptive_bitrate: true,
+            codec_fallback: true,
+            uiautomator: false,
+            phone_audio: false,
+            instruction_rx: None,
+            stop_rx: None,
+            shared_control: None,
+            shared_geometry: None,
+        }
+    }
+}
+
+impl Clone for SessionOptions {
+    fn clone(&self) -> Self {
+        Self {
+            adb: self.adb.clone(),
+            serial: self.serial.clone(),
+            scrcpy: self.scrcpy,
+            platform: self.platform.clone(),
+            reasoning: self.reasoning.clone(),
+            text: self.text.clone(),
+            voice: self.voice,
+            interactive_stdin: self.interactive_stdin,
+            sd_url: self.sd_url.clone(),
+            auth_file: self.auth_file.clone(),
+            action_log: self.action_log.clone(),
+            secure_hint: self.secure_hint,
+            restore_clipboard: self.restore_clipboard,
+            once: self.once,
+            max_duration: self.max_duration,
+            reconnect_policy: self.reconnect_policy,
+            max_retries: self.max_retries,
+            adaptive_bitrate: self.adaptive_bitrate,
+            codec_fallback: self.codec_fallback,
+            uiautomator: self.uiautomator,
+            phone_audio: self.phone_audio,
+            instruction_rx: None,
+            stop_rx: self.stop_rx.clone(),
+            shared_control: self.shared_control.clone(),
+            shared_geometry: self.shared_geometry.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -135,7 +211,7 @@ impl VideoFeed {
     }
 }
 
-struct SharedVideo {
+pub struct SharedVideo {
     feed: Mutex<VideoFeed>,
     notify: Notify,
     eof: AtomicBool,
@@ -144,7 +220,7 @@ struct SharedVideo {
 }
 
 impl SharedVideo {
-    fn new() -> Arc<Self> {
+    pub fn new() -> Arc<Self> {
         Arc::new(Self {
             feed: Mutex::new(VideoFeed::new()),
             notify: Notify::new(),
@@ -154,7 +230,11 @@ impl SharedVideo {
         })
     }
 
-    async fn attach(
+    pub fn is_eof(&self) -> bool {
+        self.eof.load(Ordering::SeqCst)
+    }
+
+    pub async fn attach(
         self: &Arc<Self>,
         video: tokio::net::TcpStream,
         geometry: Arc<GeometryTracker>,
@@ -284,11 +364,12 @@ fn spawn_video_reader(
 struct DeviceStream {
     guard: ScrcpyGuard,
     control: ControlHandle,
+    audio: Option<tokio::net::TcpStream>,
     display_id: Option<u32>,
     started_at: Instant,
 }
 
-async fn preflight_wake_and_lock(
+pub async fn preflight_wake_and_lock(
     adb: &Adb,
     serial: &str,
     control: &ControlHandle,
@@ -332,6 +413,7 @@ pub async fn dry_run_device(
         mut guard,
         handshake,
         video,
+        audio: _,
         control,
     } = session;
     guard.power_snapshot = power_snap;
@@ -517,6 +599,7 @@ pub async fn run_nav_action(
         bitrate: tier.bitrate,
         display_id,
         video_codec: VideoCodec::H264,
+        phone_audio: false,
     };
     let info = adb.device_info(serial, cfg.max_long_edge).await?;
     let (est_w, est_h) = info
@@ -531,6 +614,7 @@ pub async fn run_nav_action(
         mut guard,
         handshake: _,
         video,
+        audio: _,
         control,
     } = session;
     guard.power_snapshot = power_snap;
@@ -635,7 +719,11 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
         .effective()
         .map(|(w, h)| compute_stream_size(w, h, opts.scrcpy.max_long_edge))
         .unwrap_or((480, 1056));
-    let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(est_w, est_h));
+    let geometry = opts
+        .shared_geometry
+        .clone()
+        .unwrap_or_else(|| GeometryTracker::new(GeometrySnapshot::passthrough(est_w, est_h)));
+    let physical_size = info.size.effective().unwrap_or((1440, 3168));
     let rom = opts.adb.rom_family(&opts.serial).await.unwrap_or_else(|_| {
         crate::adapt::detect_rom_family(&[("ro.product.brand".to_owned(), info.brand.clone())])
     });
@@ -665,8 +753,9 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
         },
         opts.adaptive_bitrate,
     );
+    let mut opts = opts;
     let result = run_session_supervisor(
-        &opts,
+        &mut opts,
         &creds,
         &mut stream,
         &mut cfg,
@@ -677,6 +766,7 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
         initial_screen,
         &mut reconnect,
         &mut adaptive,
+        physical_size,
     )
     .await;
     stream.guard.cleanup().await;
@@ -730,6 +820,7 @@ async fn open_stream_attached(
         mut guard,
         handshake: _,
         video,
+        audio,
         control,
     } = session;
     guard.power_snapshot = power_snap;
@@ -741,6 +832,7 @@ async fn open_stream_attached(
         DeviceStream {
             guard,
             control,
+            audio,
             display_id: cfg.display_id,
             started_at: Instant::now(),
         },
@@ -771,7 +863,47 @@ async fn reopen_scrcpy_preserving_session(
     .await?;
     *stream = new_stream;
     executor.lock().await.set_control(stream.control.clone());
+    if let Some(tx) = &opts.shared_control {
+        let _ = tx.send(Some(stream.control.clone()));
+    }
     Ok(screen)
+}
+
+async fn enrich_instruction(
+    opts: &SessionOptions,
+    geometry: &GeometryTracker,
+    physical_size: (u32, u32),
+    raw: &str,
+) -> String {
+    let mut text = raw.to_owned();
+    if opts.uiautomator {
+        let dump = tokio::time::timeout(
+            Duration::from_secs(3),
+            crate::uiautomator::dump_elements(
+                &opts.adb,
+                &opts.serial,
+                physical_size.0,
+                physical_size.1,
+            ),
+        )
+        .await;
+        if let Ok(Ok(elements)) = dump {
+            let snap = geometry.load();
+            let ctx = crate::uiautomator::format_clickable_context(
+                &elements,
+                physical_size.0,
+                physical_size.1,
+                &snap,
+                40,
+            );
+            if !ctx.is_empty() {
+                text.push_str(&ctx);
+            }
+        } else {
+            tracing::debug!("uiautomator dump unavailable; sending instruction without UI tree");
+        }
+    }
+    text
 }
 
 #[derive(Clone, Default)]
@@ -796,7 +928,7 @@ impl StopReason {
 
 #[allow(clippy::too_many_arguments)]
 async fn run_session_supervisor(
-    opts: &SessionOptions,
+    opts: &mut SessionOptions,
     creds: &crate::auth::AuthCredentials,
     stream: &mut DeviceStream,
     cfg: &mut ScrcpyConfig,
@@ -807,7 +939,14 @@ async fn run_session_supervisor(
     mut screen: crate::adapt::ScreenState,
     reconnect: &mut ReconnectMachine,
     adaptive: &mut AdaptiveBitrate,
+    physical_size: (u32, u32),
 ) -> Result<SessionSummary> {
+    if let Some(tx) = &opts.shared_control {
+        let _ = tx.send(Some(stream.control.clone()));
+    }
+    let mut phone_audio_stream = stream.audio.take();
+    let mut instruction_rx = opts.instruction_rx.take();
+    let mut stop_rx = opts.stop_rx.take();
     let executor = Arc::new(Mutex::new(ActionExecutor::with_options(
         stream.control.clone(),
         Arc::clone(geometry),
@@ -987,10 +1126,10 @@ async fn run_session_supervisor(
             }
         });
 
-        let (audio_tx, mut audio_rx) = mpsc::unbounded_channel::<Bytes>();
+        let (mic_pcm_tx, mut mic_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
         let mut _mic = None;
         if opts.voice {
-            match MicrophoneCapture::start(audio_tx.clone()) {
+            match MicrophoneCapture::start_pcm(mic_pcm_tx) {
                 Ok(mic) => {
                     println!("Voice input active. Speak to control your phone (Ctrl+C to stop).");
                     _mic = Some(mic);
@@ -998,7 +1137,7 @@ async fn run_session_supervisor(
                 Err(e) => {
                     tracing::warn!("{e}");
                     eprintln!("Warning: {e}");
-                    if opts.text.is_none() && !opts.interactive_stdin {
+                    if opts.text.is_none() && !opts.interactive_stdin && !opts.phone_audio {
                         let _ = peer.pc.close().await;
                         video_task.abort();
                         return Err(e);
@@ -1006,9 +1145,48 @@ async fn run_session_supervisor(
                 }
             }
         }
+
+        let (phone_pcm_tx, mut phone_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
+        let phone_audio_task = phone_audio_stream.take().map(|mut audio_stream| {
+            tokio::spawn(async move {
+                use crate::media::audio::PhoneAudioDecoder;
+                use crate::scrcpy::audio::{is_opus_head, read_audio_packet, AudioPacket};
+                let mut decoder = match PhoneAudioDecoder::new() {
+                    Ok(d) => d,
+                    Err(e) => {
+                        tracing::warn!("phone audio decoder init failed: {e}");
+                        return;
+                    }
+                };
+                while let Ok(Some(pkt)) = read_audio_packet(&mut audio_stream).await {
+                    match pkt {
+                        AudioPacket::Config { data } => {
+                            tracing::debug!(
+                                "phone audio config packet ({} bytes, opus_head={})",
+                                data.len(),
+                                is_opus_head(&data)
+                            );
+                        }
+                        AudioPacket::Frame { data, .. } => {
+                            if let Ok(frames) = decoder.decode_to_mono_frames(&data) {
+                                for frame in frames {
+                                    let _ = phone_pcm_tx.send(frame);
+                                }
+                            }
+                        }
+                    }
+                }
+            })
+        });
+        let phone_audio_enabled = phone_audio_task.is_some();
+        if phone_audio_enabled {
+            println!("Phone audio capture active (48kHz Opus -> WebRTC uplink).");
+        }
+
         let audio_track = Arc::clone(&peer.audio_track);
         let voice_enabled = _mic.is_some();
         let audio_task = tokio::spawn(async move {
+            use crate::media::audio::mix_pcm_i16;
             let mut encoder = match OpusVoipEncoder::new() {
                 Ok(e) => Some(e),
                 Err(e) => {
@@ -1017,19 +1195,44 @@ async fn run_session_supervisor(
                 }
             };
             let mut tick = tokio::time::interval(Duration::from_millis(20));
+            let mut latest_phone: Option<Vec<i16>> = None;
             loop {
                 tokio::select! {
-                    Some(pkt) = audio_rx.recv(), if voice_enabled => {
-                        let sample = Sample {
-                            data: pkt,
-                            duration: Duration::from_millis(20),
-                            ..Default::default()
-                        };
-                        if let Err(e) = audio_track.write_sample(&sample).await {
-                            tracing::debug!("audio write_sample: {e}");
+                    Some(mic_frame) = mic_pcm_rx.recv(), if voice_enabled => {
+                        if let Some(enc) = encoder.as_mut() {
+                            let pcm = mix_pcm_i16(Some(&mic_frame), latest_phone.as_deref());
+                            if let Ok(pkt) = enc.encode_frame(&pcm) {
+                                let sample = Sample {
+                                    data: pkt,
+                                    duration: Duration::from_millis(20),
+                                    ..Default::default()
+                                };
+                                if let Err(e) = audio_track.write_sample(&sample).await {
+                                    tracing::debug!("audio write_sample: {e}");
+                                }
+                            }
                         }
                     }
-                    _ = tick.tick(), if !voice_enabled => {
+                    Some(phone_frame) = phone_pcm_rx.recv(), if phone_audio_enabled => {
+                        latest_phone = Some(phone_frame);
+                        if !voice_enabled {
+                            if let Some(enc) = encoder.as_mut() {
+                                if let Some(ref pcm) = latest_phone {
+                                    if let Ok(pkt) = enc.encode_frame(pcm) {
+                                        let sample = Sample {
+                                            data: pkt,
+                                            duration: Duration::from_millis(20),
+                                            ..Default::default()
+                                        };
+                                        if let Err(e) = audio_track.write_sample(&sample).await {
+                                            tracing::debug!("phone audio write_sample: {e}");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    _ = tick.tick(), if !voice_enabled && !phone_audio_enabled => {
                         if let Some(enc) = encoder.as_mut() {
                             if let Ok(pkt) = enc.encode_silence() {
                                 let sample = Sample {
@@ -1108,6 +1311,44 @@ async fn run_session_supervisor(
                     exit_all = true;
                     break 'bridge;
                 }
+                _ = async {
+                    match stop_rx.as_mut() {
+                        Some(rx) => {
+                            loop {
+                                if *rx.borrow_and_update() {
+                                    return;
+                                }
+                                if rx.changed().await.is_err() {
+                                    std::future::pending::<()>().await;
+                                }
+                            }
+                        }
+                        None => std::future::pending::<()>().await,
+                    }
+                } => {
+                    tracing::info!("stop requested; shutting down");
+                    stop_reason.set("stopped");
+                    exit_all = true;
+                    break 'bridge;
+                }
+                maybe_instruction = async {
+                    match instruction_rx.as_mut() {
+                        Some(rx) => rx.recv().await,
+                        None => std::future::pending().await,
+                    }
+                } => {
+                    match maybe_instruction {
+                        Some(text) => {
+                            let enriched = enrich_instruction(opts, geometry, physical_size, &text).await;
+                            let payload = build_input_text_append(&enriched).to_string();
+                            peer.data_channel.send_text(payload).await?;
+                            println!("Sent instruction: {text}");
+                        }
+                        None => {
+                            instruction_rx = None;
+                        }
+                    }
+                }
                 _ = stop_notify.notified() => {
                     tracing::warn!("WebRTC peer connection dropped");
                     reconnect_session = true;
@@ -1128,7 +1369,8 @@ async fn run_session_supervisor(
                             shared_video.notify.notify_waiters();
                             if !initial_prompt_sent {
                                 if let Some(prompt) = &opts.text {
-                                    let payload = build_input_text_append(prompt).to_string();
+                                    let enriched = enrich_instruction(opts, geometry, physical_size, prompt).await;
+                                    let payload = build_input_text_append(&enriched).to_string();
                                     peer.data_channel.send_text(payload).await?;
                                     initial_prompt_sent = true;
                                     println!("Sent instruction: {prompt}");
@@ -1148,9 +1390,37 @@ async fn run_session_supervisor(
                             for u in updates {
                                 let cmd_type = command_type_name(&u.command);
                                 let ts = unix_millis_f64();
-                                let outcome = {
-                                    let mut ex = executor.lock().await;
-                                    ex.execute(&u.command)
+                                let outcome = match &u.command {
+                                    ComputerCommand::LaunchApp { app } => {
+                                        crate::apps::launch_app(&opts.adb, &opts.serial, app)
+                                            .await
+                                            .map(|msg| println!("[action] {msg}"))
+                                            .map_err(|e| e.to_string())
+                                    }
+                                    ComputerCommand::TapText { text } => {
+                                        let res = async {
+                                            let els = crate::uiautomator::dump_elements(
+                                                &opts.adb,
+                                                &opts.serial,
+                                                physical_size.0,
+                                                physical_size.1,
+                                            )
+                                            .await?;
+                                            let el = crate::uiautomator::find_element(&els, text)
+                                                .ok_or_else(|| anyhow::anyhow!("element_not_found"))?;
+                                            let snap = geometry.load();
+                                            let (wx, wy) = el.center_wire(physical_size.0, physical_size.1, &snap);
+                                            let (vx, vy) = snap.map_point(wx as f64, wy as f64);
+                                            let ctrl = executor.lock().await.control_handle();
+                                            ctrl.tap_pixel(vx, vy, snap.video_w, snap.video_h).await
+                                        }
+                                        .await;
+                                        res.map_err(|e| e.to_string())
+                                    }
+                                    _ => {
+                                        let mut ex = executor.lock().await;
+                                        ex.execute(&u.command)
+                                    }
                                 };
                                 let entry = match outcome {
                                     Ok(()) => {
@@ -1359,6 +1629,9 @@ async fn run_session_supervisor(
 
         video_task.abort();
         audio_task.abort();
+        if let Some(t) = phone_audio_task {
+            t.abort();
+        }
         if let Some(t) = stdin_task {
             t.abort();
         }
@@ -1430,6 +1703,8 @@ fn command_type_name(cmd: &ComputerCommand) -> &'static str {
         ComputerCommand::Pinch { .. } => "computer.pinch",
         ComputerCommand::LongPress { .. } => "computer.long_press",
         ComputerCommand::Gesture { .. } => "computer.gesture",
+        ComputerCommand::LaunchApp { .. } => "computer.launch_app",
+        ComputerCommand::TapText { .. } => "computer.tap_text",
         ComputerCommand::Unknown => "computer.other",
     }
 }

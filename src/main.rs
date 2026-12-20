@@ -1,12 +1,15 @@
 use std::process::ExitCode;
 
 use clap::Parser;
+use futures_util::future::join_all;
 use serde_json::json;
 use skyphone::adb::{emulator_hint_text, Adb};
 use skyphone::auth::{default_auth_file, import_codex, login_browser, OAuthConfig};
 use skyphone::cli::{Cli, Command};
+use skyphone::mcp::{serve_stdio, McpContext};
 use skyphone::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use skyphone::scrcpy::ScrcpyConfig;
+use skyphone::session::SessionRegistry;
 use skyphone::skydive::{dry_run_device, run_nav_action, run_session, SessionOptions};
 use skyphone::wireless::{connect_target, pair_and_optionally_connect};
 use tracing_subscriber::EnvFilter;
@@ -20,11 +23,17 @@ async fn main() -> ExitCode {
              srtp=error,dtls=error,ice=error,stun=error,turn=error,interceptor=error,warn",
         )
     });
-    tracing_subscriber::fmt()
+    // MCP uses stdout exclusively for JSON-RPC; route tracing to stderr when `mcp` is invoked.
+    let is_mcp = std::env::args().any(|a| a == "mcp");
+    let subscriber = tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_target(false)
-        .compact()
-        .init();
+        .compact();
+    if is_mcp {
+        subscriber.with_writer(std::io::stderr).init();
+    } else {
+        subscriber.init();
+    }
 
     let cli = Cli::parse();
     match dispatch(cli).await {
@@ -43,6 +52,7 @@ fn scrcpy_config_for_serial(
     bitrate: Option<u32>,
     display_id: Option<u32>,
     video_codec: skyphone::scrcpy::VideoCodec,
+    phone_audio: bool,
 ) -> ScrcpyConfig {
     let tier = StreamTier::default_for(ConnectionKind::from_serial(serial));
     ScrcpyConfig {
@@ -51,6 +61,7 @@ fn scrcpy_config_for_serial(
         bitrate: bitrate.unwrap_or(tier.bitrate),
         display_id,
         video_codec,
+        phone_audio,
     }
 }
 
@@ -79,6 +90,28 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 creds.account_id,
                 creds.plan_type.as_deref().unwrap_or("unknown")
             );
+            Ok(())
+        }
+        Command::Mcp(args) => {
+            let adb = Adb::discover(cli.adb.as_deref())?;
+            let ctx = McpContext {
+                adb,
+                registry: SessionRegistry::new(),
+                auth_file,
+                sd_url: cli.sd_url,
+                default_scrcpy: ScrcpyConfig {
+                    phone_audio: args.phone_audio,
+                    ..Default::default()
+                },
+                default_uiautomator: args.uiautomator,
+            };
+            serve_stdio(ctx).await
+        }
+        Command::Open(args) => {
+            let adb = Adb::discover(cli.adb.as_deref())?;
+            let serial = adb.select_serial(args.device.as_deref()).await?;
+            let msg = skyphone::apps::launch_app(&adb, &serial, &args.app).await?;
+            println!("{msg}");
             Ok(())
         }
         Command::Pair(args) => {
@@ -173,53 +206,96 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
         }
         Command::Run(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
-            let serial = adb.select_serial(args.device.as_deref()).await?;
-            let scrcpy = scrcpy_config_for_serial(
-                &serial,
-                args.max_long_edge,
-                args.fps,
-                args.bitrate,
-                args.display,
-                args.video_codec,
-            );
+            let serials = match &args.device {
+                Some(list) if !list.is_empty() => {
+                    for s in list {
+                        adb.select_serial(Some(s)).await?;
+                    }
+                    list.clone()
+                }
+                _ => vec![adb.select_serial(None).await?],
+            };
             if args.dry_run {
-                let report = dry_run_device(&adb, &serial, scrcpy, args.dry_run_secs).await?;
-                println!("{}", serde_json::to_string(&report)?);
+                let results = join_all(serials.iter().map(|serial| {
+                    let cfg = scrcpy_config_for_serial(
+                        serial,
+                        args.max_long_edge,
+                        args.fps,
+                        args.bitrate,
+                        args.display,
+                        args.video_codec,
+                        args.phone_audio,
+                    );
+                    dry_run_device(&adb, serial, cfg, args.dry_run_secs)
+                }))
+                .await;
+                for res in results {
+                    let report = res?;
+                    println!("{}", serde_json::to_string(&report)?);
+                }
                 return Ok(());
             }
             let has_text = args.text.is_some();
-            let voice = args.voice || (!has_text && !args.once);
+            let voice = args.voice || (!has_text && !args.once && serials.len() == 1);
+            if serials.len() > 1 && args.voice {
+                eprintln!("Note: microphone voice is enabled only on the first device in multi-device mode.");
+            }
             let policy = args.reconnect_policy.unwrap_or(if args.once {
                 ReconnectPolicy::Never
             } else {
                 ReconnectPolicy::Always
             });
-            let summary = run_session(SessionOptions {
-                adb,
-                serial,
-                scrcpy,
-                platform: args.platform,
-                reasoning: args.reasoning.as_str().to_owned(),
-                text: args.text,
-                voice,
-                interactive_stdin: !args.once,
-                sd_url: cli.sd_url,
-                auth_file,
-                action_log: None,
-                secure_hint: args.secure_hint,
-                restore_clipboard: !args.no_clipboard_restore,
-                once: args.once,
-                max_duration: args.max_duration,
-                reconnect_policy: policy,
-                max_retries: args.max_retries,
-                adaptive_bitrate: !args.no_adaptive_bitrate,
-                codec_fallback: !args.no_codec_fallback,
-            })
-            .await?;
-            println!(
-                "Session ended ({}): {} frames, {} actions.",
-                summary.stop_reason, summary.frames_received, summary.actions_executed
-            );
+            let tasks = serials.iter().enumerate().map(|(idx, serial)| {
+                let scrcpy = scrcpy_config_for_serial(
+                    serial,
+                    args.max_long_edge,
+                    args.fps,
+                    args.bitrate,
+                    args.display,
+                    args.video_codec,
+                    args.phone_audio,
+                );
+                let text = if serials.len() > 1 {
+                    args.text.clone().map(|t| format!("[Device {serial}] {t}"))
+                } else {
+                    args.text.clone()
+                };
+                run_session(SessionOptions {
+                    adb: adb.clone(),
+                    serial: serial.clone(),
+                    scrcpy,
+                    platform: args.platform.clone(),
+                    reasoning: args.reasoning.as_str().to_owned(),
+                    text,
+                    voice: voice && idx == 0,
+                    interactive_stdin: !args.once && serials.len() == 1,
+                    sd_url: cli.sd_url.clone(),
+                    auth_file: auth_file.clone(),
+                    action_log: None,
+                    secure_hint: args.secure_hint,
+                    restore_clipboard: !args.no_clipboard_restore,
+                    once: args.once,
+                    max_duration: args.max_duration,
+                    reconnect_policy: policy,
+                    max_retries: args.max_retries,
+                    adaptive_bitrate: !args.no_adaptive_bitrate,
+                    codec_fallback: !args.no_codec_fallback,
+                    uiautomator: args.uiautomator,
+                    phone_audio: args.phone_audio,
+                    instruction_rx: None,
+                    stop_rx: None,
+                    shared_control: None,
+                    shared_geometry: None,
+                })
+            });
+            let summaries = join_all(tasks).await;
+            for summary in summaries {
+                let summary = summary?;
+                println!(
+                    "Session ended ({}): {} frames, {} actions.",
+                    summary.stop_reason, summary.frames_received, summary.actions_executed
+                );
+            }
             Ok(())
         }
         Command::Serve(args) => {

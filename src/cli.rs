@@ -44,10 +44,35 @@ pub enum Command {
     Connect(ConnectArgs),
     /// Inject an Android navigation gesture (back|home|recents|notifications) for debugging
     Nav(NavArgs),
+    /// Launch an app by package name or common alias (e.g. 微信, camera, settings)
+    Open(OpenArgs),
+    /// Run a stdio Model Context Protocol (MCP) server exposing phone tools to AI agents
+    Mcp(McpArgs),
     /// Start a real-time voice/text control session
     Run(RunArgs),
     /// Run a local HTTP API that submits text tasks and returns action logs
     Serve(ServeArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct OpenArgs {
+    /// App package name or alias (微信/wechat, 支付宝/alipay, 相机/camera, 设置/settings, ...)
+    pub app: String,
+
+    /// Device serial (auto-selected when exactly one device is online)
+    #[arg(long, short = 'd')]
+    pub device: Option<String>,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct McpArgs {
+    /// Enable UIAutomator clickable-element context in start_session by default
+    #[arg(long)]
+    pub uiautomator: bool,
+
+    /// Capture phone audio in start_session by default (Android 11+)
+    #[arg(long)]
+    pub phone_audio: bool,
 }
 
 #[derive(Debug, clap::Args)]
@@ -161,9 +186,9 @@ impl ReasoningEffort {
 
 #[derive(Debug, clap::Args)]
 pub struct RunArgs {
-    /// Device serial (auto-selected when exactly one device is online)
+    /// Device serial(s); repeat `--device A --device B` to control multiple devices concurrently
     #[arg(long, short = 'd')]
-    pub device: Option<String>,
+    pub device: Option<Vec<String>>,
 
     /// Text instruction to send once the session is ready
     #[arg(long)]
@@ -240,6 +265,14 @@ pub struct RunArgs {
     /// Do not restore the previous device clipboard after non-ASCII paste
     #[arg(long)]
     pub no_clipboard_restore: bool,
+
+    /// Attach compact UIAutomator clickable-element context to text instructions
+    #[arg(long)]
+    pub uiautomator: bool,
+
+    /// Capture device audio output (Android 11+ Opus) and mix into WebRTC uplink
+    #[arg(long)]
+    pub phone_audio: bool,
 }
 
 #[derive(Debug, clap::Args)]
@@ -283,6 +316,14 @@ pub struct ServeArgs {
     /// Do not restore the previous device clipboard after non-ASCII paste
     #[arg(long)]
     pub no_clipboard_restore: bool,
+
+    /// Attach compact UIAutomator clickable-element context to text instructions
+    #[arg(long)]
+    pub uiautomator: bool,
+
+    /// Capture device audio output (Android 11+ Opus) and mix into WebRTC uplink
+    #[arg(long)]
+    pub phone_audio: bool,
 }
 
 #[cfg(test)]
@@ -323,7 +364,7 @@ mod tests {
         assert_eq!(cli.auth_file, Some(PathBuf::from("/tmp/custom-auth.json")));
         match cli.command {
             Command::Run(r) => {
-                assert_eq!(r.device.as_deref(), Some("cd198c0"));
+                assert_eq!(r.device, Some(vec!["cd198c0".to_owned()]));
                 assert_eq!(r.text.as_deref(), Some("open settings"));
                 assert!(r.voice);
                 assert_eq!(r.max_long_edge, 1056);
@@ -429,6 +470,50 @@ mod phase1_tests {
                     r.reconnect_policy,
                     Some(crate::reconnect::ReconnectPolicy::ScrcpyOnly)
                 );
+            }
+            _ => panic!("expected run"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod phase2_tests {
+    use super::*;
+
+    #[test]
+    fn parses_mcp_open_multi_device_and_audio_ui_flags() {
+        let cli =
+            Cli::try_parse_from(["skyphone", "mcp", "--uiautomator", "--phone-audio"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Mcp(McpArgs {
+                uiautomator: true,
+                phone_audio: true
+            })
+        ));
+
+        let cli = Cli::try_parse_from(["skyphone", "open", "微信", "--device", "cd198c0"]).unwrap();
+        assert!(matches!(cli.command, Command::Open(OpenArgs { app, .. }) if app == "微信"));
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "run",
+            "--device",
+            "usb-A",
+            "--device",
+            "192.168.1.2:5555",
+            "--uiautomator",
+            "--phone-audio",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert_eq!(
+                    r.device,
+                    Some(vec!["usb-A".to_owned(), "192.168.1.2:5555".to_owned()])
+                );
+                assert!(r.uiautomator);
+                assert!(r.phone_audio);
             }
             _ => panic!("expected run"),
         }

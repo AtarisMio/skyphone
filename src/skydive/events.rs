@@ -101,6 +101,10 @@ pub enum ComputerCommand {
     },
     #[serde(rename = "computer.gesture")]
     Gesture { name: String },
+    #[serde(rename = "computer.launch_app", alias = "computer.open_app")]
+    LaunchApp { app: String },
+    #[serde(rename = "computer.tap_text", alias = "computer.click_text")]
+    TapText { text: String },
     #[serde(other)]
     Unknown,
 }
@@ -203,6 +207,22 @@ impl ComputerCommand {
             }),
             "computer.notifications" => Ok(Self::Gesture {
                 name: "notifications".to_owned(),
+            }),
+            "computer.launch_app" | "computer.open_app" => Ok(Self::LaunchApp {
+                app: v
+                    .get("app")
+                    .or_else(|| v.get("package"))
+                    .or_else(|| v.get("name"))
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("")
+                    .to_owned(),
+            }),
+            "computer.tap_text" | "computer.click_text" => Ok(Self::TapText {
+                text: v
+                    .get("text")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("")
+                    .to_owned(),
             }),
             _ => Ok(Self::Unknown),
         }

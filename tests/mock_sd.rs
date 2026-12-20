@@ -364,25 +364,14 @@ async fn handshake_failure_cleans_up_scrcpy_and_adb_forward() {
     save_credentials(&auth_file, &test_creds()).unwrap();
 
     let err = run_session(SessionOptions {
-        adb,
-        serial: "fake-serial".to_owned(),
-        scrcpy: ScrcpyConfig::default(),
-        platform: "macos".to_owned(),
-        reasoning: "low".to_owned(),
         text: Some("tap".to_owned()),
-        voice: false,
-        interactive_stdin: false,
-        sd_url,
-        auth_file,
-        action_log: None,
-        secure_hint: true,
-        restore_clipboard: true,
-        once: true,
-        max_duration: Some(15.0),
-        reconnect_policy: skyphone::reconnect::ReconnectPolicy::Never,
-        max_retries: 2,
-        adaptive_bitrate: true,
-        codec_fallback: true,
+        ..SessionOptions::for_device(
+            adb,
+            "fake-serial",
+            ScrcpyConfig::default(),
+            auth_file,
+            sd_url,
+        )
     })
     .await
     .unwrap_err();
@@ -624,25 +613,14 @@ async fn full_webrtc_loopback_streams_video_audio_and_acks_commands() {
     let summary = tokio::time::timeout(
         Duration::from_secs(15),
         run_session(SessionOptions {
-            adb,
-            serial: "fake-serial".to_owned(),
-            scrcpy: ScrcpyConfig::default(),
-            platform: "macos".to_owned(),
-            reasoning: "low".to_owned(),
             text: Some("Tap the button".to_owned()),
-            voice: false,
-            interactive_stdin: false,
-            sd_url,
-            auth_file,
-            action_log: None,
-            secure_hint: true,
-            restore_clipboard: true,
-            once: true,
-            max_duration: Some(15.0),
-            reconnect_policy: skyphone::reconnect::ReconnectPolicy::Never,
-            max_retries: 2,
-            adaptive_bitrate: true,
-            codec_fallback: true,
+            ..SessionOptions::for_device(
+                adb,
+                "fake-serial",
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
         }),
     )
     .await
@@ -823,25 +801,19 @@ async fn scrcpy_drop_reconnects_with_backoff_preserving_webrtc_session() {
     let summary = tokio::time::timeout(
         Duration::from_secs(15),
         run_session(SessionOptions {
-            adb,
-            serial: "fake-serial".to_owned(),
-            scrcpy: ScrcpyConfig::default(),
-            platform: "macos".to_owned(),
-            reasoning: "low".to_owned(),
             text: Some("Tap the button".to_owned()),
-            voice: false,
-            interactive_stdin: false,
-            sd_url,
-            auth_file,
-            action_log: None,
-            secure_hint: true,
-            restore_clipboard: true,
-            once: true,
             max_duration: Some(3.2),
             reconnect_policy: skyphone::reconnect::ReconnectPolicy::ScrcpyOnly,
             max_retries: 3,
             adaptive_bitrate: false,
             codec_fallback: false,
+            ..SessionOptions::for_device(
+                adb,
+                "fake-serial",
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
         }),
     )
     .await
@@ -1059,25 +1031,18 @@ async fn actions_execute_normally_on_locked_or_blank_screen() {
     let summary = tokio::time::timeout(
         Duration::from_secs(12),
         run_session(SessionOptions {
-            adb,
-            serial: "fake-serial".to_owned(),
-            scrcpy: ScrcpyConfig::default(),
-            platform: "macos".to_owned(),
-            reasoning: "low".to_owned(),
             text: Some("swipe up".to_owned()),
-            voice: false,
-            interactive_stdin: false,
-            sd_url,
-            auth_file,
-            action_log: None,
-            secure_hint: true,
-            restore_clipboard: true,
-            once: true,
             max_duration: Some(10.0),
-            reconnect_policy: skyphone::reconnect::ReconnectPolicy::Never,
             max_retries: 0,
             adaptive_bitrate: false,
             codec_fallback: false,
+            ..SessionOptions::for_device(
+                adb,
+                "fake-serial",
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
         }),
     )
     .await
