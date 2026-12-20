@@ -1,0 +1,265 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-labelledby="heroTitle heroDesc">
+  <title id="heroTitle">skyphone — Talk to your Android phone</title>
+  <desc id="heroDesc">Real-time voice and text control pipeline: microphone and text input flow into a single Rust binary bridging zero-transcode H.264 WebRTC and ChatGPT Skydive to an Android phone with millisecond touch injection and adaptive resolution.</desc>
+
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050a16" />
+      <stop offset="52%" stop-color="#091326" />
+      <stop offset="100%" stop-color="#061923" />
+    </linearGradient>
+    <radialGradient id="glowBlue" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowTeal" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#60a5fa" />
+      <stop offset="55%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#2dd4bf" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#101d35" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#0a1324" stop-opacity="0.95" />
+    </linearGradient>
+    <linearGradient id="coreStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.75" />
+    </linearGradient>
+    <linearGradient id="flowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#2dd4bf" />
+    </linearGradient>
+    <linearGradient id="phoneRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="45%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#334155" />
+    </linearGradient>
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f1b33" />
+      <stop offset="100%" stop-color="#08111f" />
+    </linearGradient>
+    <linearGradient id="swipeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.95" />
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#94a3b8" stroke-opacity="0.045" stroke-width="1" />
+    </pattern>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <clipPath id="screenClip">
+      <rect x="1060" y="86" width="150" height="276" rx="18" />
+    </clipPath>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .mono { font-family: "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+      .wave { transform-box: fill-box; transform-origin: center; animation: wavePulse 1.6s ease-in-out infinite; }
+      .ripple { transform-box: fill-box; transform-origin: center; animation: ripplePulse 2.4s ease-out infinite; }
+      .flow-dash { animation: dashMove 1.8s linear infinite; }
+      @keyframes wavePulse {
+        0%, 100% { opacity: 0.65; transform: scaleY(0.82); }
+        50% { opacity: 1; transform: scaleY(1.06); }
+      }
+      @keyframes ripplePulse {
+        0% { opacity: 0.9; transform: scale(0.7); }
+        100% { opacity: 0; transform: scale(1.45); }
+      }
+      @keyframes dashMove {
+        to { stroke-dashoffset: -24; }
+      }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="440" rx="20" fill="url(#bgGrad)" />
+  <ellipse cx="840" cy="190" rx="360" ry="230" fill="url(#glowBlue)" />
+  <ellipse cx="1150" cy="260" rx="260" ry="210" fill="url(#glowTeal)" />
+  <rect width="1280" height="440" rx="20" fill="url(#grid)" />
+  <rect x="0.75" y="0.75" width="1278.5" height="438.5" rx="19.25" fill="none" stroke="#1e293b" stroke-opacity="0.9" stroke-width="1.5" />
+
+  <!-- ==================== LEFT: BRAND & PROMPT ==================== -->
+  <g transform="translate(56, 46)">
+    <!-- Eyebrow badge -->
+    <rect x="0" y="0" width="242" height="26" rx="13" fill="#0c1a30" stroke="#1e3a5f" stroke-width="1" />
+    <circle cx="16" cy="13" r="4" fill="#34d399" />
+    <text x="28" y="17.5" class="mono" font-size="11" font-weight="600" letter-spacing="0.8" fill="#7dd3fc">SINGLE RUST BINARY · ~12 MiB</text>
+
+    <!-- Wordmark with geometric mark -->
+    <g transform="translate(0, 46)">
+      <rect x="0" y="4" width="46" height="46" rx="12" fill="#0b1930" stroke="url(#brandGrad)" stroke-width="2" />
+      <rect x="15" y="11" width="16" height="28" rx="4" fill="none" stroke="#38bdf8" stroke-width="2" />
+      <path d="M7 20 v10 M11 17 v16 M35 17 v16 M39 20 v10" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" />
+      <circle cx="23" cy="34" r="1.6" fill="#2dd4bf" />
+      <text x="60" y="41" class="sans" font-size="46" font-weight="800" letter-spacing="-1.4" fill="#f8fafc">sky<tspan fill="url(#brandGrad)">phone</tspan></text>
+    </g>
+
+    <!-- Tagline -->
+    <text x="0" y="132" class="sans" font-size="27" font-weight="700" letter-spacing="-0.4" fill="#f8fafc">Talk to your Android phone.</text>
+    <text x="0" y="163" class="sans" font-size="14.5" fill="#94a3b8">Real-time voice &amp; text control over zero-transcode WebRTC.</text>
+    <text x="0" y="185" class="sans" font-size="14.5" fill="#94a3b8">Any phone, emulator, or foldable — ready in two commands.</text>
+
+    <!-- Terminal card -->
+    <g transform="translate(0, 212)">
+      <rect x="0" y="0" width="476" height="132" rx="12" fill="#070f1e" stroke="#1e2d47" stroke-width="1.2" />
+      <circle cx="18" cy="17" r="4" fill="#334155" />
+      <circle cx="32" cy="17" r="4" fill="#334155" />
+      <circle cx="46" cy="17" r="4" fill="#334155" />
+      <text x="238" y="20.5" text-anchor="middle" class="mono" font-size="10.5" fill="#64748b">~/skyphone — zsh</text>
+      <line x1="0" y1="32" x2="476" y2="32" stroke="#1e2d47" stroke-width="1" />
+
+      <text x="18" y="58" class="mono" font-size="13.5" fill="#34d399">$ <tspan fill="#f8fafc">skyphone login &amp;&amp; skyphone run</tspan></text>
+
+      <!-- Voice instruction bubble -->
+      <rect x="18" y="72" width="440" height="26" rx="6" fill="#0d1b31" />
+      <path d="M30 80 v6 a3 3 0 0 0 6 0 v-6 a3 3 0 0 0 -6 0 z M28 85 a5 5 0 0 0 10 0 M33 90 v2" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round" />
+      <text x="46" y="89.5" class="mono" font-size="12" fill="#7dd3fc">"Open WeChat and tell Alice I'm 5 minutes away"</text>
+      <rect x="376" y="79" width="1.5" height="12" fill="#38bdf8" opacity="0.8" />
+
+      <!-- Metrics strip -->
+      <text x="18" y="117" class="mono" font-size="11" fill="#64748b">READY <tspan fill="#e2e8f0" font-weight="600">~1.8s</tspan>   STEP <tspan fill="#e2e8f0" font-weight="600">~0.93s</tspan>   CPU <tspan fill="#34d399" font-weight="600">~2%</tspan>   TOUCH <tspan fill="#2dd4bf" font-weight="600">~2ms</tspan></text>
+    </g>
+  </g>
+
+  <!-- ==================== RIGHT: REAL-TIME PIPELINE ==================== -->
+  <!-- Stage 1: Voice / Text Input -->
+  <g transform="translate(576, 134)">
+    <rect x="0" y="0" width="116" height="152" rx="16" fill="url(#cardGrad)" stroke="#24354f" stroke-width="1.4" />
+    <text x="58" y="26" text-anchor="middle" class="mono" font-size="10" font-weight="700" letter-spacing="1" fill="#94a3b8">INPUT</text>
+
+    <!-- Mic orb -->
+    <circle cx="58" cy="72" r="30" fill="#0d1e38" stroke="#1e3a5f" stroke-width="1.2" />
+    <rect x="52" y="55" width="12" height="22" rx="6" fill="none" stroke="#60a5fa" stroke-width="2.2" />
+    <path d="M46 70 a12 12 0 0 0 24 0 M58 82 v7 M51 89 h14" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" />
+
+    <!-- Waveform bars -->
+    <g fill="#38bdf8">
+      <rect class="wave" x="9" y="70" width="2.6" height="6" rx="1.3" style="animation-delay: -0.1s" />
+      <rect class="wave" x="15" y="65" width="2.6" height="16" rx="1.3" style="animation-delay: -0.4s" />
+      <rect class="wave" x="21" y="60" width="2.6" height="26" rx="1.3" style="animation-delay: -0.7s" />
+      <rect class="wave" x="92" y="60" width="2.6" height="26" rx="1.3" style="animation-delay: -0.5s" />
+      <rect class="wave" x="98" y="65" width="2.6" height="16" rx="1.3" style="animation-delay: -0.2s" />
+      <rect class="wave" x="104" y="70" width="2.6" height="6" rx="1.3" style="animation-delay: -0.6s" />
+    </g>
+
+    <text x="58" y="122" text-anchor="middle" class="sans" font-size="13" font-weight="600" fill="#e2e8f0">Voice &amp; Text</text>
+    <text x="58" y="139" text-anchor="middle" class="mono" font-size="10.5" fill="#64748b">Opus 48 kHz</text>
+  </g>
+
+  <!-- Connector 1 -->
+  <g>
+    <line x1="700" y1="210" x2="758" y2="210" stroke="#1e3a5f" stroke-width="2" />
+    <line class="flow-dash" x1="700" y1="210" x2="758" y2="210" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 7" />
+    <path d="M752 205 L760 210 L752 215" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="729" y="196" text-anchor="middle" class="mono" font-size="10" fill="#7dd3fc">WebRTC</text>
+  </g>
+
+  <!-- Stage 2: Rust Core Engine -->
+  <g transform="translate(766, 100)">
+    <rect x="0" y="0" width="212" height="220" rx="18" fill="url(#cardGrad)" stroke="url(#coreStroke)" stroke-width="1.8" />
+    <rect x="16" y="16" width="82" height="22" rx="6" fill="#0f2942" stroke="#1d4ed8" stroke-opacity="0.6" stroke-width="1" />
+    <text x="57" y="30.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#7dd3fc">RUST CORE</text>
+    <circle cx="190" cy="27" r="4" fill="#34d399" filter="url(#softGlow)" />
+
+    <text x="16" y="63" class="sans" font-size="16" font-weight="700" fill="#f8fafc">H.264 Passthrough</text>
+    <text x="16" y="82" class="mono" font-size="11" fill="#94a3b8">scrcpy v5.1 → RTP → Skydive</text>
+
+    <!-- Pipeline layers -->
+    <rect x="16" y="98" width="180" height="30" rx="8" fill="#0b192e" stroke="#1e2d47" stroke-width="1" />
+    <text x="28" y="117" class="mono" font-size="11" fill="#cbd5e1">0x re-encode</text>
+    <text x="184" y="117" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="#34d399">~2% CPU</text>
+
+    <rect x="16" y="134" width="180" height="30" rx="8" fill="#0b192e" stroke="#1e2d47" stroke-width="1" />
+    <text x="28" y="153" class="mono" font-size="11" fill="#cbd5e1">skydive_v1</text>
+    <text x="184" y="153" text-anchor="end" class="mono" font-size="10.5" font-weight="600" fill="#7dd3fc">LIVE ●</text>
+
+    <!-- Atomic geometry stack -->
+    <text x="16" y="184" class="mono" font-size="10" fill="#64748b">ATOMIC GEOMETRY</text>
+    <text x="16" y="203" class="mono" font-size="10.5" fill="#7dd3fc">Wire → Video → Pixel</text>
+    <rect x="150" y="191" width="46" height="17" rx="4" fill="#0c2b2b" />
+    <text x="173" y="202.5" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#2dd4bf">16px</text>
+  </g>
+
+  <!-- Connector 2: bidirectional video + control -->
+  <g>
+    <line x1="986" y1="196" x2="1044" y2="196" stroke="#1e3a5f" stroke-width="2" />
+    <line class="flow-dash" x1="986" y1="196" x2="1044" y2="196" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 7" />
+    <path d="M1038 191 L1046 196 L1038 201" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="1015" y="183" text-anchor="middle" class="mono" font-size="9.5" fill="#7dd3fc">H.264</text>
+
+    <line x1="1044" y1="228" x2="986" y2="228" stroke="#134e4a" stroke-width="2" />
+    <line class="flow-dash" x1="1044" y1="228" x2="986" y2="228" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="5 7" />
+    <path d="M992 223 L984 228 L992 233" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="1015" y="246" text-anchor="middle" class="mono" font-size="9.5" fill="#5eead4">Tap ~2ms</text>
+  </g>
+
+  <!-- Stage 3: Android Phone -->
+  <g>
+    <!-- Outer bezel -->
+    <rect x="1052" y="78" width="166" height="292" rx="26" fill="#050a14" stroke="url(#phoneRim)" stroke-width="3" />
+    <rect x="1059" y="85" width="152" height="278" rx="19" fill="url(#screenGrad)" />
+
+    <!-- Screen UI clipped -->
+    <g clip-path="url(#screenClip)">
+      <!-- Subtle ambient screen header -->
+      <circle cx="1140" cy="150" r="80" fill="url(#glowBlue)" />
+      <!-- Status bar -->
+      <text x="1072" y="105" class="mono" font-size="9" fill="#94a3b8">09:41</text>
+      <rect x="1127" y="96" width="16" height="5" rx="2.5" fill="#020617" />
+      <rect x="1178" y="99" width="8" height="5" rx="1" fill="#34d399" opacity="0.85" />
+      <rect x="1190" y="98" width="12" height="7" rx="1.5" fill="none" stroke="#94a3b8" stroke-width="1" />
+      <rect x="1192" y="100" width="8" height="3" fill="#34d399" />
+
+      <!-- App card: assistant action -->
+      <rect x="1070" y="120" width="130" height="48" rx="10" fill="#10203a" stroke="#1e3a5f" stroke-width="1" />
+      <circle cx="1086" cy="138" r="7" fill="#1d4ed8" />
+      <path d="M1083 138 l2.2 2.2 l4 -4.2" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="1099" y="137" class="sans" font-size="10" font-weight="600" fill="#e2e8f0">Opening WeChat</text>
+      <text x="1099" y="152" class="mono" font-size="8.5" fill="#7dd3fc">com.tencent.mm</text>
+
+      <!-- Chat preview -->
+      <rect x="1070" y="178" width="112" height="38" rx="10" fill="#0f2b2b" stroke="#14b8a6" stroke-opacity="0.4" stroke-width="1" />
+      <text x="1081" y="194" class="sans" font-size="9.5" fill="#ccfbf1">Alice: I'm 5 min away</text>
+      <text x="1081" y="207" class="mono" font-size="8" fill="#5eead4">Delivered · just now</text>
+
+      <!-- Swipe trajectory -->
+      <path d="M1096 316 C 1126 306, 1156 292, 1178 262" fill="none" stroke="url(#swipeGrad)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="4 5" />
+      <path d="M1169 263 L1179 259 L1179 270" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="1096" cy="316" r="4" fill="#38bdf8" opacity="0.55" />
+
+      <!-- Tap target + ripples -->
+      <circle class="ripple" cx="1106" cy="250" r="20" fill="none" stroke="#38bdf8" stroke-width="1.5" />
+      <circle class="ripple" cx="1106" cy="250" r="14" fill="none" stroke="#2dd4bf" stroke-width="1.5" style="animation-delay: -1.2s" />
+      <circle cx="1106" cy="250" r="16" fill="#13294b" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="1.2" />
+      <path d="M1099 250 L1113 243 L1109 257 L1105.5 251.5 Z" fill="#7dd3fc" />
+      <circle cx="1106" cy="250" r="19" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="2 3" />
+
+      <!-- Bottom nav pill -->
+      <rect x="1109" y="348" width="52" height="4" rx="2" fill="#64748b" opacity="0.7" />
+    </g>
+
+    <!-- Floating telemetry pills -->
+    <g transform="translate(1112, 62)">
+      <rect x="0" y="0" width="120" height="26" rx="13" fill="#071a1c" stroke="#14b8a6" stroke-opacity="0.65" stroke-width="1.2" />
+      <circle cx="15" cy="13" r="3.5" fill="#34d399" />
+      <text x="26" y="16.5" class="mono" font-size="10.5" font-weight="700" fill="#5eead4">17–24 FPS</text>
+    </g>
+
+    <g transform="translate(1004, 334)">
+      <rect x="0" y="0" width="174" height="26" rx="13" fill="#081426" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.2" />
+      <path d="M15 8 v10 M10 13 h10" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round" />
+      <text x="28" y="16.5" class="mono" font-size="10" font-weight="600" fill="#bae6fd">Auto-res · Foldable</text>
+    </g>
+  </g>
+
+  <!-- Bottom pipeline caption -->
+  <text x="896" y="408" text-anchor="middle" class="mono" font-size="11" fill="#7c8ea8">USB / Wireless ADB  ·  Multi-device  ·  MCP + Agent Skill  ·  sd-fast / sd-ultrafast</text>
+</svg>
