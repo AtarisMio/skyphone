@@ -158,6 +158,19 @@ jobs:
         working-directory: app
         run: npx tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
+      - name: Archive macOS .app.tar.gz
+        if: runner.os == 'macOS'
+        run: |
+          BUNDLE_DIR="app/src-tauri/target/${{ matrix.target }}/release/bundle/macos"
+          APP_NAME="$(find "$BUNDLE_DIR" -maxdepth 1 -name '*.app' -exec basename {} \; | head -n 1)"
+          VERSION="$(node -p "require('./app/src-tauri/tauri.conf.json').version")"
+          ARCH="aarch64"
+          if [ "${{ matrix.target }}" = "x86_64-apple-darwin" ]; then
+            ARCH="x64"
+          fi
+          COPYFILE_DISABLE=1 tar -czf "$BUNDLE_DIR/skyphone_${VERSION}_${ARCH}.app.tar.gz" -C "$BUNDLE_DIR" "$APP_NAME"
+          ls -lh "$BUNDLE_DIR"/*.app.tar.gz
+
       - name: Upload macOS bundles
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
@@ -189,13 +202,15 @@ jobs:
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
-          path: release-assets
+          path: release-raw
           merge-multiple: true
 
-      - name: Generate SHA-256 checksums
-        working-directory: release-assets
+      - name: Flatten bundles and generate SHA-256 checksums
         run: |
-          ls -la
+          mkdir -p release-assets
+          find release-raw -type f -exec cp {} release-assets/ \;
+          cd release-assets
+          ls -lh
           shasum -a 256 *.tar.gz *.zip *.dmg *.msi *.exe > SHA256SUMS.txt
 
       - name: Create draft GitHub Release
