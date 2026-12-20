@@ -150,11 +150,22 @@ pub struct LoginArgs {
     pub callback_port: u16,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum DevicePlatform {
+    All,
+    Android,
+    Ios,
+}
+
 #[derive(Debug, clap::Args)]
 pub struct DevicesArgs {
     /// Target long edge in pixels for the video stream
     #[arg(long, default_value_t = 1056)]
     pub max_long_edge: u32,
+
+    /// Filter listed devices by platform (iOS requires `--features ios`)
+    #[arg(long, value_enum, default_value_t = DevicePlatform::All)]
+    pub platform: DevicePlatform,
 
     /// Output device information as JSON
     #[arg(long)]
@@ -189,6 +200,14 @@ pub struct RunArgs {
     /// Device serial(s); repeat `--device A --device B` to control multiple devices concurrently
     #[arg(long, short = 'd')]
     pub device: Option<Vec<String>>,
+
+    /// Target an iOS simulator or physical iPhone (`--features ios`, WebDriverAgent required for touch)
+    #[arg(long)]
+    pub ios: bool,
+
+    /// WebDriverAgent HTTP base URL for iOS control (defaults to SKYPHONE_WDA_URL or http://127.0.0.1:8100)
+    #[arg(long, env = "SKYPHONE_WDA_URL")]
+    pub wda_url: Option<String>,
 
     /// Text instruction to send once the session is ready
     #[arg(long)]
@@ -470,6 +489,45 @@ mod phase1_tests {
                     r.reconnect_policy,
                     Some(crate::reconnect::ReconnectPolicy::ScrcpyOnly)
                 );
+            }
+            _ => panic!("expected run"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod ios_cli_tests {
+    use super::*;
+
+    #[test]
+    fn parses_ios_devices_and_run_flags() {
+        let cli =
+            Cli::try_parse_from(["skyphone", "devices", "--platform", "ios", "--json"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Devices(DevicesArgs {
+                platform: DevicePlatform::Ios,
+                json: true,
+                ..
+            })
+        ));
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "run",
+            "--ios",
+            "--device",
+            "40A8085B-C7DB-4E17-BB82-85A3F1B214E9",
+            "--wda-url",
+            "http://127.0.0.1:8100",
+            "--dry-run",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Run(r) => {
+                assert!(r.ios);
+                assert!(r.dry_run);
+                assert_eq!(r.wda_url.as_deref(), Some("http://127.0.0.1:8100"));
             }
             _ => panic!("expected run"),
         }
