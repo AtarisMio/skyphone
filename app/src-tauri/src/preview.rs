@@ -89,10 +89,19 @@ impl PreviewDecoder {
     }
 
     pub fn accept_image(&mut self, bytes: &[u8], is_jpeg: bool) -> Option<DecodedPreview> {
+        self.accept_image_at(bytes, is_jpeg, Instant::now())
+    }
+
+    fn accept_image_at(
+        &mut self,
+        bytes: &[u8],
+        is_jpeg: bool,
+        now: Instant,
+    ) -> Option<DecodedPreview> {
         if bytes.len() > 16 * 1024 * 1024 {
             return None;
         }
-        if !self.should_emit(Instant::now(), false) {
+        if !self.should_emit(now, false) {
             return None;
         }
         let format = if is_jpeg {
@@ -260,12 +269,23 @@ mod tests {
         let img = image::RgbImage::from_raw(120, 240, rgb).unwrap();
         img.write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
             .unwrap();
-        let first = decoder.accept_image(&png, false).expect("first PNG frame");
+        let t0 = Instant::now();
+        let first = decoder
+            .accept_image_at(&png, false, t0)
+            .expect("first PNG frame");
         assert_eq!((first.width, first.height), (112, 240));
         assert!(first.jpeg.starts_with(&[0xFF, 0xD8]));
         assert!(
-            decoder.accept_image(&png, false).is_none(),
+            decoder
+                .accept_image_at(&png, false, t0 + Duration::from_millis(10))
+                .is_none(),
             "burst should throttle"
+        );
+        assert!(
+            decoder
+                .accept_image_at(&png, false, t0 + Duration::from_millis(60))
+                .is_some(),
+            "frame after interval should be emitted"
         );
     }
 }
