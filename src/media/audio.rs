@@ -88,7 +88,8 @@ pub struct MicrophoneCapture {
 }
 
 impl MicrophoneCapture {
-    pub fn start(tx: mpsc::UnboundedSender<Bytes>) -> Result<Self> {
+    /// Starts mic capture and sends 20 ms (960-sample) 48 kHz mono PCM frames for mixing/encoding.
+    pub fn start_pcm(tx: mpsc::UnboundedSender<Vec<i16>>) -> Result<Self> {
         let host = cpal::default_host();
         let device = host.default_input_device().ok_or_else(|| {
             anyhow!(
@@ -109,7 +110,6 @@ impl MicrophoneCapture {
 
         let queue: Arc<Mutex<VecDeque<i16>>> = Arc::new(Mutex::new(VecDeque::new()));
         let mut resampler = MonoResampler::new(sample_rate, channels);
-        let mut encoder = OpusVoipEncoder::new()?;
         let queue_cb = Arc::clone(&queue);
         let ch = channels.max(1);
 
@@ -120,9 +120,7 @@ impl MicrophoneCapture {
             guard.extend(local_q);
             while guard.len() >= OPUS_FRAME_SAMPLES {
                 let frame: Vec<i16> = guard.drain(..OPUS_FRAME_SAMPLES).collect();
-                if let Ok(pkt) = encoder.encode_frame(&frame) {
-                    let _ = tx.send(pkt);
-                }
+                let _ = tx.send(frame);
             }
         };
 
@@ -187,6 +185,93 @@ impl MicrophoneCapture {
             "microphone capture started ({sample_rate} Hz, {channels} ch -> 48 kHz mono Opus)"
         );
         Ok(Self { _stream: stream })
+    }
+}
+
+/// Decodes scrcpy phone Opus audio (48 kHz stereo) into 20 ms mono PCM frames.
+pub struct PhoneAudioDecoder {
+    decoder: opus::Decoder,
+}
+
+impl PhoneAudioDecoder {
+    pub fn new() -> Result<Self> {
+        let decoder = opus::Decoder::new(OPUS_SAMPLE_RATE, opus::Channels::Stereo)
+            .context("failed to initialize phone Opus stereo decoder")?;
+        Ok(Self { decoder })
+    }
+
+    /// Decodes one Opus packet into 20 ms mono i16 frames (Android MediaCodec emits 20 ms Opus frames).
+    pub fn decode_to_mono_frames(&mut self, packet: &[u8]) -> Result<Vec<Vec<i16>>> {
+        let mut stereo = vec![0i16; OPUS_FRAME_SAMPLES * 2 * 6]; // up to 120 ms
+        let samples = self
+            .decoder
+            .decode(packet, &mut stereo, false)
+            .context("phone Opus decode failed")?;
+        let mut frames = Vec::new();
+        let mut offset = 0usize;
+        while offset + OPUS_FRAME_SAMPLES <= samples {
+            let mut mono = Vec::with_capacity(OPUS_FRAME_SAMPLES);
+            for i in 0..OPUS_FRAME_SAMPLES {
+                let l = stereo[(offset + i) * 2] as i32;
+                let r = stereo[(offset + i) * 2 + 1] as i32;
+                mono.push(((l + r) / 2) as i16);
+            }
+            frames.push(mono);
+            offset += OPUS_FRAME_SAMPLES;
+        }
+        Ok(frames)
+    }
+}
+
+/// Saturating mix of microphone and phone mono PCM at 48 kHz.
+pub fn mix_pcm_i16(mic: Option<&[i16]>, phone: Option<&[i16]>) -> Vec<i16> {
+    let len = OPUS_FRAME_SAMPLES;
+    let mut out = vec![0i16; len];
+    for (i, slot) in out.iter_mut().enumerate() {
+        let m = mic.and_then(|s| s.get(i)).copied().unwrap_or(0) as i32;
+        let p = phone.and_then(|s| s.get(i)).copied().unwrap_or(0) as i32;
+        // Half-scale each source when both are active to preserve headroom, else pass through.
+        let mixed = match (mic.is_some(), phone.is_some()) {
+            (true, true) => (m + p) / 2,
+            _ => m + p,
+        };
+        *slot = mixed.clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+    }
+    out
+}
+
+#[cfg(test)]
+mod audio_mix_tests {
+    use super::*;
+
+    #[test]
+    fn decodes_phone_stereo_opus_and_mixes_with_mic() {
+        let mut stereo_enc = opus::Encoder::new(
+            OPUS_SAMPLE_RATE,
+            opus::Channels::Stereo,
+            opus::Application::Audio,
+        )
+        .unwrap();
+        let mut stereo_pcm = vec![0i16; OPUS_FRAME_SAMPLES * 2];
+        for i in 0..OPUS_FRAME_SAMPLES {
+            let v =
+                ((i as f64 * 220.0 * 2.0 * std::f64::consts::PI / 48_000.0).sin() * 6000.0) as i16;
+            stereo_pcm[i * 2] = v;
+            stereo_pcm[i * 2 + 1] = v;
+        }
+        let mut buf = vec![0u8; 1500];
+        let n = stereo_enc.encode(&stereo_pcm, &mut buf).unwrap();
+        let mut dec = PhoneAudioDecoder::new().unwrap();
+        let frames = dec.decode_to_mono_frames(&buf[..n]).unwrap();
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].len(), OPUS_FRAME_SAMPLES);
+        assert!(frames[0].iter().any(|&s| s.abs() > 1000));
+
+        let mic = vec![1000i16; OPUS_FRAME_SAMPLES];
+        let mixed = mix_pcm_i16(Some(&mic), Some(&frames[0]));
+        assert_eq!(mixed.len(), OPUS_FRAME_SAMPLES);
+        let clamped = mix_pcm_i16(Some(&vec![30000; OPUS_FRAME_SAMPLES]), None);
+        assert_eq!(clamped[0], 30000);
     }
 }
 

@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod control;
 pub mod protocol;
 
@@ -58,6 +59,7 @@ pub struct ScrcpyConfig {
     pub bitrate: u32,
     pub display_id: Option<u32>,
     pub video_codec: VideoCodec,
+    pub phone_audio: bool,
 }
 
 impl Default for ScrcpyConfig {
@@ -68,6 +70,7 @@ impl Default for ScrcpyConfig {
             bitrate: 4_000_000,
             display_id: None,
             video_codec: VideoCodec::H264,
+            phone_audio: false,
         }
     }
 }
@@ -82,9 +85,14 @@ pub fn scid_arg(scid: u32) -> String {
 
 /// scrcpy parses `scid` as hexadecimal (`Integer.parseInt(value, 16)`).
 pub fn build_server_command(scid: u32, config: &ScrcpyConfig) -> String {
+    let audio_opt = if config.phone_audio {
+        "audio=true audio_codec=opus"
+    } else {
+        "audio=false"
+    };
     let mut cmd = format!(
         "CLASSPATH={DEVICE_SERVER_PATH} app_process / com.genymobile.scrcpy.Server {SCRCPY_VERSION} \
-         tunnel_forward=true audio=false control=true video_codec={} \
+         tunnel_forward=true {audio_opt} control=true video_codec={} \
          max_size={} video_bit_rate={} max_fps={} \
          send_device_meta=true send_frame_meta=true send_dummy_byte=true \
          clipboard_autosync=false cleanup=false log_level=warn {}",
@@ -297,6 +305,7 @@ pub struct ScrcpySession {
     pub guard: ScrcpyGuard,
     pub handshake: StreamHandshake,
     pub video: TcpStream,
+    pub audio: Option<TcpStream>,
     pub control: ControlHandle,
 }
 
@@ -421,7 +430,13 @@ pub async fn start_scrcpy_with_binary(
             }
         }
         let attempt = async {
+            // scrcpy v5.1 tunnel_forward accepts sockets in strict order: video -> audio -> control.
             let mut video = TcpStream::connect(&addr).await?;
+            let mut audio = if config.phone_audio {
+                Some(TcpStream::connect(&addr).await?)
+            } else {
+                None
+            };
             let control = TcpStream::connect(&addr).await?;
             let _ = video.set_nodelay(true);
             let _ = control.set_nodelay(true);
@@ -429,7 +444,25 @@ pub async fn start_scrcpy_with_binary(
                 tokio::time::timeout(Duration::from_secs(1), read_handshake(&mut video))
                     .await
                     .context("scrcpy handshake read timed out")??;
-            Ok::<_, anyhow::Error>((video, control, handshake))
+            if let Some(a) = audio.as_mut() {
+                let _ = a.set_nodelay(true);
+                let codec = tokio::time::timeout(
+                    Duration::from_secs(1),
+                    self::audio::read_audio_codec_id(a),
+                )
+                .await
+                .context("scrcpy audio codec read timed out")??;
+                if codec == self::audio::CODEC_OPUS {
+                    tracing::info!("scrcpy phone audio enabled (opus 48kHz)");
+                } else {
+                    tracing::warn!(
+                        "scrcpy phone audio unavailable on device (codec={:?}); continuing without phone audio",
+                        codec
+                    );
+                    audio = None;
+                }
+            }
+            Ok::<_, anyhow::Error>((video, audio, control, handshake))
         }
         .await;
 
@@ -445,7 +478,7 @@ pub async fn start_scrcpy_with_binary(
         }
     };
 
-    let (video, control_stream, handshake) = connected;
+    let (video, audio, control_stream, handshake) = connected;
     tracing::info!(
         "connected scrcpy-server on {} (device='{}', scid={scid}, port={port})",
         serial,
@@ -458,6 +491,7 @@ pub async fn start_scrcpy_with_binary(
         guard,
         handshake,
         video,
+        audio,
         control,
     })
 }
