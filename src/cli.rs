@@ -49,11 +49,22 @@ pub enum Command {
     /// Launch an app by package name or common alias (e.g. 微信, camera, settings)
     Open(OpenArgs),
     /// Run a stdio Model Context Protocol (MCP) server exposing phone tools to AI agents
+    #[command(subcommand_negates_reqs = true)]
     Mcp(McpArgs),
     /// Start a real-time voice/text control session
     Run(RunArgs),
     /// Run a local HTTP API that submits text tasks and returns action logs
     Serve(ServeArgs),
+    /// Check login, adb, devices, scrcpy cache, and environment; print actionable fixes
+    Doctor(DoctorArgs),
+    /// One-command setup and launch: auto-login, adb/emulator connect, cleanup, and run
+    Up(UpArgs),
+    /// Show background (`up --daemon`) sessions
+    Status(StatusArgs),
+    /// Stop background (`up --daemon`) sessions
+    Stop(StopArgs),
+    /// Install the bundled skyphone skill for AI coding agents
+    Skill(SkillArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -68,6 +79,9 @@ pub struct OpenArgs {
 
 #[derive(Debug, clap::Args)]
 pub struct McpArgs {
+    #[command(subcommand)]
+    pub command: Option<McpCommand>,
+
     /// Enable UIAutomator clickable-element context in start_session by default
     #[arg(long)]
     pub uiautomator: bool,
@@ -75,6 +89,174 @@ pub struct McpArgs {
     /// Capture phone audio in start_session by default (Android 11+)
     #[arg(long)]
     pub phone_audio: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum McpCommand {
+    /// Install or print MCP client configuration for Codex, Claude Code, or Cursor
+    Install(McpInstallArgs),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum McpAgent {
+    Codex,
+    Claude,
+    Cursor,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct McpInstallArgs {
+    /// Target MCP client
+    #[arg(long, value_enum, default_value_t = McpAgent::Codex)]
+    pub agent: McpAgent,
+
+    /// Print the configuration snippet to stdout without writing files
+    #[arg(long)]
+    pub print: bool,
+
+    /// Target directory (for Codex config.toml or Claude/Cursor .mcp.json)
+    #[arg(long)]
+    pub dir: Option<PathBuf>,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct DoctorArgs {
+    /// Output structured JSON for AI agents and scripts
+    #[arg(long)]
+    pub json: bool,
+
+    /// Target a specific device serial for device-state checks
+    #[arg(long, short = 'd')]
+    pub device: Option<String>,
+
+    /// Download and verify scrcpy-server into the local cache if missing
+    #[arg(long)]
+    pub prefetch: bool,
+
+    /// Clean up leftover scrcpy app_process on the device and stale local adb forwards
+    #[arg(long)]
+    pub fix: bool,
+}
+
+#[derive(Debug, clap::Args)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct UpArgs {
+    /// Device serial (auto-selected when exactly one device is online)
+    #[arg(long, short = 'd')]
+    pub device: Option<String>,
+
+    /// Text instruction to send once the session is ready
+    #[arg(long, conflicts_with = "voice")]
+    pub text: Option<String>,
+
+    /// Capture microphone audio and stream Opus at 48 kHz
+    #[arg(long)]
+    pub voice: bool,
+
+    /// Run the session in the background (manage with `skyphone status` / `skyphone stop`)
+    #[arg(long)]
+    pub daemon: bool,
+
+    /// Run full doctor checks and auto-fix recoverable issues before starting
+    #[arg(long)]
+    pub fix: bool,
+
+    /// Import existing Codex CLI credentials automatically when not logged in
+    #[arg(long)]
+    pub import_codex: bool,
+
+    /// Exit automatically when the model issues computer.stop
+    #[arg(long)]
+    pub once: bool,
+
+    /// Maximum session duration in seconds before graceful shutdown
+    #[arg(long)]
+    pub max_duration: Option<f64>,
+
+    /// Disable automatic fallback to H.265 when H.264 fails
+    #[arg(long)]
+    pub no_codec_fallback: bool,
+
+    /// Attach compact UIAutomator clickable-element context to text instructions
+    #[arg(long)]
+    pub uiautomator: bool,
+
+    /// Capture device audio output (Android 11+ Opus) and mix into WebRTC uplink
+    #[arg(long)]
+    pub phone_audio: bool,
+
+    /// Model reasoning effort
+    #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
+    pub reasoning: ReasoningEffort,
+
+    /// Skydive speed tier (default=sd-fast; ultrafast=sd-ultrafast, lower latency with up to 10x quota usage)
+    #[arg(long, value_enum, default_value_t = SpeedMode::Default)]
+    pub speed: SpeedMode,
+
+    /// Explicit Skydive session.model slug (overrides --speed)
+    #[arg(long)]
+    pub model: Option<String>,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct StatusArgs {
+    /// Show only this device serial
+    #[arg(long, short = 'd')]
+    pub device: Option<String>,
+
+    /// Output background session status as JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct StopArgs {
+    /// Stop the background session for this device serial
+    #[arg(long, short = 'd', conflicts_with = "all")]
+    pub device: Option<String>,
+
+    /// Stop all background sessions
+    #[arg(long)]
+    pub all: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SkillAgent {
+    Codex,
+    Claude,
+    Agents,
+    All,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct SkillArgs {
+    #[command(subcommand)]
+    pub command: SkillCommand,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SkillCommand {
+    /// Install the bundled skyphone SKILL.md into AI agent skill directories
+    Install(SkillInstallArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct SkillInstallArgs {
+    /// Target agent(s); `all` installs into every existing agent root (~/.codex, ~/.claude, ~/.agents)
+    #[arg(long, value_enum, default_value_t = SkillAgent::All)]
+    pub agent: SkillAgent,
+
+    /// Custom target directory (skill dir, skills root, or agent home)
+    #[arg(long)]
+    pub dir: Option<PathBuf>,
+
+    /// Print the bundled SKILL.md to stdout without writing files
+    #[arg(long)]
+    pub print: bool,
+
+    /// Overwrite an existing SKILL.md
+    #[arg(long)]
+    pub force: bool,
 }
 
 #[derive(Debug, clap::Args)]
@@ -184,6 +366,37 @@ pub struct DevicesArgs {
     pub displays: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum SpeedMode {
+    #[default]
+    Default,
+    Ultrafast,
+}
+
+impl SpeedMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::Ultrafast => "ultrafast",
+        }
+    }
+
+    pub fn model_slug(self) -> &'static str {
+        match self {
+            Self::Default => "sd-fast",
+            Self::Ultrafast => "sd-ultrafast",
+        }
+    }
+
+    pub fn parse_opt(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "default" | "fast" | "sd-fast" => Some(Self::Default),
+            "ultrafast" | "sd-ultrafast" => Some(Self::Ultrafast),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ReasoningEffort {
     Low,
@@ -244,6 +457,14 @@ pub struct RunArgs {
     /// Model reasoning effort
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
     pub reasoning: ReasoningEffort,
+
+    /// Skydive speed tier (default=sd-fast; ultrafast=sd-ultrafast, lower latency with up to 10x quota usage)
+    #[arg(long, value_enum, default_value_t = SpeedMode::Default)]
+    pub speed: SpeedMode,
+
+    /// Explicit Skydive session.model slug (overrides --speed)
+    #[arg(long)]
+    pub model: Option<String>,
 
     /// Computer platform reported to Skydive (must be macos or windows)
     #[arg(long, value_parser = ["macos", "windows"], default_value = "macos", hide = true)]
@@ -557,7 +778,8 @@ mod phase2_tests {
             cli.command,
             Command::Mcp(McpArgs {
                 uiautomator: true,
-                phone_audio: true
+                phone_audio: true,
+                command: None,
             })
         ));
 
@@ -586,5 +808,136 @@ mod phase2_tests {
             }
             _ => panic!("expected run"),
         }
+    }
+}
+
+#[cfg(test)]
+mod agent_onboarding_tests {
+    use super::*;
+
+    #[test]
+    fn parses_agent_onboarding_commands() {
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "doctor",
+            "--json",
+            "--device",
+            "emu-1",
+            "--fix",
+            "--prefetch",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Doctor(DoctorArgs { json: true, prefetch: true, fix: true, device: Some(d) }) if d == "emu-1"
+        ));
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "up",
+            "--voice",
+            "--daemon",
+            "--fix",
+            "--import-codex",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Up(UpArgs {
+                voice: true,
+                daemon: true,
+                fix: true,
+                import_codex: true,
+                text: None,
+                ..
+            })
+        ));
+        assert!(Cli::try_parse_from(["skyphone", "up", "--voice", "--text", "hi"]).is_err());
+
+        let cli = Cli::try_parse_from(["skyphone", "status", "--json"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Status(StatusArgs {
+                json: true,
+                device: None
+            })
+        ));
+
+        let cli = Cli::try_parse_from(["skyphone", "stop", "--all"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Stop(StopArgs {
+                all: true,
+                device: None
+            })
+        ));
+        assert!(Cli::try_parse_from(["skyphone", "stop", "--all", "--device", "x"]).is_err());
+
+        let cli = Cli::try_parse_from([
+            "skyphone", "skill", "install", "--agent", "claude", "--force",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Skill(SkillArgs {
+                command: SkillCommand::Install(SkillInstallArgs {
+                    agent: SkillAgent::Claude,
+                    force: true,
+                    print: false,
+                    dir: None
+                })
+            })
+        ));
+
+        let cli =
+            Cli::try_parse_from(["skyphone", "mcp", "install", "--agent", "cursor", "--print"])
+                .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Mcp(McpArgs {
+                command: Some(McpCommand::Install(McpInstallArgs {
+                    agent: McpAgent::Cursor,
+                    print: true,
+                    dir: None
+                })),
+                ..
+            })
+        ));
+
+        let cli = Cli::try_parse_from(["skyphone", "login", "--manual"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Login(LoginArgs {
+                manual: true,
+                import_codex: None,
+                ..
+            })
+        ));
+        assert!(Cli::try_parse_from(["skyphone", "login", "--manual", "--import-codex"]).is_err());
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "run",
+            "--speed",
+            "ultrafast",
+            "--model",
+            "custom-sd",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Run(RunArgs { speed: SpeedMode::Ultrafast, model: Some(m), .. }) if m == "custom-sd"
+        ));
+
+        let cli = Cli::try_parse_from(["skyphone", "up", "--speed", "ultrafast"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Up(UpArgs {
+                speed: SpeedMode::Ultrafast,
+                model: None,
+                ..
+            })
+        ));
+        assert!(Cli::try_parse_from(["skyphone", "up", "--speed", "bogus"]).is_err());
     }
 }

@@ -180,6 +180,8 @@ async fn handle_task(
         scrcpy,
         platform: "macos".to_owned(),
         reasoning: state.reasoning.clone(),
+        speed: crate::cli::SpeedMode::Default,
+        model: None,
         text: Some(req.text),
         voice: false,
         interactive_stdin: false,

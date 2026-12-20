@@ -127,7 +127,17 @@ pub fn tool_definitions() -> Value {
                     "voice": {"type": "boolean", "default": false},
                     "uiautomator": {"type": "boolean", "default": false},
                     "phone_audio": {"type": "boolean", "default": false},
-                    "max_duration": {"type": "number"}
+                    "max_duration": {"type": "number"},
+                    "speed": {
+                        "type": "string",
+                        "enum": ["default", "ultrafast"],
+                        "default": "default",
+                        "description": "Skydive speed tier: default=sd-fast, ultrafast=sd-ultrafast (lower latency, up to 10x quota usage)."
+                    },
+                    "model": {
+                        "type": "string",
+                        "description": "Explicit Skydive session.model slug (overrides speed)."
+                    }
                 }
             }
         },
@@ -411,6 +421,18 @@ impl McpContext {
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
                 let max_duration = args.get("max_duration").and_then(|v| v.as_f64());
+                let speed = match args.get("speed").and_then(|v| v.as_str()) {
+                    None => crate::cli::SpeedMode::Default,
+                    Some(raw) => crate::cli::SpeedMode::parse_opt(raw).ok_or_else(|| {
+                        format!("invalid speed '{raw}' (expected 'default' or 'ultrafast')")
+                    })?,
+                };
+                let model = args
+                    .get("model")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned);
                 let (itx, irx) = tokio::sync::mpsc::unbounded_channel();
                 let (stx, srx) = tokio::sync::watch::channel(false);
                 let (ctx, crx) = tokio::sync::watch::channel(None);
@@ -437,6 +459,8 @@ impl McpContext {
                     scrcpy: cfg,
                     platform: "macos".to_owned(),
                     reasoning: "low".to_owned(),
+                    speed,
+                    model,
                     text,
                     voice,
                     interactive_stdin: false,
@@ -677,7 +701,56 @@ mod tests {
             params: json!({}),
         };
         let resp = ctx.dispatch(list).await.unwrap();
-        assert!(resp.result.unwrap()["tools"].is_array());
+        let tools = resp.result.unwrap();
+        let arr = tools["tools"].as_array().unwrap();
+        let start = arr.iter().find(|t| t["name"] == "start_session").unwrap();
+        assert_eq!(
+            start["inputSchema"]["properties"]["speed"]["enum"],
+            json!(["default", "ultrafast"])
+        );
+        assert_eq!(
+            start["inputSchema"]["properties"]["model"]["type"],
+            "string"
+        );
+    }
+
+    #[tokio::test]
+    async fn start_session_rejects_invalid_speed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let fake_adb = tmp.path().join("adb");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::write(
+                &fake_adb,
+                "#!/bin/sh\nif [ \"$1\" = \"devices\" ]; then printf 'List of devices attached\\nemu-1 device\\n'; fi\n",
+            )
+            .unwrap();
+            std::fs::set_permissions(&fake_adb, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let ctx = McpContext {
+            adb: Adb::new(fake_adb),
+            registry: SessionRegistry::new(),
+            auth_file: tmp.path().join("auth.json"),
+            sd_url: "http://127.0.0.1:1".to_owned(),
+            default_scrcpy: crate::scrcpy::ScrcpyConfig::default(),
+            default_uiautomator: false,
+        };
+        let req = JsonRpcRequest {
+            jsonrpc: "2.0".to_owned(),
+            id: Some(json!(9)),
+            method: "tools/call".to_owned(),
+            params: json!({
+                "name": "start_session",
+                "arguments": {"serial": "emu-1", "speed": "warp"}
+            }),
+        };
+        let resp = ctx.dispatch(req).await.unwrap();
+        assert_eq!(resp.result.as_ref().unwrap()["isError"], true);
+        assert!(resp.result.unwrap()["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("invalid speed"));
     }
 
     #[tokio::test]

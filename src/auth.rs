@@ -58,6 +58,18 @@ impl AuthCredentials {
     }
 }
 
+pub fn plan_warning(creds: &AuthCredentials) -> Option<String> {
+    if is_pro_plan(creds.plan_type.as_deref()) {
+        None
+    } else {
+        Some(format!(
+            "ChatGPT plan '{}' may not include Skydive computer-use access; \
+             Pro/ProMax is required (Plus currently returns HTTP 403).",
+            display_plan(creds.plan_type.as_deref())
+        ))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JwtProfile {
     pub account_id: Option<String>,
