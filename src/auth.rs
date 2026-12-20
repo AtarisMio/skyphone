@@ -691,18 +691,40 @@ impl Default for OAuthConfig {
     }
 }
 
-pub async fn login_browser(auth_file: &Path, config: &OAuthConfig) -> Result<AuthCredentials> {
-    login_browser_with(auth_file, config, open_browser).await
+/// In-flight browser OAuth flow for GUI callers that open `url` themselves and may cancel early.
+pub struct PendingBrowserLogin {
+    listener: TcpListener,
+    url: String,
+    redirect_uri: String,
+    state: String,
+    verifier: String,
+    token_url: String,
 }
 
-pub async fn login_browser_with<F>(
-    auth_file: &Path,
-    config: &OAuthConfig,
-    opener: F,
-) -> Result<AuthCredentials>
-where
-    F: FnOnce(&str) -> Result<()>,
-{
+impl PendingBrowserLogin {
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    pub fn redirect_uri(&self) -> &str {
+        &self.redirect_uri
+    }
+
+    pub async fn complete(self, auth_file: &Path, timeout: Duration) -> Result<AuthCredentials> {
+        complete_browser_login(
+            &self.listener,
+            &self.state,
+            &self.verifier,
+            &self.redirect_uri,
+            &self.token_url,
+            auth_file,
+            timeout,
+        )
+        .await
+    }
+}
+
+pub async fn begin_browser_login(config: &OAuthConfig) -> Result<PendingBrowserLogin> {
     let listener = TcpListener::bind(("127.0.0.1", config.callback_port))
         .await
         .with_context(|| {
@@ -716,10 +738,35 @@ where
     let (verifier, challenge) = generate_pkce();
     let state = generate_state();
     let url = build_authorize_url(&config.authorize_url, &redirect_uri, &challenge, &state);
+    Ok(PendingBrowserLogin {
+        listener,
+        url,
+        redirect_uri,
+        state,
+        verifier,
+        token_url: config.token_url.clone(),
+    })
+}
+
+pub async fn login_browser(auth_file: &Path, config: &OAuthConfig) -> Result<AuthCredentials> {
+    login_browser_with(auth_file, config, open_browser).await
+}
+
+pub async fn login_browser_with<F>(
+    auth_file: &Path,
+    config: &OAuthConfig,
+    opener: F,
+) -> Result<AuthCredentials>
+where
+    F: FnOnce(&str) -> Result<()>,
+{
+    let pending = begin_browser_login(config).await?;
+    let url = pending.url();
+    let redirect_uri = pending.redirect_uri().to_owned();
 
     println!("Opening your browser to sign in to ChatGPT...");
     println!("If it does not open automatically, click or copy this URL:\n\n  {url}\n");
-    match opener(&url) {
+    match opener(url) {
         Ok(()) => {
             if is_remote_session() {
                 println!(
@@ -736,17 +783,8 @@ where
     println!("Waiting for sign-in callback on {redirect_uri} ... (press Ctrl+C to cancel)");
     let _ = std::io::stdout().flush();
 
-    let exchange = complete_browser_login(
-        &listener,
-        &state,
-        &verifier,
-        &redirect_uri,
-        &config.token_url,
-        auth_file,
-        Duration::from_secs(180),
-    );
     tokio::select! {
-        res = exchange => res,
+        res = pending.complete(auth_file, Duration::from_secs(180)) => res,
         _ = tokio::signal::ctrl_c() => {
             bail!("sign-in cancelled by user");
         }
@@ -1293,6 +1331,38 @@ mod tests {
         assert_eq!(parent_mode, 0o700);
         let loaded = load_credentials(&path).unwrap();
         assert_eq!(loaded.account_id, "a1");
+    }
+
+    #[tokio::test]
+    async fn begin_browser_login_builds_pkce_url_and_supports_drop_cancel() {
+        let cfg = OAuthConfig {
+            callback_port: 0,
+            ..OAuthConfig::default()
+        };
+        let pending = begin_browser_login(&cfg).await.unwrap();
+        assert!(pending.url().contains("code_challenge="));
+        assert!(pending.redirect_uri().ends_with(CALLBACK_PATH));
+        let port: u16 = pending
+            .redirect_uri()
+            .trim_start_matches("http://localhost:")
+            .split('/')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(port > 0);
+        let dir = tempfile::tempdir().unwrap();
+        let auth_file = dir.path().join("auth.json");
+        let auth_target = auth_file.clone();
+        let task = tokio::spawn(async move {
+            pending
+                .complete(&auth_target, Duration::from_secs(30))
+                .await
+        });
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        assert!(!auth_file.exists());
     }
 
     #[tokio::test]

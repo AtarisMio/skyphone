@@ -105,7 +105,45 @@ pub struct ActionLogEntry {
     pub timestamp_ms: f64,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionPhase {
+    #[default]
+    Connecting,
+    Streaming,
+    Controlling,
+    Reconnecting,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct SessionTelemetry {
+    pub phase: SessionPhase,
+    pub device_name: String,
+    pub fps: f64,
+    pub bitrate_kbps: u32,
+    pub rtt_ms: Option<f64>,
+    pub width: u32,
+    pub height: u32,
+    pub actions_executed: u64,
+    pub frames_received: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct EncodedVideoFrame {
+    pub codec: VideoCodec,
+    pub keyframe: bool,
+    pub data: Bytes,
+}
+
+/// Optional callbacks for embedders (e.g. the Tauri desktop app) without changing CLI behavior.
+pub trait SessionObserver: Send + Sync {
+    fn on_phase(&self, _phase: SessionPhase) {}
+    fn on_telemetry(&self, _telemetry: &SessionTelemetry) {}
+    fn on_encoded_frame(&self, _frame: EncodedVideoFrame) {}
+    fn on_preview_image(&self, _bytes: &[u8], _is_jpeg: bool) {}
+    fn on_action(&self, _action: &ActionLogEntry) {}
+}
+
 pub struct SessionOptions {
     pub adb: Adb,
     pub serial: String,
@@ -132,8 +170,10 @@ pub struct SessionOptions {
     pub phone_audio: bool,
     pub instruction_rx: Option<mpsc::UnboundedReceiver<String>>,
     pub stop_rx: Option<tokio::sync::watch::Receiver<bool>>,
+    pub voice_rx: Option<tokio::sync::watch::Receiver<bool>>,
     pub shared_control: Option<tokio::sync::watch::Sender<Option<ControlHandle>>>,
     pub shared_geometry: Option<Arc<GeometryTracker>>,
+    pub observer: Option<Arc<dyn SessionObserver>>,
 }
 
 impl SessionOptions {
@@ -170,13 +210,33 @@ impl SessionOptions {
             phone_audio: false,
             instruction_rx: None,
             stop_rx: None,
+            voice_rx: None,
             shared_control: None,
             shared_geometry: None,
+            observer: None,
         }
     }
 
     pub fn effective_model(&self) -> String {
         crate::cli::resolve_model(self.speed, self.model.as_deref())
+    }
+}
+
+impl std::fmt::Debug for SessionOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SessionOptions")
+            .field("serial", &self.serial)
+            .field("scrcpy", &self.scrcpy)
+            .field("platform", &self.platform)
+            .field("reasoning", &self.reasoning)
+            .field("speed", &self.speed)
+            .field("model", &self.model)
+            .field("text", &self.text)
+            .field("voice", &self.voice)
+            .field("once", &self.once)
+            .field("max_duration", &self.max_duration)
+            .field("has_observer", &self.observer.is_some())
+            .finish_non_exhaustive()
     }
 }
 
@@ -208,8 +268,10 @@ impl Clone for SessionOptions {
             phone_audio: self.phone_audio,
             instruction_rx: None,
             stop_rx: self.stop_rx.clone(),
+            voice_rx: self.voice_rx.clone(),
             shared_control: self.shared_control.clone(),
             shared_geometry: self.shared_geometry.clone(),
+            observer: self.observer.clone(),
         }
     }
 }
@@ -299,6 +361,7 @@ pub struct SharedVideo {
     eof: AtomicBool,
     force_seq: AtomicU64,
     reader_gen: AtomicU64,
+    observer: std::sync::Mutex<Option<Arc<dyn SessionObserver>>>,
 }
 
 impl SharedVideo {
@@ -309,7 +372,19 @@ impl SharedVideo {
             eof: AtomicBool::new(false),
             force_seq: AtomicU64::new(0),
             reader_gen: AtomicU64::new(0),
+            observer: std::sync::Mutex::new(None),
         })
+    }
+
+    pub fn set_observer(&self, observer: Option<Arc<dyn SessionObserver>>) {
+        *self.observer.lock().unwrap_or_else(|e| e.into_inner()) = observer;
+    }
+
+    fn observer(&self) -> Option<Arc<dyn SessionObserver>> {
+        self.observer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn is_eof(&self) -> bool {
@@ -473,9 +548,16 @@ fn spawn_video_reader<R>(
                         }
                         feed.frame_count += 1;
                         feed.session_frames += 1;
-                        feed.latest = Some((prepared, dur));
+                        feed.latest = Some((prepared.clone(), dur));
                         feed.seq += 1;
                         drop(feed);
+                        if let Some(obs) = shared.observer() {
+                            obs.on_encoded_frame(EncodedVideoFrame {
+                                codec: cfg.video_codec,
+                                keyframe: is_key,
+                                data: prepared,
+                            });
+                        }
                         shared.notify.notify_waiters();
                     }
                 }
@@ -557,8 +639,10 @@ pub async fn dry_run_device(
     shared_video
         .attach(video, Arc::clone(&geometry), scrcpy_cfg, true, &control)
         .await;
-    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    let sigterm = crate::signal::sigterm_future()
+        .await
         .context("failed to install SIGTERM handler")?;
+    tokio::pin!(sigterm);
 
     let wait_first_frame = async {
         let mut woke_display = screen.is_awake();
@@ -581,7 +665,7 @@ pub async fn dry_run_device(
             }
             tokio::select! {
                 _ = tokio::signal::ctrl_c() => return Ok(false),
-                _ = sigterm.recv() => return Ok(false),
+                _ = &mut sigterm => return Ok(false),
                 _ = notified => {}
                 _ = tokio::time::sleep(Duration::from_millis(200)) => {}
             }
@@ -631,7 +715,7 @@ pub async fn dry_run_device(
                 tokio::select! {
                     _ = &mut sleep => return false,
                     _ = tokio::signal::ctrl_c() => return true,
-                    _ = sigterm.recv() => return true,
+                    _ = &mut sigterm => return true,
                     _ = notified => {}
                 }
             }
@@ -844,10 +928,22 @@ pub async fn run_nav_action(
 }
 
 pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
+    if let Some(obs) = &opts.observer {
+        obs.on_phase(SessionPhase::Connecting);
+    }
     let info = opts
         .adb
         .device_info(&opts.serial, opts.scrcpy.max_long_edge)
         .await?;
+    let device_name = if info.model.trim().is_empty() || info.model == "unknown" {
+        if info.brand.trim().is_empty() || info.brand == "unknown" {
+            opts.serial.clone()
+        } else {
+            info.brand.clone()
+        }
+    } else {
+        info.model.clone()
+    };
     let (est_w, est_h) = info
         .size
         .effective()
@@ -865,6 +961,7 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
 
     let creds = ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await?;
     let shared_video = SharedVideo::new();
+    shared_video.set_observer(opts.observer.clone());
     let auto_display = opts.scrcpy.display_id.is_none();
     let mut cfg = opts.scrcpy;
     let mut codec_policy = CodecPolicy::new(opts.scrcpy.video_codec, opts.codec_fallback);
@@ -903,6 +1000,7 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
         &mut reconnect,
         &mut adaptive,
         physical_size,
+        &device_name,
     )
     .await;
     stream.guard.cleanup().await;
@@ -1125,12 +1223,14 @@ async fn run_session_supervisor(
     reconnect: &mut ReconnectMachine,
     adaptive: &mut AdaptiveBitrate,
     physical_size: (u32, u32),
+    device_name: &str,
 ) -> Result<SessionSummary> {
     if let Some(tx) = &opts.shared_control {
         let _ = tx.send(Some(stream.control.clone()));
     }
     let mut instruction_rx = opts.instruction_rx.take();
     let mut stop_rx = opts.stop_rx.take();
+    let mut voice_rx = opts.voice_rx.take();
     let executor = Arc::new(Mutex::new(ActionExecutor::with_options(
         stream.control.clone(),
         Arc::clone(geometry),
@@ -1138,8 +1238,10 @@ async fn run_session_supervisor(
     )));
     let mut input_watchdog = crate::adapt::InputWatchdog::default();
     let mut pending_paste: Option<(Instant, u64)> = None;
-    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    let sigterm = crate::signal::sigterm_future()
+        .await
         .context("failed to install SIGTERM handler")?;
+    tokio::pin!(sigterm);
     let http_client = crate::http::build_http_client()?;
     let started_at = tokio::time::Instant::now();
     let actions_executed = AtomicU64::new(0);
@@ -1148,8 +1250,19 @@ async fn run_session_supervisor(
     let stop_reason = StopReason::default();
     let (mic_pcm_tx, mic_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
     let mic_pcm_rx = Arc::new(Mutex::new(mic_pcm_rx));
+    let voice_active = Arc::new(AtomicBool::new(false));
     let mut _mic = None;
-    let mut mic_attempted = false;
+    let mut current_phase = SessionPhase::Connecting;
+    let mut last_telemetry_at = Instant::now();
+    let mut last_telemetry_frames = 0u64;
+    let set_phase = |phase: SessionPhase, current: &mut SessionPhase| {
+        if *current != phase {
+            *current = phase;
+            if let Some(obs) = &opts.observer {
+                obs.on_phase(phase);
+            }
+        }
+    };
     let session_model = opts.effective_model();
     if session_model == ULTRAFAST_MODEL {
         tracing::warn!(
@@ -1254,6 +1367,7 @@ async fn run_session_supervisor(
                 let _ = peer.pc.close().await;
                 match reconnect.on_disconnect(DisconnectKind::HandshakeFailed) {
                     ReconnectDecision::RetryFullSession { delay, attempt } => {
+                        set_phase(SessionPhase::Reconnecting, &mut current_phase);
                         tracing::warn!(
                             "Skydive handshake failed ({e}); retrying full session in {delay:?} (attempt {attempt})"
                         );
@@ -1383,17 +1497,24 @@ async fn run_session_supervisor(
             }
         });
 
-        if opts.voice && !mic_attempted {
-            mic_attempted = true;
+        let want_voice = opts.voice || voice_rx.as_ref().is_some_and(|rx| *rx.borrow());
+        if want_voice && _mic.is_none() {
             match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
                 Ok(mic) => {
                     println!("Voice input active. Speak to control your phone (Ctrl+C to stop).");
+                    voice_active.store(true, Ordering::SeqCst);
                     _mic = Some(mic);
                 }
                 Err(e) => {
                     tracing::warn!("{e}");
                     eprintln!("Warning: {e}");
-                    if opts.text.is_none() && !opts.interactive_stdin && !opts.phone_audio {
+                    if opts.voice
+                        && opts.text.is_none()
+                        && !opts.interactive_stdin
+                        && !opts.phone_audio
+                        && instruction_rx.is_none()
+                        && voice_rx.is_none()
+                    {
                         let _ = peer.pc.close().await;
                         video_task.abort();
                         return Err(e);
@@ -1422,7 +1543,7 @@ async fn run_session_supervisor(
         };
 
         let audio_track = Arc::clone(&peer.audio_track);
-        let voice_enabled = _mic.is_some();
+        let voice_flag = Arc::clone(&voice_active);
         let mic_rx_for_task = Arc::clone(&mic_pcm_rx);
         let audio_task = tokio::spawn(async move {
             use crate::media::audio::mix_pcm_i16;
@@ -1436,6 +1557,7 @@ async fn run_session_supervisor(
             let mut tick = tokio::time::interval(Duration::from_millis(20));
             let mut latest_phone: Option<Vec<i16>> = None;
             loop {
+                let voice_enabled = voice_flag.load(Ordering::SeqCst);
                 tokio::select! {
                     Some(mic_frame) = async { mic_rx_for_task.lock().await.recv().await }, if voice_enabled => {
                         if let Some(enc) = encoder.as_mut() {
@@ -1539,7 +1661,7 @@ async fn run_session_supervisor(
                     exit_all = true;
                     break 'bridge;
                 }
-                _ = sigterm.recv() => {
+                _ = &mut sigterm => {
                     tracing::info!("received SIGTERM; shutting down");
                     stop_reason.set("sigterm");
                     exit_all = true;
@@ -1571,6 +1693,34 @@ async fn run_session_supervisor(
                     exit_all = true;
                     break 'bridge;
                 }
+                _ = async {
+                    match voice_rx.as_mut() {
+                        Some(rx) => {
+                            if rx.changed().await.is_err() {
+                                std::future::pending::<()>().await;
+                            }
+                        }
+                        None => std::future::pending::<()>().await,
+                    }
+                } => {
+                    let want = voice_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update());
+                    if want && _mic.is_none() {
+                        match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
+                            Ok(mic) => {
+                                voice_active.store(true, Ordering::SeqCst);
+                                _mic = Some(mic);
+                                tracing::info!("voice input enabled");
+                            }
+                            Err(e) => tracing::warn!("failed to enable voice input: {e}"),
+                        }
+                    } else if !want && _mic.is_some() {
+                        _mic = None;
+                        voice_active.store(false, Ordering::SeqCst);
+                        let mut drained = mic_pcm_rx.lock().await;
+                        while drained.try_recv().is_ok() {}
+                        tracing::info!("voice input muted");
+                    }
+                }
                 maybe_instruction = async {
                     match instruction_rx.as_mut() {
                         Some(rx) => rx.recv().await,
@@ -1582,6 +1732,7 @@ async fn run_session_supervisor(
                             let enriched = enrich_instruction(opts, geometry, physical_size, &text).await;
                             let payload = build_input_text_append(&enriched).to_string();
                             peer.data_channel.send_text(payload).await?;
+                            set_phase(SessionPhase::Controlling, &mut current_phase);
                             println!("Sent instruction: {text}");
                         }
                         None => {
@@ -1603,6 +1754,7 @@ async fn run_session_supervisor(
                     match event {
                         ServerEvent::SessionCreated(v) => {
                             reconnect.on_connected();
+                            set_phase(SessionPhase::Streaming, &mut current_phase);
                             tracing::info!("event session.created: {}", summarize_session(&v));
                             let _ = executor.lock().await.request_keyframe();
                             shared_video.force_seq.fetch_add(1, Ordering::SeqCst);
@@ -1613,6 +1765,7 @@ async fn run_session_supervisor(
                                     let payload = build_input_text_append(&enriched).to_string();
                                     peer.data_channel.send_text(payload).await?;
                                     initial_prompt_sent = true;
+                                    set_phase(SessionPhase::Controlling, &mut current_phase);
                                     println!("Sent instruction: {prompt}");
                                 }
                             }
@@ -1622,6 +1775,10 @@ async fn run_session_supervisor(
                         }
                         ServerEvent::ComputerCommands { batch_seq, updates } => {
                             tracing::debug!("event computer.commands batch_seq={batch_seq:?} count={}", updates.len());
+                            let had_updates = !updates.is_empty();
+                            if had_updates {
+                                set_phase(SessionPhase::Controlling, &mut current_phase);
+                            }
                             if screen.locked {
                                 tracing::info!("executing commands on lock screen");
                             }
@@ -1745,13 +1902,17 @@ async fn run_session_supervisor(
                                         CommandResult::failed(&u.command_id, ts, code)
                                     }
                                 };
+                                let log_entry = ActionLogEntry {
+                                    command_id: u.command_id.clone(),
+                                    command_type: cmd_type.to_owned(),
+                                    status: entry.status.clone(),
+                                    timestamp_ms: ts,
+                                };
                                 if let Some(log) = &opts.action_log {
-                                    log.lock().await.push(ActionLogEntry {
-                                        command_id: u.command_id.clone(),
-                                        command_type: cmd_type.to_owned(),
-                                        status: entry.status.clone(),
-                                        timestamp_ms: ts,
-                                    });
+                                    log.lock().await.push(log_entry.clone());
+                                }
+                                if let Some(obs) = &opts.observer {
+                                    obs.on_action(&log_entry);
                                 }
                                 results.push(entry);
                             }
@@ -1766,6 +1927,9 @@ async fn run_session_supervisor(
                                 stop_reason.set("computer_stop");
                                 exit_all = true;
                                 break 'bridge;
+                            }
+                            if had_updates {
+                                set_phase(SessionPhase::Streaming, &mut current_phase);
                             }
                         }
                         ServerEvent::SafetyStarted(_) => tracing::info!("event computer.safety.started"),
@@ -1797,10 +1961,36 @@ async fn run_session_supervisor(
                 }
                 _ = watchdog_tick.tick() => {
                     tick_count += 1;
-                    let (seq, no_frames_expired) = {
+                    let now = Instant::now();
+                    let (seq, no_frames_expired, total_frames) = {
                         let f = shared_video.feed.lock().await;
-                        (f.seq, f.no_frames_expired(Instant::now(), NO_FRAME_GRACE))
+                        (f.seq, f.no_frames_expired(now, NO_FRAME_GRACE), f.frame_count)
                     };
+                    if let Some(obs) = &opts.observer {
+                        if tick_count % 2 == 0 {
+                            let elapsed = now.saturating_duration_since(last_telemetry_at).as_secs_f64();
+                            let fps = if elapsed > 0.05 {
+                                total_frames.saturating_sub(last_telemetry_frames) as f64 / elapsed
+                            } else {
+                                0.0
+                            };
+                            last_telemetry_at = now;
+                            last_telemetry_frames = total_frames;
+                            let snap = geometry.load();
+                            let rtt_ms = rtcp_stats.lock().await.sample.rtt_ms;
+                            obs.on_telemetry(&SessionTelemetry {
+                                phase: current_phase,
+                                device_name: device_name.to_owned(),
+                                fps,
+                                bitrate_kbps: cfg.bitrate / 1000,
+                                rtt_ms,
+                                width: snap.video_w,
+                                height: snap.video_h,
+                                actions_executed: actions_executed.load(Ordering::SeqCst),
+                                frames_received: total_frames,
+                            });
+                        }
+                    }
                     if let Some(hint) = input_watchdog.poll(seq, screen.is_awake(), rom_hint) {
                         tracing::warn!("{hint}");
                         eprintln!("Warning: {hint}");
@@ -1932,6 +2122,7 @@ async fn run_session_supervisor(
                 } => {
                     match reconnect.on_disconnect(DisconnectKind::ScrcpyEof) {
                         ReconnectDecision::RetryScrcpy { delay, attempt } => {
+                            set_phase(SessionPhase::Reconnecting, &mut current_phase);
                             println!(
                                 "scrcpy stream lost; reconnecting in {:.1}s (attempt {}/{})...",
                                 delay.as_secs_f64(),
@@ -1996,6 +2187,7 @@ async fn run_session_supervisor(
         if reconnect_session {
             match reconnect.on_disconnect(DisconnectKind::SessionClosed) {
                 ReconnectDecision::RetryFullSession { delay, attempt } => {
+                    set_phase(SessionPhase::Reconnecting, &mut current_phase);
                     println!(
                         "Skydive session disconnected; rebuilding in {:.1}s (attempt {}/{})...",
                         delay.as_secs_f64(),
@@ -2221,6 +2413,57 @@ mod tests {
         let snap = geometry.load();
         assert_eq!((snap.video_w, snap.video_h), (1056, 480));
         assert_eq!(snap.rotation_epoch, 2);
+    }
+
+    #[tokio::test]
+    async fn observer_receives_only_post_idr_annexb_frames() {
+        struct RecordingObserver(std::sync::Mutex<Vec<EncodedVideoFrame>>);
+        impl SessionObserver for RecordingObserver {
+            fn on_encoded_frame(&self, frame: EncodedVideoFrame) {
+                self.0.lock().unwrap().push(frame);
+            }
+        }
+
+        let shared = SharedVideo::new();
+        let observer = Arc::new(RecordingObserver(std::sync::Mutex::new(Vec::new())));
+        shared.set_observer(Some(observer.clone()));
+        let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
+        let (mut writer, reader) = tokio::io::duplex(64 * 1024);
+        shared
+            .attach_reader(
+                reader,
+                Arc::clone(&geometry),
+                ScrcpyConfig::default(),
+                false,
+                None,
+            )
+            .await;
+
+        let mut buf = Vec::new();
+        push_meta(&mut buf, 480, 1056);
+        push_frame(&mut buf, false, 500, H264_P);
+        push_config(&mut buf, H264_CFG);
+        push_frame(&mut buf, true, 1_000, H264_IDR);
+        push_frame(&mut buf, false, 41_000, H264_P);
+        writer.write_all(&buf).await.unwrap();
+
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if shared.feed.lock().await.session_frames == 2 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap();
+
+        let frames = observer.0.lock().unwrap();
+        assert_eq!(frames.len(), 2);
+        assert!(frames[0].keyframe);
+        assert!(frames[0].data.starts_with(crate::media::h264::START_CODE_4));
+        assert!(crate::media::h264::contains_idr(&frames[0].data));
+        assert!(!frames[1].keyframe);
     }
 
     #[tokio::test]

@@ -226,8 +226,10 @@ async fn handle_task(
         phone_audio: state.phone_audio,
         instruction_rx: None,
         stop_rx: Some(srx),
+        voice_rx: None,
         shared_control: Some(ctx),
         shared_geometry: None,
+        observer: None,
     };
     let wait = Duration::from_millis(req.wait_ms.clamp(1_000, 300_000));
     let summary = tokio::time::timeout(wait, run_session(opts))

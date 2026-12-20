@@ -594,6 +594,10 @@ async fn run_ios_cli(
             action_log: None,
             once: args.once,
             max_duration: args.max_duration,
+            instruction_rx: None,
+            stop_rx: None,
+            voice_rx: None,
+            observer: None,
         };
         Ok::<_, anyhow::Error>(opts)
     });
