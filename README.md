@@ -2,14 +2,28 @@
 
 Control any Android phone or emulator in real time with your voice or text — powered by ChatGPT Skydive over a zero-transcode H.264/H.265 WebRTC bridge, with UIAutomator hybrid grounding, phone-audio uplink, MCP tools, and an experimental iOS adapter layer.
 
+## Sign in
+
+> **Plan requirement:** live tests show `/realtime/sd` currently requires **ChatGPT Pro / ProMax**. Plus accounts can sign in (credentials are saved with a notice), but realtime control returns **HTTP 403**.
+
+```sh
+skyphone login                   # 1. Recommended: opens your browser (or click the printed URL)
+skyphone login --manual          # 2. Remote / SSH / headless: open the URL anywhere and paste the redirected localhost URL back
+skyphone login --import-codex    # 3. Reuse Codex CLI login (~/.codex/auth.json, or pass a path)
+```
+
+- Credentials are saved to `~/.skyphone/auth.json` (`0600`, auto-refreshed). Override with `--auth-file <path>` or `SKYPHONE_AUTH_FILE`.
+- With `--manual`, the browser will redirect to `http://localhost:1455/auth/callback?code=...&state=...` and the page may fail to load — that is expected; copy the full address-bar URL (or query) back into the terminal.
+- Run `skyphone login --status` to check plan/expiry, `skyphone login --force` to switch accounts, and `skyphone logout` to remove `~/.skyphone/auth.json` (external `--auth-file` paths are never deleted).
+
 ## 15-second quickstart
 
-Prerequisites: an Android device (or emulator) with USB debugging enabled and `adb` installed.
+Prerequisites: an Android device (or emulator) with USB debugging enabled and `adb` installed, plus a ChatGPT Pro / ProMax account.
 
 ```sh
 cargo install --path .
 
-# 1. Sign in with ChatGPT (or reuse Codex CLI credentials via `skyphone login --import-codex`)
+# 1. Sign in with ChatGPT in your browser (remote: `--manual`; Codex CLI: `--import-codex`)
 skyphone login
 
 # 2. Check your device, displays, and negotiated stream resolution
@@ -65,8 +79,10 @@ skyphone run --dry-run --phone-audio
 
 ## Command reference
 
-- `skyphone login [--import-codex [<path>]]`
-  - Browser OAuth 2.0 PKCE login against ChatGPT (`~/.skyphone/auth.json`, `0600`, auto-refresh). Global `--auth-file` / `SKYPHONE_AUTH_FILE`.
+- `skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`
+  - Browser OAuth 2.0 PKCE login against ChatGPT by default (prints the clickable URL, waits on `http://localhost:1455/auth/callback`, saves `~/.skyphone/auth.json` with `0600` and auto-refreshes). `--manual` pastes the callback URL for SSH/headless use; `--force` re-authenticates; `--status` prints login state, plan, expiry, and path (never tokens, non-zero exit when signed out). Global `--auth-file` / `SKYPHONE_AUTH_FILE`.
+- `skyphone logout`
+  - Removes saved credentials inside `~/.skyphone/`; refuses to delete external `--auth-file` paths.
 - `skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`
   - Android 11+ wireless debugging pairing with no-echo code prompt.
 - `skyphone connect <ip:port|preset>`

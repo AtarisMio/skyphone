@@ -129,6 +129,9 @@ async fn handle_task(
             "`text` must not be empty".to_owned(),
         ));
     }
+    crate::auth::ensure_valid_credentials(&state.auth_file, crate::auth::DEFAULT_TOKEN_URL)
+        .await
+        .map_err(|e| (StatusCode::UNAUTHORIZED, format!("{e:#}")))?;
     let serial = state
         .adb
         .select_serial(req.serial.as_deref().or(state.default_serial.as_deref()))

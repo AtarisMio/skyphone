@@ -55,6 +55,7 @@ fn test_creds() -> AuthCredentials {
         account_id: "acct-test".to_owned(),
         expires_at: 4_102_444_800,
         plan_type: Some("promax".to_owned()),
+        email: None,
     }
 }
 
@@ -727,6 +728,7 @@ async fn oauth_refresh_against_mock_server() {
             account_id: "acct-oauth".to_owned(),
             expires_at: 1,
             plan_type: None,
+            email: None,
         },
         &format!("http://{addr}/token"),
     )

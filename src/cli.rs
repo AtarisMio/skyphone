@@ -34,8 +34,10 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Sign in with ChatGPT via browser OAuth PKCE or import Codex credentials
+    /// Sign in with ChatGPT (browser by default, --manual for SSH, or --import-codex)
     Login(LoginArgs),
+    /// Sign out and remove saved skyphone credentials (~/.skyphone/auth.json)
+    Logout,
     /// List connected Android devices and their streaming resolutions
     Devices(DevicesArgs),
     /// Pair with an Android 11+ device over wireless debugging (prompts for pairing code)
@@ -125,9 +127,26 @@ pub struct NavArgs {
 
 #[derive(Debug, clap::Args)]
 pub struct LoginArgs {
-    /// Import existing Codex CLI credentials instead of opening a browser
-    #[arg(long, num_args = 0..=1, default_missing_value = "-")]
+    /// Import existing Codex CLI credentials instead of opening a browser (default: ~/.codex/auth.json)
+    #[arg(
+        long,
+        num_args = 0..=1,
+        default_missing_value = "-",
+        conflicts_with_all = ["manual", "status"]
+    )]
     pub import_codex: Option<PathBuf>,
+
+    /// Do not open a browser; print the URL and paste the localhost callback URL back here
+    #[arg(long, conflicts_with = "status")]
+    pub manual: bool,
+
+    /// Sign in again even if valid credentials already exist
+    #[arg(long, conflicts_with = "status")]
+    pub force: bool,
+
+    /// Show current sign-in status, plan, expiry, and credentials path (exits non-zero if signed out)
+    #[arg(long)]
+    pub status: bool,
 
     /// OAuth authorization endpoint
     #[arg(
@@ -329,6 +348,56 @@ pub struct ServeArgs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_login_modes_status_and_logout() {
+        let cli = Cli::try_parse_from(["skyphone", "login"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Login(LoginArgs {
+                import_codex: None,
+                manual: false,
+                force: false,
+                status: false,
+                ..
+            })
+        ));
+
+        let cli = Cli::try_parse_from(["skyphone", "login", "--manual", "--force"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Login(LoginArgs {
+                manual: true,
+                force: true,
+                ..
+            })
+        ));
+
+        let cli = Cli::try_parse_from(["skyphone", "login", "--status"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Login(LoginArgs { status: true, .. })
+        ));
+
+        let cli = Cli::try_parse_from(["skyphone", "login", "--import-codex", "/tmp/codex.json"])
+            .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Login(LoginArgs {
+                import_codex: Some(ref p),
+                ..
+            }) if p == &PathBuf::from("/tmp/codex.json")
+        ));
+
+        assert!(Cli::try_parse_from(["skyphone", "login", "--status", "--manual"]).is_err());
+        assert!(Cli::try_parse_from(["skyphone", "login", "--status", "--force"]).is_err());
+        assert!(Cli::try_parse_from(["skyphone", "login", "--manual", "--import-codex"]).is_err());
+
+        let cli =
+            Cli::try_parse_from(["skyphone", "logout", "--auth-file", "/tmp/a.json"]).unwrap();
+        assert!(matches!(cli.command, Command::Logout));
+        assert_eq!(cli.auth_file, Some(PathBuf::from("/tmp/a.json")));
+    }
 
     #[test]
     fn parses_login_devices_run_and_serve_flags() {
