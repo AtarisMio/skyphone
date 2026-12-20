@@ -1,14 +1,16 @@
 <div align="center">
 
-<img src="docs/assets/hero.svg" alt="skyphone — Talk to your Android phone. Real-time voice and text control over zero-transcode H.264 WebRTC in a single Rust binary." width="100%" />
+<img src="docs/assets/hero.svg" alt="skyphone — Skydive, on your Android phone. An unofficial Rust bridge bringing ChatGPT Skydive voice and text control to Android over zero-transcode H.264 WebRTC." width="100%" />
 
 # skyphone
 
-### **Voice or text in. Millisecond touch out. Any Android phone or emulator.**
+### **ChatGPT Skydive → your Android phone. Voice or text in, millisecond touch out.**
 
-**A single ~12 MiB Rust CLI that streams hardware-encoded H.264 straight into ChatGPT Skydive over WebRTC — zero decode, zero re-encode, full-resolution adaptive coordinates, and one-click MCP &amp; Skill onboarding for AI coding agents.**
+**An unofficial, single ~12 MiB Rust CLI that brings the ChatGPT Skydive experience to any Android phone or emulator — streaming hardware-encoded H.264 straight into Skydive over WebRTC with zero decode, zero re-encode, full-resolution adaptive coordinates, and one-click MCP &amp; Skill onboarding for AI coding agents.**
 
-用语音或文字实时操控任意安卓手机 / 模拟器：两条命令即可上手，H.264 直通 WebRTC（CPU ~2%），横竖屏与折叠屏全分辨率自适应，一键接入 Codex / Claude Code / Cursor。
+把 ChatGPT Skydive 移植到你的安卓手机 / 模拟器：用语音或文字实时操控，两条命令即可上手，H.264 直通 WebRTC（CPU ~2%），横竖屏与折叠屏全分辨率自适应，一键接入 Codex / Claude Code / Cursor。
+
+<sub>**[Unofficial project — not affiliated with, endorsed by, or sponsored by OpenAI.](#disclaimer-and-license)** The Skydive name and icon are property of OpenAI and are used solely to illustrate compatibility.</sub>
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-2563eb?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Single Binary](https://img.shields.io/badge/Binary-%7E12_MiB-0ea5e9?style=for-the-badge)](#quick-start) [![Zero-Transcode](https://img.shields.io/badge/Video-H.264_Zero--Transcode-0284c7?style=for-the-badge)](#how-skyphone-works) [![MCP Server](https://img.shields.io/badge/MCP-10_Tools-7c3aed?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Tests-61%2B_Automated-1d4ed8?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/License-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](LICENSE)
 
@@ -349,9 +351,9 @@ cargo test --all-targets
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — Native desktop &amp; mobile workspace unifying AI bots with multi-agent collaboration rooms and approval-gated local MCP.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — Coding agent harness with a tiny judgment kernel.
 
-## Disclaimer &amp; License
+## Disclaimer and license
 
-`skyphone` is an independent open-source project and is **not affiliated with, endorsed by, or sponsored by OpenAI**. Use only on devices and accounts you are authorized to control.
+`skyphone` is an independent, unofficial open-source project and is **not affiliated with, endorsed by, or sponsored by OpenAI**. The ChatGPT Skydive name and app icon are trademarks/assets of OpenAI and appear in project artwork strictly to illustrate interoperability and porting to Android. Use only on devices and accounts you are authorized to control.
 
 Dual-licensed under either the [MIT License](LICENSE) or [Apache License, Version 2.0](LICENSE), at your option. Copyright skyphone contributors.
 
