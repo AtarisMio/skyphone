@@ -151,6 +151,8 @@ pub fn up_to_run_args(args: &UpArgs, serial: &str) -> RunArgs {
     let voice = args.voice || (args.text.is_none() && !args.once);
     RunArgs {
         device: Some(vec![serial.to_owned()]),
+        ios: false,
+        wda_url: None,
         text: args.text.clone(),
         voice,
         max_long_edge: 1056,
