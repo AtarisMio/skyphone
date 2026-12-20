@@ -48,6 +48,7 @@ async fn real_device_scrcpy_reconnects_after_forward_removal() {
             account_id: "local-test-account".to_owned(),
             expires_at: 4_102_444_800,
             plan_type: None,
+            email: None,
         },
     )
     .unwrap();
@@ -240,6 +241,7 @@ async fn real_device_uiautomator_dumps_launcher_and_enriches_instruction() {
             account_id: "local-test-account".to_owned(),
             expires_at: 4_102_444_800,
             plan_type: None,
+            email: None,
         },
     )
     .unwrap();

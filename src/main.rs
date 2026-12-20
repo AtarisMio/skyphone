@@ -4,7 +4,11 @@ use clap::Parser;
 use futures_util::future::join_all;
 use serde_json::json;
 use skyphone::adb::{emulator_hint_text, Adb};
-use skyphone::auth::{default_auth_file, import_codex, login_browser, OAuthConfig};
+use skyphone::auth::{
+    default_auth_file, default_codex_auth_file, existing_codex_auth_file, format_login_success,
+    format_status, import_codex, inspect_status, login_browser, login_manual, logout_credentials,
+    now_unix_secs, require_sign_in, skyphone_auth_dir, LogoutOutcome, OAuthConfig,
+};
 use skyphone::cli::{Cli, Command};
 use skyphone::mcp::{serve_stdio, McpContext};
 use skyphone::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
@@ -37,7 +41,7 @@ async fn main() -> ExitCode {
 
     let cli = Cli::parse();
     match dispatch(cli).await {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(e) => {
             eprintln!("Error: {e:#}");
             ExitCode::FAILURE
@@ -65,34 +69,103 @@ fn scrcpy_config_for_serial(
     }
 }
 
-async fn dispatch(cli: Cli) -> anyhow::Result<()> {
+async fn dispatch(cli: Cli) -> anyhow::Result<ExitCode> {
     let auth_file = match cli.auth_file {
         Some(p) => p,
         None => default_auth_file()?,
     };
     match cli.command {
         Command::Login(args) => {
-            let creds = if let Some(src) = args.import_codex {
+            let now = now_unix_secs();
+            if args.status {
+                let status = inspect_status(&auth_file, now);
+                let codex = existing_codex_auth_file();
+                println!(
+                    "{}",
+                    format_status(&auth_file, &status, now, codex.as_deref())
+                );
+                return Ok(if status.is_active() {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                });
+            }
+            if let Some(src) = args.import_codex {
                 let explicit = (!src.as_os_str().is_empty() && src.as_os_str() != "-")
                     .then_some(src.as_path());
-                import_codex(explicit, &auth_file).await?
+                let src_display = explicit
+                    .map(|p| p.to_path_buf())
+                    .unwrap_or_else(default_codex_auth_file);
+                let creds = import_codex(explicit, &auth_file).await?;
+                println!(
+                    "{}",
+                    format_login_success(
+                        &auth_file,
+                        &creds,
+                        now_unix_secs(),
+                        &format!("Imported Codex credentials from {}.", src_display.display()),
+                    )
+                );
+                return Ok(ExitCode::SUCCESS);
+            }
+            if !args.force {
+                let status = inspect_status(&auth_file, now);
+                if status.is_fresh() {
+                    let codex = existing_codex_auth_file();
+                    println!(
+                        "{}",
+                        format_status(&auth_file, &status, now, codex.as_deref())
+                    );
+                    println!(
+                        "\nAlready signed in. Pass `--force` to sign in again (or run `skyphone logout` first)."
+                    );
+                    return Ok(ExitCode::SUCCESS);
+                }
+            }
+            let cfg = OAuthConfig {
+                authorize_url: args.authorize_url,
+                token_url: args.token_url,
+                callback_port: args.callback_port,
+            };
+            let creds = if args.manual {
+                login_manual(&auth_file, &cfg).await?
             } else {
-                let cfg = OAuthConfig {
-                    authorize_url: args.authorize_url,
-                    token_url: args.token_url,
-                    callback_port: args.callback_port,
-                };
                 login_browser(&auth_file, &cfg).await?
             };
             println!(
-                "Signed in. Credentials saved to {} (account_id={}, plan={}).",
-                auth_file.display(),
-                creds.account_id,
-                creds.plan_type.as_deref().unwrap_or("unknown")
+                "{}",
+                format_login_success(
+                    &auth_file,
+                    &creds,
+                    now_unix_secs(),
+                    "Signed in to skyphone."
+                )
             );
-            Ok(())
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Logout => {
+            let skyphone_dir = skyphone_auth_dir()?;
+            match logout_credentials(&auth_file, &skyphone_dir)? {
+                LogoutOutcome::Removed(path) => {
+                    println!("Signed out. Removed {}.", path.display());
+                }
+                LogoutOutcome::NotLoggedIn(path) => {
+                    println!("Not signed in (no credentials at {}).", path.display());
+                }
+                LogoutOutcome::RefusedExternal(path) => {
+                    anyhow::bail!(
+                        "Refusing to delete external auth file {}. `skyphone logout` only removes files inside {}; delete it manually if you no longer need it.",
+                        path.display(),
+                        skyphone_dir.display()
+                    );
+                }
+            }
+            Ok(ExitCode::SUCCESS)
         }
         Command::Mcp(args) => {
+            if let Err(err) = require_sign_in(&auth_file) {
+                eprintln!("{err:#}");
+            }
             let adb = Adb::discover(cli.adb.as_deref())?;
             let ctx = McpContext {
                 adb,
@@ -105,30 +178,32 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 },
                 default_uiautomator: args.uiautomator,
             };
-            serve_stdio(ctx).await
+            serve_stdio(ctx).await?;
+            Ok(ExitCode::SUCCESS)
         }
         Command::Open(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
             let serial = adb.select_serial(args.device.as_deref()).await?;
             let msg = skyphone::apps::launch_app(&adb, &serial, &args.app).await?;
             println!("{msg}");
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
         Command::Pair(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
             pair_and_optionally_connect(&adb, &args.endpoint, args.code, args.connect.as_deref())
                 .await?;
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
         Command::Connect(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
             connect_target(&adb, &args.target).await?;
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
         Command::Nav(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
             let serial = adb.select_serial(args.device.as_deref()).await?;
-            run_nav_action(&adb, &serial, args.display, args.action, args.gesture).await
+            run_nav_action(&adb, &serial, args.display, args.action, args.gesture).await?;
+            Ok(ExitCode::SUCCESS)
         }
         Command::Devices(args) => {
             let adb = Adb::discover(cli.adb.as_deref())?;
@@ -149,14 +224,14 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 } else {
                     println!("{}", serde_json::to_string_pretty(&devices)?);
                 }
-                return Ok(());
+                return Ok(ExitCode::SUCCESS);
             }
             if devices.is_empty() {
                 println!(
                     "No online Android devices found. Connect a device and check `adb devices -l`."
                 );
                 println!("{}", emulator_hint_text());
-                return Ok(());
+                return Ok(ExitCode::SUCCESS);
             }
             for (idx, d) in devices.iter().enumerate() {
                 let phys = d
@@ -202,9 +277,12 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                     }
                 }
             }
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
         Command::Run(args) => {
+            if !args.dry_run {
+                require_sign_in(&auth_file)?;
+            }
             let adb = Adb::discover(cli.adb.as_deref())?;
             let serials = match &args.device {
                 Some(list) if !list.is_empty() => {
@@ -233,7 +311,7 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                     let report = res?;
                     println!("{}", serde_json::to_string(&report)?);
                 }
-                return Ok(());
+                return Ok(ExitCode::SUCCESS);
             }
             let has_text = args.text.is_some();
             let voice = args.voice || (!has_text && !args.once && serials.len() == 1);
@@ -296,11 +374,13 @@ async fn dispatch(cli: Cli) -> anyhow::Result<()> {
                     summary.stop_reason, summary.frames_received, summary.actions_executed
                 );
             }
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
         Command::Serve(args) => {
+            require_sign_in(&auth_file)?;
             let adb = Adb::discover(cli.adb.as_deref())?;
-            skyphone::serve::serve(adb, args, auth_file, cli.sd_url).await
+            skyphone::serve::serve(adb, args, auth_file, cli.sd_url).await?;
+            Ok(ExitCode::SUCCESS)
         }
     }
 }

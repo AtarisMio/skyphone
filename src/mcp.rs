@@ -383,6 +383,12 @@ impl McpContext {
                 ])
             }
             "start_session" => {
+                crate::auth::ensure_valid_credentials(
+                    &self.auth_file,
+                    crate::auth::DEFAULT_TOKEN_URL,
+                )
+                .await
+                .map_err(|e| format!("{e:#}"))?;
                 let serial = self.resolve_serial(args).await?;
                 if self
                     .registry
@@ -453,8 +459,9 @@ impl McpContext {
                     shared_geometry: Some(geometry),
                 };
                 tokio::spawn(async move {
-                    if let Ok(sum) = crate::skydive::run_session(opts).await {
-                        *summary.lock().await = sum;
+                    match crate::skydive::run_session(opts).await {
+                        Ok(sum) => *summary.lock().await = sum,
+                        Err(err) => tracing::warn!("MCP session ended with error: {err:#}"),
                     }
                 });
                 Ok(vec![
@@ -671,5 +678,34 @@ mod tests {
         };
         let resp = ctx.dispatch(list).await.unwrap();
         assert!(resp.result.unwrap()["tools"].is_array());
+    }
+
+    #[tokio::test]
+    async fn start_session_without_credentials_returns_login_guidance() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = McpContext {
+            adb: Adb::new(std::path::PathBuf::from("/bin/true")),
+            registry: SessionRegistry::new(),
+            auth_file: dir.path().join("missing-auth.json"),
+            sd_url: "http://127.0.0.1:1".to_owned(),
+            default_scrcpy: crate::scrcpy::ScrcpyConfig::default(),
+            default_uiautomator: false,
+        };
+        let call = JsonRpcRequest {
+            jsonrpc: "2.0".to_owned(),
+            id: Some(json!(9)),
+            method: "tools/call".to_owned(),
+            params: json!({
+                "name": "start_session",
+                "arguments": {"serial": "test-serial", "text": "hi"}
+            }),
+        };
+        let resp = ctx.dispatch(call).await.unwrap();
+        let result = resp.result.unwrap();
+        assert_eq!(result["isError"], json!(true));
+        let text = result["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("skyphone login"));
+        assert!(text.contains("skyphone login --manual"));
+        assert!(text.contains("skyphone login --import-codex"));
     }
 }
