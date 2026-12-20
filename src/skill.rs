@@ -172,6 +172,8 @@ mod tests {
             "FLAG_SECURE",
             "--no-codec-fallback",
             "skyphone nav home",
+            "--speed ultrafast",
+            "10x",
         ] {
             assert!(SKILL_MD.contains(needle), "SKILL.md missing {needle}");
         }

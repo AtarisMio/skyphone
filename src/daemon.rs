@@ -372,6 +372,19 @@ impl DaemonRegistry {
         }
         run_args.push("--reasoning".into());
         run_args.push(args.reasoning.as_str().to_owned());
+        if args.speed != crate::cli::SpeedMode::Default {
+            run_args.push("--speed".into());
+            run_args.push(args.speed.as_str().to_owned());
+        }
+        if let Some(model) = args
+            .model
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            run_args.push("--model".into());
+            run_args.push(model.to_owned());
+        }
 
         let mut cmd = Command::new(&exe);
         cmd.args(&run_args)

@@ -107,7 +107,7 @@ skyphone stop [--device <serial> | --all]
   - Browser OAuth 2.0 PKCE login against ChatGPT (`~/.skyphone/auth.json`, `0600`, auto-refresh). Global `--auth-file` / `SKYPHONE_AUTH_FILE`. `--manual` prints the URL and accepts a pasted callback URL/code for SSH/headless hosts.
 - `skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`
   - Agent-oriented health check (`binary`, `auth`, `network`, `adb`, `devices`, `scrcpy_server`, `device_state`, `microphone`) returning `ok`/`warn`/`fail` plus executable `fix` commands. `--prefetch` downloads scrcpy-server; `--fix` cleans orphaned scrcpy `app_process` and stale `adb forward` entries. Exits non-zero if any check fails.
-- `skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>]`
+- `skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--speed default|ultrafast] [--model <slug>]`
   - One-command startup: login check (auto-imports `~/.codex/auth.json` with `--import-codex` or non-interactive stdin), `adb start-server`, emulator auto-connect, scrcpy-server prefetch, residue cleanup, then `run`. `--daemon` detaches into `~/.skyphone/run/<serial>.pid` and `.log`.
 - `skyphone status [--device <serial>] [--json]` / `skyphone stop [--device <serial> | --all]`
   - Inspect and gracefully stop (`SIGTERM`) background `up --daemon` sessions.
@@ -123,8 +123,8 @@ skyphone stop [--device <serial> | --all]
   - Injects system navigation gestures or keyevents for debugging.
 - `skyphone open <app|package> [--device <serial>]`
   - Quick-launches apps by package or alias (`微信`/`wechat` → `com.tencent.mm`, `支付宝`/`alipay`, `相机`/`camera` probed by brand, `设置`/`settings`, `抖音`, `淘宝`, `高德地图`, `bilibili`, `小红书`, ...).
-- `skyphone run [--device A --device B ...] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--reasoning low|medium|high|xhigh] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run]`
-  - Starts one or more concurrent real-time sessions. Defaults: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`, with RTCP loss/RTT adaptive bitrate.
+- `skyphone run [--device A --device B ...] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--reasoning low|medium|high|xhigh] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run]`
+  - Starts one or more concurrent real-time sessions. Defaults: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`, with RTCP loss/RTT adaptive bitrate. `--speed ultrafast` selects `session.model=sd-ultrafast` for lower latency (up to 10x quota usage vs default `sd-fast`); `--model <slug>` overrides the model explicitly.
 - `skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--uiautomator] [--phone-audio]`
   - HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000}`), `POST /stop` (`{"serial": "..."}` or `{}` for all).
 - `skyphone mcp [--uiautomator] [--phone-audio]` / `skyphone mcp install [--agent codex|claude|cursor] [--print] [--dir <path>]`

@@ -186,6 +186,14 @@ pub struct UpArgs {
     /// Model reasoning effort
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
     pub reasoning: ReasoningEffort,
+
+    /// Skydive speed tier (default=sd-fast; ultrafast=sd-ultrafast, lower latency with up to 10x quota usage)
+    #[arg(long, value_enum, default_value_t = SpeedMode::Default)]
+    pub speed: SpeedMode,
+
+    /// Explicit Skydive session.model slug (overrides --speed)
+    #[arg(long)]
+    pub model: Option<String>,
 }
 
 #[derive(Debug, clap::Args)]
@@ -343,6 +351,37 @@ pub struct DevicesArgs {
     pub displays: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum SpeedMode {
+    #[default]
+    Default,
+    Ultrafast,
+}
+
+impl SpeedMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::Ultrafast => "ultrafast",
+        }
+    }
+
+    pub fn model_slug(self) -> &'static str {
+        match self {
+            Self::Default => "sd-fast",
+            Self::Ultrafast => "sd-ultrafast",
+        }
+    }
+
+    pub fn parse_opt(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "default" | "fast" | "sd-fast" => Some(Self::Default),
+            "ultrafast" | "sd-ultrafast" => Some(Self::Ultrafast),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ReasoningEffort {
     Low,
@@ -403,6 +442,14 @@ pub struct RunArgs {
     /// Model reasoning effort
     #[arg(long, value_enum, default_value_t = ReasoningEffort::Low)]
     pub reasoning: ReasoningEffort,
+
+    /// Skydive speed tier (default=sd-fast; ultrafast=sd-ultrafast, lower latency with up to 10x quota usage)
+    #[arg(long, value_enum, default_value_t = SpeedMode::Default)]
+    pub speed: SpeedMode,
+
+    /// Explicit Skydive session.model slug (overrides --speed)
+    #[arg(long)]
+    pub model: Option<String>,
 
     /// Computer platform reported to Skydive (must be macos or windows)
     #[arg(long, value_parser = ["macos", "windows"], default_value = "macos", hide = true)]
@@ -802,5 +849,30 @@ mod agent_onboarding_tests {
             })
         ));
         assert!(Cli::try_parse_from(["skyphone", "login", "--manual", "--import-codex"]).is_err());
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "run",
+            "--speed",
+            "ultrafast",
+            "--model",
+            "custom-sd",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Run(RunArgs { speed: SpeedMode::Ultrafast, model: Some(m), .. }) if m == "custom-sd"
+        ));
+
+        let cli = Cli::try_parse_from(["skyphone", "up", "--speed", "ultrafast"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Up(UpArgs {
+                speed: SpeedMode::Ultrafast,
+                model: None,
+                ..
+            })
+        ));
+        assert!(Cli::try_parse_from(["skyphone", "up", "--speed", "bogus"]).is_err());
     }
 }

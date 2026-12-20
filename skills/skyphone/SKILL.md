@@ -51,7 +51,17 @@ description: Control an Android phone or emulator in real time with voice, text,
    - `list_devices` -> `screenshot` -> `tap_text` / `tap` / `swipe` / `launch_app` / `nav`
    - `start_session` -> `send_instruction` -> `stop_session` for model-driven control.
 
-5. **Quick deterministic helpers (no model session needed):**
+5. **Latency tuning (`--speed` / `--model`):**
+   - Default speed is `--speed default` (`session.model = "sd-fast"`), which balances responsiveness and quota usage.
+   - For latency-sensitive interactive or voice control, use `--speed ultrafast` (`session.model = "sd-ultrafast"`):
+     ```sh
+     skyphone up --voice --speed ultrafast --daemon
+     # or MCP: start_session {"serial": "...", "speed": "ultrafast"}
+     ```
+   - **Quota warning:** OpenAI notes `ultrafast` can consume **up to 10x more quota** than the default tier; use it when low latency matters, and switch back to `--speed default` for long-running or batch QA tasks.
+   - To target a specific Skydive model directly, pass `--model <slug>` (or `"model": "<slug>"` in MCP `start_session`); an explicit `--model` overrides `--speed`.
+
+6. **Quick deterministic helpers (no model session needed):**
    - `skyphone devices --displays --json` — list devices, resolutions, DPI, and foldable displays.
    - `skyphone open settings|camera|wechat|alipay --device <serial>` — launch apps by alias or package name.
    - `skyphone nav back|home|recents|notifications --device <serial>` — system navigation.
@@ -74,6 +84,7 @@ description: Control an Android phone or emulator in real time with voice, text,
 | **TLS reset / timeout on macOS or slow GitHub download** | macOS direct connections often hit IPv6 TLS resets to `chatgpt.com`. Set `HTTPS_PROXY=http://127.0.0.1:<port>` (and `HTTP_PROXY`), then run `skyphone doctor --prefetch`. |
 | **Leftover `app_process` or `adb forward` conflicts** | Run `skyphone doctor --fix --device <serial>` to kill orphaned `scrcpy-server` processes and remove stale `localabstract:scrcpy_*` forwards (active `up --daemon` sessions are left untouched). |
 | **Codec init loop / H.264 fallback issues** | Pass `--no-codec-fallback` to stop automatic H.264 -> H.265 fallback while diagnosing, or force `--video-codec h265` on `skyphone run` if the device H.264 encoder is broken. |
+| **High response latency / slow voice replies** | Use `--speed ultrafast` (`sd-ultrafast`) for lower latency, noting up to **10x quota consumption**; also check `HTTPS_PROXY` routing and USB vs wireless stream tier (`--fps` / `--bitrate`). |
 
 ## Cleanup after testing
 

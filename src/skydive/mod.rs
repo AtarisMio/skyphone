@@ -34,7 +34,7 @@ use self::events::{
     build_command_results, build_input_text_append, unix_millis_f64, CommandResult,
     ComputerCommand, ServerEvent,
 };
-use self::handshake::create_session;
+use self::handshake::create_session_with_model;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ActionLogEntry {
@@ -51,6 +51,8 @@ pub struct SessionOptions {
     pub scrcpy: ScrcpyConfig,
     pub platform: String,
     pub reasoning: String,
+    pub speed: crate::cli::SpeedMode,
+    pub model: Option<String>,
     pub text: Option<String>,
     pub voice: bool,
     pub interactive_stdin: bool,
@@ -87,6 +89,8 @@ impl SessionOptions {
             scrcpy,
             platform: "macos".to_owned(),
             reasoning: "low".to_owned(),
+            speed: crate::cli::SpeedMode::Default,
+            model: None,
             text: None,
             voice: false,
             interactive_stdin: false,
@@ -109,6 +113,15 @@ impl SessionOptions {
             shared_geometry: None,
         }
     }
+
+    pub fn effective_model(&self) -> String {
+        self.model
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| self.speed.model_slug().to_owned())
+    }
 }
 
 impl Clone for SessionOptions {
@@ -119,6 +132,8 @@ impl Clone for SessionOptions {
             scrcpy: self.scrcpy,
             platform: self.platform.clone(),
             reasoning: self.reasoning.clone(),
+            speed: self.speed,
+            model: self.model.clone(),
             text: self.text.clone(),
             voice: self.voice,
             interactive_stdin: self.interactive_stdin,
@@ -1016,13 +1031,15 @@ async fn run_session_supervisor(
                 Box::pin(async move {})
             }));
 
-        let hs = match create_session(
+        let session_model = opts.effective_model();
+        let hs = match create_session_with_model(
             &http_client,
             &opts.sd_url,
             creds,
             &offer_sdp,
             &opts.platform,
             &opts.reasoning,
+            Some(&session_model),
         )
         .await
         {
@@ -1044,7 +1061,8 @@ async fn run_session_supervisor(
         let session_id = hs.session.id.clone();
         tracing::info!("Skydive session created: {session_id}");
         println!(
-            "Connected to Skydive session {session_id} (reasoning={}, codec={}, {}kbps@{}fps)",
+            "Connected to Skydive session {session_id} (model={}, reasoning={}, codec={}, {}kbps@{}fps)",
+            session_model,
             opts.reasoning,
             cfg.video_codec.as_str(),
             cfg.bitrate / 1000,
@@ -1706,5 +1724,32 @@ fn command_type_name(cmd: &ComputerCommand) -> &'static str {
         ComputerCommand::LaunchApp { .. } => "computer.launch_app",
         ComputerCommand::TapText { .. } => "computer.tap_text",
         ComputerCommand::Unknown => "computer.other",
+    }
+}
+
+#[cfg(test)]
+mod model_selection_tests {
+    use super::*;
+    use crate::cli::SpeedMode;
+
+    #[test]
+    fn effective_model_maps_speed_and_honors_explicit_override() {
+        let mut opts = SessionOptions::for_device(
+            Adb::new(PathBuf::from("/bin/true")),
+            "fake",
+            ScrcpyConfig::default(),
+            PathBuf::from("/tmp/auth.json"),
+            "http://127.0.0.1:1",
+        );
+        assert_eq!(opts.effective_model(), "sd-fast");
+
+        opts.speed = SpeedMode::Ultrafast;
+        assert_eq!(opts.effective_model(), "sd-ultrafast");
+
+        opts.model = Some("  sd-custom-2  ".to_owned());
+        assert_eq!(opts.effective_model(), "sd-custom-2");
+
+        opts.model = Some("   ".to_owned());
+        assert_eq!(opts.effective_model(), "sd-ultrafast");
     }
 }

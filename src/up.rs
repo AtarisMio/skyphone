@@ -160,6 +160,8 @@ pub fn up_to_run_args(args: &UpArgs, serial: &str) -> RunArgs {
         video_codec: VideoCodec::H264,
         no_codec_fallback: args.no_codec_fallback,
         reasoning: args.reasoning,
+        speed: args.speed,
+        model: args.model.clone(),
         platform: "macos".to_owned(),
         once: args.once,
         max_duration: args.max_duration,
@@ -303,6 +305,8 @@ pub async fn run_foreground_sessions(
             scrcpy,
             platform: args.platform.clone(),
             reasoning: args.reasoning.as_str().to_owned(),
+            speed: args.speed,
+            model: args.model.clone(),
             text,
             voice: voice && idx == 0,
             interactive_stdin: !args.once && serials.len() == 1,
@@ -357,6 +361,8 @@ mod tests {
             uiautomator: false,
             phone_audio: false,
             reasoning: ReasoningEffort::Low,
+            speed: crate::cli::SpeedMode::Default,
+            model: None,
         };
         let r = up_to_run_args(&base, "cd198c0");
         assert!(r.voice);
@@ -371,6 +377,12 @@ mod tests {
         assert!(r.once);
         assert_eq!(r.max_duration, Some(60.0));
         assert_eq!(r.device, Some(vec!["cd198c0".to_owned()]));
+
+        let mut fast = up_to_run_args(&text_task, "cd198c0");
+        fast.speed = crate::cli::SpeedMode::Ultrafast;
+        fast.model = Some("sd-ultrafast".into());
+        assert_eq!(fast.speed, crate::cli::SpeedMode::Ultrafast);
+        assert_eq!(fast.model.as_deref(), Some("sd-ultrafast"));
     }
 
     #[tokio::test]

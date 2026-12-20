@@ -42,22 +42,35 @@ pub enum SkydiveError {
 }
 
 pub fn build_handshake_body(offer_sdp: &str, platform: &str, reasoning_effort: &str) -> Value {
+    build_handshake_body_with_model(offer_sdp, platform, reasoning_effort, None)
+}
+
+pub fn build_handshake_body_with_model(
+    offer_sdp: &str,
+    platform: &str,
+    reasoning_effort: &str,
+    model: Option<&str>,
+) -> Value {
     let platform = if platform == "windows" {
         "windows"
     } else {
         "macos"
     };
+    let mut session = json!({
+        "type": "skydive",
+        "computer": {
+            "platform": platform,
+            "reasoning_effort": reasoning_effort,
+            "drawing": {"supported": []},
+            "previews": [],
+            "timing": {"client_action_freshness": 1}
+        }
+    });
+    if let Some(slug) = model.map(str::trim).filter(|s| !s.is_empty()) {
+        session["model"] = Value::String(slug.to_owned());
+    }
     json!({
-        "session": {
-            "type": "skydive",
-            "computer": {
-                "platform": platform,
-                "reasoning_effort": reasoning_effort,
-                "drawing": {"supported": []},
-                "previews": [],
-                "timing": {"client_action_freshness": 1}
-            }
-        },
+        "session": session,
         "transport": {
             "type": "webrtc",
             "sdp": offer_sdp
@@ -73,7 +86,28 @@ pub async fn create_session(
     platform: &str,
     reasoning_effort: &str,
 ) -> Result<HandshakeResponse, SkydiveError> {
-    let body = build_handshake_body(offer_sdp, platform, reasoning_effort);
+    create_session_with_model(
+        client,
+        sd_url,
+        creds,
+        offer_sdp,
+        platform,
+        reasoning_effort,
+        None,
+    )
+    .await
+}
+
+pub async fn create_session_with_model(
+    client: &reqwest::Client,
+    sd_url: &str,
+    creds: &AuthCredentials,
+    offer_sdp: &str,
+    platform: &str,
+    reasoning_effort: &str,
+    model: Option<&str>,
+) -> Result<HandshakeResponse, SkydiveError> {
+    let body = build_handshake_body_with_model(offer_sdp, platform, reasoning_effort, model);
     let resp = client
         .post(sd_url)
         .header("Authorization", format!("Bearer {}", creds.access_token))
@@ -143,6 +177,20 @@ mod tests {
         assert_eq!(win["session"]["computer"]["platform"], "windows");
         let android_coerced = build_handshake_body("v=0\r\n", "android", "low");
         assert_eq!(android_coerced["session"]["computer"]["platform"], "macos");
+    }
+
+    #[test]
+    fn handshake_body_includes_speed_or_explicit_model_slug() {
+        let fast = build_handshake_body_with_model("v=0\r\n", "macos", "low", Some("sd-fast"));
+        assert_eq!(fast["session"]["model"], "sd-fast");
+        let ultra =
+            build_handshake_body_with_model("v=0\r\n", "macos", "low", Some("sd-ultrafast"));
+        assert_eq!(ultra["session"]["model"], "sd-ultrafast");
+        let custom =
+            build_handshake_body_with_model("v=0\r\n", "macos", "low", Some("custom-model-v1"));
+        assert_eq!(custom["session"]["model"], "custom-model-v1");
+        let blank = build_handshake_body_with_model("v=0\r\n", "macos", "low", Some("  "));
+        assert!(blank["session"].get("model").is_none());
     }
 
     #[test]
