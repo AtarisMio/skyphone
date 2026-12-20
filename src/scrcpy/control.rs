@@ -56,6 +56,17 @@ pub enum KeyAction {
 }
 
 pub fn encode_touch(action: TouchAction, x: u32, y: u32, screen_w: u32, screen_h: u32) -> [u8; 32] {
+    encode_touch_with_pointer(action, POINTER_ID_GENERIC_FINGER, x, y, screen_w, screen_h)
+}
+
+pub fn encode_touch_with_pointer(
+    action: TouchAction,
+    pointer_id: i64,
+    x: u32,
+    y: u32,
+    screen_w: u32,
+    screen_h: u32,
+) -> [u8; 32] {
     let w = screen_w.clamp(1, u16::MAX as u32);
     let h = screen_h.clamp(1, u16::MAX as u32);
     let cx = x.min(w - 1);
@@ -64,7 +75,7 @@ pub fn encode_touch(action: TouchAction, x: u32, y: u32, screen_w: u32, screen_h
     let mut pkt = [0u8; 32];
     pkt[0] = TYPE_INJECT_TOUCH_EVENT;
     pkt[1] = action.code();
-    pkt[2..10].copy_from_slice(&POINTER_ID_GENERIC_FINGER.to_be_bytes());
+    pkt[2..10].copy_from_slice(&pointer_id.to_be_bytes());
     pkt[10..14].copy_from_slice(&cx.to_be_bytes());
     pkt[14..18].copy_from_slice(&cy.to_be_bytes());
     pkt[18..20].copy_from_slice(&(w as u16).to_be_bytes());
@@ -225,6 +236,12 @@ enum ControlMsg {
         text: String,
         restore_clipboard: bool,
     },
+    GestureSequence {
+        steps: Vec<crate::gestures::GestureStep>,
+        screen_w: u32,
+        screen_h: u32,
+        done: Option<oneshot::Sender<()>>,
+    },
     Sleep(Duration),
     Flush(oneshot::Sender<()>),
 }
@@ -237,9 +254,12 @@ struct ClipboardSync {
     next_seq: AtomicI64,
 }
 
+pub const KEYFRAME_DEBOUNCE_MS: u64 = 1_500;
+
 #[derive(Clone)]
 pub struct ControlHandle {
     tx: mpsc::UnboundedSender<ControlMsg>,
+    last_keyframe_ms: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl ControlHandle {
@@ -344,6 +364,47 @@ impl ControlHandle {
                         )
                         .await
                     }
+                    ControlMsg::GestureSequence {
+                        steps,
+                        screen_w,
+                        screen_h,
+                        done,
+                    } => {
+                        let mut r = Ok(());
+                        for step in steps {
+                            if step.phase == crate::gestures::TouchPhase::Hold {
+                                tokio::time::sleep(Duration::from_millis(step.delay_after_ms))
+                                    .await;
+                                continue;
+                            }
+                            let action = match step.phase {
+                                crate::gestures::TouchPhase::Down => TouchAction::Down,
+                                crate::gestures::TouchPhase::Move => TouchAction::Move,
+                                crate::gestures::TouchPhase::Up => TouchAction::Up,
+                                crate::gestures::TouchPhase::Hold => unreachable!(),
+                            };
+                            let pkt = encode_touch_with_pointer(
+                                action,
+                                step.pointer_id,
+                                step.x,
+                                step.y,
+                                screen_w,
+                                screen_h,
+                            );
+                            if let Err(e) = writer.write_all(&pkt).await {
+                                r = Err(e);
+                                break;
+                            }
+                            if step.delay_after_ms > 0 {
+                                tokio::time::sleep(Duration::from_millis(step.delay_after_ms))
+                                    .await;
+                            }
+                        }
+                        if let Some(done) = done {
+                            let _ = done.send(());
+                        }
+                        r
+                    }
                     ControlMsg::Sleep(dur) => {
                         tokio::time::sleep(dur).await;
                         Ok(())
@@ -361,10 +422,27 @@ impl ControlHandle {
             }
             let _ = writer.shutdown().await;
         });
-        Self { tx }
+        Self {
+            tx,
+            last_keyframe_ms: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        }
     }
 
+    fn now_ms() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64
+    }
+
+    /// Debounced keyframe reset so PLI/FIR bursts never restart scrcpy capture every frame.
     pub fn request_keyframe(&self) -> Result<()> {
+        let now = Self::now_ms();
+        let prev = self.last_keyframe_ms.load(Ordering::Relaxed);
+        if now.saturating_sub(prev) < KEYFRAME_DEBOUNCE_MS {
+            return Ok(());
+        }
+        self.last_keyframe_ms.store(now, Ordering::Relaxed);
         self.tx
             .send(ControlMsg::Packets(vec![encode_reset_video().to_vec()]))
             .context("control channel closed")
@@ -389,6 +467,42 @@ impl ControlHandle {
         ]));
         let _ = self.tx.send(ControlMsg::Flush(done_tx));
         let _ = tokio::time::timeout(Duration::from_millis(400), done_rx).await;
+    }
+
+    pub async fn run_gesture_sequence(
+        &self,
+        steps: Vec<crate::gestures::GestureStep>,
+        screen_w: u32,
+        screen_h: u32,
+    ) -> Result<()> {
+        let (done_tx, done_rx) = oneshot::channel();
+        self.tx
+            .send(ControlMsg::GestureSequence {
+                steps,
+                screen_w,
+                screen_h,
+                done: Some(done_tx),
+            })
+            .context("control channel closed")?;
+        tokio::time::timeout(Duration::from_secs(10), done_rx)
+            .await
+            .context("gesture sequence timed out")?
+            .context("gesture writer closed")
+    }
+
+    pub async fn press_key_sync(&self, keycode: u32) -> Result<()> {
+        let (done_tx, done_rx) = oneshot::channel();
+        self.tx
+            .send(ControlMsg::Packets(vec![
+                encode_key(KeyAction::Down, keycode).to_vec(),
+                encode_key(KeyAction::Up, keycode).to_vec(),
+            ]))
+            .context("control channel closed")?;
+        self.tx
+            .send(ControlMsg::Flush(done_tx))
+            .context("control channel closed")?;
+        tokio::time::timeout(Duration::from_secs(3), done_rx).await??;
+        Ok(())
     }
 }
 
@@ -475,10 +589,22 @@ impl Default for CursorState {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+enum EdgeDragState {
+    #[default]
+    None,
+    Pending {
+        start_x: f64,
+        start_y: f64,
+    },
+    Injected,
+}
+
 pub struct ActionExecutor {
     control: ControlHandle,
     geometry: Arc<GeometryTracker>,
     restore_clipboard: bool,
+    edge_drag: EdgeDragState,
     pub cursor: CursorState,
 }
 
@@ -502,8 +628,17 @@ impl ActionExecutor {
             control,
             geometry,
             restore_clipboard,
+            edge_drag: EdgeDragState::None,
             cursor,
         }
+    }
+
+    pub fn set_control(&mut self, control: ControlHandle) {
+        self.control = control;
+    }
+
+    pub fn control_handle(&self) -> ControlHandle {
+        self.control.clone()
     }
 
     pub fn request_keyframe(&self) -> Result<()> {
@@ -547,6 +682,45 @@ impl ActionExecutor {
                 self.cursor.wire_x = vx as f64 * snap.wire_w as f64 / snap.video_w as f64;
                 self.cursor.wire_y = vy as f64 * snap.wire_h as f64 / snap.video_h as f64;
                 if self.cursor.dragging {
+                    if let EdgeDragState::Pending { start_x, start_y } = self.edge_drag {
+                        if let Some(g) = crate::gestures::detect_edge_gesture(
+                            start_x,
+                            start_y,
+                            self.cursor.wire_x,
+                            self.cursor.wire_y,
+                            &snap,
+                        ) {
+                            let steps = crate::gestures::system_gesture(g, &snap);
+                            self.edge_drag = EdgeDragState::Injected;
+                            self.tx_send(ControlMsg::GestureSequence {
+                                steps,
+                                screen_w: snap.video_w,
+                                screen_h: snap.video_h,
+                                done: None,
+                            })
+                            .map_err(|e| e.to_string())?;
+                            return Ok(());
+                        }
+                        let dx = (self.cursor.wire_x - start_x).abs();
+                        let dy = (self.cursor.wire_y - start_y).abs();
+                        if dx > snap.wire_w as f64 * 0.15 || dy > snap.wire_h as f64 * 0.15 {
+                            let (sx, sy) = snap.map_point(start_x, start_y);
+                            self.edge_drag = EdgeDragState::None;
+                            self.tx_send(ControlMsg::Touch(
+                                TouchAction::Down,
+                                sx,
+                                sy,
+                                snap.video_w,
+                                snap.video_h,
+                            ))
+                            .map_err(|e| e.to_string())?;
+                        } else {
+                            return Ok(());
+                        }
+                    }
+                    if matches!(self.edge_drag, EdgeDragState::Injected) {
+                        return Ok(());
+                    }
                     self.control
                         .tx
                         .send(ControlMsg::Touch(
@@ -595,31 +769,59 @@ impl ActionExecutor {
                 }
                 let (vx, vy) = snap.map_point(self.cursor.wire_x, self.cursor.wire_y);
                 self.cursor.dragging = true;
-                self.control
-                    .tx
-                    .send(ControlMsg::Touch(
-                        TouchAction::Down,
-                        vx,
-                        vy,
-                        snap.video_w,
-                        snap.video_h,
-                    ))
-                    .map_err(|e| e.to_string())?;
-            }
-            ComputerCommand::Release => {
-                if self.cursor.dragging {
-                    self.cursor.dragging = false;
-                    let (vx, vy) = snap.map_point(self.cursor.wire_x, self.cursor.wire_y);
+                let near_edge = self.cursor.wire_x <= snap.wire_w as f64 * 0.04
+                    || self.cursor.wire_x >= snap.wire_w as f64 * 0.96
+                    || self.cursor.wire_y <= snap.wire_h as f64 * 0.05
+                    || self.cursor.wire_y >= snap.wire_h as f64 * 0.94;
+                if near_edge {
+                    self.edge_drag = EdgeDragState::Pending {
+                        start_x: self.cursor.wire_x,
+                        start_y: self.cursor.wire_y,
+                    };
+                } else {
+                    self.edge_drag = EdgeDragState::None;
                     self.control
                         .tx
                         .send(ControlMsg::Touch(
-                            TouchAction::Up,
+                            TouchAction::Down,
                             vx,
                             vy,
                             snap.video_w,
                             snap.video_h,
                         ))
                         .map_err(|e| e.to_string())?;
+                }
+            }
+            ComputerCommand::Release => {
+                if self.cursor.dragging {
+                    self.cursor.dragging = false;
+                    let (vx, vy) = snap.map_point(self.cursor.wire_x, self.cursor.wire_y);
+                    match self.edge_drag {
+                        EdgeDragState::Pending { start_x, start_y } => {
+                            let (sx, sy) = snap.map_point(start_x, start_y);
+                            self.tx_send(ControlMsg::Packets(vec![
+                                encode_touch(TouchAction::Down, sx, sy, snap.video_w, snap.video_h)
+                                    .to_vec(),
+                                encode_touch(TouchAction::Up, vx, vy, snap.video_w, snap.video_h)
+                                    .to_vec(),
+                            ]))
+                            .map_err(|e| e.to_string())?;
+                        }
+                        EdgeDragState::Injected => {}
+                        EdgeDragState::None => {
+                            self.control
+                                .tx
+                                .send(ControlMsg::Touch(
+                                    TouchAction::Up,
+                                    vx,
+                                    vy,
+                                    snap.video_w,
+                                    snap.video_h,
+                                ))
+                                .map_err(|e| e.to_string())?;
+                        }
+                    }
+                    self.edge_drag = EdgeDragState::None;
                 }
             }
             ComputerCommand::Scroll { dx, dy, .. } => {
@@ -677,6 +879,113 @@ impl ActionExecutor {
                     self.send_text(text).map_err(|e| e.to_string())?;
                 }
             }
+            ComputerCommand::Fling {
+                x,
+                y,
+                dx,
+                dy,
+                duration_ms,
+            } => {
+                self.apply_opt_coords(x.as_ref(), y.as_ref());
+                let rdx = dx
+                    .as_ref()
+                    .map(Self::coord_value)
+                    .and_then(|v| v.0)
+                    .unwrap_or(0.0);
+                let rdy = dy
+                    .as_ref()
+                    .map(Self::coord_value)
+                    .and_then(|v| v.0)
+                    .unwrap_or(-(snap.wire_h as f64 * 0.35));
+                let steps = crate::gestures::fling_steps(
+                    self.cursor.wire_x,
+                    self.cursor.wire_y,
+                    rdx,
+                    rdy,
+                    duration_ms.unwrap_or(180),
+                    &snap,
+                );
+                self.tx_send(ControlMsg::GestureSequence {
+                    steps,
+                    screen_w: snap.video_w,
+                    screen_h: snap.video_h,
+                    done: None,
+                })
+                .map_err(|e| e.to_string())?;
+            }
+            ComputerCommand::Pinch {
+                x,
+                y,
+                scale,
+                span,
+                duration_ms,
+            } => {
+                self.apply_opt_coords(x.as_ref(), y.as_ref());
+                let base_span = span.unwrap_or(snap.wire_w as f64 * 0.25).max(16.0);
+                let factor = scale.unwrap_or(1.6).clamp(0.2, 4.0);
+                let steps = crate::gestures::pinch_steps(
+                    self.cursor.wire_x,
+                    self.cursor.wire_y,
+                    base_span,
+                    base_span * factor,
+                    duration_ms.unwrap_or(240),
+                    &snap,
+                );
+                self.tx_send(ControlMsg::GestureSequence {
+                    steps,
+                    screen_w: snap.video_w,
+                    screen_h: snap.video_h,
+                    done: None,
+                })
+                .map_err(|e| e.to_string())?;
+            }
+            ComputerCommand::LongPress { x, y, ms } => {
+                self.apply_opt_coords(x.as_ref(), y.as_ref());
+                let (vx, vy) = snap.map_point(self.cursor.wire_x, self.cursor.wire_y);
+                let dur = ms.unwrap_or(650).clamp(100, 10_000);
+                let steps = vec![
+                    crate::gestures::GestureStep {
+                        pointer_id: crate::gestures::POINTER_FINGER_0,
+                        phase: crate::gestures::TouchPhase::Down,
+                        x: vx,
+                        y: vy,
+                        delay_after_ms: 0,
+                    },
+                    crate::gestures::GestureStep {
+                        pointer_id: crate::gestures::POINTER_FINGER_0,
+                        phase: crate::gestures::TouchPhase::Hold,
+                        x: vx,
+                        y: vy,
+                        delay_after_ms: dur,
+                    },
+                    crate::gestures::GestureStep {
+                        pointer_id: crate::gestures::POINTER_FINGER_0,
+                        phase: crate::gestures::TouchPhase::Up,
+                        x: vx,
+                        y: vy,
+                        delay_after_ms: 0,
+                    },
+                ];
+                self.tx_send(ControlMsg::GestureSequence {
+                    steps,
+                    screen_w: snap.video_w,
+                    screen_h: snap.video_h,
+                    done: None,
+                })
+                .map_err(|e| e.to_string())?;
+            }
+            ComputerCommand::Gesture { name } => {
+                if let Some(g) = parse_system_gesture(name) {
+                    let steps = crate::gestures::system_gesture(g, &snap);
+                    self.tx_send(ControlMsg::GestureSequence {
+                        steps,
+                        screen_w: snap.video_w,
+                        screen_h: snap.video_h,
+                        done: None,
+                    })
+                    .map_err(|e| e.to_string())?;
+                }
+            }
             ComputerCommand::Stop | ComputerCommand::Wait | ComputerCommand::Unknown => {}
         }
         Ok(())
@@ -700,8 +1009,34 @@ impl ActionExecutor {
         Ok(())
     }
 
+    fn apply_opt_coords(&mut self, x: Option<&Coord>, y: Option<&Coord>) {
+        if let Some(x) = x {
+            if let (Some(v), rel) = Self::coord_value(x) {
+                self.cursor.wire_x = if rel { self.cursor.wire_x + v } else { v };
+            }
+        }
+        if let Some(y) = y {
+            if let (Some(v), rel) = Self::coord_value(y) {
+                self.cursor.wire_y = if rel { self.cursor.wire_y + v } else { v };
+            }
+        }
+    }
+
     fn tx_send(&self, msg: ControlMsg) -> anyhow::Result<()> {
         self.control.tx.send(msg).context("control channel closed")
+    }
+}
+
+pub fn parse_system_gesture(name: &str) -> Option<crate::gestures::SystemGesture> {
+    match name.trim().to_ascii_lowercase().as_str() {
+        "back" | "back_right" => Some(crate::gestures::SystemGesture::BackRight),
+        "back_left" => Some(crate::gestures::SystemGesture::BackLeft),
+        "home" => Some(crate::gestures::SystemGesture::Home),
+        "recents" | "overview" | "multitask" => Some(crate::gestures::SystemGesture::Recents),
+        "notifications" | "notification" | "shade" => {
+            Some(crate::gestures::SystemGesture::Notifications)
+        }
+        _ => None,
     }
 }
 

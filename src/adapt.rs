@@ -53,17 +53,72 @@ pub fn parse_lock_dump(output: &str) -> bool {
     false
 }
 
-pub fn rom_input_hint(brand: &str) -> String {
-    let b = brand.trim().to_ascii_lowercase();
-    let specific = match b.as_str() {
-        "xiaomi" | "redmi" | "poco" => Some(
-            "Xiaomi/Redmi/POCO: enable \"USB debugging (Security settings)\" (USB 调试（安全设置）) in Developer Options.",
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RomFamily {
+    MiuiOrHyperOs,
+    ColorOs,
+    OriginOsOrFuntouch,
+    EmuiOrHarmony,
+    OneUi,
+    Generic,
+}
+
+pub fn detect_rom_family(props: &[(String, String)]) -> RomFamily {
+    let get = |key: &str| {
+        props
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.trim().to_ascii_lowercase())
+            .unwrap_or_default()
+    };
+    let brand = get("ro.product.brand");
+    let display = get("ro.build.display.id");
+    if !get("ro.miui.ui.version.name").is_empty()
+        || !get("ro.mi.os.version.name").is_empty()
+        || display.contains("miui")
+        || display.contains("hyperos")
+        || matches!(brand.as_str(), "xiaomi" | "redmi" | "poco")
+    {
+        return RomFamily::MiuiOrHyperOs;
+    }
+    if !get("ro.build.version.oplusrom").is_empty()
+        || !get("ro.oplus.version").is_empty()
+        || display.contains("coloros")
+        || display.contains("oxygenos")
+        || matches!(brand.as_str(), "oppo" | "oneplus" | "realme")
+    {
+        return RomFamily::ColorOs;
+    }
+    if !get("ro.vivo.os.version").is_empty()
+        || !get("ro.vivo.os.build.display.id").is_empty()
+        || display.contains("originos")
+        || display.contains("funtouch")
+        || matches!(brand.as_str(), "vivo" | "iqoo")
+    {
+        return RomFamily::OriginOsOrFuntouch;
+    }
+    if !get("ro.build.version.emui").is_empty() || matches!(brand.as_str(), "huawei" | "honor") {
+        return RomFamily::EmuiOrHarmony;
+    }
+    if brand == "samsung" {
+        return RomFamily::OneUi;
+    }
+    RomFamily::Generic
+}
+
+pub fn rom_input_hint_for(family: RomFamily) -> String {
+    let specific = match family {
+        RomFamily::MiuiOrHyperOs => Some(
+            "Xiaomi/Redmi/POCO (MIUI/HyperOS): enable \"USB debugging (Security settings)\" (USB 调试（安全设置）) in Developer Options.",
         ),
-        "oppo" | "oneplus" | "realme" => Some(
-            "OPPO/OnePlus/realme: in Developer Options enable USB simulated taps and \"Disable permission monitoring\" (USB 模拟点击 / 禁止权限监控).",
+        RomFamily::ColorOs => Some(
+            "OPPO/OnePlus/realme (ColorOS/OxygenOS): in Developer Options enable USB simulated taps and \"Disable permission monitoring\" (USB 模拟点击 / 禁止权限监控).",
         ),
-        "vivo" | "iqoo" => Some(
-            "vivo/iQOO: enable \"USB simulated clicks\" (USB 模拟点击) in Developer Options.",
+        RomFamily::OriginOsOrFuntouch => Some(
+            "vivo/iQOO (OriginOS/Funtouch): enable \"USB simulated clicks\" (USB 模拟点击) in Developer Options.",
+        ),
+        RomFamily::EmuiOrHarmony => Some(
+            "Huawei/Honor: enable \"Allow ADB debugging in charge only mode\" and verify USB input permissions in Developer Options.",
         ),
         _ => None,
     };
@@ -73,6 +128,33 @@ pub fn rom_input_hint(brand: &str) -> String {
         ),
         None => "If touches/keys are not reaching the phone, check Developer Options for USB input simulation permissions (e.g. \"USB debugging (Security settings)\") and logcat for INJECT_EVENTS denials.".to_owned(),
     }
+}
+
+pub fn rom_input_hint(brand: &str) -> String {
+    rom_input_hint_for(detect_rom_family(&[(
+        "ro.product.brand".to_owned(),
+        brand.to_owned(),
+    )]))
+}
+
+pub fn system_time_to_ntp(t: std::time::SystemTime) -> (u32, u32) {
+    let dur = t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let msw = (dur.as_secs() as u32).wrapping_add(2_208_988_800);
+    let lsw = ((dur.subsec_nanos() as u64) << 32) / 1_000_000_000;
+    (msw, lsw as u32)
+}
+
+/// RFC 3550 §6.4.1 round-trip time from RR LSR/DLSR against arrival NTP timestamp.
+pub fn rtt_ms_from_rtcp(lsr: u32, dlsr: u32, now_ntp_msw: u32, now_ntp_lsw: u32) -> Option<f64> {
+    if lsr == 0 {
+        return None;
+    }
+    let now_compact = ((now_ntp_msw & 0xffff) << 16) | (now_ntp_lsw >> 16);
+    let elapsed = now_compact.wrapping_sub(lsr).wrapping_sub(dlsr);
+    if elapsed > (10 * 65536) {
+        return None;
+    }
+    Some(elapsed as f64 * 1000.0 / 65536.0)
 }
 
 pub fn is_injection_failure_log(line: &str) -> bool {
@@ -102,7 +184,7 @@ impl InputWatchdog {
         &mut self,
         current_video_seq: u64,
         screen_awake: bool,
-        brand: &str,
+        rom_hint: &str,
     ) -> Option<String> {
         let (since, seq_at_action) = self.pending?;
         if current_video_seq != seq_at_action {
@@ -113,13 +195,7 @@ impl InputWatchdog {
             self.warned = true;
             self.pending = None;
             return Some(format!(
-                "No screen change observed 1.8s after injecting input on {}. {}",
-                if brand.trim().is_empty() {
-                    "device"
-                } else {
-                    brand.trim()
-                },
-                rom_input_hint(brand)
+                "No screen change observed 1.8s after injecting input. {rom_hint}"
             ));
         }
         None
@@ -132,7 +208,7 @@ pub struct BlankStreamDetector {
     window: Vec<usize>,
     total_bytes: usize,
     first_frame: Option<Instant>,
-    warned: bool,
+    blank_active: bool,
 }
 
 impl Default for BlankStreamDetector {
@@ -141,7 +217,7 @@ impl Default for BlankStreamDetector {
             window: Vec::with_capacity(24),
             total_bytes: 0,
             first_frame: None,
-            warned: false,
+            blank_active: false,
         }
     }
 }
@@ -155,12 +231,19 @@ impl BlankStreamDetector {
         self.window.clear();
         self.total_bytes = 0;
         self.first_frame = None;
+        self.blank_active = false;
     }
 
-    /// Returns a human-readable warning once when frames flow steadily but stay near-zero residual.
+    pub fn is_blank(&self) -> bool {
+        self.blank_active
+    }
+
+    /// Returns a warning on transition into a sustained blank stream; clears when real content resumes.
     pub fn observe(&mut self, frame_bytes: usize, keyframe: bool) -> Option<String> {
-        if self.warned {
-            return None;
+        if keyframe && frame_bytes >= 2_000 {
+            self.blank_active = false;
+            self.window.clear();
+            self.total_bytes = 0;
         }
         if keyframe && self.first_frame.is_none() {
             self.first_frame = Some(Instant::now());
@@ -169,8 +252,16 @@ impl BlankStreamDetector {
                 self.total_bytes = 0;
             }
         }
+        if self.window.len() >= Self::WINDOW_LEN {
+            if let Some(old) = self.window.first().copied() {
+                self.total_bytes = self.total_bytes.saturating_sub(old);
+            }
+        }
         self.window.push(frame_bytes);
         self.total_bytes += frame_bytes;
+        if self.window.len() > Self::WINDOW_LEN {
+            self.window.remove(0);
+        }
         if self.window.len() < Self::WINDOW_LEN {
             return None;
         }
@@ -181,11 +272,15 @@ impl BlankStreamDetector {
         let avg = self.total_bytes / self.window.len();
         let max = self.window.iter().copied().max().unwrap_or(0);
         if avg < Self::MAX_AVG_BYTES && max < Self::MAX_FRAME_BYTES {
-            self.warned = true;
-            return Some(format!(
-                "Video stream appears blank/solid ({avg} bytes/frame over {} frames). If this is a banking, payment, or password screen, Android FLAG_SECURE blocks screen capture by design (not bypassed).",
-                self.window.len()
-            ));
+            if !self.blank_active {
+                self.blank_active = true;
+                return Some(format!(
+                    "当前页面可能禁止投屏 (FLAG_SECURE): video stream is blank/solid ({avg} bytes/frame over {} frames). Banking, payment, or password screens block Android capture; blind taps are blocked until content returns.",
+                    self.window.len()
+                ));
+            }
+        } else if avg > 1_000 {
+            self.blank_active = false;
         }
         None
     }
@@ -269,9 +364,75 @@ mod tests {
         assert!(wd.poll(11, true, "OPPO").is_none());
         wd.record_action(11);
         wd.pending = Some((Instant::now() - Duration::from_secs(2), 11));
-        let hint = wd.poll(11, true, "OPPO").expect("watchdog warning");
+        let hint = wd
+            .poll(11, true, &rom_input_hint("OPPO"))
+            .expect("watchdog warning");
         assert!(hint.contains("禁止权限监控"));
         wd.record_action(11);
-        assert!(wd.poll(11, true, "OPPO").is_none());
+        assert!(wd.poll(11, true, &rom_input_hint("OPPO")).is_none());
+    }
+}
+
+#[cfg(test)]
+mod phase1_tests {
+    use super::*;
+
+    #[test]
+    fn detects_rom_families_from_oem_properties() {
+        let p = |k: &str, v: &str| (k.to_owned(), v.to_owned());
+        assert_eq!(
+            detect_rom_family(&[
+                p("ro.product.brand", "Xiaomi"),
+                p("ro.mi.os.version.name", "OS3.0")
+            ]),
+            RomFamily::MiuiOrHyperOs
+        );
+        assert_eq!(
+            detect_rom_family(&[p("ro.miui.ui.version.name", "V816")]),
+            RomFamily::MiuiOrHyperOs
+        );
+        assert_eq!(
+            detect_rom_family(&[
+                p("ro.product.brand", "OPPO"),
+                p("ro.build.version.oplusrom", "16.0")
+            ]),
+            RomFamily::ColorOs
+        );
+        assert_eq!(
+            detect_rom_family(&[
+                p("ro.product.brand", "OnePlus"),
+                p("ro.build.display.id", "OxygenOS 16")
+            ]),
+            RomFamily::ColorOs
+        );
+        assert_eq!(
+            detect_rom_family(&[
+                p("ro.product.brand", "vivo"),
+                p("ro.vivo.os.version", "5.0")
+            ]),
+            RomFamily::OriginOsOrFuntouch
+        );
+        assert_eq!(
+            detect_rom_family(&[p("ro.vivo.os.build.display.id", "Funtouch OS 15")]),
+            RomFamily::OriginOsOrFuntouch
+        );
+        assert_eq!(
+            detect_rom_family(&[
+                p("ro.product.brand", "Google"),
+                p("ro.build.display.id", "AP4A")
+            ]),
+            RomFamily::Generic
+        );
+    }
+
+    #[test]
+    fn computes_rtcp_rtt() {
+        let (msw, lsw) =
+            system_time_to_ntp(std::time::UNIX_EPOCH + Duration::from_secs(3_900_000_000));
+        let compact = ((msw & 0xffff) << 16) | (lsw >> 16);
+        let lsr = compact - 6554; // ~100.1ms in 1/65536s units
+        let rtt = rtt_ms_from_rtcp(lsr, 0, msw, lsw).unwrap();
+        assert!((rtt - 100.1).abs() < 1.0, "rtt={rtt}");
+        assert!(rtt_ms_from_rtcp(0, 0, msw, lsw).is_none());
     }
 }

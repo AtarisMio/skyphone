@@ -2819,6 +2819,7 @@ dependencies = [
  "clap",
  "cpal",
  "futures-util",
+ "libc",
  "opus",
  "rand 0.8.8",
  "reqwest",
