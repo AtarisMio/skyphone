@@ -394,6 +394,18 @@ impl McpContext {
                 ])
             }
             "start_session" => {
+                let speed = match args.get("speed").and_then(|v| v.as_str()) {
+                    None => crate::cli::SpeedTier::Default,
+                    Some(raw) => crate::cli::SpeedTier::parse_opt(raw).ok_or_else(|| {
+                        format!("invalid speed '{raw}' (expected 'default' or 'ultrafast')")
+                    })?,
+                };
+                let model = match args.get("model").and_then(|v| v.as_str()) {
+                    Some(raw) if !raw.trim().is_empty() => {
+                        Some(crate::cli::parse_model_slug(raw.trim())?)
+                    }
+                    _ => None,
+                };
                 crate::auth::ensure_valid_credentials(
                     &self.auth_file,
                     crate::auth::DEFAULT_TOKEN_URL,
@@ -422,18 +434,6 @@ impl McpContext {
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
                 let max_duration = args.get("max_duration").and_then(|v| v.as_f64());
-                let speed = match args.get("speed").and_then(|v| v.as_str()) {
-                    None => crate::cli::SpeedTier::Default,
-                    Some(raw) => crate::cli::SpeedTier::parse_opt(raw).ok_or_else(|| {
-                        format!("invalid speed '{raw}' (expected 'default' or 'ultrafast')")
-                    })?,
-                };
-                let model = match args.get("model").and_then(|v| v.as_str()) {
-                    Some(raw) if !raw.trim().is_empty() => {
-                        Some(crate::cli::parse_model_slug(raw.trim())?)
-                    }
-                    _ => None,
-                };
                 let (itx, irx) = tokio::sync::mpsc::unbounded_channel();
                 let (stx, srx) = tokio::sync::watch::channel(false);
                 let (ctx, crx) = tokio::sync::watch::channel(None);
