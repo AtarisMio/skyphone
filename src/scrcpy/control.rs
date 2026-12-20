@@ -1669,4 +1669,72 @@ mod clipboard_tests {
             ]
         );
     }
+
+    #[tokio::test]
+    async fn control_writer_exits_after_external_drop_idle_and_after_async_restore() {
+        for with_unicode_paste in [false, true] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let client = tokio::net::TcpStream::connect(addr).await.unwrap();
+            let (server, _) = listener.accept().await.unwrap();
+            let (rd, wr) = client.into_split();
+            let ctrl = ControlHandle::new(rd, wr, true);
+            let weak = ctrl.downgrade();
+            let (mut srv_rd, mut srv_wr) = server.into_split();
+
+            let eof_task = tokio::spawn(async move {
+                loop {
+                    let mut ty = [0u8; 1];
+                    if srv_rd.read_exact(&mut ty).await.is_err() {
+                        return true;
+                    }
+                    match ty[0] {
+                        TYPE_GET_CLIPBOARD => {
+                            let _ = srv_rd.read_u8().await;
+                            let orig = b"clip";
+                            let mut msg = vec![DEVICE_MSG_CLIPBOARD];
+                            msg.extend_from_slice(&0i64.to_be_bytes());
+                            msg.extend_from_slice(&(orig.len() as u32).to_be_bytes());
+                            msg.extend_from_slice(orig);
+                            let _ = srv_wr.write_all(&msg).await;
+                        }
+                        TYPE_SET_CLIPBOARD => {
+                            let seq = srv_rd.read_i64().await.unwrap();
+                            let _ = srv_rd.read_u8().await;
+                            let len = srv_rd.read_u32().await.unwrap() as usize;
+                            let mut buf = vec![0u8; len];
+                            let _ = srv_rd.read_exact(&mut buf).await;
+                            let mut ack = vec![DEVICE_MSG_ACK_CLIPBOARD];
+                            ack.extend_from_slice(&seq.to_be_bytes());
+                            let _ = srv_wr.write_all(&ack).await;
+                        }
+                        TYPE_INJECT_KEYCODE => {
+                            let mut rest = [0u8; 13];
+                            let _ = srv_rd.read_exact(&mut rest).await;
+                        }
+                        _ => {}
+                    }
+                }
+            });
+
+            if with_unicode_paste {
+                ctrl.type_text("你好", true).await.unwrap();
+            }
+            drop(ctrl);
+
+            tokio::time::timeout(Duration::from_secs(2), async {
+                while weak.tx.upgrade().is_some() {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("writer task did not exit after external ControlHandle drop");
+
+            let saw_eof = tokio::time::timeout(Duration::from_secs(1), eof_task)
+                .await
+                .expect("server did not observe control socket EOF")
+                .unwrap();
+            assert!(saw_eof);
+        }
+    }
 }
