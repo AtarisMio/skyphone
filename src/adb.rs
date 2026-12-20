@@ -107,6 +107,35 @@ impl Adb {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     }
 
+    pub async fn output_bytes(&self, args: &[&str]) -> Result<Vec<u8>> {
+        let out = tokio::time::timeout(
+            Duration::from_secs(20),
+            Command::new(&self.path)
+                .args(args)
+                .stdin(Stdio::null())
+                .output(),
+        )
+        .await
+        .with_context(|| format!("adb timed out: {args:?}"))?
+        .with_context(|| format!("failed to execute {} {args:?}", self.path.display()))?;
+        if !out.status.success() {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            bail!("adb {args:?} failed ({}): {}", out.status, stderr.trim());
+        }
+        Ok(out.stdout)
+    }
+
+    pub async fn screenshot_png(&self, serial: &str) -> Result<Vec<u8>> {
+        let bytes = self
+            .output_bytes(&["-s", serial, "exec-out", "screencap", "-p"])
+            .await
+            .context("screencap failed")?;
+        if !bytes.starts_with(b"\x89PNG") {
+            bail!("unexpected screencap output (not PNG; possible FLAG_SECURE)");
+        }
+        Ok(bytes)
+    }
+
     pub async fn shell(&self, serial: &str, cmd: &str) -> Result<String> {
         self.output(&["-s", serial, "shell", cmd]).await
     }

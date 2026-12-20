@@ -243,6 +243,11 @@ enum ControlMsg {
         done: Option<oneshot::Sender<()>>,
     },
     Sleep(Duration),
+    GetClipboard(oneshot::Sender<Option<String>>),
+    SetClipboard {
+        text: String,
+        done: oneshot::Sender<()>,
+    },
     Flush(oneshot::Sender<()>),
 }
 
@@ -256,7 +261,7 @@ struct ClipboardSync {
 
 pub const KEYFRAME_DEBOUNCE_MS: u64 = 1_500;
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct ControlHandle {
     tx: mpsc::UnboundedSender<ControlMsg>,
     last_keyframe_ms: Arc<std::sync::atomic::AtomicU64>,
@@ -409,6 +414,36 @@ impl ControlHandle {
                         tokio::time::sleep(dur).await;
                         Ok(())
                     }
+                    ControlMsg::GetClipboard(reply) => {
+                        let start_epoch = sync.lock().await.clipboard_epoch;
+                        let r = writer.write_all(&encode_get_clipboard(0)).await;
+                        let mut result = None;
+                        if r.is_ok() {
+                            let deadline = tokio::time::Instant::now() + Duration::from_millis(300);
+                            loop {
+                                let notified = notify.notified();
+                                let g = sync.lock().await;
+                                if g.clipboard_epoch != start_epoch {
+                                    result = g.latest_clipboard.clone();
+                                    break;
+                                }
+                                drop(g);
+                                if tokio::time::timeout_at(deadline, notified).await.is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                        let _ = reply.send(result);
+                        r
+                    }
+                    ControlMsg::SetClipboard { text, done } => {
+                        let seq = sync.lock().await.next_seq.fetch_add(1, Ordering::SeqCst);
+                        let r = writer
+                            .write_all(&encode_set_clipboard_seq(seq, &text, false))
+                            .await;
+                        let _ = done.send(());
+                        r
+                    }
                     ControlMsg::Flush(done) => {
                         let r = writer.flush().await;
                         let _ = done.send(());
@@ -502,6 +537,41 @@ impl ControlHandle {
             .send(ControlMsg::Flush(done_tx))
             .context("control channel closed")?;
         tokio::time::timeout(Duration::from_secs(3), done_rx).await??;
+        Ok(())
+    }
+
+    pub async fn get_clipboard(&self) -> Result<Option<String>> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(ControlMsg::GetClipboard(tx))
+            .context("control channel closed")?;
+        Ok(tokio::time::timeout(Duration::from_millis(600), rx).await??)
+    }
+
+    pub async fn set_clipboard(&self, text: &str) -> Result<()> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(ControlMsg::SetClipboard {
+                text: text.to_owned(),
+                done: tx,
+            })
+            .context("control channel closed")?;
+        tokio::time::timeout(Duration::from_secs(2), rx).await??;
+        Ok(())
+    }
+
+    pub async fn tap_pixel(&self, x: u32, y: u32, screen_w: u32, screen_h: u32) -> Result<()> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(ControlMsg::Packets(vec![
+                encode_touch(TouchAction::Down, x, y, screen_w, screen_h).to_vec(),
+                encode_touch(TouchAction::Up, x, y, screen_w, screen_h).to_vec(),
+            ]))
+            .context("control channel closed")?;
+        self.tx
+            .send(ControlMsg::Flush(tx))
+            .context("control channel closed")?;
+        tokio::time::timeout(Duration::from_secs(3), rx).await??;
         Ok(())
     }
 }
@@ -986,7 +1056,11 @@ impl ActionExecutor {
                     .map_err(|e| e.to_string())?;
                 }
             }
-            ComputerCommand::Stop | ComputerCommand::Wait | ComputerCommand::Unknown => {}
+            ComputerCommand::Stop
+            | ComputerCommand::Wait
+            | ComputerCommand::LaunchApp { .. }
+            | ComputerCommand::TapText { .. }
+            | ComputerCommand::Unknown => {}
         }
         Ok(())
     }
