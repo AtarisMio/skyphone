@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="titleC descC">
+  <title id="titleC">skyphone Concept C — Emerald Skywave</title>
+  <desc id="descC">A minimal smartphone with a bold tap sonar ring, wrapped by a 3D emerald comet orbit and four-point sky spark on a deep obsidian-teal squircle.</desc>
+  <defs>
+    <linearGradient id="bgC" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#032525" />
+      <stop offset="55%" stop-color="#062a2b" />
+      <stop offset="100%" stop-color="#0b1120" />
+    </linearGradient>
+    <radialGradient id="glowC" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.30" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="orbitBack" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#bef264" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.55" />
+    </linearGradient>
+    <linearGradient id="orbitFront" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.65" />
+      <stop offset="55%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#bef264" />
+    </linearGradient>
+    <clipPath id="clipC">
+      <rect width="512" height="512" rx="116" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#clipC)">
+    <rect width="512" height="512" fill="url(#bgC)" />
+    <rect width="512" height="512" fill="url(#glowC)" />
+
+    <!-- Back half of the orbital dive ring (behind phone) -->
+    <path d="M 384 124 C 256 66, 104 154, 96 286"
+          fill="none" stroke="url(#orbitBack)" stroke-width="18" stroke-linecap="round" />
+
+    <!-- Minimal smartphone -->
+    <rect x="172" y="104" width="168" height="304" rx="42"
+          fill="#031f20" stroke="#ecfdf5" stroke-width="22" />
+    <line x1="228" y1="374" x2="284" y2="374" stroke="#6ee7b7" stroke-width="12" stroke-linecap="round" />
+
+    <!-- Tap sonar target on screen -->
+    <circle cx="256" cy="238" r="54" fill="none" stroke="#34d399" stroke-width="16" />
+    <circle cx="256" cy="238" r="22" fill="#bef264" />
+
+    <!-- Front half of the orbital dive ring (sweeping in front of phone) -->
+    <path d="M 96 286 C 88 416, 256 470, 372 382 C 404 358, 420 322, 418 290"
+          fill="none" stroke="url(#orbitFront)" stroke-width="18" stroke-linecap="round" />
+    <circle cx="418" cy="286" r="15" fill="#bef264" />
+
+    <!-- Four-point sky spark + companion star at orbital apex -->
+    <path d="M 388 56 L 403 95 L 442 110 L 403 125 L 388 164 L 373 125 L 334 110 L 373 95 Z"
+          fill="#ecfdf5" />
+    <circle cx="388" cy="110" r="10" fill="#bef264" />
+    <circle cx="326" cy="68" r="8" fill="#6ee7b7" />
+
+    <!-- Inner rim highlight -->
+    <rect x="6" y="6" width="500" height="500" rx="110" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="4" />
+  </g>
+</svg>
