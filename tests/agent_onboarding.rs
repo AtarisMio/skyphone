@@ -17,6 +17,11 @@ fn run_cli(home: &Path, args: &[&str]) -> std::process::Output {
         .env_remove("SKYPHONE_ADB")
         .env_remove("SKYPHONE_ADB_OVERRIDE")
         .env_remove("SKYPHONE_SCRCPY_SERVER")
+        .env_remove("SSH_CONNECTION")
+        .env_remove("SSH_TTY")
+        .env_remove("SSH_CLIENT")
+        .env("DISPLAY", ":0")
+        .env_remove("WAYLAND_DISPLAY")
         .env("SKYPHONE_RUN_DIR", home.join(".skyphone").join("run"))
         .env("RUST_LOG", "info")
         .output()
@@ -57,6 +62,32 @@ fn doctor_json_is_clean_stdout_and_up_exits_nonzero_without_login() {
     let auth = checks.iter().find(|c| c["id"] == "auth").unwrap();
     assert_eq!(auth["status"], "fail");
     assert_eq!(auth["fix"], "skyphone login");
+
+    let remote_out = Command::new(env!("CARGO_BIN_EXE_skyphone"))
+        .args([
+            "--adb",
+            home.join("bin/adb").to_str().unwrap(),
+            "doctor",
+            "--json",
+        ])
+        .env("HOME", home)
+        .env("CODEX_HOME", home.join(".codex"))
+        .env_remove("SKYPHONE_AUTH_FILE")
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .env("SSH_CONNECTION", "127.0.0.1 50000 127.0.0.1 22")
+        .output()
+        .expect("run skyphone doctor over SSH");
+    assert_eq!(remote_out.status.code(), Some(1));
+    let remote_report: Value = serde_json::from_slice(&remote_out.stdout).unwrap();
+    let remote_auth = remote_report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == "auth")
+        .unwrap();
+    assert_eq!(remote_auth["fix"], "skyphone login --manual");
+
     let devices = checks.iter().find(|c| c["id"] == "devices").unwrap();
     assert_eq!(devices["status"], "fail");
     assert!(devices["fix"].as_str().unwrap().contains("skyphone pair"));
