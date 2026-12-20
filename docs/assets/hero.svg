@@ -1,53 +1,53 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-labelledby="heroTitle heroDesc">
   <title id="heroTitle">skyphone — Skydive, on your Android phone</title>
-  <desc id="heroDesc">Unofficial bridge bringing ChatGPT Skydive to Android: the Skydive app icon and petal-cloud cursor connect through the skyphone Rust H.264 passthrough WebRTC bridge and dive into an Android phone screen to tap and swipe in real time.</desc>
+  <desc id="heroDesc">skyphone brand logo beside a real-time pipeline: ChatGPT Skydive voice and text flow into the skyphone Rust zero-transcode H.264 WebRTC bridge, and a glowing Skydive arc dives into an Android phone screen to tap and swipe in milliseconds.</desc>
 
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#050a16" />
-      <stop offset="52%" stop-color="#091326" />
-      <stop offset="100%" stop-color="#061923" />
+      <stop offset="0%" stop-color="#060b18" />
+      <stop offset="52%" stop-color="#0a142b" />
+      <stop offset="100%" stop-color="#0b1630" />
     </linearGradient>
     <radialGradient id="glowBlue" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.26" />
-      <stop offset="100%" stop-color="#2563eb" stop-opacity="0" />
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0" />
     </radialGradient>
-    <radialGradient id="glowTeal" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.20" />
-      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0" />
+    <radialGradient id="glowIndigo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
     </radialGradient>
     <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#60a5fa" />
-      <stop offset="55%" stop-color="#38bdf8" />
-      <stop offset="100%" stop-color="#2dd4bf" />
+      <stop offset="0%" stop-color="#67e8f9" />
+      <stop offset="52%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
     </linearGradient>
     <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#101d35" stop-opacity="0.92" />
-      <stop offset="100%" stop-color="#0a1324" stop-opacity="0.95" />
+      <stop offset="0%" stop-color="#111e38" stop-opacity="0.94" />
+      <stop offset="100%" stop-color="#0a1326" stop-opacity="0.96" />
     </linearGradient>
     <linearGradient id="coreStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85" />
-      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.75" />
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.8" />
     </linearGradient>
     <linearGradient id="phoneRim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#475569" />
+      <stop offset="0%" stop-color="#64748b" />
       <stop offset="45%" stop-color="#1e293b" />
-      <stop offset="100%" stop-color="#334155" />
+      <stop offset="100%" stop-color="#3b4c6b" />
     </linearGradient>
     <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f1b33" />
-      <stop offset="100%" stop-color="#08111f" />
+      <stop offset="0%" stop-color="#101d38" />
+      <stop offset="100%" stop-color="#081121" />
     </linearGradient>
     <linearGradient id="swipeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.15" />
-      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#67e8f9" stop-opacity="0.95" />
     </linearGradient>
     <linearGradient id="diveGrad" x1="0%" y1="50%" x2="100%" y2="50%">
       <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.25" />
-      <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.85" />
-      <stop offset="100%" stop-color="#5eead4" stop-opacity="1" />
+      <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#a5f3fc" stop-opacity="1" />
     </linearGradient>
-    <!-- Official Skydive petal-cloud gradients sampled from SkydiveAppIcon -->
+    <!-- Pure-vector Skydive-family source &amp; dive glyph (no embedded bitmaps) -->
     <radialGradient id="petalBase" cx="50%" cy="48%" r="52%">
       <stop offset="0%" stop-color="#38a8f5" />
       <stop offset="48%" stop-color="#52c2fa" />
@@ -83,19 +83,81 @@
       <rect x="1060" y="86" width="150" height="276" rx="18" />
     </clipPath>
 
-    <!-- Official SkydiveAppIcon (optimized 128x128 RGBA, reused via &lt;use&gt;) -->
-    <image id="skydiveAppIcon" width="128" height="128" href="data:image/png;base64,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" />
+    <!-- Official skyphone vector logo (docs/assets/logo.svg inlined for self-containment) -->
+    <defs>
+    <linearGradient id="logo_frostBg" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="48%" stop-color="#eef5ff" />
+      <stop offset="100%" stop-color="#d3e3fa" />
+    </linearGradient>
+    <radialGradient id="logo_ambientHalo" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.48" />
+      <stop offset="65%" stop-color="#93c5fd" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="logo_phoneAurora" x1="72%" y1="6%" x2="22%" y2="96%">
+      <stop offset="0%" stop-color="#a5f3fc" />
+      <stop offset="26%" stop-color="#38bdf8" />
+      <stop offset="62%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#4338ca" />
+    </linearGradient>
+    <radialGradient id="logo_screenBloom" cx="42%" cy="34%" r="68%">
+      <stop offset="0%" stop-color="#e6ffff" stop-opacity="0.95" />
+      <stop offset="38%" stop-color="#67e8f9" stop-opacity="0.52" />
+      <stop offset="78%" stop-color="#3b82f6" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#312e81" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="logo_glassRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="50%" stop-color="#cffafe" />
+      <stop offset="100%" stop-color="#60a5fa" />
+    </linearGradient>
+    <filter id="logo_outerBloom" x="-35%" y="-25%" width="170%" height="150%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+  </defs>
+    <g id="skyphoneLogo">
+      
 
-    <!-- Vectorized Skydive petal-cloud + cursor for crisp scaling &amp; in-screen action -->
-    <path id="sdPetalPath" d="M 37.71 0.00 C 37.90 0.96, 38.36 1.89, 38.90 2.92 C 39.44 3.94, 40.25 5.02, 40.97 6.17 C 41.68 7.33, 42.57 8.59, 43.21 9.86 C 43.85 11.14, 44.51 12.52, 44.83 13.83 C 45.15 15.14, 45.32 16.51, 45.16 17.72 C 45.00 18.94, 44.55 20.13, 43.87 21.12 C 43.18 22.12, 42.16 22.99, 41.04 23.70 C 39.92 24.40, 38.52 24.91, 37.16 25.33 C 35.80 25.76, 34.27 25.98, 32.90 26.24 C 31.53 26.49, 30.13 26.60, 28.95 26.86 C 27.76 27.11, 26.68 27.34, 25.77 27.77 C 24.87 28.21, 24.15 28.74, 23.51 29.49 C 22.88 30.23, 22.44 31.17, 21.97 32.23 C 21.51 33.30, 21.17 34.59, 20.71 35.88 C 20.26 37.16, 19.83 38.63, 19.23 39.93 C 18.63 41.23, 17.96 42.60, 17.14 43.67 C 16.32 44.74, 15.35 45.72, 14.30 46.36 C 13.25 46.99, 12.04 47.38, 10.83 47.47 C 9.63 47.55, 8.31 47.30, 7.06 46.86 C 5.82 46.42, 4.54 45.64, 3.36 44.85 C 2.18 44.05, 1.05 42.99, 0.00 42.08 C -1.05 41.17, -2.01 40.14, -2.95 39.38 C -3.89 38.61, -4.74 37.90, -5.65 37.46 C -6.55 37.03, -7.42 36.80, -8.39 36.77 C -9.37 36.74, -10.37 36.98, -11.50 37.28 C -12.62 37.58, -13.85 38.12, -15.14 38.56 C -16.42 39.01, -17.84 39.59, -19.23 39.93 C -20.62 40.28, -22.11 40.60, -23.46 40.63 C -24.81 40.65, -26.18 40.51, -27.33 40.08 C -28.48 39.66, -29.54 38.96, -30.36 38.06 C -31.17 37.17, -31.80 35.99, -32.23 34.74 C -32.67 33.49, -32.86 32.01, -32.97 30.59 C -33.08 29.17, -32.96 27.63, -32.90 26.24 C -32.84 24.84, -32.64 23.46, -32.62 22.24 C -32.61 21.03, -32.59 19.92, -32.81 18.94 C -33.04 17.96, -33.40 17.15, -33.98 16.36 C -34.56 15.58, -35.38 14.94, -36.31 14.25 C -37.25 13.56, -38.44 12.94, -39.59 12.21 C -40.74 11.48, -42.08 10.73, -43.21 9.86 C -44.34 8.99, -45.53 8.03, -46.39 6.99 C -47.25 5.95, -47.99 4.79, -48.38 3.63 C -48.76 2.46, -48.87 1.19, -48.69 0.00 C -48.50 -1.19, -47.96 -2.42, -47.26 -3.54 C -46.56 -4.66, -45.51 -5.73, -44.47 -6.70 C -43.43 -7.67, -42.15 -8.54, -41.02 -9.36 C -39.90 -10.19, -38.69 -10.89, -37.73 -11.64 C -36.77 -12.39, -35.89 -13.05, -35.27 -13.84 C -34.64 -14.63, -34.23 -15.42, -33.98 -16.36 C -33.73 -17.31, -33.74 -18.34, -33.78 -19.50 C -33.82 -20.67, -34.08 -21.98, -34.23 -23.34 C -34.37 -24.69, -34.62 -26.21, -34.65 -27.63 C -34.68 -29.06, -34.67 -30.59, -34.39 -31.91 C -34.11 -33.23, -33.67 -34.54, -33.00 -35.56 C -32.32 -36.59, -31.41 -37.47, -30.36 -38.06 C -29.31 -38.66, -28.01 -39.01, -26.70 -39.16 C -25.38 -39.30, -23.89 -39.15, -22.49 -38.95 C -21.08 -38.74, -19.60 -38.28, -18.26 -37.91 C -16.91 -37.55, -15.61 -37.04, -14.43 -36.76 C -13.24 -36.47, -12.17 -36.20, -11.17 -36.20 C -10.16 -36.21, -9.28 -36.37, -8.39 -36.77 C -7.50 -37.16, -6.70 -37.82, -5.81 -38.57 C -4.93 -39.33, -4.06 -40.35, -3.10 -41.31 C -2.13 -42.27, -1.10 -43.41, -0.00 -44.32 C 1.10 -45.23, 2.30 -46.18, 3.51 -46.78 C 4.71 -47.39, 6.01 -47.86, 7.23 -47.97 C 8.45 -48.08, 9.71 -47.91, 10.83 -47.47 C 11.96 -47.02, 13.04 -46.22, 13.97 -45.29 C 14.90 -44.35, 15.72 -43.09, 16.43 -41.86 C 17.14 -40.63, 17.71 -39.19, 18.26 -37.91 C 18.81 -36.63, 19.23 -35.30, 19.74 -34.20 C 20.26 -33.09, 20.71 -32.09, 21.34 -31.30 C 21.97 -30.52, 22.65 -29.94, 23.51 -29.49 C 24.38 -29.03, 25.39 -28.81, 26.53 -28.60 C 27.68 -28.38, 29.02 -28.34, 30.37 -28.18 C 31.72 -28.02, 33.25 -27.93, 34.65 -27.63 C 36.05 -27.34, 37.54 -26.99, 38.76 -26.43 C 39.99 -25.86, 41.16 -25.14, 42.01 -24.26 C 42.86 -23.37, 43.51 -22.28, 43.87 -21.12 C 44.22 -19.97, 44.26 -18.63, 44.11 -17.31 C 43.97 -16.00, 43.49 -14.58, 42.97 -13.26 C 42.46 -11.93, 41.68 -10.59, 41.02 -9.36 C 40.37 -8.13, 39.58 -6.97, 39.04 -5.89 C 38.50 -4.80, 38.00 -3.81, 37.78 -2.83 C 37.56 -1.85, 37.53 -0.96, 37.71 0.00 Z" />
-    <g id="sdCursor">
-      <path d="M -14.5 -17.5 C -11.5 -19.8, -7.5 -18.8, -3.5 -16.8 L 13.5 -7.2 C 18.2 -4.8, 19.5 0.2, 15.8 3.2 L 6.2 6.6 C 4.4 7.3, 3.6 8.4, 2.8 10.3 L -1.2 18.0 C -3.2 22.2, -9.2 21.6, -10.6 17.2 L -13.8 6.4 C -14.4 4.4, -15.6 3.2, -17.4 1.8 L -20.8 -5.8 C -23.0 -10.8, -19.0 -15.2, -14.5 -17.5 Z" fill="url(#sdCursorGrad)" />
+  <!-- Frosted ice-blue glass squircle -->
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#logo_frostBg)" stroke="#bdd2ee" stroke-width="2" />
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#logo_ambientHalo)" />
+  <rect x="13" y="13" width="486" height="486" rx="111" fill="none" stroke="#ffffff" stroke-opacity="0.92" stroke-width="5" />
+
+  <!-- Soft cyan aura behind phone -->
+  <rect x="142" y="68" width="228" height="376" rx="58" fill="#38bdf8" opacity="0.45" filter="url(#logo_outerBloom)" />
+
+  <!-- Luminous glass phone -->
+  <rect x="142" y="68" width="228" height="376" rx="58" fill="url(#logo_phoneAurora)" />
+  <rect x="142" y="68" width="228" height="376" rx="58" fill="url(#logo_screenBloom)" />
+  <rect x="145" y="71" width="222" height="370" rx="55" fill="none" stroke="url(#logo_glassRim)" stroke-width="7" />
+  <rect x="158" y="84" width="196" height="344" rx="44" fill="none" stroke="#e0f2fe" stroke-opacity="0.45" stroke-width="2.5" />
+
+  <!-- Speaker / sensor island -->
+  <rect x="214" y="96" width="84" height="18" rx="9" fill="#0f2060" fill-opacity="0.42" />
+  <rect x="214" y="96" width="84" height="18" rx="9" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5" />
+
+  <!-- Diving light arc landing into the tap point -->
+  <path d="M 316 166 C 326 206, 298 236, 266 252" fill="none" stroke="#ffffff" stroke-opacity="0.94" stroke-width="10" stroke-linecap="round" />
+  <path d="M 316 166 L 319 184 M 316 166 L 299 171" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Minimal tap ripple + deep sapphire focal orb -->
+  <circle cx="256" cy="262" r="50" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="6" />
+  <circle cx="256" cy="262" r="34" fill="#e0f2fe" fill-opacity="0.28" />
+  <circle cx="256" cy="262" r="24" fill="#0b1e54" />
+  <circle cx="248" cy="254" r="6.5" fill="#38bdf8" opacity="0.75" />
+
+  <!-- Home indicator -->
+  <rect x="218" y="406" width="76" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.8" />
+
     </g>
+
+    <path id="sdPetalPath" d="M 37.71 0.00 C 37.90 0.96, 38.36 1.89, 38.90 2.92 C 39.44 3.94, 40.25 5.02, 40.97 6.17 C 41.68 7.33, 42.57 8.59, 43.21 9.86 C 43.85 11.14, 44.51 12.52, 44.83 13.83 C 45.15 15.14, 45.32 16.51, 45.16 17.72 C 45.00 18.94, 44.55 20.13, 43.87 21.12 C 43.18 22.12, 42.16 22.99, 41.04 23.70 C 39.92 24.40, 38.52 24.91, 37.16 25.33 C 35.80 25.76, 34.27 25.98, 32.90 26.24 C 31.53 26.49, 30.13 26.60, 28.95 26.86 C 27.76 27.11, 26.68 27.34, 25.77 27.77 C 24.87 28.21, 24.15 28.74, 23.51 29.49 C 22.88 30.23, 22.44 31.17, 21.97 32.23 C 21.51 33.30, 21.17 34.59, 20.71 35.88 C 20.26 37.16, 19.83 38.63, 19.23 39.93 C 18.63 41.23, 17.96 42.60, 17.14 43.67 C 16.32 44.74, 15.35 45.72, 14.30 46.36 C 13.25 46.99, 12.04 47.38, 10.83 47.47 C 9.63 47.55, 8.31 47.30, 7.06 46.86 C 5.82 46.42, 4.54 45.64, 3.36 44.85 C 2.18 44.05, 1.05 42.99, 0.00 42.08 C -1.05 41.17, -2.01 40.14, -2.95 39.38 C -3.89 38.61, -4.74 37.90, -5.65 37.46 C -6.55 37.03, -7.42 36.80, -8.39 36.77 C -9.37 36.74, -10.37 36.98, -11.50 37.28 C -12.62 37.58, -13.85 38.12, -15.14 38.56 C -16.42 39.01, -17.84 39.59, -19.23 39.93 C -20.62 40.28, -22.11 40.60, -23.46 40.63 C -24.81 40.65, -26.18 40.51, -27.33 40.08 C -28.48 39.66, -29.54 38.96, -30.36 38.06 C -31.17 37.17, -31.80 35.99, -32.23 34.74 C -32.67 33.49, -32.86 32.01, -32.97 30.59 C -33.08 29.17, -32.96 27.63, -32.90 26.24 C -32.84 24.84, -32.64 23.46, -32.62 22.24 C -32.61 21.03, -32.59 19.92, -32.81 18.94 C -33.04 17.96, -33.40 17.15, -33.98 16.36 C -34.56 15.58, -35.38 14.94, -36.31 14.25 C -37.25 13.56, -38.44 12.94, -39.59 12.21 C -40.74 11.48, -42.08 10.73, -43.21 9.86 C -44.34 8.99, -45.53 8.03, -46.39 6.99 C -47.25 5.95, -47.99 4.79, -48.38 3.63 C -48.76 2.46, -48.87 1.19, -48.69 0.00 C -48.50 -1.19, -47.96 -2.42, -47.26 -3.54 C -46.56 -4.66, -45.51 -5.73, -44.47 -6.70 C -43.43 -7.67, -42.15 -8.54, -41.02 -9.36 C -39.90 -10.19, -38.69 -10.89, -37.73 -11.64 C -36.77 -12.39, -35.89 -13.05, -35.27 -13.84 C -34.64 -14.63, -34.23 -15.42, -33.98 -16.36 C -33.73 -17.31, -33.74 -18.34, -33.78 -19.50 C -33.82 -20.67, -34.08 -21.98, -34.23 -23.34 C -34.37 -24.69, -34.62 -26.21, -34.65 -27.63 C -34.68 -29.06, -34.67 -30.59, -34.39 -31.91 C -34.11 -33.23, -33.67 -34.54, -33.00 -35.56 C -32.32 -36.59, -31.41 -37.47, -30.36 -38.06 C -29.31 -38.66, -28.01 -39.01, -26.70 -39.16 C -25.38 -39.30, -23.89 -39.15, -22.49 -38.95 C -21.08 -38.74, -19.60 -38.28, -18.26 -37.91 C -16.91 -37.55, -15.61 -37.04, -14.43 -36.76 C -13.24 -36.47, -12.17 -36.20, -11.17 -36.20 C -10.16 -36.21, -9.28 -36.37, -8.39 -36.77 C -7.50 -37.16, -6.70 -37.82, -5.81 -38.57 C -4.93 -39.33, -4.06 -40.35, -3.10 -41.31 C -2.13 -42.27, -1.10 -43.41, -0.00 -44.32 C 1.10 -45.23, 2.30 -46.18, 3.51 -46.78 C 4.71 -47.39, 6.01 -47.86, 7.23 -47.97 C 8.45 -48.08, 9.71 -47.91, 10.83 -47.47 C 11.96 -47.02, 13.04 -46.22, 13.97 -45.29 C 14.90 -44.35, 15.72 -43.09, 16.43 -41.86 C 17.14 -40.63, 17.71 -39.19, 18.26 -37.91 C 18.81 -36.63, 19.23 -35.30, 19.74 -34.20 C 20.26 -33.09, 20.71 -32.09, 21.34 -31.30 C 21.97 -30.52, 22.65 -29.94, 23.51 -29.49 C 24.38 -29.03, 25.39 -28.81, 26.53 -28.60 C 27.68 -28.38, 29.02 -28.34, 30.37 -28.18 C 31.72 -28.02, 33.25 -27.93, 34.65 -27.63 C 36.05 -27.34, 37.54 -26.99, 38.76 -26.43 C 39.99 -25.86, 41.16 -25.14, 42.01 -24.26 C 42.86 -23.37, 43.51 -22.28, 43.87 -21.12 C 44.22 -19.97, 44.26 -18.63, 44.11 -17.31 C 43.97 -16.00, 43.49 -14.58, 42.97 -13.26 C 42.46 -11.93, 41.68 -10.59, 41.02 -9.36 C 40.37 -8.13, 39.58 -6.97, 39.04 -5.89 C 38.50 -4.80, 38.00 -3.81, 37.78 -2.83 C 37.56 -1.85, 37.53 -0.96, 37.71 0.00 Z" />
     <g id="sdGlyph">
       <use href="#sdPetalPath" fill="#38bdf8" opacity="0.55" filter="url(#petalGlow)" />
       <use href="#sdPetalPath" fill="url(#petalBase)" stroke="#7dd3fc" stroke-width="1.2" />
       <use href="#sdPetalPath" fill="url(#petalTint)" />
-      <use href="#sdCursor" transform="translate(1, 1) rotate(-10)" />
+      <path d="M -14.5 -17.5 C -11.5 -19.8, -7.5 -18.8, -3.5 -16.8 L 13.5 -7.2 C 18.2 -4.8, 19.5 0.2, 15.8 3.2 L 6.2 6.6 C 4.4 7.3, 3.6 8.4, 2.8 10.3 L -1.2 18.0 C -3.2 22.2, -9.2 21.6, -10.6 17.2 L -13.8 6.4 C -14.4 4.4, -15.6 3.2, -17.4 1.8 L -20.8 -5.8 C -23.0 -10.8, -19.0 -15.2, -14.5 -17.5 Z" fill="url(#sdCursorGrad)" transform="translate(1, 1) rotate(-10)" />
     </g>
 
     <style>
@@ -125,23 +187,22 @@
 
   <!-- Canvas -->
   <rect width="1280" height="440" rx="20" fill="url(#bgGrad)" />
-  <ellipse cx="840" cy="180" rx="370" ry="230" fill="url(#glowBlue)" />
-  <ellipse cx="1150" cy="250" rx="260" ry="210" fill="url(#glowTeal)" />
+  <ellipse cx="830" cy="180" rx="380" ry="230" fill="url(#glowBlue)" />
+  <ellipse cx="1140" cy="250" rx="260" ry="210" fill="url(#glowIndigo)" />
   <rect width="1280" height="440" rx="20" fill="url(#grid)" />
   <rect x="0.75" y="0.75" width="1278.5" height="438.5" rx="19.25" fill="none" stroke="#1e293b" stroke-opacity="0.9" stroke-width="1.5" />
 
   <!-- ==================== LEFT: BRAND & PROMPT ==================== -->
   <g transform="translate(56, 46)">
     <!-- Eyebrow badge -->
-    <rect x="0" y="0" width="292" height="26" rx="13" fill="#0c1a30" stroke="#1e3a5f" stroke-width="1" />
-    <circle cx="16" cy="13" r="4" fill="#34d399" />
-    <text x="28" y="17.5" class="mono" font-size="11" font-weight="600" letter-spacing="0.6" fill="#7dd3fc">SKYDIVE → ANDROID · ~12 MiB RUST CLI</text>
+    <rect x="0" y="0" width="292" height="26" rx="13" fill="#0d1b33" stroke="#243d66" stroke-width="1" />
+    <circle cx="16" cy="13" r="4" fill="#38bdf8" />
+    <text x="28" y="17.5" class="mono" font-size="11" font-weight="600" letter-spacing="0.6" fill="#93c5fd">SKYDIVE → ANDROID · ~12 MiB RUST CLI</text>
 
-    <!-- Wordmark with official Skydive app icon -->
-    <g transform="translate(0, 46)">
-      <rect x="-2" y="0" width="50" height="50" rx="13" fill="#38bdf8" opacity="0.16" filter="url(#softGlow)" />
-      <use href="#skydiveAppIcon" transform="translate(-3, -1) scale(0.40625)" />
-      <text x="60" y="41" class="sans" font-size="46" font-weight="800" letter-spacing="-1.4" fill="#f8fafc">sky<tspan fill="url(#brandGrad)">phone</tspan></text>
+    <!-- Wordmark with our own skyphone vector logo -->
+    <g transform="translate(0, 44)">
+      <use href="#skyphoneLogo" transform="translate(-2, -2) scale(0.10546875)" />
+      <text x="64" y="42" class="sans" font-size="46" font-weight="800" letter-spacing="-1.4" fill="#f8fafc">sky<tspan fill="url(#brandGrad)">phone</tspan></text>
     </g>
 
     <!-- Tagline -->
@@ -158,15 +219,15 @@
       <text x="238" y="20.5" text-anchor="middle" class="mono" font-size="10.5" fill="#64748b">~/skyphone — zsh</text>
       <line x1="0" y1="32" x2="476" y2="32" stroke="#1e2d47" stroke-width="1" />
 
-      <text x="18" y="58" class="mono" font-size="13.5" fill="#34d399">$ <tspan fill="#f8fafc">skyphone login &amp;&amp; skyphone run</tspan></text>
+      <text x="18" y="58" class="mono" font-size="13.5" fill="#38bdf8">$ <tspan fill="#f8fafc">skyphone login &amp;&amp; skyphone run</tspan></text>
 
       <!-- Voice instruction bubble -->
       <rect x="18" y="72" width="440" height="26" rx="6" fill="#0d1b31" />
       <path d="M30 80 v6 a3 3 0 0 0 6 0 v-6 a3 3 0 0 0 -6 0 z M28 85 a5 5 0 0 0 10 0 M33 90 v2" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round" />
-      <text x="46" y="89.5" class="mono" font-size="12" fill="#7dd3fc">"Open WeChat and tell Alice I'm 5 minutes away"</text>
+      <text x="46" y="89.5" class="mono" font-size="12" fill="#93c5fd">"Open WeChat and tell Alice I'm 5 minutes away"</text>
 
       <!-- Metrics strip -->
-      <text x="18" y="117" class="mono" font-size="11" fill="#64748b">READY <tspan fill="#e2e8f0" font-weight="600">~1.8s</tspan>   STEP <tspan fill="#e2e8f0" font-weight="600">~0.93s</tspan>   CPU <tspan fill="#34d399" font-weight="600">~2%</tspan>   TOUCH <tspan fill="#2dd4bf" font-weight="600">~2ms</tspan></text>
+      <text x="18" y="117" class="mono" font-size="11" fill="#64748b">READY <tspan fill="#e2e8f0" font-weight="600">~1.8s</tspan>   STEP <tspan fill="#e2e8f0" font-weight="600">~0.93s</tspan>   CPU <tspan fill="#67e8f9" font-weight="600">~2%</tspan>   TOUCH <tspan fill="#a5b4fc" font-weight="600">~2ms</tspan></text>
     </g>
   </g>
 
@@ -175,8 +236,8 @@
   <g>
     <path d="M 634 138 C 724 52, 928 40, 1036 132" fill="none" stroke="#1e3a5f" stroke-width="2.2" stroke-opacity="0.65" />
     <path class="flow-dash" d="M 634 138 C 724 52, 928 40, 1036 132" fill="none" stroke="url(#diveGrad)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="6 8" />
-    <rect x="780" y="42" width="152" height="22" rx="11" fill="#0a182e" stroke="#1e3a5f" stroke-width="1" />
-    <text x="856" y="56.5" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#93c5fd">Skydive diving into Android</text>
+    <rect x="780" y="42" width="152" height="22" rx="11" fill="#0b1930" stroke="#243d66" stroke-width="1" />
+    <text x="856" y="56.5" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#bae6fd">Skydive diving into Android</text>
   </g>
 
   <!-- Stage 1: ChatGPT Skydive Source -->
@@ -184,10 +245,10 @@
     <rect x="0" y="0" width="116" height="152" rx="16" fill="url(#cardGrad)" stroke="#24354f" stroke-width="1.4" />
     <text x="58" y="24" text-anchor="middle" class="mono" font-size="10" font-weight="700" letter-spacing="1" fill="#94a3b8">SKYDIVE</text>
 
-    <circle cx="58" cy="69" r="31" fill="#0d1e38" />
-    <use href="#skydiveAppIcon" transform="translate(31, 42) scale(0.421875)" />
+    <circle cx="58" cy="69" r="30" fill="#0c1c36" stroke="#1e3a5f" stroke-width="1" />
+    <use href="#sdGlyph" transform="translate(58, 69) scale(0.43)" />
 
-    <!-- Voice waveform bars flanking Skydive icon -->
+    <!-- Voice waveform bars flanking Skydive glyph -->
     <g fill="#38bdf8">
       <rect class="wave" x="9" y="67" width="2.4" height="6" rx="1.2" style="animation-delay: -0.1s" />
       <rect class="wave" x="15" y="62" width="2.4" height="16" rx="1.2" style="animation-delay: -0.4s" />
@@ -212,25 +273,25 @@
   <!-- Stage 2: skyphone Rust Bridge -->
   <g transform="translate(766, 100)">
     <rect x="0" y="0" width="212" height="220" rx="18" fill="url(#cardGrad)" stroke="url(#coreStroke)" stroke-width="1.8" />
-    <rect x="16" y="16" width="96" height="22" rx="6" fill="#0f2942" stroke="#1d4ed8" stroke-opacity="0.6" stroke-width="1" />
-    <text x="64" y="30.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" letter-spacing="0.8" fill="#7dd3fc">RUST BRIDGE</text>
-    <circle cx="190" cy="27" r="4" fill="#34d399" filter="url(#softGlow)" />
+    <use href="#skyphoneLogo" transform="translate(14, 14) scale(0.048828125)" />
+    <text x="46" y="30.5" class="mono" font-size="10" font-weight="700" letter-spacing="0.7" fill="#93c5fd">SKYPHONE BRIDGE</text>
+    <circle cx="190" cy="27" r="4" fill="#38bdf8" filter="url(#softGlow)" />
 
     <text x="16" y="63" class="sans" font-size="16" font-weight="700" fill="#f8fafc">H.264 Passthrough</text>
     <text x="16" y="82" class="mono" font-size="11" fill="#94a3b8">scrcpy v5.1 → RTP → Skydive</text>
 
     <rect x="16" y="98" width="180" height="30" rx="8" fill="#0b192e" stroke="#1e2d47" stroke-width="1" />
     <text x="28" y="117" class="mono" font-size="11" fill="#cbd5e1">0x re-encode</text>
-    <text x="184" y="117" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="#34d399">~2% CPU</text>
+    <text x="184" y="117" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="#67e8f9">~2% CPU</text>
 
     <rect x="16" y="134" width="180" height="30" rx="8" fill="#0b192e" stroke="#1e2d47" stroke-width="1" />
     <text x="28" y="153" class="mono" font-size="11" fill="#cbd5e1">skydive_v1</text>
-    <text x="184" y="153" text-anchor="end" class="mono" font-size="10.5" font-weight="600" fill="#7dd3fc">LIVE ●</text>
+    <text x="184" y="153" text-anchor="end" class="mono" font-size="10.5" font-weight="600" fill="#a5b4fc">LIVE ●</text>
 
     <text x="16" y="184" class="mono" font-size="10" fill="#64748b">ATOMIC GEOMETRY</text>
     <text x="16" y="203" class="mono" font-size="10.5" fill="#7dd3fc">Wire → Video → Pixel</text>
-    <rect x="150" y="191" width="46" height="17" rx="4" fill="#0c2b2b" />
-    <text x="173" y="202.5" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#2dd4bf">16px</text>
+    <rect x="150" y="191" width="46" height="17" rx="4" fill="#172554" />
+    <text x="173" y="202.5" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#c7d2fe">16px</text>
   </g>
 
   <!-- Connector 2: bidirectional video + control -->
@@ -241,9 +302,9 @@
     <text x="1015" y="183" text-anchor="middle" class="mono" font-size="9.5" fill="#7dd3fc">H.264</text>
 
     <line x1="1044" y1="228" x2="986" y2="228" stroke="#134e4a" stroke-width="2" />
-    <line class="flow-dash" x1="1044" y1="228" x2="986" y2="228" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="5 7" />
-    <path d="M992 223 L984 228 L992 233" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-    <text x="1015" y="246" text-anchor="middle" class="mono" font-size="9.5" fill="#5eead4">Tap ~2ms</text>
+    <line class="flow-dash" x1="1044" y1="228" x2="986" y2="228" stroke="#818cf8" stroke-width="2" stroke-dasharray="5 7" />
+    <path d="M992 223 L984 228 L992 233" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="1015" y="246" text-anchor="middle" class="mono" font-size="9.5" fill="#a5b4fc">Tap ~2ms</text>
   </g>
 
   <!-- Stage 3: Android Phone -->
@@ -257,32 +318,33 @@
       <!-- Status bar -->
       <text x="1072" y="105" class="mono" font-size="9" fill="#94a3b8">09:41</text>
       <rect x="1127" y="96" width="16" height="5" rx="2.5" fill="#020617" />
-      <rect x="1178" y="99" width="8" height="5" rx="1" fill="#34d399" opacity="0.85" />
+      <rect x="1178" y="99" width="8" height="5" rx="1" fill="#38bdf8" opacity="0.9" />
       <rect x="1190" y="98" width="12" height="7" rx="1.5" fill="none" stroke="#94a3b8" stroke-width="1" />
-      <rect x="1192" y="100" width="8" height="3" fill="#34d399" />
+      <rect x="1192" y="100" width="8" height="3" fill="#38bdf8" />
 
       <!-- App card: Skydive action on Android -->
-      <rect x="1070" y="120" width="130" height="48" rx="10" fill="#10203a" stroke="#1e3a5f" stroke-width="1" />
-      <circle cx="1086" cy="138" r="7" fill="#1d4ed8" />
+      <rect x="1070" y="120" width="130" height="48" rx="10" fill="#10203a" stroke="#243d66" stroke-width="1" />
+      <circle cx="1086" cy="138" r="7" fill="#2563eb" />
       <path d="M1083 138 l2.2 2.2 l4 -4.2" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
       <text x="1099" y="137" class="sans" font-size="10" font-weight="600" fill="#e2e8f0">Opening WeChat</text>
       <text x="1099" y="152" class="mono" font-size="8.5" fill="#7dd3fc">com.tencent.mm</text>
 
       <!-- Chat preview -->
-      <rect x="1070" y="178" width="112" height="38" rx="10" fill="#0f2b2b" stroke="#14b8a6" stroke-opacity="0.4" stroke-width="1" />
-      <text x="1081" y="194" class="sans" font-size="9.5" fill="#ccfbf1">Alice: I'm 5 min away</text>
-      <text x="1081" y="207" class="mono" font-size="8" fill="#5eead4">Delivered · just now</text>
+      <rect x="1070" y="178" width="112" height="38" rx="10" fill="#111c3a" stroke="#6366f1" stroke-opacity="0.45" stroke-width="1" />
+      <text x="1081" y="194" class="sans" font-size="9.5" fill="#e0e7ff">Alice: I'm 5 min away</text>
+      <text x="1081" y="207" class="mono" font-size="8" fill="#a5b4fc">Delivered · just now</text>
 
       <!-- Swipe trajectory -->
       <path d="M1096 316 C 1126 306, 1156 292, 1178 262" fill="none" stroke="url(#swipeGrad)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="4 5" />
-      <path d="M1169 263 L1179 259 L1179 270" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M1169 263 L1179 259 L1179 270" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
       <circle cx="1096" cy="316" r="4" fill="#38bdf8" opacity="0.55" />
 
-      <!-- Tap target + ripples + Skydive cursor executing tap -->
+      <!-- Tap target + ripples + dive arc echoing logo -->
       <circle class="ripple" cx="1106" cy="250" r="22" fill="none" stroke="#38bdf8" stroke-width="1.5" />
-      <circle class="ripple" cx="1106" cy="250" r="15" fill="none" stroke="#2dd4bf" stroke-width="1.5" style="animation-delay: -1.2s" />
+      <circle class="ripple" cx="1106" cy="250" r="15" fill="none" stroke="#818cf8" stroke-width="1.5" style="animation-delay: -1.2s" />
       <circle cx="1106" cy="250" r="21" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="2 3" />
-      <use href="#sdGlyph" transform="translate(1106, 250) rotate(-14) scale(0.32)" />
+      <circle cx="1106" cy="250" r="14" fill="#38bdf8" opacity="0.22" />
+      <circle cx="1106" cy="250" r="9" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2" filter="url(#softGlow)" />
 
       <!-- Bottom nav pill -->
       <rect x="1109" y="348" width="52" height="4" rx="2" fill="#64748b" opacity="0.7" />
@@ -290,15 +352,15 @@
 
     <!-- Floating telemetry pills -->
     <g transform="translate(1112, 62)">
-      <rect x="0" y="0" width="120" height="26" rx="13" fill="#071a1c" stroke="#14b8a6" stroke-opacity="0.65" stroke-width="1.2" />
-      <circle cx="15" cy="13" r="3.5" fill="#34d399" />
-      <text x="26" y="16.5" class="mono" font-size="10.5" font-weight="700" fill="#5eead4">17–24 FPS</text>
+      <rect x="0" y="0" width="120" height="26" rx="13" fill="#0a172e" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.2" />
+      <circle cx="15" cy="13" r="3.5" fill="#67e8f9" />
+      <text x="26" y="16.5" class="mono" font-size="10.5" font-weight="700" fill="#bae6fd">17–24 FPS</text>
     </g>
 
     <g transform="translate(1004, 334)">
-      <rect x="0" y="0" width="174" height="26" rx="13" fill="#081426" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.2" />
-      <path d="M15 8 v10 M10 13 h10" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round" />
-      <text x="28" y="16.5" class="mono" font-size="10" font-weight="600" fill="#bae6fd">Auto-res · Foldable</text>
+      <rect x="0" y="0" width="174" height="26" rx="13" fill="#0b152b" stroke="#818cf8" stroke-opacity="0.6" stroke-width="1.2" />
+      <path d="M15 8 v10 M10 13 h10" stroke="#a5b4fc" stroke-width="1.5" stroke-linecap="round" />
+      <text x="28" y="16.5" class="mono" font-size="10" font-weight="600" fill="#e0e7ff">Auto-res · Foldable</text>
     </g>
   </g>
 
@@ -310,5 +372,5 @@
   </g>
 
   <!-- Bottom pipeline caption + unofficial notice -->
-  <text x="896" y="408" text-anchor="middle" class="mono" font-size="10.5" fill="#7c8ea8">USB / Wireless ADB · Multi-device · MCP + Skill · Unofficial, not affiliated with OpenAI</text>
+  <text x="896" y="408" text-anchor="middle" class="mono" font-size="10.5" fill="#8294b0">USB / Wireless ADB · iOS Simulator · MCP + Skill · Unofficial, not affiliated with OpenAI</text>
 </svg>

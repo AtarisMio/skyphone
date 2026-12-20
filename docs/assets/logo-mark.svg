@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="markTitle markDesc">
+  <title id="markTitle">skyphone monochrome mark</title>
+  <desc id="markDesc">Monochrome template mark of a rounded smartphone with a diving arc and concentric tap point, optimized for macOS menu bar templates and 16px favicons.</desc>
+  <g fill="none" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Rounded smartphone outline -->
+    <rect x="142" y="64" width="228" height="384" rx="58" stroke-width="38" />
+    <!-- Diving arc into tap target -->
+    <path d="M 316 176 C 326 214, 300 242, 274 254" stroke-width="24" />
+    <path d="M 316 176 L 319 200 M 316 176 L 292 182" stroke-width="22" />
+    <!-- Tap ripple ring -->
+    <circle cx="256" cy="268" r="50" stroke-width="24" />
+  </g>
+  <g fill="#000000">
+    <!-- Speaker island -->
+    <rect x="212" y="102" width="88" height="26" rx="13" />
+    <!-- Tap focal dot -->
+    <circle cx="256" cy="268" r="24" />
+    <!-- Home indicator -->
+    <rect x="216" y="402" width="80" height="20" rx="10" />
+  </g>
+</svg>
