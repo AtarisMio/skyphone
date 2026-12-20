@@ -84,9 +84,9 @@ pub async fn read_handshake<R: AsyncRead + Unpin>(reader: &mut R) -> Result<Stre
         .read_exact(&mut codec_id)
         .await
         .context("failed reading scrcpy codec id")?;
-    if &codec_id != b"h264" {
+    if &codec_id != b"h264" && &codec_id != b"h265" {
         bail!(
-            "unsupported scrcpy codec id {:?} (expected h264)",
+            "unsupported scrcpy codec id {:?} (expected h264 or h265)",
             String::from_utf8_lossy(&codec_id)
         );
     }

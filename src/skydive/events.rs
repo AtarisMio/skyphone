@@ -64,6 +64,43 @@ pub enum ComputerCommand {
     Stop,
     #[serde(rename = "computer.wait")]
     Wait,
+    #[serde(rename = "computer.fling")]
+    Fling {
+        #[serde(default)]
+        x: Option<Coord>,
+        #[serde(default)]
+        y: Option<Coord>,
+        #[serde(default)]
+        dx: Option<Coord>,
+        #[serde(default)]
+        dy: Option<Coord>,
+        #[serde(default)]
+        duration_ms: Option<u64>,
+    },
+    #[serde(rename = "computer.pinch")]
+    Pinch {
+        #[serde(default)]
+        x: Option<Coord>,
+        #[serde(default)]
+        y: Option<Coord>,
+        #[serde(default)]
+        scale: Option<f64>,
+        #[serde(default)]
+        span: Option<f64>,
+        #[serde(default)]
+        duration_ms: Option<u64>,
+    },
+    #[serde(rename = "computer.long_press")]
+    LongPress {
+        #[serde(default)]
+        x: Option<Coord>,
+        #[serde(default)]
+        y: Option<Coord>,
+        #[serde(default)]
+        ms: Option<u64>,
+    },
+    #[serde(rename = "computer.gesture")]
+    Gesture { name: String },
     #[serde(other)]
     Unknown,
 }
@@ -128,6 +165,45 @@ impl ComputerCommand {
             }),
             "computer.stop" => Ok(Self::Stop),
             "computer.wait" => Ok(Self::Wait),
+            "computer.fling" => Ok(Self::Fling {
+                x: parse_opt_coord(&v, "x")?,
+                y: parse_opt_coord(&v, "y")?,
+                dx: parse_opt_coord(&v, "dx")?,
+                dy: parse_opt_coord(&v, "dy")?,
+                duration_ms: v.get("duration_ms").and_then(|m| m.as_u64()),
+            }),
+            "computer.pinch" => Ok(Self::Pinch {
+                x: parse_opt_coord(&v, "x")?,
+                y: parse_opt_coord(&v, "y")?,
+                scale: v.get("scale").and_then(|s| s.as_f64()),
+                span: v.get("span").and_then(|s| s.as_f64()),
+                duration_ms: v.get("duration_ms").and_then(|m| m.as_u64()),
+            }),
+            "computer.long_press" => Ok(Self::LongPress {
+                x: parse_opt_coord(&v, "x")?,
+                y: parse_opt_coord(&v, "y")?,
+                ms: v.get("ms").and_then(|m| m.as_u64()),
+            }),
+            "computer.gesture" => Ok(Self::Gesture {
+                name: v
+                    .get("name")
+                    .or_else(|| v.get("gesture"))
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("")
+                    .to_owned(),
+            }),
+            "computer.back" => Ok(Self::Gesture {
+                name: "back".to_owned(),
+            }),
+            "computer.home" => Ok(Self::Gesture {
+                name: "home".to_owned(),
+            }),
+            "computer.recents" => Ok(Self::Gesture {
+                name: "recents".to_owned(),
+            }),
+            "computer.notifications" => Ok(Self::Gesture {
+                name: "notifications".to_owned(),
+            }),
             _ => Ok(Self::Unknown),
         }
         .map_err(|e: String| format!("{kind}: {e}"))

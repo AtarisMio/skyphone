@@ -54,10 +54,18 @@ skyphone run --dry-run
 - `skyphone login [--import-codex [<path>]]`
   - Browser OAuth 2.0 PKCE login against ChatGPT, saving credentials to `~/.skyphone/auth.json` with `0600` permissions and refreshing automatically before expiry.
   - Global `--auth-file <path>` or `SKYPHONE_AUTH_FILE` selects a custom credentials JSON.
-- `skyphone devices [--max-long-edge 1056] [--json]`
-  - Lists online devices with brand/model, Android version, physical/override resolution, DPI, and target stream size.
-- `skyphone run [--device <serial>] [--text "<prompt>"] [--voice] [--max-long-edge 1056] [--fps 20] [--bitrate 3000000] [--reasoning low|medium|high|xhigh] [--secure-hint <true|false>] [--no-clipboard-restore]`
-  - Starts a live control session. Without `--text`, microphone voice input and interactive terminal text input are enabled.
+- `skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`
+  - Wraps Android 11+ `adb pair` with a no-echo pairing-code prompt.
+- `skyphone connect <ip:port|preset>`
+  - Connects wireless ADB, with built-in emulator presets: `mumu` (`127.0.0.1:16384`/`5555`), `ldplayer` (`5555`), `nox` (`62001`), `bluestacks` (`5555`).
+- `skyphone devices [--max-long-edge 1056] [--displays] [--json]`
+  - Lists online devices with brand/model, Android version, physical/override resolution, DPI, and target stream size; `--displays` enumerates logical/physical displays for phones and foldables.
+- `skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>]`
+  - Injects system navigation gestures (or keyevents with `--gesture=false`) for debugging.
+- `skyphone run [--device <serial>] [--text "<prompt>"] [--voice] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--reasoning low|medium|high|xhigh] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--secure-hint <true|false>] [--no-clipboard-restore]`
+  - Starts a live control session. Defaults adapt to transport: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`, with RTCP loss/RTT-driven adaptive bitrate.
+  - `--once` exits cleanly on `computer.stop`; `--max-duration` bounds session runtime.
+  - Auto-reconnects scrcpy with exponential backoff on USB/Wi-Fi drops while preserving WebRTC, follows fold/unfold active-display switches, and falls back from H.264 to H.265 when needed.
   - `--dry-run` connects to scrcpy, prints the negotiated resolution and measured FPS, and cleans up without contacting OpenAI.
 - `skyphone serve [--addr 127.0.0.1:8787]`
   - Local HTTP API (`POST /v1/tasks` with `{"text": "...", "wait_ms": 30000}`) returning executed action logs.

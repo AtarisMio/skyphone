@@ -173,6 +173,18 @@ elif args[0] == "shell" and "__POWER__" in args[1]:
     print("__POWER__\nmWakefulness=Dozing\nDisplay Power: state=OFF\n__LOCK__\nisKeyguardShowing=false")
 elif args[0] == "shell" and "__STAYAWAKE__" in args[1]:
     print("__STAYAWAKE__\n0\n__TIMEOUT__\n60000")
+elif args[0] == "shell" and "__SF__" in args[1]:
+    print("__SF__\nDisplay 4630946994637926275 (HWC display 0): port=131\n__DISPLAY__\n    mBaseDisplayInfo=DisplayInfo{\"内置屏幕\", displayId 0, displayGroupId 0, real 1440 x 3168, state ON, app 1440 x 3168, density 640 (515.154 x 509.286) dpi, uniqueId \"local:4630946994637926275\"}")
+elif args[0] == "shell" and "__K0__" in args[1]:
+    print("__K0__\nOPPO\n__K1__\nPHY110\n__K2__\n\n__K3__\n\n__K4__\n16.0\n__K5__\n\n__K6__\n\n__K7__\n\n__K8__")
+elif args[0] == "get-state":
+    print("device")
+elif args[0] == "connect":
+    log(f"connect {args[1]}")
+    print(f"connected to {args[1]}")
+elif args[0] == "pair":
+    log(f"pair {args[1]}")
+    print(f"Successfully paired to {args[1]}")
 elif args[0] == "shell" and "settings put" in args[1]:
     log(f"restore_power {args[1]}")
 elif args[0] == "shell" and "input keyevent 223" in args[1]:
@@ -186,6 +198,10 @@ elif args[0] == "forward" and args[1].startswith("tcp:"):
         port = f.read().strip()
     log(f"forward {port} {args[2]}")
     print(port)
+elif args[:2] == ["forward", "--list"]:
+    with open(os.path.join(state_dir, "listener_port")) as f:
+        port = f.read().strip()
+    print(f"fake-serial tcp:{port} localabstract:scrcpy_mock")
 elif args[:2] == ["forward", "--remove"]:
     log(f"remove {args[2]}")
 elif args[0] == "shell" and "pidof app_process" in args[1]:
@@ -197,6 +213,10 @@ elif args[0] == "shell" and "scid=" in args[1] and "app_process" in args[1]:
 "#;
 
 fn spawn_fake_scrcpy_server(state_dir: &Path) {
+    spawn_fake_scrcpy_server_with_drop(state_dir, None);
+}
+
+fn spawn_fake_scrcpy_server_with_drop(state_dir: &Path, drop_after_frames: Option<usize>) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let state_dir = state_dir.to_path_buf();
     let std_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -205,60 +225,72 @@ fn spawn_fake_scrcpy_server(state_dir: &Path) {
     std::fs::write(state_dir.join("listener_port"), port.to_string()).unwrap();
     tokio::spawn(async move {
         let listener = tokio::net::TcpListener::from_std(std_listener).unwrap();
-        let Ok((mut video, _)) = listener.accept().await else {
-            return;
-        };
-        let Ok((mut ctrl, _)) = listener.accept().await else {
-            return;
-        };
-        let ctrl_dir = state_dir.clone();
-        tokio::spawn(async move {
-            let mut buf = vec![0u8; 4096];
-            let mut all = Vec::new();
-            while let Ok(n) = ctrl.read(&mut buf).await {
-                if n == 0 {
+        let mut conn_index = 0usize;
+        while let Ok(((mut video, _), (mut ctrl, _))) = async {
+            let v = listener.accept().await?;
+            let c = listener.accept().await?;
+            Ok::<_, std::io::Error>((v, c))
+        }
+        .await
+        {
+            let this_conn = conn_index;
+            conn_index += 1;
+            let ctrl_dir = state_dir.clone();
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 4096];
+                let mut all = std::fs::read(ctrl_dir.join("control.bin")).unwrap_or_default();
+                while let Ok(n) = ctrl.read(&mut buf).await {
+                    if n == 0 {
+                        break;
+                    }
+                    all.extend_from_slice(&buf[..n]);
+                }
+                let _ = std::fs::write(ctrl_dir.join("control.bin"), all);
+            });
+            let mut handshake = vec![0u8];
+            let mut name = [0u8; 64];
+            name[..9].copy_from_slice(b"FakePixel");
+            handshake.extend_from_slice(&name);
+            handshake.extend_from_slice(b"h264");
+            if video.write_all(&handshake).await.is_err() {
+                continue;
+            }
+            let mut meta = Vec::new();
+            meta.extend_from_slice(&((1u64 << 63) | 480).to_be_bytes());
+            meta.extend_from_slice(&1056u32.to_be_bytes());
+            let _ = video.write_all(&meta).await;
+            let cfg = b"\x00\x00\x00\x01\x67\x42\x00\x1f\x00\x00\x00\x01\x68\xce\x06";
+            let mut cfg_pkt = Vec::new();
+            cfg_pkt.extend_from_slice(&(1u64 << 62).to_be_bytes());
+            cfg_pkt.extend_from_slice(&(cfg.len() as u32).to_be_bytes());
+            cfg_pkt.extend_from_slice(cfg);
+            let _ = video.write_all(&cfg_pkt).await;
+            let mut pts = 1000u64;
+            let limit = if this_conn == 0 {
+                drop_after_frames.unwrap_or(400)
+            } else {
+                400
+            };
+            for i in 0..limit {
+                let is_idr = i % 10 == 0;
+                let flags = if is_idr { (1u64 << 61) | pts } else { pts };
+                let mut nal = if is_idr {
+                    vec![0, 0, 0, 1, 0x65, 0x88, 0x84, 0x21]
+                } else {
+                    vec![0, 0, 0, 1, 0x41, 0x9a, 0x22]
+                };
+                nal.resize(2048, 0x55);
+                let mut pkt = Vec::new();
+                pkt.extend_from_slice(&flags.to_be_bytes());
+                pkt.extend_from_slice(&(nal.len() as u32).to_be_bytes());
+                pkt.extend_from_slice(&nal);
+                if video.write_all(&pkt).await.is_err() {
                     break;
                 }
-                all.extend_from_slice(&buf[..n]);
+                pts += 50_000;
+                tokio::time::sleep(Duration::from_millis(50)).await;
             }
-            let _ = std::fs::write(ctrl_dir.join("control.bin"), all);
-        });
-        let mut handshake = vec![0u8];
-        let mut name = [0u8; 64];
-        name[..9].copy_from_slice(b"FakePixel");
-        handshake.extend_from_slice(&name);
-        handshake.extend_from_slice(b"h264");
-        if video.write_all(&handshake).await.is_err() {
-            return;
-        }
-        let mut meta = Vec::new();
-        meta.extend_from_slice(&((1u64 << 63) | 480).to_be_bytes());
-        meta.extend_from_slice(&1056u32.to_be_bytes());
-        let _ = video.write_all(&meta).await;
-        let cfg = b"\x00\x00\x00\x01\x67\x42\x00\x1f\x00\x00\x00\x01\x68\xce\x06";
-        let mut cfg_pkt = Vec::new();
-        cfg_pkt.extend_from_slice(&(1u64 << 62).to_be_bytes());
-        cfg_pkt.extend_from_slice(&(cfg.len() as u32).to_be_bytes());
-        cfg_pkt.extend_from_slice(cfg);
-        let _ = video.write_all(&cfg_pkt).await;
-        let mut pts = 1000u64;
-        for i in 0..400 {
-            let is_idr = i % 10 == 0;
-            let flags = if is_idr { (1u64 << 61) | pts } else { pts };
-            let nal: &[u8] = if is_idr {
-                b"\x00\x00\x00\x01\x65\x88\x84\x21"
-            } else {
-                b"\x00\x00\x00\x01\x41\x9a\x22"
-            };
-            let mut pkt = Vec::new();
-            pkt.extend_from_slice(&flags.to_be_bytes());
-            pkt.extend_from_slice(&(nal.len() as u32).to_be_bytes());
-            pkt.extend_from_slice(nal);
-            if video.write_all(&pkt).await.is_err() {
-                return;
-            }
-            pts += 50_000;
-            tokio::time::sleep(Duration::from_millis(50)).await;
+            drop(video);
         }
     });
 }
@@ -345,6 +377,12 @@ async fn handshake_failure_cleans_up_scrcpy_and_adb_forward() {
         action_log: None,
         secure_hint: true,
         restore_clipboard: true,
+        once: true,
+        max_duration: Some(15.0),
+        reconnect_policy: skyphone::reconnect::ReconnectPolicy::Never,
+        max_retries: 2,
+        adaptive_bitrate: true,
+        codec_fallback: true,
     })
     .await
     .unwrap_err();
@@ -372,6 +410,14 @@ struct LoopbackState {
 }
 
 async fn webrtc_answerer(offer_sdp: String, state: LoopbackState) -> Result<String, String> {
+    webrtc_answerer_mode(offer_sdp, state, false).await
+}
+
+async fn webrtc_answerer_mode(
+    offer_sdp: String,
+    state: LoopbackState,
+    stop_after_reconnect: bool,
+) -> Result<String, String> {
     let mut m = skyphone::media::webrtc::configure_media_engine().map_err(|e| e.to_string())?;
     let mut reg = Registry::new();
     reg = register_default_interceptors(reg, &mut m).map_err(|e| e.to_string())?;
@@ -477,10 +523,33 @@ async fn webrtc_answerer(offer_sdp: String, state: LoopbackState) -> Result<Stri
             .flatten()
         {
             *state.received_ack.lock().await = Some(ack);
-            tokio::time::sleep(Duration::from_millis(500)).await;
-            let _ = dc.send_text(json!({"type":"closed"}).to_string()).await;
-            tokio::time::sleep(Duration::from_millis(200)).await;
-            state.done.notify_waiters();
+            if stop_after_reconnect {
+                // Wait for simulated scrcpy drop (at ~0.6s) + 500ms backoff reconnect.
+                tokio::time::sleep(Duration::from_millis(1800)).await;
+                let batch2 = json!({
+                    "type": "computer.commands",
+                    "batch_seq": 8,
+                    "updates": [
+                        {"op":"ready","command_id":"cmd_after_reconnect","command":{"type":"computer.click","x":{"absolute":200},"y":{"absolute":300}}},
+                        {"op":"ready","command_id":"cmd_stop","command":{"type":"computer.stop"}}
+                    ]
+                });
+                let _ = dc.send_text(batch2.to_string()).await;
+                if let Some(ack2) = tokio::time::timeout(Duration::from_secs(5), ack_rx.recv())
+                    .await
+                    .ok()
+                    .flatten()
+                {
+                    *state.received_ack.lock().await = Some(ack2);
+                }
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                state.done.notify_waiters();
+            } else {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                let _ = dc.send_text(json!({"type":"closed"}).to_string()).await;
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                state.done.notify_waiters();
+            }
         }
         let _ = pc.close().await;
     });
@@ -568,6 +637,12 @@ async fn full_webrtc_loopback_streams_video_audio_and_acks_commands() {
             action_log: None,
             secure_hint: true,
             restore_clipboard: true,
+            once: true,
+            max_duration: Some(15.0),
+            reconnect_policy: skyphone::reconnect::ReconnectPolicy::Never,
+            max_retries: 2,
+            adaptive_bitrate: true,
+            codec_fallback: true,
         }),
     )
     .await
@@ -683,4 +758,112 @@ async fn oauth_refresh_against_mock_server() {
     assert_eq!(creds.account_id, "acct-oauth");
     assert_eq!(creds.plan_type.as_deref(), Some("pro"));
     assert_eq!(creds.refresh_token.as_deref(), Some("new-refresh"));
+}
+
+#[tokio::test]
+async fn scrcpy_drop_reconnects_with_backoff_preserving_webrtc_session() {
+    let _serial = ENV_LOCK.lock().await;
+    let real_home = std::env::var("HOME").ok();
+    let tmp = tempfile::tempdir().unwrap();
+    let (adb, state_dir) = write_fake_adb(tmp.path());
+    let _env = EnvGuard::set(&[
+        (
+            "FAKE_ADB_STATE_DIR",
+            state_dir.to_string_lossy().into_owned(),
+        ),
+        (
+            "HOME",
+            tmp.path().join("home").to_string_lossy().into_owned(),
+        ),
+        ("NO_PROXY", "127.0.0.1,localhost".to_owned()),
+    ]);
+    // First connection drops after 12 frames (~600ms), forcing scrcpy EOF + backoff reconnect.
+    spawn_fake_scrcpy_server_with_drop(&state_dir, Some(12));
+
+    let cached = tmp.path().join("home/.skyphone/bin/scrcpy-server-v5.1");
+    if !seed_scrcpy_cache(real_home.as_deref(), &cached) {
+        eprintln!("skipping reconnect integration test: no scrcpy-server binary cached");
+        return;
+    }
+
+    let lb = LoopbackState {
+        done: Arc::new(Notify::new()),
+        received_ack: Arc::new(Mutex::new(None)),
+        video_rtp_packets: Arc::new(Mutex::new(0)),
+        audio_rtp_packets: Arc::new(Mutex::new(0)),
+    };
+    let app = Router::new().route(
+        "/realtime/sd",
+        post({
+            let lb = lb.clone();
+            move |Json(body): Json<Value>| {
+                let lb = lb.clone();
+                async move {
+                    let offer = body["transport"]["sdp"].as_str().unwrap().to_owned();
+                    match webrtc_answerer_mode(offer, lb, true).await {
+                        Ok(sdp) => (
+                            StatusCode::CREATED,
+                            Json(
+                                json!({"session":{"id":"sess-reconnect"},"transport":{"sdp":sdp}}),
+                            ),
+                        ),
+                        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"err": e}))),
+                    }
+                }
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let sd_url = format!("http://{}/realtime/sd", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let auth_file = tmp.path().join("auth.json");
+    save_credentials(&auth_file, &test_creds()).unwrap();
+
+    let summary = tokio::time::timeout(
+        Duration::from_secs(15),
+        run_session(SessionOptions {
+            adb,
+            serial: "fake-serial".to_owned(),
+            scrcpy: ScrcpyConfig::default(),
+            platform: "macos".to_owned(),
+            reasoning: "low".to_owned(),
+            text: Some("Tap the button".to_owned()),
+            voice: false,
+            interactive_stdin: false,
+            sd_url,
+            auth_file,
+            action_log: None,
+            secure_hint: true,
+            restore_clipboard: true,
+            once: true,
+            max_duration: Some(3.2),
+            reconnect_policy: skyphone::reconnect::ReconnectPolicy::ScrcpyOnly,
+            max_retries: 3,
+            adaptive_bitrate: false,
+            codec_fallback: false,
+        }),
+    )
+    .await
+    .expect("reconnect test timed out")
+    .expect("session failed");
+
+    assert_eq!(summary.session_id.as_deref(), Some("sess-reconnect"));
+    assert_eq!(summary.stop_reason, "computer_stop");
+    let events = std::fs::read_to_string(state_dir.join("events.log")).unwrap();
+    let starts = events
+        .lines()
+        .filter(|l| l.starts_with("start scid="))
+        .count();
+    assert!(
+        starts >= 2,
+        "expected scrcpy to restart after simulated drop, events:\n{events}"
+    );
+    assert!(
+        summary.actions_executed >= 3,
+        "expected actions before and after reconnect"
+    );
+    let ack2 = lb.received_ack.lock().await.clone().unwrap();
+    assert_eq!(ack2["results"][0]["command_id"], "cmd_after_reconnect");
+    assert_eq!(ack2["results"][0]["status"], "succeeded");
 }

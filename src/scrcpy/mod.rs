@@ -29,19 +29,45 @@ pub const SCRCPY_SERVER_URL: &str =
     "https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-server-v5.1";
 pub const DEVICE_SERVER_PATH: &str = "/data/local/tmp/scrcpy-server";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum VideoCodec {
+    H264,
+    H265,
+}
+
+impl VideoCodec {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::H264 => "h264",
+            Self::H265 => "h265",
+        }
+    }
+
+    pub fn codec_id(self) -> &'static [u8; 4] {
+        match self {
+            Self::H264 => b"h264",
+            Self::H265 => b"h265",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct ScrcpyConfig {
     pub max_long_edge: u32,
     pub fps: u32,
     pub bitrate: u32,
+    pub display_id: Option<u32>,
+    pub video_codec: VideoCodec,
 }
 
 impl Default for ScrcpyConfig {
     fn default() -> Self {
         Self {
             max_long_edge: 1056,
-            fps: 20,
-            bitrate: 3_000_000,
+            fps: 24,
+            bitrate: 4_000_000,
+            display_id: None,
+            video_codec: VideoCodec::H264,
         }
     }
 }
@@ -56,17 +82,22 @@ pub fn scid_arg(scid: u32) -> String {
 
 /// scrcpy parses `scid` as hexadecimal (`Integer.parseInt(value, 16)`).
 pub fn build_server_command(scid: u32, config: &ScrcpyConfig) -> String {
-    format!(
+    let mut cmd = format!(
         "CLASSPATH={DEVICE_SERVER_PATH} app_process / com.genymobile.scrcpy.Server {SCRCPY_VERSION} \
-         tunnel_forward=true audio=false control=true video_codec=h264 \
+         tunnel_forward=true audio=false control=true video_codec={} \
          max_size={} video_bit_rate={} max_fps={} \
          send_device_meta=true send_frame_meta=true send_dummy_byte=true \
          clipboard_autosync=false cleanup=false log_level=warn {}",
+        config.video_codec.as_str(),
         config.max_long_edge.max(16),
         config.bitrate.max(10_000),
         config.fps.max(1),
         scid_arg(scid),
-    )
+    );
+    if let Some(id) = config.display_id {
+        cmd.push_str(&format!(" display_id={id}"));
+    }
+    cmd
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -167,6 +198,10 @@ pub fn remote_kill_script(scid: u32) -> String {
 }
 
 impl ScrcpyGuard {
+    pub fn port(&self) -> Option<u16> {
+        self.port
+    }
+
     pub async fn cleanup(&mut self) {
         if self.woke_display {
             if let Some(ctrl) = &self.control {

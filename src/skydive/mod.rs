@@ -15,15 +15,20 @@ use webrtc::media::Sample;
 use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
 use webrtc::rtp_transceiver::rtp_codec::RTPCodecType;
 
-use crate::adb::Adb;
+use crate::adb::{active_display_id, Adb};
 use crate::auth::{ensure_valid_credentials, DEFAULT_TOKEN_URL};
 use crate::geometry::{compute_stream_size, GeometrySnapshot, GeometryTracker};
 use crate::media::audio::{MicrophoneCapture, OpusVoipEncoder};
 use crate::media::h264::H264ConfigCache;
-use crate::media::webrtc::create_peer_and_offer;
-use crate::scrcpy::control::ActionExecutor;
+use crate::media::hevc::{is_hevc_keyframe, HevcConfigCache};
+use crate::media::webrtc::{create_peer_and_offer_with_codec, RtcpStats};
+use crate::reconnect::{
+    AdaptiveBitrate, BitrateAdjustment, ConnectionKind, DisconnectKind, ReconnectDecision,
+    ReconnectMachine, ReconnectPolicy, StreamTier,
+};
+use crate::scrcpy::control::{ActionExecutor, ControlHandle};
 use crate::scrcpy::protocol::{read_video_packet, VideoPacket};
-use crate::scrcpy::{start_scrcpy, ScrcpyConfig, ScrcpySession};
+use crate::scrcpy::{start_scrcpy, ScrcpyConfig, ScrcpyGuard, ScrcpySession, VideoCodec};
 
 use self::events::{
     build_command_results, build_input_text_append, unix_millis_f64, CommandResult,
@@ -54,6 +59,12 @@ pub struct SessionOptions {
     pub action_log: Option<Arc<Mutex<Vec<ActionLogEntry>>>>,
     pub secure_hint: bool,
     pub restore_clipboard: bool,
+    pub once: bool,
+    pub max_duration: Option<f64>,
+    pub reconnect_policy: ReconnectPolicy,
+    pub max_retries: u32,
+    pub adaptive_bitrate: bool,
+    pub codec_fallback: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -80,11 +91,14 @@ pub struct DryRunReport {
 
 struct VideoFeed {
     latest: Option<(Bytes, Duration)>,
+    last_idr: Option<Bytes>,
     seq: u64,
     last_pts_us: Option<u64>,
-    cache: H264ConfigCache,
+    h264_cache: H264ConfigCache,
+    hevc_cache: HevcConfigCache,
     blank_detector: crate::adapt::BlankStreamDetector,
     frame_count: u64,
+    session_frames: u64,
     keyframe_count: u64,
 }
 
@@ -92,12 +106,31 @@ impl VideoFeed {
     fn new() -> Self {
         Self {
             latest: None,
+            last_idr: None,
             seq: 0,
             last_pts_us: None,
-            cache: H264ConfigCache::default(),
+            h264_cache: H264ConfigCache::default(),
+            hevc_cache: HevcConfigCache::default(),
             blank_detector: crate::adapt::BlankStreamDetector::default(),
             frame_count: 0,
+            session_frames: 0,
             keyframe_count: 0,
+        }
+    }
+
+    fn reset_encoder(&mut self) {
+        self.h264_cache.reset();
+        self.hevc_cache.reset();
+        self.blank_detector.reset();
+        self.last_pts_us = None;
+        self.last_idr = None;
+        self.session_frames = 0;
+    }
+
+    fn config_ready(&self, codec: VideoCodec) -> bool {
+        match codec {
+            VideoCodec::H264 => self.h264_cache.ready(),
+            VideoCodec::H265 => self.hevc_cache.ready(),
         }
     }
 }
@@ -107,97 +140,135 @@ struct SharedVideo {
     notify: Notify,
     eof: AtomicBool,
     force_seq: AtomicU64,
+    reader_gen: AtomicU64,
 }
 
-#[derive(Clone, Default)]
-struct StopReason(Arc<std::sync::Mutex<Option<String>>>);
-
-impl StopReason {
-    fn set(&self, reason: impl Into<String>) {
-        let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if guard.is_none() {
-            *guard = Some(reason.into());
-        }
+impl SharedVideo {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            feed: Mutex::new(VideoFeed::new()),
+            notify: Notify::new(),
+            eof: AtomicBool::new(false),
+            force_seq: AtomicU64::new(0),
+            reader_gen: AtomicU64::new(0),
+        })
     }
 
-    fn get(&self) -> String {
-        self.0
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
-            .unwrap_or_else(|| "shutdown".to_owned())
+    fn is_blank(&self) -> bool {
+        self.feed
+            .try_lock()
+            .map(|f| f.blank_detector.is_blank())
+            .unwrap_or(false)
+    }
+
+    async fn attach(
+        self: &Arc<Self>,
+        video: tokio::net::TcpStream,
+        geometry: Arc<GeometryTracker>,
+        cfg: ScrcpyConfig,
+        secure_hint: bool,
+    ) {
+        self.eof.store(false, Ordering::SeqCst);
+        {
+            let mut feed = self.feed.lock().await;
+            feed.reset_encoder();
+        }
+        let gen = self.reader_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        spawn_video_reader(video, Arc::clone(self), gen, geometry, cfg, secure_hint);
+        self.notify.notify_waiters();
     }
 }
 
 fn spawn_video_reader(
     mut session_video: tokio::net::TcpStream,
+    shared: Arc<SharedVideo>,
+    gen: u64,
     geometry: Arc<GeometryTracker>,
-    fps: u32,
+    cfg: ScrcpyConfig,
     secure_hint: bool,
-) -> Arc<SharedVideo> {
-    let shared = Arc::new(SharedVideo {
-        feed: Mutex::new(VideoFeed::new()),
-        notify: Notify::new(),
-        eof: AtomicBool::new(false),
-        force_seq: AtomicU64::new(0),
-    });
-    let shared_task = Arc::clone(&shared);
-    let default_dur = Duration::from_secs_f64(1.0 / fps.max(1) as f64);
+) {
+    let default_dur = Duration::from_secs_f64(1.0 / cfg.fps.max(1) as f64);
     tokio::spawn(async move {
         loop {
+            if shared.reader_gen.load(Ordering::SeqCst) != gen {
+                return;
+            }
             match read_video_packet(&mut session_video).await {
                 Ok(Some(VideoPacket::StreamMeta { width, height })) => {
-                    tracing::info!("scrcpy stream metadata: {width}x{height}");
                     let prev = geometry.load();
-                    let changed = prev.rotation_epoch > 0
-                        && (prev.video_w != width || prev.video_h != height);
-                    geometry.update_video_size(width, height);
-                    let mut feed = shared_task.feed.lock().await;
+                    let changed =
+                        prev.rotation_epoch == 0 || prev.video_w != width || prev.video_h != height;
                     if changed {
-                        feed.cache.reset();
-                        feed.last_pts_us = None;
-                        feed.blank_detector.reset();
+                        tracing::info!("scrcpy stream metadata: {width}x{height}");
+                    } else {
+                        tracing::trace!("scrcpy stream metadata unchanged: {width}x{height}");
                     }
-                    shared_task.notify.notify_waiters();
+                    geometry.update_video_size(width, height);
+                    let mut feed = shared.feed.lock().await;
+                    if prev.rotation_epoch > 0 && (prev.video_w != width || prev.video_h != height)
+                    {
+                        feed.reset_encoder();
+                    }
+                    shared.notify.notify_waiters();
                 }
                 Ok(Some(VideoPacket::CodecConfig { data })) => {
                     tracing::debug!("scrcpy codec config: {} bytes", data.len());
-                    let mut feed = shared_task.feed.lock().await;
-                    feed.cache.set_config(data);
+                    let mut feed = shared.feed.lock().await;
+                    match cfg.video_codec {
+                        VideoCodec::H264 => feed.h264_cache.set_config(data),
+                        VideoCodec::H265 => {
+                            feed.hevc_cache.set_config(data.clone());
+                            feed.latest = Some((data, default_dur));
+                            feed.seq += 1;
+                        }
+                    }
+                    drop(feed);
+                    shared.notify.notify_waiters();
                 }
                 Ok(Some(VideoPacket::Frame {
                     keyframe,
                     pts_us,
                     data,
                 })) => {
-                    let mut feed = shared_task.feed.lock().await;
+                    let mut feed = shared.feed.lock().await;
                     let dur = match feed.last_pts_us {
                         Some(prev) if pts_us > prev => Duration::from_micros(pts_us - prev),
                         _ => default_dur,
-                    };
+                    }
+                    .min(Duration::from_millis(500));
                     feed.last_pts_us = Some(pts_us);
+                    let is_key = match cfg.video_codec {
+                        VideoCodec::H264 => keyframe,
+                        VideoCodec::H265 => keyframe || is_hevc_keyframe(&data),
+                    };
                     if secure_hint {
-                        if let Some(warn) = feed.blank_detector.observe(data.len(), keyframe) {
+                        if let Some(warn) = feed.blank_detector.observe(data.len(), is_key) {
                             tracing::warn!("{warn}");
                             eprintln!("Warning: {warn}");
                         }
                     }
-                    if feed.frame_count == 0 {
+                    if feed.session_frames == 0 {
                         tracing::debug!(
-                            "first scrcpy frame: keyframe={keyframe} bytes={} cache_ready={}",
+                            "first scrcpy frame: keyframe={is_key} bytes={} cache_ready={}",
                             data.len(),
-                            feed.cache.ready()
+                            feed.config_ready(cfg.video_codec)
                         );
                     }
-                    if let Some(prepared) = feed.cache.prepare_frame(keyframe, &data) {
-                        if keyframe {
+                    let prepared = match cfg.video_codec {
+                        VideoCodec::H264 => feed.h264_cache.prepare_frame(is_key, &data),
+                        VideoCodec::H265 => feed.hevc_cache.prepare_frame(is_key, &data),
+                    };
+                    if let Some(prepared) = prepared {
+                        if is_key {
                             feed.keyframe_count += 1;
+                            feed.last_idr = Some(prepared.clone());
                         }
                         feed.frame_count += 1;
+                        feed.session_frames += 1;
                         feed.latest = Some((prepared, dur));
                         feed.seq += 1;
                         drop(feed);
-                        shared_task.notify.notify_waiters();
+                        shared.notify.notify_waiters();
                     }
                 }
                 Ok(None) => {
@@ -210,10 +281,45 @@ fn spawn_video_reader(
                 }
             }
         }
-        shared_task.eof.store(true, Ordering::SeqCst);
-        shared_task.notify.notify_waiters();
+        if shared.reader_gen.load(Ordering::SeqCst) == gen {
+            shared.eof.store(true, Ordering::SeqCst);
+            shared.notify.notify_waiters();
+        }
     });
-    shared
+}
+
+struct DeviceStream {
+    guard: ScrcpyGuard,
+    control: ControlHandle,
+    display_id: Option<u32>,
+    started_at: Instant,
+}
+
+async fn preflight_wake_and_lock(
+    adb: &Adb,
+    serial: &str,
+    control: &ControlHandle,
+    guard: &mut ScrcpyGuard,
+) -> crate::adapt::ScreenState {
+    let screen = adb
+        .screen_state(serial)
+        .await
+        .unwrap_or(crate::adapt::ScreenState {
+            wakefulness: crate::adapt::Wakefulness::Unknown,
+            display_on: true,
+            locked: false,
+        });
+    if !screen.is_awake() {
+        println!("Screen was off; sending KEYCODE_WAKEUP(224).");
+        guard.woke_display = true;
+        let _ = control.wake_screen();
+    }
+    if screen.locked {
+        println!(
+            "Notice: device lock screen is active. Actions are paused until you unlock your phone manually; skyphone never attempts to bypass lock screens."
+        );
+    }
+    screen
 }
 
 pub async fn dry_run_device(
@@ -229,14 +335,6 @@ pub async fn dry_run_device(
         .map(|(w, h)| compute_stream_size(w, h, scrcpy_cfg.max_long_edge))
         .unwrap_or((480, 1056));
     let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(est_w, est_h));
-    let screen = adb
-        .screen_state(serial)
-        .await
-        .unwrap_or(crate::adapt::ScreenState {
-            wakefulness: crate::adapt::Wakefulness::Unknown,
-            display_on: true,
-            locked: false,
-        });
     let power_snap = adb.power_settings_snapshot(serial).await.ok();
     let session = start_scrcpy(adb, serial, scrcpy_cfg).await?;
     let ScrcpySession {
@@ -246,18 +344,12 @@ pub async fn dry_run_device(
         control,
     } = session;
     guard.power_snapshot = power_snap;
+    let screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
     let mut executor = ActionExecutor::new(control.clone(), Arc::clone(&geometry));
-    if !screen.is_awake() {
-        println!("Screen was off; sending KEYCODE_WAKEUP(224).");
-        guard.woke_display = true;
-        let _ = executor.control_wake_screen();
-    }
-    if screen.locked {
-        println!(
-            "Notice: device lock screen is active. Please unlock your phone manually; skyphone never attempts to bypass lock screens."
-        );
-    }
-    let shared_video = spawn_video_reader(video, Arc::clone(&geometry), scrcpy_cfg.fps, true);
+    let shared_video = SharedVideo::new();
+    shared_video
+        .attach(video, Arc::clone(&geometry), scrcpy_cfg, true)
+        .await;
     let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .context("failed to install SIGTERM handler")?;
 
@@ -307,8 +399,9 @@ pub async fn dry_run_device(
     let snap = geometry.load();
     let (mut video_width, mut video_height) = (snap.video_w, snap.video_h);
     println!(
-        "Connected to {serial} ({}): negotiated video {video_width}x{video_height}",
-        handshake.device_name
+        "Connected to {serial} ({}): negotiated video {video_width}x{video_height} ({})",
+        handshake.device_name,
+        scrcpy_cfg.video_codec.as_str()
     );
 
     let measure_secs = duration_secs.clamp(1.0, 30.0);
@@ -424,6 +517,134 @@ async fn nudge_home_screen(executor: &mut ActionExecutor, geometry: &GeometryTra
     tokio::time::sleep(Duration::from_millis(250)).await;
 }
 
+/// Runs a one-shot navigation gesture / key command (`skyphone nav ...`).
+pub async fn run_nav_action(
+    adb: &Adb,
+    serial: &str,
+    display_id: Option<u32>,
+    action: crate::cli::NavAction,
+    use_gesture: bool,
+) -> Result<()> {
+    let kind = ConnectionKind::from_serial(serial);
+    let tier = StreamTier::default_for(kind);
+    let cfg = ScrcpyConfig {
+        max_long_edge: 1056,
+        fps: tier.fps,
+        bitrate: tier.bitrate,
+        display_id,
+        video_codec: VideoCodec::H264,
+    };
+    let info = adb.device_info(serial, cfg.max_long_edge).await?;
+    let (est_w, est_h) = info
+        .size
+        .effective()
+        .map(|(w, h)| compute_stream_size(w, h, cfg.max_long_edge))
+        .unwrap_or((480, 1056));
+    let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(est_w, est_h));
+    let power_snap = adb.power_settings_snapshot(serial).await.ok();
+    let session = start_scrcpy(adb, serial, cfg).await?;
+    let ScrcpySession {
+        mut guard,
+        handshake: _,
+        video,
+        control,
+    } = session;
+    guard.power_snapshot = power_snap;
+    let screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
+    if screen.locked {
+        guard.cleanup().await;
+        anyhow::bail!("device is locked; unlock your phone manually before running `skyphone nav`");
+    }
+    let shared = SharedVideo::new();
+    shared
+        .attach(video, Arc::clone(&geometry), cfg, false)
+        .await;
+    let wait_meta = async {
+        loop {
+            let notified = shared.notify.notified();
+            if geometry.load().rotation_epoch > 0 && shared.feed.lock().await.session_frames >= 1 {
+                return Ok(());
+            }
+            if shared.eof.load(Ordering::SeqCst) {
+                anyhow::bail!("scrcpy stream closed before stream metadata");
+            }
+            notified.await;
+        }
+    };
+    match tokio::time::timeout(Duration::from_secs(8), wait_meta).await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => {
+            guard.cleanup().await;
+            return Err(e);
+        }
+        Err(_) => {
+            guard.cleanup().await;
+            anyhow::bail!("timed out waiting for scrcpy stream metadata");
+        }
+    }
+    let snap = geometry.load();
+    match action {
+        crate::cli::NavAction::Back if !use_gesture => {
+            control.press_key_sync(4).await?;
+        }
+        crate::cli::NavAction::Home if !use_gesture => {
+            control.press_key_sync(3).await?;
+        }
+        crate::cli::NavAction::Recents if !use_gesture => {
+            control.press_key_sync(187).await?;
+        }
+        _ => {
+            let steps = match action {
+                crate::cli::NavAction::Back => crate::gestures::system_gesture(
+                    crate::gestures::SystemGesture::BackRight,
+                    &snap,
+                ),
+                crate::cli::NavAction::Home => {
+                    crate::gestures::system_gesture(crate::gestures::SystemGesture::Home, &snap)
+                }
+                crate::cli::NavAction::Recents => {
+                    crate::gestures::system_gesture(crate::gestures::SystemGesture::Recents, &snap)
+                }
+                crate::cli::NavAction::Notifications => crate::gestures::system_gesture(
+                    crate::gestures::SystemGesture::Notifications,
+                    &snap,
+                ),
+                crate::cli::NavAction::Pinch => crate::gestures::pinch_steps(
+                    snap.wire_w as f64 * 0.5,
+                    snap.wire_h as f64 * 0.5,
+                    snap.wire_w as f64 * 0.25,
+                    snap.wire_w as f64 * 0.65,
+                    240,
+                    &snap,
+                ),
+                crate::cli::NavAction::Fling => crate::gestures::fling_steps(
+                    snap.wire_w as f64 * 0.5,
+                    snap.wire_h as f64 * 0.8,
+                    0.0,
+                    -(snap.wire_h as f64 * 0.5),
+                    180,
+                    &snap,
+                ),
+            };
+            control
+                .run_gesture_sequence(steps, snap.video_w, snap.video_h)
+                .await?;
+        }
+    }
+    println!(
+        "Executed nav {:?} on {} ({}x{}, display={})",
+        action,
+        serial,
+        snap.video_w,
+        snap.video_h,
+        display_id
+            .map(|d| d.to_string())
+            .unwrap_or_else(|| "default".to_owned())
+    );
+    guard.cleanup().await;
+    Ok(())
+}
+
 pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
     let info = opts
         .adb
@@ -435,19 +656,96 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
         .map(|(w, h)| compute_stream_size(w, h, opts.scrcpy.max_long_edge))
         .unwrap_or((480, 1056));
     let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(est_w, est_h));
+    let rom = opts.adb.rom_family(&opts.serial).await.unwrap_or_else(|_| {
+        crate::adapt::detect_rom_family(&[("ro.product.brand".to_owned(), info.brand.clone())])
+    });
+    let rom_hint = crate::adapt::rom_input_hint_for(rom);
 
     let creds = ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await?;
-    let screen = opts
-        .adb
-        .screen_state(&opts.serial)
-        .await
-        .unwrap_or(crate::adapt::ScreenState {
-            wakefulness: crate::adapt::Wakefulness::Unknown,
-            display_on: true,
-            locked: false,
-        });
-    let power_snap = opts.adb.power_settings_snapshot(&opts.serial).await.ok();
-    let session = start_scrcpy(&opts.adb, &opts.serial, opts.scrcpy).await?;
+    let shared_video = SharedVideo::new();
+    let auto_display = opts.scrcpy.display_id.is_none();
+    let mut cfg = opts.scrcpy;
+    let (mut stream, initial_screen) = open_stream_attached(
+        &opts.adb,
+        &opts.serial,
+        &mut cfg,
+        auto_display,
+        opts.codec_fallback,
+        &geometry,
+        &shared_video,
+        opts.secure_hint,
+    )
+    .await?;
+
+    let mut reconnect = ReconnectMachine::new(opts.reconnect_policy, opts.max_retries);
+    let mut adaptive = AdaptiveBitrate::new(
+        StreamTier {
+            bitrate: cfg.bitrate,
+            fps: cfg.fps,
+        },
+        opts.adaptive_bitrate,
+    );
+    let result = run_session_supervisor(
+        &opts,
+        &creds,
+        &mut stream,
+        &mut cfg,
+        auto_display,
+        &geometry,
+        &shared_video,
+        &rom_hint,
+        initial_screen,
+        &mut reconnect,
+        &mut adaptive,
+    )
+    .await;
+    stream.guard.cleanup().await;
+    result
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn open_stream_attached(
+    adb: &Adb,
+    serial: &str,
+    cfg: &mut ScrcpyConfig,
+    auto_display: bool,
+    codec_fallback: bool,
+    geometry: &Arc<GeometryTracker>,
+    shared: &Arc<SharedVideo>,
+    secure_hint: bool,
+) -> Result<(DeviceStream, crate::adapt::ScreenState)> {
+    let power_snap = adb.power_settings_snapshot(serial).await.ok();
+    if auto_display {
+        if let Ok(displays) = adb.list_displays(serial).await {
+            if let Some(id) = active_display_id(&displays) {
+                cfg.display_id = Some(id);
+            }
+        }
+    }
+    let mut session = match start_scrcpy(adb, serial, *cfg).await {
+        Ok(s) => s,
+        Err(e) if cfg.video_codec == VideoCodec::H264 && codec_fallback => {
+            tracing::warn!("H.264 scrcpy startup failed ({e}); falling back to H.265");
+            eprintln!("Warning: H.264 encoder failed ({e}); trying H.265 fallback...");
+            cfg.video_codec = VideoCodec::H265;
+            start_scrcpy(adb, serial, *cfg).await.map_err(|e2| {
+                anyhow::anyhow!("H.264 failed ({e}); H.265 fallback also failed: {e2}")
+            })?
+        }
+        Err(e) => return Err(e),
+    };
+    if &session.handshake.codec_id != cfg.video_codec.codec_id() {
+        session.guard.cleanup().await;
+        if cfg.video_codec == VideoCodec::H264 && codec_fallback {
+            cfg.video_codec = VideoCodec::H265;
+            session = start_scrcpy(adb, serial, *cfg).await?;
+        } else {
+            anyhow::bail!(
+                "scrcpy negotiated unexpected codec {:?}",
+                String::from_utf8_lossy(&session.handshake.codec_id)
+            );
+        }
+    }
     let ScrcpySession {
         mut guard,
         handshake: _,
@@ -455,472 +753,707 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
         control,
     } = session;
     guard.power_snapshot = power_snap;
-    if !screen.is_awake() {
-        println!("Screen was off; sending KEYCODE_WAKEUP(224).");
-        guard.woke_display = true;
-        let _ = control.wake_screen();
-    }
-    if screen.locked {
-        println!(
-            "Notice: device lock screen is active. Please unlock your phone manually; skyphone never attempts to bypass lock screens."
-        );
-    }
-    let shared_video = spawn_video_reader(
-        video,
-        Arc::clone(&geometry),
-        opts.scrcpy.fps,
-        opts.secure_hint,
-    );
-
-    let result = run_bridge(
-        &opts,
-        &creds,
-        &control,
-        geometry,
-        shared_video,
-        &info.brand,
-        screen.is_awake(),
-    )
-    .await;
-    guard.cleanup().await;
-    result
+    let screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
+    shared
+        .attach(video, Arc::clone(geometry), *cfg, secure_hint)
+        .await;
+    Ok((
+        DeviceStream {
+            guard,
+            control,
+            display_id: cfg.display_id,
+            started_at: Instant::now(),
+        },
+        screen,
+    ))
 }
 
-async fn run_bridge(
+async fn reopen_scrcpy_preserving_session(
+    opts: &SessionOptions,
+    stream: &mut DeviceStream,
+    cfg: &mut ScrcpyConfig,
+    auto_display: bool,
+    executor: &Arc<Mutex<ActionExecutor>>,
+    geometry: &Arc<GeometryTracker>,
+    shared_video: &Arc<SharedVideo>,
+) -> Result<crate::adapt::ScreenState> {
+    stream.guard.cleanup().await;
+    let (new_stream, screen) = open_stream_attached(
+        &opts.adb,
+        &opts.serial,
+        cfg,
+        auto_display,
+        opts.codec_fallback,
+        geometry,
+        shared_video,
+        opts.secure_hint,
+    )
+    .await?;
+    *stream = new_stream;
+    executor.lock().await.set_control(stream.control.clone());
+    Ok(screen)
+}
+
+#[derive(Clone, Default)]
+struct StopReason(Arc<std::sync::Mutex<Option<String>>>);
+
+impl StopReason {
+    fn set(&self, reason: impl Into<String>) {
+        let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_none() {
+            *guard = Some(reason.into());
+        }
+    }
+
+    fn get(&self) -> String {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .unwrap_or_else(|| "shutdown".to_owned())
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_session_supervisor(
     opts: &SessionOptions,
     creds: &crate::auth::AuthCredentials,
-    control: &crate::scrcpy::control::ControlHandle,
-    geometry: Arc<GeometryTracker>,
-    shared_video: Arc<SharedVideo>,
-    brand: &str,
-    screen_awake: bool,
+    stream: &mut DeviceStream,
+    cfg: &mut ScrcpyConfig,
+    auto_display: bool,
+    geometry: &Arc<GeometryTracker>,
+    shared_video: &Arc<SharedVideo>,
+    rom_hint: &str,
+    mut screen: crate::adapt::ScreenState,
+    reconnect: &mut ReconnectMachine,
+    adaptive: &mut AdaptiveBitrate,
 ) -> Result<SessionSummary> {
-    let executor = ActionExecutor::with_options(
-        control.clone(),
-        Arc::clone(&geometry),
+    let executor = Arc::new(Mutex::new(ActionExecutor::with_options(
+        stream.control.clone(),
+        Arc::clone(geometry),
         opts.restore_clipboard,
-    );
-    executor.request_keyframe()?;
-    {
-        let wake_control = control.clone();
-        let wake_video = Arc::clone(&shared_video);
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(2000)).await;
-            if wake_video.feed.lock().await.frame_count == 0 {
-                tracing::info!("no video frame after 2s; sending KEYCODE_WAKEUP(224)");
-                let _ = wake_control.wake_screen();
-            }
-        });
-    }
+    )));
     let mut input_watchdog = crate::adapt::InputWatchdog::default();
-    let mut watchdog_tick = tokio::time::interval(Duration::from_millis(500));
-    watchdog_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-
-    let (peer, offer_sdp) = create_peer_and_offer().await?;
-    let dc_open = Arc::new(Notify::new());
-    let session_created = Arc::new(Notify::new());
-    let stop_notify = Arc::new(Notify::new());
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .context("failed to install SIGTERM handler")?;
+    let http_client = crate::http::build_http_client()?;
+    let started_at = tokio::time::Instant::now();
+    let actions_executed = AtomicU64::new(0);
+    let mut last_session_id: Option<String> = None;
+    let mut initial_prompt_sent = false;
     let stop_reason = StopReason::default();
-    let actions_executed = Arc::new(AtomicU64::new(0));
 
-    {
-        let dc_open = Arc::clone(&dc_open);
+    'session: loop {
+        if let Some(max_secs) = opts.max_duration {
+            if started_at.elapsed().as_secs_f64() >= max_secs.max(0.1) {
+                stop_reason.set("max_duration");
+                break 'session;
+            }
+        }
+
+        let (peer, offer_sdp) = create_peer_and_offer_with_codec(cfg.video_codec).await?;
+        let stop_notify = Arc::new(Notify::new());
+        let (dc_msg_tx, mut dc_msg_rx) = mpsc::unbounded_channel::<String>();
+
         peer.data_channel.on_open(Box::new(move || {
-            let dc_open = Arc::clone(&dc_open);
             Box::pin(async move {
                 tracing::info!("skydive_v1 data channel open");
-                dc_open.notify_waiters();
             })
         }));
-    }
-
-    let executor_handle = Arc::new(tokio::sync::Mutex::new(executor));
-    {
-        let stop_notify = Arc::clone(&stop_notify);
-        let stop_reason = stop_reason.clone();
-        peer.pc
-            .on_peer_connection_state_change(Box::new(move |state| {
+        peer.data_channel.on_message(Box::new({
+            let dc_msg_tx = dc_msg_tx.clone();
+            move |msg| {
+                let dc_msg_tx = dc_msg_tx.clone();
+                Box::pin(async move {
+                    if msg.is_string {
+                        if let Ok(text) = String::from_utf8(msg.data.to_vec()) {
+                            let _ = dc_msg_tx.send(text);
+                        }
+                    }
+                })
+            }
+        }));
+        peer.pc.on_peer_connection_state_change(Box::new({
+            let stop_notify = Arc::clone(&stop_notify);
+            move |state| {
                 let stop_notify = Arc::clone(&stop_notify);
-                let stop_reason = stop_reason.clone();
                 Box::pin(async move {
                     tracing::info!("WebRTC peer connection state: {state}");
                     if matches!(
                         state,
                         RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
                     ) {
-                        stop_reason.set(format!("peer_{state}"));
                         stop_notify.notify_waiters();
                     }
                 })
-            }));
-    }
-
-    peer.pc
-        .on_track(Box::new(move |track, _receiver, _transceiver| {
-            tokio::spawn(async move {
-                let mut buf = vec![0u8; 1500];
-                while track.read(&mut buf).await.is_ok() {}
-            });
-            Box::pin(async move {})
+            }
         }));
-
-    let http_client = crate::http::build_http_client()?;
-    let hs = match create_session(
-        &http_client,
-        &opts.sd_url,
-        creds,
-        &offer_sdp,
-        &opts.platform,
-        &opts.reasoning,
-    )
-    .await
-    {
-        Ok(hs) => hs,
-        Err(e) => {
-            let _ = peer.pc.close().await;
-            return Err(anyhow::anyhow!("{e}"));
-        }
-    };
-    let session_id = hs.session.id.clone();
-    tracing::info!("Skydive session created: {session_id}");
-    println!(
-        "Connected to Skydive session {session_id} (reasoning={})",
-        opts.reasoning
-    );
-
-    if let Err(e) = peer.apply_answer(&hs.transport.sdp).await {
-        let _ = peer.pc.close().await;
-        return Err(e);
-    }
-
-    for sender in peer.pc.get_senders().await {
-        if let Some(track) = sender.track().await {
-            if track.kind() == RTPCodecType::Video {
-                let ex = Arc::clone(&executor_handle);
-                peer.spawn_rtcp_keyframe_listener(sender, move || {
-                    if let Ok(guard) = ex.try_lock() {
-                        let _ = guard.request_keyframe();
-                    }
+        peer.pc
+            .on_track(Box::new(move |track, _receiver, _transceiver| {
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 1500];
+                    while track.read(&mut buf).await.is_ok() {}
                 });
+                Box::pin(async move {})
+            }));
+
+        let hs = match create_session(
+            &http_client,
+            &opts.sd_url,
+            creds,
+            &offer_sdp,
+            &opts.platform,
+            &opts.reasoning,
+        )
+        .await
+        {
+            Ok(hs) => hs,
+            Err(e) => {
+                let _ = peer.pc.close().await;
+                match reconnect.on_disconnect(DisconnectKind::HandshakeFailed) {
+                    ReconnectDecision::RetryFullSession { delay, attempt } => {
+                        tracing::warn!(
+                            "Skydive handshake failed ({e}); retrying full session in {delay:?} (attempt {attempt})"
+                        );
+                        tokio::time::sleep(delay).await;
+                        continue 'session;
+                    }
+                    _ => return Err(anyhow::anyhow!("{e}")),
+                }
+            }
+        };
+        let session_id = hs.session.id.clone();
+        tracing::info!("Skydive session created: {session_id}");
+        println!(
+            "Connected to Skydive session {session_id} (reasoning={}, codec={}, {}kbps@{}fps)",
+            opts.reasoning,
+            cfg.video_codec.as_str(),
+            cfg.bitrate / 1000,
+            cfg.fps
+        );
+        last_session_id = Some(session_id);
+
+        if let Err(e) = peer
+            .apply_answer_with_codec(&hs.transport.sdp, cfg.video_codec)
+            .await
+        {
+            let _ = peer.pc.close().await;
+            return Err(e);
+        }
+
+        let rtcp_stats = Arc::new(Mutex::new(RtcpStats::default()));
+        for sender in peer.pc.get_senders().await {
+            if let Some(track) = sender.track().await {
+                if track.kind() == RTPCodecType::Video {
+                    let ex = Arc::clone(&executor);
+                    peer.spawn_rtcp_keyframe_listener(
+                        sender,
+                        move || {
+                            if let Ok(guard) = ex.try_lock() {
+                                let _ = guard.request_keyframe();
+                            }
+                        },
+                        Arc::clone(&rtcp_stats),
+                    );
+                }
             }
         }
-    }
 
-    let (dc_msg_tx, mut dc_msg_rx) = mpsc::unbounded_channel::<String>();
-    {
-        let dc_msg_tx = dc_msg_tx.clone();
-        peer.data_channel.on_message(Box::new(move |msg| {
-            let dc_msg_tx = dc_msg_tx.clone();
-            Box::pin(async move {
-                if !msg.is_string {
-                    return;
+        // Video sender + standalone-decodable IDR keepalive (~5 fps on static screens).
+        let video_track = Arc::clone(&peer.video_track);
+        let pc_for_video = Arc::clone(&peer.pc);
+        let sv = Arc::clone(shared_video);
+        let video_task = tokio::spawn(async move {
+            let mut last_sent_seq = 0u64;
+            let mut last_force = 0u64;
+            loop {
+                if pc_for_video.connection_state() != RTCPeerConnectionState::Connected {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    continue;
                 }
-                if let Ok(text) = String::from_utf8(msg.data.to_vec()) {
-                    let _ = dc_msg_tx.send(text);
+                let notified = sv.notify.notified();
+                let force = sv.force_seq.load(Ordering::SeqCst);
+                let next = {
+                    let feed = sv.feed.lock().await;
+                    if feed.seq != last_sent_seq {
+                        feed.latest.clone().map(|(data, dur)| (data, dur, feed.seq))
+                    } else if last_sent_seq > 0 && force != last_force {
+                        feed.latest
+                            .clone()
+                            .map(|(data, _)| (data, Duration::from_millis(50), last_sent_seq))
+                    } else if last_sent_seq > 0 {
+                        feed.last_idr
+                            .clone()
+                            .or_else(|| feed.latest.clone().map(|(d, _)| d))
+                            .map(|data| (data, Duration::from_millis(200), last_sent_seq))
+                    } else {
+                        None
+                    }
+                };
+                if let Some((data, dur, seq)) = next {
+                    let sample = Sample {
+                        data,
+                        duration: dur,
+                        ..Default::default()
+                    };
+                    if let Err(e) = video_track.write_sample(&sample).await {
+                        tracing::debug!("video write_sample: {e}");
+                    } else {
+                        last_sent_seq = seq;
+                        last_force = force;
+                    }
                 }
-            })
-        }));
-    }
-
-    // Video sender + static-screen keepalive (~5 fps).
-    let video_track = Arc::clone(&peer.video_track);
-    let pc_for_video = Arc::clone(&peer.pc);
-    let shared_video_sender = Arc::clone(&shared_video);
-    let video_task = tokio::spawn(async move {
-        let mut last_sent_seq = 0u64;
-        let mut last_force = 0u64;
-        loop {
-            if pc_for_video.connection_state() != RTCPeerConnectionState::Connected {
-                if shared_video_sender.eof.load(Ordering::SeqCst) {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-                continue;
+                let _ = tokio::time::timeout(Duration::from_millis(200), notified).await;
             }
-            let notified = shared_video_sender.notify.notified();
-            let force = shared_video_sender.force_seq.load(Ordering::SeqCst);
-            let next = {
-                let feed = shared_video_sender.feed.lock().await;
-                if feed.seq != last_sent_seq {
-                    feed.latest.clone().map(|(data, dur)| (data, dur, feed.seq))
-                } else if last_sent_seq > 0 && force != last_force {
-                    feed.latest
-                        .clone()
-                        .map(|(data, _)| (data, Duration::from_millis(50), last_sent_seq))
-                } else if last_sent_seq > 0 {
-                    feed.latest
-                        .clone()
-                        .map(|(data, _)| (data, Duration::from_millis(200), last_sent_seq))
-                } else {
+        });
+
+        let (audio_tx, mut audio_rx) = mpsc::unbounded_channel::<Bytes>();
+        let mut _mic = None;
+        if opts.voice {
+            match MicrophoneCapture::start(audio_tx.clone()) {
+                Ok(mic) => {
+                    println!("Voice input active. Speak to control your phone (Ctrl+C to stop).");
+                    _mic = Some(mic);
+                }
+                Err(e) => {
+                    tracing::warn!("{e}");
+                    eprintln!("Warning: {e}");
+                    if opts.text.is_none() && !opts.interactive_stdin {
+                        let _ = peer.pc.close().await;
+                        video_task.abort();
+                        return Err(e);
+                    }
+                }
+            }
+        }
+        let audio_track = Arc::clone(&peer.audio_track);
+        let voice_enabled = _mic.is_some();
+        let audio_task = tokio::spawn(async move {
+            let mut encoder = match OpusVoipEncoder::new() {
+                Ok(e) => Some(e),
+                Err(e) => {
+                    tracing::warn!("failed to init Opus encoder in audio task: {e}");
                     None
                 }
             };
-            if let Some((data, dur, seq)) = next {
-                let sample = Sample {
-                    data,
-                    duration: dur,
-                    ..Default::default()
-                };
-                if let Err(e) = video_track.write_sample(&sample).await {
-                    tracing::debug!("video write_sample: {e}");
-                } else {
-                    last_sent_seq = seq;
-                    last_force = force;
-                }
-            }
-            if shared_video_sender.eof.load(Ordering::SeqCst) {
-                break;
-            }
-            let _ = tokio::time::timeout(Duration::from_millis(200), notified).await;
-        }
-    });
-
-    // Audio track: microphone when requested, otherwise Opus silence.
-    let (audio_tx, mut audio_rx) = mpsc::unbounded_channel::<Bytes>();
-    let mut _mic = None;
-    if opts.voice {
-        match MicrophoneCapture::start(audio_tx.clone()) {
-            Ok(mic) => {
-                println!("Voice input active. Speak to control your phone (Ctrl+C to stop).");
-                _mic = Some(mic);
-            }
-            Err(e) => {
-                tracing::warn!("{e}");
-                eprintln!("Warning: {e}");
-                if opts.text.is_none() && !opts.interactive_stdin {
-                    let _ = peer.pc.close().await;
-                    video_task.abort();
-                    return Err(e);
-                }
-            }
-        }
-    }
-    let audio_track = Arc::clone(&peer.audio_track);
-    let voice_enabled = _mic.is_some();
-    let audio_task = tokio::spawn(async move {
-        let mut encoder = match OpusVoipEncoder::new() {
-            Ok(e) => Some(e),
-            Err(e) => {
-                tracing::warn!("failed to init Opus encoder in audio task: {e}");
-                None
-            }
-        };
-        let mut tick = tokio::time::interval(Duration::from_millis(20));
-        loop {
-            tokio::select! {
-                Some(pkt) = audio_rx.recv(), if voice_enabled => {
-                    let sample = Sample {
-                        data: pkt,
-                        duration: Duration::from_millis(20),
-                        ..Default::default()
-                    };
-                    if let Err(e) = audio_track.write_sample(&sample).await {
-                        tracing::debug!("audio write_sample: {e}");
-                    }
-                }
-                _ = tick.tick(), if !voice_enabled => {
-                    if let Some(enc) = encoder.as_mut() {
-                        if let Ok(pkt) = enc.encode_silence() {
-                            let sample = Sample {
-                                data: pkt,
-                                duration: Duration::from_millis(20),
-                                ..Default::default()
-                            };
-                            if let Err(e) = audio_track.write_sample(&sample).await {
-                                tracing::debug!("audio silence write_sample: {e}");
-                            }
+            let mut tick = tokio::time::interval(Duration::from_millis(20));
+            loop {
+                tokio::select! {
+                    Some(pkt) = audio_rx.recv(), if voice_enabled => {
+                        let sample = Sample {
+                            data: pkt,
+                            duration: Duration::from_millis(20),
+                            ..Default::default()
+                        };
+                        if let Err(e) = audio_track.write_sample(&sample).await {
+                            tracing::debug!("audio write_sample: {e}");
                         }
                     }
-                }
-            }
-        }
-    });
-
-    // Optional interactive stdin text input.
-    let dc_stdin = Arc::clone(&peer.data_channel);
-    let rt_handle = tokio::runtime::Handle::current();
-    let stdin_task = if opts.interactive_stdin && std::io::stdin().is_terminal() {
-        println!("Type instructions and press Enter (Ctrl+C to stop).");
-        Some(tokio::task::spawn_blocking(move || {
-            use std::io::BufRead;
-            let stdin = std::io::stdin();
-            let rt = rt_handle;
-            for line in stdin.lock().lines() {
-                let Ok(line) = line else { break };
-                let trimmed = line.trim();
-                if trimmed.is_empty() {
-                    continue;
-                }
-                let payload = build_input_text_append(trimmed).to_string();
-                let dc = Arc::clone(&dc_stdin);
-                if rt
-                    .block_on(async move { dc.send_text(payload).await })
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        }))
-    } else {
-        None
-    };
-
-    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        .context("failed to install SIGTERM handler")?;
-    let mut text_sent = false;
-    let mut got_created = false;
-
-    loop {
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => {
-                tracing::info!("received SIGINT; shutting down");
-                stop_reason.set("sigint");
-                break;
-            }
-            _ = sigterm.recv() => {
-                tracing::info!("received SIGTERM; shutting down");
-                stop_reason.set("sigterm");
-                break;
-            }
-            _ = stop_notify.notified() => {
-                break;
-            }
-            maybe_msg = dc_msg_rx.recv() => {
-                let Some(raw) = maybe_msg else { break };
-                let event = ServerEvent::parse(&raw)?;
-                match event {
-                    ServerEvent::SessionCreated(v) => {
-                        got_created = true;
-                        tracing::info!("event session.created: {}", summarize_session(&v));
-                        session_created.notify_waiters();
-                        let _ = executor_handle.lock().await.request_keyframe();
-                        shared_video.force_seq.fetch_add(1, Ordering::SeqCst);
-                        shared_video.notify.notify_waiters();
-                        if !text_sent {
-                            if let Some(prompt) = &opts.text {
-                                let payload = build_input_text_append(prompt).to_string();
-                                peer.data_channel.send_text(payload).await?;
-                                text_sent = true;
-                                println!("Sent instruction: {prompt}");
-                            }
-                        }
-                    }
-                    ServerEvent::InputAccepted(_) => {
-                        tracing::info!("event input.accepted");
-                    }
-                    ServerEvent::ComputerCommands { batch_seq, updates } => {
-                        tracing::debug!("event computer.commands batch_seq={batch_seq:?} count={}", updates.len());
-                        let mut results = Vec::with_capacity(updates.len());
-                        for u in updates {
-                            let cmd_type = command_type_name(&u.command);
-                            let ts = unix_millis_f64();
-                            let status = {
-                                let mut ex = executor_handle.lock().await;
-                                ex.execute(&u.command)
-                            };
-                            let entry = match status {
-                                Ok(()) => {
-                                    if !matches!(u.command, ComputerCommand::Move { .. }) {
-                                        println!("[action] {cmd_type}");
-                                    }
-                                    if matches!(
-                                        u.command,
-                                        ComputerCommand::Click { .. }
-                                            | ComputerCommand::Drag { .. }
-                                            | ComputerCommand::Release
-                                            | ComputerCommand::Scroll { .. }
-                                            | ComputerCommand::Press { .. }
-                                            | ComputerCommand::Text { .. }
-                                    ) {
-                                        let seq = shared_video.feed.lock().await.seq;
-                                        input_watchdog.record_action(seq);
-                                    }
-                                    actions_executed.fetch_add(1, Ordering::SeqCst);
-                                    CommandResult::succeeded(&u.command_id, ts)
+                    _ = tick.tick(), if !voice_enabled => {
+                        if let Some(enc) = encoder.as_mut() {
+                            if let Ok(pkt) = enc.encode_silence() {
+                                let sample = Sample {
+                                    data: pkt,
+                                    duration: Duration::from_millis(20),
+                                    ..Default::default()
+                                };
+                                if let Err(e) = audio_track.write_sample(&sample).await {
+                                    tracing::debug!("audio silence write_sample: {e}");
                                 }
-                                Err(code) => {
-                                    tracing::warn!("command {} failed: {code}", u.command_id);
-                                    CommandResult::failed(&u.command_id, ts, code)
-                                }
-                            };
-                            if let Some(log) = &opts.action_log {
-                                log.lock().await.push(ActionLogEntry {
-                                    command_id: u.command_id.clone(),
-                                    command_type: cmd_type.to_owned(),
-                                    status: entry.status.clone(),
-                                    timestamp_ms: ts,
-                                });
                             }
-                            results.push(entry);
-                        }
-                        if !results.is_empty() {
-                            let ack = build_command_results(results).to_string();
-                            peer.data_channel.send_text(ack).await?;
-                        }
-                        shared_video.force_seq.fetch_add(1, Ordering::SeqCst);
-                        shared_video.notify.notify_waiters();
-                    }
-                    ServerEvent::SafetyStarted(_) => tracing::info!("event computer.safety.started"),
-                    ServerEvent::SafetyFinished(_) => tracing::info!("event computer.safety.finished"),
-                    ServerEvent::TelemetryReport(_) => tracing::debug!("event telemetry.report"),
-                    ServerEvent::Error { code, message, .. } => {
-                        tracing::warn!("Skydive error event: code={code:?} message={message:?}");
-                        eprintln!("Skydive error: {} {}", code.as_deref().unwrap_or("unknown"), message.as_deref().unwrap_or(""));
-                        if code.as_deref() == Some("rate_limit_exceeded") {
-                            stop_reason.set("rate_limit_exceeded");
-                            break;
                         }
                     }
-                    ServerEvent::Closed(_) => {
-                        tracing::info!("Skydive session closed by server");
-                        stop_reason.set("server_closed");
+                }
+            }
+        });
+
+        let stdin_task = if opts.interactive_stdin && !opts.once && std::io::stdin().is_terminal() {
+            println!("Type instructions and press Enter (Ctrl+C to stop).");
+            let dc_stdin = Arc::clone(&peer.data_channel);
+            let rt_handle = tokio::runtime::Handle::current();
+            Some(tokio::task::spawn_blocking(move || {
+                use std::io::BufRead;
+                let stdin = std::io::stdin();
+                for line in stdin.lock().lines() {
+                    let Ok(line) = line else { break };
+                    let trimmed = line.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    let payload = build_input_text_append(trimmed).to_string();
+                    let dc = Arc::clone(&dc_stdin);
+                    if rt_handle
+                        .block_on(async move { dc.send_text(payload).await })
+                        .is_err()
+                    {
                         break;
                     }
-                    ServerEvent::Other { event_type, .. } => {
-                        tracing::debug!("unhandled Skydive event '{event_type}'");
+                }
+            }))
+        } else {
+            None
+        };
+
+        let mut watchdog_tick = tokio::time::interval(Duration::from_millis(500));
+        watchdog_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut adaptive_tick = tokio::time::interval(Duration::from_secs(4));
+        adaptive_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut tick_count = 0u32;
+        let deadline_sleep = tokio::time::sleep(
+            opts.max_duration
+                .map(|s| Duration::from_secs_f64(s.max(0.1)))
+                .unwrap_or(Duration::from_secs(365 * 24 * 3600)),
+        );
+        tokio::pin!(deadline_sleep);
+        let mut exit_all = false;
+        let mut reconnect_session = false;
+
+        'bridge: loop {
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {
+                    tracing::info!("received SIGINT; shutting down");
+                    stop_reason.set("sigint");
+                    exit_all = true;
+                    break 'bridge;
+                }
+                _ = sigterm.recv() => {
+                    tracing::info!("received SIGTERM; shutting down");
+                    stop_reason.set("sigterm");
+                    exit_all = true;
+                    break 'bridge;
+                }
+                _ = &mut deadline_sleep => {
+                    tracing::info!("max-duration reached; shutting down");
+                    stop_reason.set("max_duration");
+                    exit_all = true;
+                    break 'bridge;
+                }
+                _ = stop_notify.notified() => {
+                    tracing::warn!("WebRTC peer connection dropped");
+                    reconnect_session = true;
+                    break 'bridge;
+                }
+                maybe_msg = dc_msg_rx.recv() => {
+                    let Some(raw) = maybe_msg else {
+                        reconnect_session = true;
+                        break 'bridge;
+                    };
+                    let event = ServerEvent::parse(&raw)?;
+                    match event {
+                        ServerEvent::SessionCreated(v) => {
+                            reconnect.on_connected();
+                            tracing::info!("event session.created: {}", summarize_session(&v));
+                            let _ = executor.lock().await.request_keyframe();
+                            shared_video.force_seq.fetch_add(1, Ordering::SeqCst);
+                            shared_video.notify.notify_waiters();
+                            if !initial_prompt_sent {
+                                if let Some(prompt) = &opts.text {
+                                    let payload = build_input_text_append(prompt).to_string();
+                                    peer.data_channel.send_text(payload).await?;
+                                    initial_prompt_sent = true;
+                                    println!("Sent instruction: {prompt}");
+                                }
+                            }
+                        }
+                        ServerEvent::InputAccepted(_) => {
+                            tracing::info!("event input.accepted");
+                        }
+                        ServerEvent::ComputerCommands { batch_seq, updates } => {
+                            tracing::debug!("event computer.commands batch_seq={batch_seq:?} count={}", updates.len());
+                            let needs_device = updates.iter().any(|u| !matches!(
+                                u.command,
+                                ComputerCommand::Wait | ComputerCommand::Sleep { .. } | ComputerCommand::Stop
+                            ));
+                            let mut locked_now = false;
+                            if needs_device && screen.locked {
+                                println!(
+                                    "Device is locked; pausing actions up to 15s. Please unlock your phone manually."
+                                );
+                                let wait_deadline = Instant::now() + Duration::from_secs(15);
+                                while Instant::now() < wait_deadline {
+                                    if let Ok(sc) = opts.adb.screen_state(&opts.serial).await {
+                                        screen = sc;
+                                        if !screen.locked {
+                                            println!("Device unlocked; resuming actions.");
+                                            break;
+                                        }
+                                    }
+                                    tokio::time::sleep(Duration::from_secs(1)).await;
+                                }
+                                locked_now = screen.locked;
+                                if locked_now {
+                                    tracing::warn!("device still locked; rejecting input commands with device_locked");
+                                }
+                            }
+
+                            let blank_guard = opts.secure_hint && shared_video.is_blank();
+                            let mut results = Vec::with_capacity(updates.len());
+                            let mut stop_after_batch = false;
+                            for u in updates {
+                                let cmd_type = command_type_name(&u.command);
+                                let ts = unix_millis_f64();
+                                let is_blind_touch = matches!(
+                                    u.command,
+                                    ComputerCommand::Click { .. }
+                                        | ComputerCommand::Drag { .. }
+                                        | ComputerCommand::LongPress { .. }
+                                        | ComputerCommand::Fling { .. }
+                                        | ComputerCommand::Pinch { .. }
+                                );
+                                let outcome = if locked_now && !matches!(u.command, ComputerCommand::Wait | ComputerCommand::Sleep { .. } | ComputerCommand::Stop) {
+                                    Err("device_locked".to_owned())
+                                } else if blank_guard && is_blind_touch {
+                                    tracing::warn!("当前页面禁止投屏 (FLAG_SECURE); blocked blind {cmd_type}");
+                                    Err("screen_protected_flag_secure".to_owned())
+                                } else {
+                                    let mut ex = executor.lock().await;
+                                    ex.execute(&u.command)
+                                };
+                                let entry = match outcome {
+                                    Ok(()) => {
+                                        if !matches!(u.command, ComputerCommand::Move { .. }) {
+                                            println!("[action] {cmd_type}");
+                                        }
+                                        if matches!(
+                                            u.command,
+                                            ComputerCommand::Click { .. }
+                                                | ComputerCommand::Drag { .. }
+                                                | ComputerCommand::Release
+                                                | ComputerCommand::Scroll { .. }
+                                                | ComputerCommand::Press { .. }
+                                                | ComputerCommand::Text { .. }
+                                        ) {
+                                            let seq = shared_video.feed.lock().await.seq;
+                                            input_watchdog.record_action(seq);
+                                        }
+                                        actions_executed.fetch_add(1, Ordering::SeqCst);
+                                        if matches!(u.command, ComputerCommand::Stop) && opts.once {
+                                            stop_after_batch = true;
+                                        }
+                                        CommandResult::succeeded(&u.command_id, ts)
+                                    }
+                                    Err(code) => {
+                                        tracing::warn!("command {} rejected/failed: {code}", u.command_id);
+                                        CommandResult::failed(&u.command_id, ts, code)
+                                    }
+                                };
+                                if let Some(log) = &opts.action_log {
+                                    log.lock().await.push(ActionLogEntry {
+                                        command_id: u.command_id.clone(),
+                                        command_type: cmd_type.to_owned(),
+                                        status: entry.status.clone(),
+                                        timestamp_ms: ts,
+                                    });
+                                }
+                                results.push(entry);
+                            }
+                            if !results.is_empty() {
+                                let ack = build_command_results(results).to_string();
+                                peer.data_channel.send_text(ack).await?;
+                            }
+                            shared_video.force_seq.fetch_add(1, Ordering::SeqCst);
+                            shared_video.notify.notify_waiters();
+                            if stop_after_batch {
+                                tracing::info!("computer.stop received (--once); exiting cleanly");
+                                stop_reason.set("computer_stop");
+                                exit_all = true;
+                                break 'bridge;
+                            }
+                        }
+                        ServerEvent::SafetyStarted(_) => tracing::info!("event computer.safety.started"),
+                        ServerEvent::SafetyFinished(_) => tracing::info!("event computer.safety.finished"),
+                        ServerEvent::TelemetryReport(_) => tracing::debug!("event telemetry.report"),
+                        ServerEvent::Error { code, message, .. } => {
+                            tracing::warn!("Skydive error event: code={code:?} message={message:?}");
+                            eprintln!("Skydive error: {} {}", code.as_deref().unwrap_or("unknown"), message.as_deref().unwrap_or(""));
+                            if code.as_deref() == Some("rate_limit_exceeded") {
+                                stop_reason.set("rate_limit_exceeded");
+                                exit_all = true;
+                                break 'bridge;
+                            }
+                        }
+                        ServerEvent::Closed(_) => {
+                            tracing::info!("Skydive session closed by server");
+                            if opts.once {
+                                stop_reason.set("server_closed");
+                                exit_all = true;
+                            } else {
+                                reconnect_session = true;
+                            }
+                            break 'bridge;
+                        }
+                        ServerEvent::Other { event_type, .. } => {
+                            tracing::debug!("unhandled Skydive event '{event_type}'");
+                        }
+                    }
+                }
+                _ = watchdog_tick.tick() => {
+                    tick_count += 1;
+                    let (seq, session_frames) = {
+                        let f = shared_video.feed.lock().await;
+                        (f.seq, f.session_frames)
+                    };
+                    if let Some(hint) = input_watchdog.poll(seq, screen.is_awake(), rom_hint) {
+                        tracing::warn!("{hint}");
+                        eprintln!("Warning: {hint}");
+                    }
+
+                    if cfg.video_codec == VideoCodec::H264
+                        && opts.codec_fallback
+                        && screen.is_awake()
+                        && !screen.locked
+                        && session_frames == 0
+                        && stream.started_at.elapsed() >= Duration::from_secs(6)
+                    {
+                        tracing::warn!("H.264 produced 0 frames for 6s; falling back to H.265");
+                        eprintln!("Warning: H.264 produced no frames for 6s; switching to H.265 fallback...");
+                        cfg.video_codec = VideoCodec::H265;
+                        if reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await.is_ok() {
+                            reconnect_session = true;
+                            break 'bridge;
+                        }
+                    }
+
+                    if tick_count % 4 == 0 {
+                        // Detect silent forward removal / ADB offline even when TCP has not sent FIN yet.
+                        if !shared_video.eof.load(Ordering::SeqCst) {
+                            if let Some(port) = stream.guard.port() {
+                                if let Ok(fwds) = opts.adb.output(&["-s", &opts.serial, "forward", "--list"]).await {
+                                    let needle = format!("tcp:{port}");
+                                    let present = fwds.lines().any(|l| l.split_whitespace().any(|c| c == needle));
+                                    if !present {
+                                        println!("adb forward {needle} lost; reconnecting scrcpy...");
+                                        if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await {
+                                            screen = sc;
+                                            reconnect.on_connected();
+                                            println!("scrcpy stream reconnected (WebRTC session preserved).");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if tick_count % 6 == 0 {
+                        if let Ok(sc) = opts.adb.screen_state(&opts.serial).await {
+                            if sc.locked && !screen.locked {
+                                println!("Notice: device locked. Actions are paused until manual unlock.");
+                            }
+                            screen = sc;
+                        }
+                        if auto_display && !screen.locked {
+                            if let Ok(displays) = opts.adb.list_displays(&opts.serial).await {
+                                if let Some(active) = active_display_id(&displays) {
+                                    if Some(active) != stream.display_id {
+                                        println!("Fold/display switch detected: display {:?} -> {active}; following active screen...", stream.display_id);
+                                        if reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await.is_ok() {
+                                            reconnect.on_connected();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                _ = adaptive_tick.tick() => {
+                    let sample = rtcp_stats.lock().await.sample;
+                    match adaptive.observe(sample) {
+                        BitrateAdjustment::Hold => {}
+                        BitrateAdjustment::Decrease(tier) | BitrateAdjustment::Increase(tier) => {
+                            tracing::info!(
+                                "adaptive bitrate: loss={:.2}% rtt={:?}ms -> {}kbps@{}fps",
+                                sample.fraction_lost * 100.0,
+                                sample.rtt_ms.map(|v| v.round() as u64),
+                                tier.bitrate / 1000,
+                                tier.fps
+                            );
+                            cfg.bitrate = tier.bitrate;
+                            cfg.fps = tier.fps;
+                            if reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await.is_ok() {
+                                reconnect.on_connected();
+                            }
+                        }
+                    }
+                }
+                _ = async {
+                    while !shared_video.eof.load(Ordering::SeqCst) {
+                        shared_video.notify.notified().await;
+                    }
+                } => {
+                    match reconnect.on_disconnect(DisconnectKind::ScrcpyEof) {
+                        ReconnectDecision::RetryScrcpy { delay, attempt } => {
+                            println!(
+                                "scrcpy stream lost; reconnecting in {:.1}s (attempt {}/{})...",
+                                delay.as_secs_f64(),
+                                attempt,
+                                reconnect.max_attempts
+                            );
+                            tokio::time::sleep(delay).await;
+                            if ConnectionKind::from_serial(&opts.serial) == ConnectionKind::Wireless {
+                                let state = opts.adb.get_state(&opts.serial).await.unwrap_or_default();
+                                if state != "device" {
+                                    let _ = opts.adb.connect(&opts.serial).await;
+                                }
+                            }
+                            match reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video).await {
+                                Ok(sc) => {
+                                    screen = sc;
+                                    reconnect.on_connected();
+                                    println!("scrcpy stream reconnected (WebRTC session preserved).");
+                                }
+                                Err(e) => {
+                                    tracing::warn!("scrcpy reconnect attempt failed: {e}");
+                                }
+                            }
+                        }
+                        _ => {
+                            stop_reason.set("video_eof");
+                            exit_all = true;
+                            break 'bridge;
+                        }
                     }
                 }
             }
-            _ = watchdog_tick.tick() => {
-                let seq = shared_video.feed.lock().await.seq;
-                if let Some(hint) = input_watchdog.poll(seq, screen_awake, brand) {
-                    tracing::warn!("{hint}");
-                    eprintln!("Warning: {hint}");
+        }
+
+        video_task.abort();
+        audio_task.abort();
+        if let Some(t) = stdin_task {
+            t.abort();
+        }
+        let _ = peer.pc.close().await;
+
+        if exit_all {
+            break 'session;
+        }
+        if reconnect_session {
+            match reconnect.on_disconnect(DisconnectKind::SessionClosed) {
+                ReconnectDecision::RetryFullSession { delay, attempt } => {
+                    println!(
+                        "Skydive session disconnected; rebuilding in {:.1}s (attempt {}/{})...",
+                        delay.as_secs_f64(),
+                        attempt,
+                        reconnect.max_attempts
+                    );
+                    tokio::time::sleep(delay).await;
+                    continue 'session;
                 }
-            }
-            _ = async {
-                while !shared_video.eof.load(Ordering::SeqCst) {
-                    tokio::time::sleep(Duration::from_millis(250)).await;
+                _ => {
+                    stop_reason.set("session_closed");
+                    break 'session;
                 }
-            } => {
-                stop_reason.set("video_eof");
-                break;
             }
         }
     }
 
-    let _ = got_created;
-    video_task.abort();
-    audio_task.abort();
-    if let Some(t) = stdin_task {
-        t.abort();
-    }
-    let _ = peer.pc.close().await;
-
-    let (final_frames, final_keyframes) = {
-        let feed = shared_video.feed.lock().await;
-        (feed.frame_count, feed.keyframe_count)
-    };
-    let _ = final_keyframes;
+    let final_frames = shared_video.feed.lock().await.frame_count;
     let snap = geometry.load();
-    let reason = stop_reason.get();
     Ok(SessionSummary {
-        session_id: Some(session_id),
+        session_id: last_session_id,
         video_width: snap.video_w,
         video_height: snap.video_h,
         frames_received: final_frames,
         actions_executed: actions_executed.load(Ordering::SeqCst),
-        stop_reason: reason,
+        stop_reason: stop_reason.get(),
     })
 }
 
@@ -951,6 +1484,10 @@ fn command_type_name(cmd: &ComputerCommand) -> &'static str {
         ComputerCommand::Text { .. } => "computer.text",
         ComputerCommand::Stop => "computer.stop",
         ComputerCommand::Wait => "computer.wait",
+        ComputerCommand::Fling { .. } => "computer.fling",
+        ComputerCommand::Pinch { .. } => "computer.pinch",
+        ComputerCommand::LongPress { .. } => "computer.long_press",
+        ComputerCommand::Gesture { .. } => "computer.gesture",
         ComputerCommand::Unknown => "computer.other",
     }
 }
