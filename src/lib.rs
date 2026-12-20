@@ -18,6 +18,7 @@ pub mod reconnect;
 pub mod scrcpy;
 pub mod serve;
 pub mod session;
+mod signal;
 pub mod skill;
 pub mod skydive;
 pub mod uiautomator;

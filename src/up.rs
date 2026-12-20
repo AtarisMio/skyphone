@@ -327,8 +327,10 @@ pub async fn run_foreground_sessions(
             phone_audio: args.phone_audio,
             instruction_rx: None,
             stop_rx: None,
+            voice_rx: None,
             shared_control: None,
             shared_geometry: None,
+            observer: None,
         })
     });
     let summaries = join_all(tasks).await;

@@ -480,8 +480,10 @@ impl McpContext {
                     phone_audio,
                     instruction_rx: Some(irx),
                     stop_rx: Some(srx),
+                    voice_rx: None,
                     shared_control: Some(ctx),
                     shared_geometry: Some(geometry),
+                    observer: None,
                 };
                 tokio::spawn(async move {
                     match crate::skydive::run_session(opts).await {

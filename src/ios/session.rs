@@ -30,7 +30,6 @@ use super::geometry::IosScreenGeometry;
 use super::video::{IosFrameSource, IosH264Encoder, IosStreamMetrics};
 use super::wda::WdaClient;
 
-#[derive(Debug, Clone)]
 pub struct IosSessionOptions {
     pub udid: String,
     pub is_simulator: bool,
@@ -52,6 +51,10 @@ pub struct IosSessionOptions {
     pub action_log: Option<Arc<Mutex<Vec<ActionLogEntry>>>>,
     pub once: bool,
     pub max_duration: Option<f64>,
+    pub instruction_rx: Option<mpsc::UnboundedReceiver<String>>,
+    pub stop_rx: Option<tokio::sync::watch::Receiver<bool>>,
+    pub voice_rx: Option<tokio::sync::watch::Receiver<bool>>,
+    pub observer: Option<Arc<dyn crate::skydive::SessionObserver>>,
 }
 
 impl IosSessionOptions {
@@ -82,7 +85,60 @@ impl IosSessionOptions {
             action_log: None,
             once: true,
             max_duration: Some(15.0),
+            instruction_rx: None,
+            stop_rx: None,
+            voice_rx: None,
+            observer: None,
         }
+    }
+}
+
+impl Clone for IosSessionOptions {
+    fn clone(&self) -> Self {
+        Self {
+            udid: self.udid.clone(),
+            is_simulator: self.is_simulator,
+            device_name: self.device_name.clone(),
+            wda_url: self.wda_url.clone(),
+            mjpeg_url: self.mjpeg_url.clone(),
+            max_long_edge: self.max_long_edge,
+            fps: self.fps,
+            bitrate: self.bitrate,
+            platform: self.platform.clone(),
+            reasoning: self.reasoning.clone(),
+            speed: self.speed,
+            model: self.model.clone(),
+            text: self.text.clone(),
+            voice: self.voice,
+            interactive_stdin: self.interactive_stdin,
+            sd_url: self.sd_url.clone(),
+            auth_file: self.auth_file.clone(),
+            action_log: self.action_log.clone(),
+            once: self.once,
+            max_duration: self.max_duration,
+            instruction_rx: None,
+            stop_rx: self.stop_rx.clone(),
+            voice_rx: self.voice_rx.clone(),
+            observer: self.observer.clone(),
+        }
+    }
+}
+
+impl std::fmt::Debug for IosSessionOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IosSessionOptions")
+            .field("udid", &self.udid)
+            .field("is_simulator", &self.is_simulator)
+            .field("device_name", &self.device_name)
+            .field("wda_url", &self.wda_url)
+            .field("max_long_edge", &self.max_long_edge)
+            .field("fps", &self.fps)
+            .field("bitrate", &self.bitrate)
+            .field("speed", &self.speed)
+            .field("once", &self.once)
+            .field("max_duration", &self.max_duration)
+            .field("has_observer", &self.observer.is_some())
+            .finish_non_exhaustive()
     }
 }
 
@@ -177,6 +233,8 @@ fn spawn_ios_video_pipeline(
     fps: u32,
     bitrate: u32,
     metrics: Arc<Mutex<IosStreamMetrics>>,
+    observer: Option<Arc<dyn crate::skydive::SessionObserver>>,
+    mut stop_rx: Option<tokio::sync::watch::Receiver<bool>>,
 ) -> tokio::task::JoinHandle<Result<()>> {
     tokio::spawn(async move {
         let encode_cfg = (max_long_edge, fps, bitrate);
@@ -186,9 +244,32 @@ fn spawn_ios_video_pipeline(
         .await??;
 
         while !shared.stop.load(Ordering::SeqCst) {
-            let Some((img_bytes, capture_dur, source_name)) = source.next_image().await? else {
+            if stop_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update()) {
+                break;
+            }
+            let next = source.next_image();
+            tokio::pin!(next);
+            let stopped = stop_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update());
+            let image = async {
+                if stopped {
+                    return Ok(None);
+                }
+                match stop_rx.as_mut() {
+                    Some(rx) => {
+                        tokio::select! {
+                            res = &mut next => res,
+                            _ = rx.changed() => Ok(None),
+                        }
+                    }
+                    None => next.await,
+                }
+            };
+            let Some((img_bytes, capture_dur, source_name)) = image.await? else {
                 break;
             };
+            if let Some(obs) = &observer {
+                obs.on_preview_image(&img_bytes, img_bytes.starts_with(&[0xFF, 0xD8]));
+            }
             let force_idr = shared.keyframe_requested.swap(false, Ordering::SeqCst);
             let t_enc = Instant::now();
             let (returned_encoder, encode_res) = tokio::task::spawn_blocking(move || {
@@ -266,6 +347,8 @@ pub async fn dry_run_ios(opts: &IosSessionOptions, duration_secs: f64) -> Result
         opts.fps,
         opts.bitrate,
         Arc::clone(&metrics),
+        None,
+        None,
     );
     let secs = duration_secs.clamp(1.0, 30.0);
     let t0 = Instant::now();
@@ -293,7 +376,10 @@ pub async fn dry_run_ios(opts: &IosSessionOptions, duration_secs: f64) -> Result
 }
 
 /// Runs a full Skydive WebRTC + `skydive_v1` DataChannel session against an iOS simulator or iPhone.
-pub async fn run_ios_session(opts: IosSessionOptions) -> Result<IosSessionSummary> {
+pub async fn run_ios_session(mut opts: IosSessionOptions) -> Result<IosSessionSummary> {
+    if let Some(obs) = &opts.observer {
+        obs.on_phase(crate::skydive::SessionPhase::Connecting);
+    }
     let wda = WdaClient::new(&opts.wda_url, opts.mjpeg_url.clone()).with_video_tuning(opts.fps, 40);
     let screen_geo = probe_screen_geometry(&wda, &opts.udid, opts.is_simulator).await?;
     let (vw, vh) = screen_geo.stream_size(opts.max_long_edge);
@@ -327,9 +413,14 @@ pub async fn run_ios_session(opts: IosSessionOptions) -> Result<IosSessionSummar
         opts.fps,
         opts.bitrate,
         Arc::clone(&metrics),
+        opts.observer.clone(),
+        opts.stop_rx.clone(),
     );
 
-    let result = run_ios_bridge(&opts, &creds, &wda, &geometry, &screen, &shared).await;
+    let result = run_ios_bridge(
+        &mut opts, &creds, &wda, &geometry, &screen, &shared, &metrics,
+    )
+    .await;
     shared.stop.store(true, Ordering::SeqCst);
     pipeline.abort();
 
@@ -340,12 +431,13 @@ pub async fn run_ios_session(opts: IosSessionOptions) -> Result<IosSessionSummar
 }
 
 async fn run_ios_bridge(
-    opts: &IosSessionOptions,
+    opts: &mut IosSessionOptions,
     creds: &crate::auth::AuthCredentials,
     wda: &WdaClient,
     geometry: &Arc<GeometryTracker>,
     screen: &Arc<Mutex<IosScreenGeometry>>,
     shared: &Arc<IosSharedVideo>,
+    metrics: &Arc<Mutex<IosStreamMetrics>>,
 ) -> Result<IosSessionSummary> {
     let transport = Arc::new(SessionTransport {
         udid: opts.udid.clone(),
@@ -358,8 +450,23 @@ async fn run_ios_bridge(
         Arc::clone(geometry),
         *screen.lock().await,
     )));
-    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    let sigterm = crate::signal::sigterm_future()
+        .await
         .context("failed to install SIGTERM handler")?;
+    tokio::pin!(sigterm);
+    let mut instruction_rx = opts.instruction_rx.take();
+    let mut stop_rx = opts.stop_rx.take();
+    let mut voice_rx = opts.voice_rx.take();
+    let mut current_phase = crate::skydive::SessionPhase::Connecting;
+    let set_phase = |phase: crate::skydive::SessionPhase,
+                     current: &mut crate::skydive::SessionPhase| {
+        if *current != phase {
+            *current = phase;
+            if let Some(obs) = &opts.observer {
+                obs.on_phase(phase);
+            }
+        }
+    };
     let http_client = crate::http::build_http_client()?;
     let actions_executed = AtomicU64::new(0);
 
@@ -493,22 +600,30 @@ async fn run_ios_bridge(
         }
     });
 
-    let (mic_pcm_tx, mut mic_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
+    let (mic_pcm_tx, mic_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
+    let mic_pcm_rx = Arc::new(Mutex::new(mic_pcm_rx));
+    let voice_active = Arc::new(AtomicBool::new(false));
     let mut _mic = None;
-    if opts.voice {
-        match MicrophoneCapture::start_pcm(mic_pcm_tx) {
-            Ok(mic) => _mic = Some(mic),
+    let want_voice = opts.voice || voice_rx.as_ref().is_some_and(|rx| *rx.borrow());
+    if want_voice {
+        match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
+            Ok(mic) => {
+                voice_active.store(true, Ordering::SeqCst);
+                _mic = Some(mic);
+            }
             Err(e) => tracing::warn!("microphone unavailable for iOS session: {e}"),
         }
     }
     let audio_track = Arc::clone(&peer.audio_track);
-    let voice_enabled = _mic.is_some();
+    let voice_flag = Arc::clone(&voice_active);
+    let mic_rx_for_task = Arc::clone(&mic_pcm_rx);
     let audio_task = tokio::spawn(async move {
         let mut encoder = OpusVoipEncoder::new().ok();
         let mut tick = tokio::time::interval(Duration::from_millis(20));
         loop {
+            let voice_enabled = voice_flag.load(Ordering::SeqCst);
             tokio::select! {
-                Some(pcm) = mic_pcm_rx.recv(), if voice_enabled => {
+                Some(pcm) = async { mic_rx_for_task.lock().await.recv().await }, if voice_enabled => {
                     if let Some(enc) = encoder.as_mut() {
                         if let Ok(pkt) = enc.encode_frame(&pcm) {
                             let _ = audio_track.write_sample(&Sample {
@@ -564,13 +679,16 @@ async fn run_ios_bridge(
     );
     tokio::pin!(deadline_sleep);
     let mut initial_prompt_sent = false;
+    let mut telemetry_tick = tokio::time::interval(Duration::from_secs(1));
+    telemetry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    telemetry_tick.tick().await;
 
     let stop_reason: String = 'bridge: loop {
         tokio::select! {
             _ = tokio::signal::ctrl_c() => {
                 break 'bridge "sigint".to_owned();
             }
-            _ = sigterm.recv() => {
+            _ = &mut sigterm => {
                 break 'bridge "sigterm".to_owned();
             }
             _ = &mut deadline_sleep => {
@@ -579,6 +697,80 @@ async fn run_ios_bridge(
             _ = stop_notify.notified() => {
                 break 'bridge "peer_closed".to_owned();
             }
+            _ = async {
+                match stop_rx.as_mut() {
+                    Some(rx) => {
+                        loop {
+                            if *rx.borrow_and_update() {
+                                return;
+                            }
+                            if rx.changed().await.is_err() {
+                                std::future::pending::<()>().await;
+                            }
+                        }
+                    }
+                    None => std::future::pending::<()>().await,
+                }
+            } => {
+                break 'bridge "stopped".to_owned();
+            }
+            _ = async {
+                match voice_rx.as_mut() {
+                    Some(rx) => {
+                        if rx.changed().await.is_err() {
+                            std::future::pending::<()>().await;
+                        }
+                    }
+                    None => std::future::pending::<()>().await,
+                }
+            } => {
+                let want = voice_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update());
+                if want && _mic.is_none() {
+                    if let Ok(mic) = MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
+                        voice_active.store(true, Ordering::SeqCst);
+                        _mic = Some(mic);
+                    }
+                } else if !want && _mic.is_some() {
+                    _mic = None;
+                    voice_active.store(false, Ordering::SeqCst);
+                    let mut drained = mic_pcm_rx.lock().await;
+                    while drained.try_recv().is_ok() {}
+                }
+            }
+            maybe_instruction = async {
+                match instruction_rx.as_mut() {
+                    Some(rx) => rx.recv().await,
+                    None => std::future::pending().await,
+                }
+            } => {
+                match maybe_instruction {
+                    Some(text) => {
+                        peer.data_channel
+                            .send_text(build_input_text_append(&text).to_string())
+                            .await?;
+                        set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
+                    }
+                    None => instruction_rx = None,
+                }
+            }
+            _ = telemetry_tick.tick() => {
+                if let Some(obs) = &opts.observer {
+                    let m = metrics.lock().await.clone();
+                    let snap = geometry.load();
+                    let rtt_ms = rtcp_stats.lock().await.sample.rtt_ms;
+                    obs.on_telemetry(&crate::skydive::SessionTelemetry {
+                        phase: current_phase,
+                        device_name: opts.device_name.clone(),
+                        fps: if m.last_capture_ms > 0.0 { 1000.0 / m.last_capture_ms.max(1.0) } else { 0.0 },
+                        bitrate_kbps: opts.bitrate / 1000,
+                        rtt_ms,
+                        width: snap.video_w,
+                        height: snap.video_h,
+                        actions_executed: actions_executed.load(Ordering::SeqCst),
+                        frames_received: m.frames_encoded,
+                    });
+                }
+            }
             maybe_msg = dc_msg_rx.recv() => {
                 let Some(raw) = maybe_msg else {
                     break 'bridge "channel_closed".to_owned();
@@ -586,6 +778,7 @@ async fn run_ios_bridge(
                 let event = ServerEvent::parse(&raw)?;
                 match event {
                     ServerEvent::SessionCreated(_) => {
+                        set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
                         shared.keyframe_requested.store(true, Ordering::SeqCst);
                         shared.force_seq.fetch_add(1, Ordering::SeqCst);
                         shared.notify.notify_waiters();
@@ -595,11 +788,16 @@ async fn run_ios_bridge(
                                     .send_text(build_input_text_append(prompt).to_string())
                                     .await?;
                                 initial_prompt_sent = true;
+                                set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
                                 println!("Sent instruction: {prompt}");
                             }
                         }
                     }
                     ServerEvent::ComputerCommands { updates, .. } => {
+                        let had_updates = !updates.is_empty();
+                        if had_updates {
+                            set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
+                        }
                         let mut results = Vec::with_capacity(updates.len());
                         let mut stop_after_batch = false;
                         if let Ok(latest_geo) = wda.screen_metrics().await {
@@ -624,18 +822,22 @@ async fn run_ios_bridge(
                                 }
                                 Err(code) => CommandResult::failed(&u.command_id, ts, code),
                             };
+                            let log_entry = ActionLogEntry {
+                                command_id: u.command_id.clone(),
+                                command_type: format!("{:?}", u.command)
+                                    .split(' ')
+                                    .next()
+                                    .unwrap_or("command")
+                                    .trim_end_matches('{')
+                                    .to_owned(),
+                                status: entry.status.clone(),
+                                timestamp_ms: ts,
+                            };
                             if let Some(log) = &opts.action_log {
-                                log.lock().await.push(ActionLogEntry {
-                                    command_id: u.command_id.clone(),
-                                    command_type: format!("{:?}", u.command)
-                                        .split(' ')
-                                        .next()
-                                        .unwrap_or("command")
-                                        .trim_end_matches('{')
-                                        .to_owned(),
-                                    status: entry.status.clone(),
-                                    timestamp_ms: ts,
-                                });
+                                log.lock().await.push(log_entry.clone());
+                            }
+                            if let Some(obs) = &opts.observer {
+                                obs.on_action(&log_entry);
                             }
                             results.push(entry);
                         }
@@ -649,6 +851,9 @@ async fn run_ios_bridge(
                         if stop_after_batch {
                             tokio::time::sleep(Duration::from_millis(150)).await;
                             break 'bridge "computer_stop".to_owned();
+                        }
+                        if had_updates {
+                            set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
                         }
                     }
                     ServerEvent::Closed(_) => {

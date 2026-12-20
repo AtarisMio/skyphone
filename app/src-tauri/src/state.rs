@@ -1,0 +1,534 @@
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use skyphone::auth::{
+    display_plan, existing_codex_auth_file, format_expiry, inspect_status, is_pro_plan,
+    now_unix_secs, plan_notice, AuthStatus,
+};
+use skyphone::skydive::{ActionLogEntry, SessionPhase, SessionTelemetry};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum AppPhase {
+    #[default]
+    Idle,
+    SignedOut,
+    DeviceFound,
+    Connecting,
+    Streaming,
+    Controlling,
+    Error,
+}
+
+impl AppPhase {
+    pub fn is_session_active(self) -> bool {
+        matches!(self, Self::Connecting | Self::Streaming | Self::Controlling)
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AuthSnapshot {
+    pub signed_in: bool,
+    pub email: Option<String>,
+    pub account_id: Option<String>,
+    pub plan: Option<String>,
+    pub is_pro: bool,
+    pub plan_notice: Option<String>,
+    pub expires_at: Option<String>,
+    pub codex_available: bool,
+    pub oauth_waiting: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DeviceSummary {
+    pub id: String,
+    pub platform: String,
+    pub name: String,
+    pub detail: String,
+    pub is_simulator: bool,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct TelemetrySnapshot {
+    pub fps: f64,
+    pub bitrate_kbps: u32,
+    pub rtt_ms: Option<f64>,
+    pub width: u32,
+    pub height: u32,
+    pub actions_executed: u64,
+    pub frames_received: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Preferences {
+    pub speed: String,
+    pub reasoning: String,
+    pub auto_connect: bool,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            speed: "default".to_owned(),
+            reasoning: "low".to_owned(),
+            auto_connect: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AppSnapshot {
+    pub phase: AppPhase,
+    pub auth: AuthSnapshot,
+    pub devices: Vec<DeviceSummary>,
+    pub selected_device: Option<String>,
+    pub active_device: Option<DeviceSummary>,
+    pub telemetry: TelemetrySnapshot,
+    pub voice_enabled: bool,
+    pub preferences: Preferences,
+    pub last_action: Option<String>,
+    pub error: Option<String>,
+    pub status_line: String,
+    pub tray_title: String,
+}
+
+pub struct AppCore {
+    auth_file: PathBuf,
+    snapshot: AppSnapshot,
+    suppressed_autoconnect: Option<String>,
+}
+
+impl AppCore {
+    pub fn new(auth_file: PathBuf) -> Self {
+        let mut core = Self {
+            auth_file,
+            snapshot: AppSnapshot::default(),
+            suppressed_autoconnect: None,
+        };
+        core.refresh_auth();
+        core.sync_labels();
+        core
+    }
+
+    pub fn snapshot(&self) -> AppSnapshot {
+        self.snapshot.clone()
+    }
+
+    pub fn auth_file(&self) -> &Path {
+        &self.auth_file
+    }
+
+    pub fn refresh_auth(&mut self) {
+        let status = inspect_status(&self.auth_file, now_unix_secs());
+        let codex_available = existing_codex_auth_file().is_some();
+        self.snapshot.auth = match status {
+            AuthStatus::SignedIn {
+                creds,
+                expired,
+                can_refresh,
+            } if !expired || can_refresh => AuthSnapshot {
+                signed_in: true,
+                email: creds.email.clone(),
+                account_id: Some(creds.account_id.clone()),
+                plan: Some(display_plan(creds.plan_type.as_deref()).to_owned()),
+                is_pro: is_pro_plan(creds.plan_type.as_deref()),
+                plan_notice: plan_notice(creds.plan_type.as_deref()).map(str::to_owned),
+                expires_at: Some(format_expiry(creds.expires_at, now_unix_secs())),
+                codex_available,
+                oauth_waiting: self.snapshot.auth.oauth_waiting,
+            },
+            _ => AuthSnapshot {
+                codex_available,
+                oauth_waiting: self.snapshot.auth.oauth_waiting,
+                ..AuthSnapshot::default()
+            },
+        };
+        if !self.snapshot.auth.signed_in && !self.snapshot.phase.is_session_active() {
+            self.snapshot.phase = AppPhase::SignedOut;
+        } else if self.snapshot.auth.signed_in && self.snapshot.phase == AppPhase::SignedOut {
+            self.snapshot.phase = if self.snapshot.devices.is_empty() {
+                AppPhase::Idle
+            } else {
+                AppPhase::DeviceFound
+            };
+        }
+        self.sync_labels();
+    }
+
+    pub fn set_oauth_waiting(&mut self, waiting: bool) {
+        self.snapshot.auth.oauth_waiting = waiting;
+        self.sync_labels();
+    }
+
+    pub fn signed_out(&mut self) {
+        self.snapshot.active_device = None;
+        self.snapshot.telemetry = TelemetrySnapshot::default();
+        self.snapshot.phase = AppPhase::SignedOut;
+        self.snapshot.error = None;
+        self.refresh_auth();
+    }
+
+    /// Applies a fresh device poll. Returns a device to auto-connect when signed in and exactly
+    /// one eligible device is online.
+    pub fn apply_devices(&mut self, devices: Vec<DeviceSummary>) -> Option<DeviceSummary> {
+        if let Some(prev) = &self.snapshot.active_device {
+            self.suppressed_autoconnect = None;
+            if !devices.iter().any(|d| d.id == prev.id) {
+                self.suppressed_autoconnect = Some(prev.id.clone());
+            }
+        }
+        self.snapshot.devices = devices;
+        if let Some(sel) = &self.snapshot.selected_device {
+            if !self.snapshot.devices.iter().any(|d| &d.id == sel) {
+                self.snapshot.selected_device = self.snapshot.devices.first().map(|d| d.id.clone());
+            }
+        } else {
+            self.snapshot.selected_device = self.snapshot.devices.first().map(|d| d.id.clone());
+        }
+
+        let mut auto_target = None;
+        if !self.snapshot.phase.is_session_active() {
+            if !self.snapshot.auth.signed_in {
+                self.snapshot.phase = AppPhase::SignedOut;
+            } else if self.snapshot.devices.is_empty() {
+                self.snapshot.phase = AppPhase::Idle;
+                self.suppressed_autoconnect = None;
+            } else {
+                self.snapshot.phase = AppPhase::DeviceFound;
+                if self.snapshot.preferences.auto_connect
+                    && self.snapshot.devices.len() == 1
+                    && !matches!(self.snapshot.phase, AppPhase::Error)
+                {
+                    let only = &self.snapshot.devices[0];
+                    if self.suppressed_autoconnect.as_deref() != Some(only.id.as_str()) {
+                        auto_target = Some(only.clone());
+                    }
+                }
+            }
+        }
+        self.sync_labels();
+        auto_target
+    }
+
+    pub fn begin_connect(&mut self, device: &DeviceSummary) -> Result<(), String> {
+        if !self.snapshot.auth.signed_in {
+            self.snapshot.phase = AppPhase::SignedOut;
+            self.sync_labels();
+            return Err("Sign in with ChatGPT first.".to_owned());
+        }
+        self.suppressed_autoconnect = None;
+        self.snapshot.selected_device = Some(device.id.clone());
+        self.snapshot.active_device = Some(device.clone());
+        self.snapshot.telemetry = TelemetrySnapshot::default();
+        self.snapshot.last_action = None;
+        self.snapshot.error = None;
+        self.snapshot.phase = AppPhase::Connecting;
+        self.sync_labels();
+        Ok(())
+    }
+
+    pub fn on_session_phase(&mut self, phase: SessionPhase) {
+        if self.snapshot.active_device.is_none() {
+            return;
+        }
+        self.snapshot.phase = match phase {
+            SessionPhase::Connecting | SessionPhase::Reconnecting => AppPhase::Connecting,
+            SessionPhase::Streaming => AppPhase::Streaming,
+            SessionPhase::Controlling => AppPhase::Controlling,
+        };
+        self.sync_labels();
+    }
+
+    pub fn on_telemetry(&mut self, t: &SessionTelemetry) {
+        self.snapshot.telemetry = TelemetrySnapshot {
+            fps: t.fps,
+            bitrate_kbps: t.bitrate_kbps,
+            rtt_ms: t.rtt_ms,
+            width: t.width,
+            height: t.height,
+            actions_executed: t.actions_executed,
+            frames_received: t.frames_received,
+        };
+        if let Some(dev) = self.snapshot.active_device.as_mut() {
+            if !t.device_name.trim().is_empty() {
+                dev.name = short_device_name(&t.device_name);
+            }
+            if t.width > 0 && t.height > 0 {
+                dev.width = t.width;
+                dev.height = t.height;
+            }
+        }
+        self.sync_labels();
+    }
+
+    pub fn on_action(&mut self, action: &ActionLogEntry) {
+        let label = action
+            .command_type
+            .strip_prefix("computer.")
+            .unwrap_or(&action.command_type);
+        self.snapshot.last_action = Some(format!("{label} · {}", action.status));
+        self.sync_labels();
+    }
+
+    pub fn on_session_ended(&mut self, error: Option<String>) {
+        self.snapshot.active_device = None;
+        self.snapshot.voice_enabled = false;
+        self.snapshot.telemetry = TelemetrySnapshot::default();
+        match error {
+            Some(msg) if !msg.trim().is_empty() => {
+                self.snapshot.error = Some(msg);
+                self.snapshot.phase = AppPhase::Error;
+            }
+            _ => {
+                self.snapshot.error = None;
+                self.snapshot.phase = if !self.snapshot.auth.signed_in {
+                    AppPhase::SignedOut
+                } else if self.snapshot.devices.is_empty() {
+                    AppPhase::Idle
+                } else {
+                    AppPhase::DeviceFound
+                };
+            }
+        }
+        self.sync_labels();
+    }
+
+    pub fn suppress_autoconnect_current(&mut self) {
+        if let Some(dev) = &self.snapshot.active_device {
+            self.suppressed_autoconnect = Some(dev.id.clone());
+        } else if self.snapshot.devices.len() == 1 {
+            self.suppressed_autoconnect = Some(self.snapshot.devices[0].id.clone());
+        }
+    }
+
+    pub fn set_voice(&mut self, enabled: bool) {
+        self.snapshot.voice_enabled = enabled;
+        self.sync_labels();
+    }
+
+    pub fn select_device(&mut self, id: Option<String>) {
+        if let Some(want) = id {
+            if self.snapshot.devices.iter().any(|d| d.id == want) {
+                self.snapshot.selected_device = Some(want);
+            }
+        }
+        self.sync_labels();
+    }
+
+    pub fn set_preferences(&mut self, prefs: Preferences) {
+        self.snapshot.preferences = prefs;
+        self.sync_labels();
+    }
+
+    pub fn sync_labels(&mut self) {
+        let s = &self.snapshot;
+        let (status_line, tray_title) = compute_labels(
+            s.phase,
+            s.active_device.as_ref(),
+            &s.devices,
+            &s.telemetry,
+            s.error.as_deref(),
+        );
+        self.snapshot.status_line = status_line;
+        self.snapshot.tray_title = tray_title;
+    }
+}
+
+pub fn short_device_name(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Some((first, _)) = trimmed.split_once(" (") {
+        if !first.trim().is_empty() {
+            return first.trim().to_owned();
+        }
+    }
+    trimmed.to_owned()
+}
+
+pub fn compute_labels(
+    phase: AppPhase,
+    active: Option<&DeviceSummary>,
+    devices: &[DeviceSummary],
+    telemetry: &TelemetrySnapshot,
+    error: Option<&str>,
+) -> (String, String) {
+    let dev_name = active
+        .map(|d| short_device_name(&d.name))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Phone".to_owned());
+    match phase {
+        AppPhase::SignedOut => ("Sign in to ChatGPT".to_owned(), String::new()),
+        AppPhase::Idle => ("Not connected".to_owned(), String::new()),
+        AppPhase::DeviceFound => {
+            if devices.len() == 1 {
+                (
+                    format!("Ready · {}", short_device_name(&devices[0].name)),
+                    String::new(),
+                )
+            } else {
+                (format!("{} devices found", devices.len()), String::new())
+            }
+        }
+        AppPhase::Connecting => {
+            let name = active
+                .map(|d| short_device_name(&d.name))
+                .unwrap_or_else(|| "device".to_owned());
+            (format!("Connecting · {name}…"), format!("… {name}"))
+        }
+        AppPhase::Streaming => {
+            let fps = telemetry.fps.round().max(0.0) as u32;
+            let rate = if let Some(rtt) = telemetry.rtt_ms.filter(|v| *v > 0.0) {
+                format!("{} ms", rtt.round() as u32)
+            } else if telemetry.bitrate_kbps > 0 {
+                format!("{:.1} Mbps", telemetry.bitrate_kbps as f64 / 1000.0)
+            } else {
+                "live".to_owned()
+            };
+            (
+                format!("Connected · {dev_name} · {fps} fps · {rate}"),
+                format!("● {dev_name}"),
+            )
+        }
+        AppPhase::Controlling => {
+            let fps = telemetry.fps.round().max(0.0) as u32;
+            (
+                format!("Controlling · {dev_name} · {fps} fps"),
+                format!("● {dev_name}"),
+            )
+        }
+        AppPhase::Error => {
+            let detail = error.unwrap_or("Connection failed");
+            (format!("Issue · {detail}"), String::new())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_device(id: &str, name: &str) -> DeviceSummary {
+        DeviceSummary {
+            id: id.to_owned(),
+            platform: "android".to_owned(),
+            name: name.to_owned(),
+            detail: "Android 15 · USB".to_owned(),
+            is_simulator: false,
+            width: 480,
+            height: 1056,
+        }
+    }
+
+    fn signed_in_core() -> AppCore {
+        let mut core = AppCore::new(PathBuf::from("/nonexistent/auth.json"));
+        core.snapshot.auth.signed_in = true;
+        core.snapshot.auth.plan = Some("promax".to_owned());
+        core.snapshot.auth.is_pro = true;
+        core.snapshot.phase = AppPhase::Idle;
+        core
+    }
+
+    #[test]
+    fn signed_out_is_initial_state_without_credentials() {
+        let core = AppCore::new(PathBuf::from("/nonexistent/auth.json"));
+        assert_eq!(core.snapshot().phase, AppPhase::SignedOut);
+        assert!(!core.snapshot().auth.signed_in);
+        assert_eq!(core.snapshot().status_line, "Sign in to ChatGPT");
+    }
+
+    #[test]
+    fn unique_device_triggers_autoconnect_once_and_respects_manual_suppression() {
+        let mut core = signed_in_core();
+        let dev = sample_device("usb-1", "PHY110");
+        let target = core.apply_devices(vec![dev.clone()]);
+        assert_eq!(target, Some(dev.clone()));
+
+        core.begin_connect(&dev).unwrap();
+        assert_eq!(core.snapshot().phase, AppPhase::Connecting);
+        assert_eq!(core.apply_devices(vec![dev.clone()]), None);
+        assert_eq!(core.snapshot().phase, AppPhase::Connecting);
+
+        core.suppress_autoconnect_current();
+        core.on_session_ended(None);
+        assert_eq!(core.snapshot().phase, AppPhase::DeviceFound);
+        assert_eq!(core.apply_devices(vec![dev.clone()]), None);
+
+        // Unplugging and replugging clears suppression.
+        assert_eq!(core.apply_devices(vec![]), None);
+        assert_eq!(core.snapshot().phase, AppPhase::Idle);
+        assert_eq!(
+            core.apply_devices(vec![dev]),
+            Some(sample_device("usb-1", "PHY110"))
+        );
+    }
+
+    #[test]
+    fn multiple_devices_wait_for_selection() {
+        let mut core = signed_in_core();
+        let target = core.apply_devices(vec![
+            sample_device("usb-1", "PHY110"),
+            sample_device("emu-2", "Pixel 8"),
+        ]);
+        assert_eq!(target, None);
+        assert_eq!(core.snapshot().phase, AppPhase::DeviceFound);
+        assert_eq!(core.snapshot().status_line, "2 devices found");
+    }
+
+    #[test]
+    fn session_lifecycle_transitions_streaming_controlling_and_disconnect() {
+        let mut core = signed_in_core();
+        let dev = sample_device("usb-1", "PHY110");
+        core.apply_devices(vec![dev.clone()]);
+        core.begin_connect(&dev).unwrap();
+
+        core.on_session_phase(SessionPhase::Streaming);
+        assert_eq!(core.snapshot().phase, AppPhase::Streaming);
+
+        core.on_telemetry(&SessionTelemetry {
+            phase: SessionPhase::Streaming,
+            device_name: "PHY110".to_owned(),
+            fps: 23.6,
+            bitrate_kbps: 4000,
+            rtt_ms: Some(42.2),
+            width: 480,
+            height: 1056,
+            actions_executed: 0,
+            frames_received: 120,
+        });
+        assert_eq!(
+            core.snapshot().status_line,
+            "Connected · PHY110 · 24 fps · 42 ms"
+        );
+        assert_eq!(core.snapshot().tray_title, "● PHY110");
+
+        core.on_session_phase(SessionPhase::Controlling);
+        core.on_action(&ActionLogEntry {
+            command_id: "c1".to_owned(),
+            command_type: "computer.click".to_owned(),
+            status: "succeeded".to_owned(),
+            timestamp_ms: 1.0,
+        });
+        assert_eq!(core.snapshot().phase, AppPhase::Controlling);
+        assert_eq!(
+            core.snapshot().last_action.as_deref(),
+            Some("click · succeeded")
+        );
+
+        core.on_session_phase(SessionPhase::Streaming);
+        assert_eq!(core.snapshot().phase, AppPhase::Streaming);
+
+        core.on_session_ended(Some("scrcpy exited".to_owned()));
+        assert_eq!(core.snapshot().phase, AppPhase::Error);
+        assert!(core.snapshot().active_device.is_none());
+        assert_eq!(core.snapshot().error.as_deref(), Some("scrcpy exited"));
+    }
+
+    #[test]
+    fn connect_requires_sign_in() {
+        let mut core = AppCore::new(PathBuf::from("/nonexistent/auth.json"));
+        let dev = sample_device("usb-1", "PHY110");
+        assert!(core.begin_connect(&dev).is_err());
+        assert_eq!(core.snapshot().phase, AppPhase::SignedOut);
+    }
+}
