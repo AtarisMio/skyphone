@@ -8,6 +8,30 @@
   <meta name="theme-color" content="#060b18" />
   <meta name="color-scheme" content="dark" />
   <link rel="canonical" href="https://skyphone.dev/" />
+  <link rel="alternate" hreflang="en" href="https://skyphone.dev/" />
+  <link rel="alternate" hreflang="zh" href="https://skyphone.dev/?lang=zh" />
+  <link rel="alternate" hreflang="zh-TW" href="https://skyphone.dev/?lang=zh-TW" />
+  <link rel="alternate" hreflang="ja" href="https://skyphone.dev/?lang=ja" />
+  <link rel="alternate" hreflang="ko" href="https://skyphone.dev/?lang=ko" />
+  <link rel="alternate" hreflang="de" href="https://skyphone.dev/?lang=de" />
+  <link rel="alternate" hreflang="es" href="https://skyphone.dev/?lang=es" />
+  <link rel="alternate" hreflang="fr" href="https://skyphone.dev/?lang=fr" />
+  <link rel="alternate" hreflang="it" href="https://skyphone.dev/?lang=it" />
+  <link rel="alternate" hreflang="pt-BR" href="https://skyphone.dev/?lang=pt-BR" />
+  <link rel="alternate" hreflang="ru" href="https://skyphone.dev/?lang=ru" />
+  <link rel="alternate" hreflang="uk" href="https://skyphone.dev/?lang=uk" />
+  <link rel="alternate" hreflang="pl" href="https://skyphone.dev/?lang=pl" />
+  <link rel="alternate" hreflang="tr" href="https://skyphone.dev/?lang=tr" />
+  <link rel="alternate" hreflang="vi" href="https://skyphone.dev/?lang=vi" />
+  <link rel="alternate" hreflang="th" href="https://skyphone.dev/?lang=th" />
+  <link rel="alternate" hreflang="id" href="https://skyphone.dev/?lang=id" />
+  <link rel="alternate" hreflang="ro" href="https://skyphone.dev/?lang=ro" />
+  <link rel="alternate" hreflang="el" href="https://skyphone.dev/?lang=el" />
+  <link rel="alternate" hreflang="ml" href="https://skyphone.dev/?lang=ml" />
+  <link rel="alternate" hreflang="ur-Latn" href="https://skyphone.dev/?lang=ur-Latn" />
+  <link rel="alternate" hreflang="ar" href="https://skyphone.dev/?lang=ar" />
+  <link rel="alternate" hreflang="fa" href="https://skyphone.dev/?lang=fa" />
+  <link rel="alternate" hreflang="x-default" href="https://skyphone.dev/" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
@@ -18,7 +42,7 @@
   <meta property="og:image" content="https://skyphone.dev/assets/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="skyphone — ChatGPT Skydive voice and text flowing through the zero-transcode Rust WebRTC bridge into an Android phone." />
+  <meta property="og:image:alt" content="skyphone — ChatGPT Skydive voice and text flowing through the zero-transcode Rust WebRTC bridge into an Android phone." data-i18n-content="meta.ogImageAlt" />
 
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image" />
@@ -33,11 +57,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
 
   <link rel="stylesheet" href="styles.css" />
+  <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"skyphone","url":"https://skyphone.dev/","description":"A CLI app written in Rust that brings ChatGPT Skydive voice and text control to any Android phone, emulator, or iPhone over zero-transcode H.264 WebRTC.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/qybaihe/skyphone","downloadUrl":"https://github.com/qybaihe/skyphone/releases","programmingLanguage":"Rust","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
 
   <div class="ambient" aria-hidden="true">
     <div class="ambient-orb ambient-orb--cyan"></div>
@@ -54,6 +79,13 @@
         <stop offset="100%" stop-color="#818cf8" />
       </linearGradient>
     </defs>
+    <symbol id="i-globe" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M3.5 9.5h17M3.5 14.5h17M12 3c2.3 2.5 3.5 5.5 3.5 9s-1.2 6.5-3.5 9c-2.3-2.5-3.5-5.5-3.5-9s1.2-6.5 3.5-9Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
     <symbol id="i-github" viewBox="0 0 24 24">
       <path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.82c.56.1.77-.24.77-.54v-1.9c-3.12.68-3.78-1.5-3.78-1.5-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.22.44-2.22 1.16-3-.12-.28-.5-1.42.11-2.96 0 0 .95-.3 3.11 1.15a10.8 10.8 0 0 1 5.66 0c2.16-1.46 3.1-1.15 3.1-1.15.62 1.54.24 2.68.12 2.96.72.78 1.16 1.78 1.16 3 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.08c0 .3.2.65.78.54A11.2 11.2 0 0 0 12 .8Z"/>
     </symbol>
@@ -111,18 +143,18 @@
   <!-- 1. Frosted glass navigation -->
   <header class="site-header" id="top">
     <div class="container nav-inner">
-      <a class="brand" href="#top" aria-label="skyphone home">
+      <a class="brand" href="#top" aria-label="skyphone home" data-i18n-aria-label="a11y.home">
         <img src="assets/logo.svg" alt="" width="34" height="34" class="brand-logo" />
         <span class="brand-name">sky<span>phone</span></span>
       </a>
 
-      <nav class="nav-links" id="site-nav" aria-label="Primary navigation">
-        <a href="#features">Features</a>
-        <a href="#quickstart">Quick start</a>
-        <a href="#desktop-app">Desktop App</a>
-        <a href="#agents">Agents</a>
-        <a href="#speed">Speed</a>
-        <a href="#download">Download</a>
+      <nav class="nav-links" id="site-nav" aria-label="Primary navigation" data-i18n-aria-label="a11y.primaryNav">
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#quickstart" data-i18n="nav.quickstart">Quick start</a>
+        <a href="#desktop-app" data-i18n="nav.desktopApp">Desktop App</a>
+        <a href="#agents" data-i18n="nav.agents">Agents</a>
+        <a href="#speed" data-i18n="nav.speed">Speed</a>
+        <a href="#download" data-i18n="nav.download">Download</a>
         <a class="btn btn--ghost btn--sm nav-mobile-github" href="https://github.com/qybaihe/skyphone" target="_blank" rel="noopener noreferrer">
           <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
           GitHub
@@ -130,11 +162,19 @@
       </nav>
 
       <div class="nav-actions">
+        <div class="lang-picker">
+          <button class="btn btn--ghost btn--sm lang-toggle" id="lang-toggle" type="button" aria-expanded="false" aria-controls="lang-menu" aria-haspopup="listbox" aria-label="Select language" data-i18n-aria-label="a11y.selectLang">
+            <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>
+            <span class="lang-current" id="lang-current">English</span>
+            <svg class="icon lang-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </button>
+          <div class="lang-menu glass-panel" id="lang-menu" role="listbox" aria-label="Language" data-i18n-aria-label="a11y.langList" hidden></div>
+        </div>
         <a class="btn btn--ghost btn--sm nav-github" href="https://github.com/qybaihe/skyphone" target="_blank" rel="noopener noreferrer">
           <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
           <span>GitHub</span>
         </a>
-        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation menu">
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation menu" data-i18n-aria-label="a11y.toggleMenu">
           <span></span><span></span><span></span>
         </button>
       </div>
@@ -148,12 +188,12 @@
         <div class="hero-copy">
           <div class="eyebrow-pill">
             <span class="pulse-dot" aria-hidden="true"></span>
-            <span>SKYDIVE → ANDROID · RUST CLI &amp; DESKTOP APP</span>
+            <span data-i18n="hero.pill">SKYDIVE → ANDROID · RUST CLI &amp; DESKTOP APP</span>
           </div>
 
-          <h1 class="hero-title">Skydive, on your <span class="text-gradient">Android phone.</span></h1>
+          <h1 class="hero-title" data-i18n-html="hero.title">Skydive, on your <span class="text-gradient">Android phone.</span></h1>
 
-          <p class="hero-lead">
+          <p class="hero-lead" data-i18n-html="hero.lead">
             <strong>Voice or text in, millisecond touch out.</strong>
             A Rust CLI and desktop app that brings ChatGPT Skydive to any Android phone, emulator, or iPhone — hardware-encoded H.264 over zero-transcode WebRTC, resolution-adaptive control, and one-click setup for AI agents.
           </p>
@@ -161,11 +201,11 @@
           <div class="hero-cta">
             <a class="btn btn--primary btn--lg" href="#download">
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-              <span>Download for macOS · Windows</span>
+              <span data-i18n="hero.ctaDownload">Download for macOS · Windows</span>
             </a>
             <a class="btn btn--glass btn--lg" href="https://github.com/qybaihe/skyphone" target="_blank" rel="noopener noreferrer">
               <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
-              <span>Star on GitHub</span>
+              <span data-i18n="hero.ctaStar">Star on GitHub</span>
             </a>
           </div>
 
@@ -174,40 +214,40 @@
               <span class="cmd-prompt" aria-hidden="true">$</span>
               <code id="hero-install-cmd">skyphone login &amp;&amp; skyphone run</code>
             </div>
-            <button class="copy-btn copy-btn--accent" type="button" data-copy="skyphone login &amp;&amp; skyphone run" aria-label="Copy quick start command">
+            <button class="copy-btn copy-btn--accent" type="button" data-copy="skyphone login &amp;&amp; skyphone run" aria-label="Copy quick start command" data-i18n-aria-label="hero.copyAria">
               <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
               <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
-              <span class="copy-label">Copy</span>
+              <span class="copy-label" data-i18n="ui.copy">Copy</span>
             </button>
           </div>
-          <p class="hero-note">Works with <a href="#compatibility">ChatGPT Plus, Pro, and ProMax</a> (active paid subscription required). Direct MCP tools work without sign-in.</p>
+          <p class="hero-note" data-i18n-html="hero.note">Works with <a href="#compatibility">ChatGPT Plus, Pro, and ProMax</a> (active paid subscription required). Direct MCP tools work without sign-in.</p>
 
-          <dl class="metrics-strip" aria-label="Measured performance metrics">
+          <dl class="metrics-strip" aria-label="Measured performance metrics" data-i18n-aria-label="hero.metricsAria">
             <div class="metric">
-              <dt>Session ready</dt>
+              <dt data-i18n="hero.mReady">Session ready</dt>
               <dd>~1.8s</dd>
             </div>
             <div class="metric">
-              <dt>Median step</dt>
+              <dt data-i18n="hero.mStep">Median step</dt>
               <dd>~0.93s</dd>
             </div>
             <div class="metric">
-              <dt>Stream</dt>
+              <dt data-i18n="hero.mStream">Stream</dt>
               <dd>17–24<span class="metric-unit">fps</span></dd>
             </div>
             <div class="metric">
-              <dt>Touch inject</dt>
+              <dt data-i18n="hero.mTouch">Touch inject</dt>
               <dd>~2ms</dd>
             </div>
             <div class="metric">
-              <dt>Host CPU</dt>
+              <dt data-i18n="hero.mCpu">Host CPU</dt>
               <dd>~2%</dd>
             </div>
           </dl>
         </div>
 
         <!-- Interactive live-session phone visual -->
-        <div class="hero-visual" aria-label="Interactive Skydive to Android live session preview">
+        <div class="hero-visual" aria-label="Interactive Skydive to Android live session preview" data-i18n-aria-label="demo.stageAria">
           <div class="demo-stage glass-panel" data-mode="voice">
             <div class="demo-topbar">
               <div class="demo-live">
@@ -216,10 +256,10 @@
                 <span class="demo-divider">·</span>
                 <span class="mono">sd-fast</span>
               </div>
-              <div class="demo-mode" role="group" aria-label="Input mode preview">
+              <div class="demo-mode" role="group" aria-label="Input mode preview" data-i18n-aria-label="demo.modeAria">
                 <span class="mode-glider" aria-hidden="true"></span>
-                <button type="button" class="mode-btn is-active" data-demo-mode="voice" aria-pressed="true">Voice</button>
-                <button type="button" class="mode-btn" data-demo-mode="text" aria-pressed="false">Text</button>
+                <button type="button" class="mode-btn is-active" data-demo-mode="voice" aria-pressed="true" data-i18n="demo.voice">Voice</button>
+                <button type="button" class="mode-btn" data-demo-mode="text" aria-pressed="false" data-i18n="demo.text">Text</button>
               </div>
             </div>
 
@@ -228,14 +268,14 @@
                 <div class="bridge-node">
                   <img src="assets/logo.svg" alt="" width="28" height="28" />
                   <div>
-                    <strong>H.264 Passthrough</strong>
+                    <strong data-i18n="demo.bridgeTitle">H.264 Passthrough</strong>
                     <span>scrcpy v5.1 → RTP</span>
                   </div>
                 </div>
                 <div class="bridge-stream" aria-hidden="true">
-                  <span class="stream-label">0x re-encode</span>
+                  <span class="stream-label" data-i18n="demo.reencode">0x re-encode</span>
                   <div class="stream-track"><i></i></div>
-                  <span class="stream-label stream-label--indigo">~2ms tap</span>
+                  <span class="stream-label stream-label--indigo" data-i18n="demo.tap">~2ms tap</span>
                 </div>
                 <div class="bridge-telemetry" aria-hidden="true">
                   <span>STAP-A / FU-A</span>
@@ -264,7 +304,7 @@
 
                   <div class="phone-appbar" aria-hidden="true">
                     <span class="phone-appbar-dot"></span>
-                    <span id="demo-appbar-name">WeChat</span>
+                    <span id="demo-appbar-name" data-i18n="demo.wechatApp">WeChat</span>
                     <span class="phone-appbar-menu">···</span>
                   </div>
 
@@ -273,14 +313,14 @@
                       <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
                     </span>
                     <div>
-                      <strong id="demo-app-title">Opening WeChat</strong>
+                      <strong id="demo-app-title" data-i18n="demo.wechatTitle">Opening WeChat</strong>
                       <code id="demo-app-pkg">com.tencent.mm</code>
                     </div>
                   </div>
 
                   <div class="phone-chat" id="demo-chat-card">
-                    <p id="demo-chat-text">Alice: I'm 5 min away</p>
-                    <span id="demo-chat-meta">Delivered · just now</span>
+                    <p id="demo-chat-text" data-i18n="demo.wechatChat">Alice: I'm 5 min away</p>
+                    <span id="demo-chat-meta" data-i18n="demo.wechatMeta">Delivered · just now</span>
                   </div>
 
                   <div class="phone-input-skeleton" aria-hidden="true">
@@ -301,16 +341,16 @@
                   <div class="phone-nav-pill" aria-hidden="true"></div>
                 </div>
                 <div class="phone-badge phone-badge--fps">17–24 FPS</div>
-                <div class="phone-badge phone-badge--res">Auto-res · Foldable</div>
+                <div class="phone-badge phone-badge--res" data-i18n="demo.badgeRes">Auto-res · Foldable</div>
               </div>
             </div>
 
             <div class="demo-prompts">
-              <span class="demo-prompts-label">Try a task:</span>
-              <div class="demo-chips" role="group" aria-label="Demo scenarios">
-                <button type="button" class="demo-chip is-active" data-scenario="wechat">Message Alice</button>
-                <button type="button" class="demo-chip" data-scenario="battery">Check battery</button>
-                <button type="button" class="demo-chip" data-scenario="camera">Open camera</button>
+              <span class="demo-prompts-label" data-i18n="demo.tryTask">Try a task:</span>
+              <div class="demo-chips" role="group" aria-label="Demo scenarios" data-i18n-aria-label="demo.scenariosAria">
+                <button type="button" class="demo-chip is-active" data-scenario="wechat" data-i18n="demo.chipWechat">Message Alice</button>
+                <button type="button" class="demo-chip" data-scenario="battery" data-i18n="demo.chipBattery">Check battery</button>
+                <button type="button" class="demo-chip" data-scenario="camera" data-i18n="demo.chipCamera">Open camera</button>
               </div>
             </div>
 
@@ -318,7 +358,7 @@
               <div class="waveform" aria-hidden="true">
                 <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
               </div>
-              <p class="demo-transcript" id="demo-transcript" aria-live="polite">“Open WeChat and tell Alice I'm 5 minutes away”</p>
+              <p class="demo-transcript" id="demo-transcript" aria-live="polite" data-i18n="demo.wechatVoice">“Open WeChat and tell Alice I'm 5 minutes away”</p>
             </div>
           </div>
         </div>
@@ -329,61 +369,61 @@
     <section class="section-pad" id="features">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">BUILT FOR REAL-TIME CONTROL</span>
-          <h2>Zero-transcode speed. <br /><span class="text-gradient">Pixel-perfect anywhere.</span></h2>
-          <p>Most bridges decode video on your laptop, re-encode it, and guess screen coordinates. skyphone lets the phone's hardware encoder do the work once — and keeps coordinates exact across every display.</p>
+          <span class="eyebrow" data-i18n="features.eyebrow">BUILT FOR REAL-TIME CONTROL</span>
+          <h2 data-i18n-html="features.title">Zero-transcode speed. <br /><span class="text-gradient">Pixel-perfect anywhere.</span></h2>
+          <p data-i18n="features.lead">Most bridges decode video on your laptop, re-encode it, and guess screen coordinates. skyphone lets the phone's hardware encoder do the work once — and keeps coordinates exact across every display.</p>
         </div>
 
         <div class="features-grid">
           <article class="feature-card glass-panel">
             <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></div>
-            <h3>H.264 Zero-Transcode WebRTC</h3>
-            <p><code>scrcpy-server</code> v5.1 (SHA-256 verified) encodes once in hardware MediaCodec. skyphone packetizes Annex-B straight into RTP (<code>STAP-A</code> / <code>FU-A</code>) at ~2% CPU and 17–24 fps — no FFmpeg decode/re-encode loop.</p>
+            <h3 data-i18n="features.f1Title">H.264 Zero-Transcode WebRTC</h3>
+            <p data-i18n-html="features.f1Desc"><code>scrcpy-server</code> v5.1 (SHA-256 verified) encodes once in hardware MediaCodec. skyphone packetizes Annex-B straight into RTP (<code>STAP-A</code> / <code>FU-A</code>) at ~2% CPU and 17–24 fps — no FFmpeg decode/re-encode loop.</p>
           </article>
 
           <article class="feature-card glass-panel">
             <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg></div>
-            <h3>Full-Res, Portrait, Landscape &amp; Foldables</h3>
-            <p>An atomic 3-layer <code>GeometrySnapshot</code> (Wire → Video → Pixel) maps model coordinates to physical pixels. Rotate, resize, or hot-swap foldable inner and outer displays without losing tap accuracy.</p>
+            <h3 data-i18n="features.f2Title">Full-Res, Portrait, Landscape &amp; Foldables</h3>
+            <p data-i18n-html="features.f2Desc">An atomic 3-layer <code>GeometrySnapshot</code> (Wire → Video → Pixel) maps model coordinates to physical pixels. Rotate, resize, or hot-swap foldable inner and outer displays without losing tap accuracy.</p>
           </article>
 
           <article class="feature-card glass-panel">
             <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-touch"/></svg></div>
-            <h3>Millisecond Touch &amp; Gestures</h3>
-            <p>32-byte multi-pointer scrcpy control writes in ~2 ms. Edge back/home gestures, two-finger pinch zoom, inertial flings, long-press, and UTF-8 clipboard paste (Chinese included) with automatic clipboard restore.</p>
+            <h3 data-i18n="features.f3Title">Millisecond Touch &amp; Gestures</h3>
+            <p data-i18n="features.f3Desc">32-byte multi-pointer scrcpy control writes in ~2 ms. Edge back/home gestures, two-finger pinch zoom, inertial flings, long-press, and UTF-8 clipboard paste (Chinese included) with automatic clipboard restore.</p>
           </article>
 
           <article class="feature-card glass-panel">
             <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-voice"/></svg></div>
-            <h3>Voice + Text Dual-Mode</h3>
-            <p>Speak naturally at 48 kHz Opus with Android 11+ phone-audio mixing, type in the terminal anytime, or enable <code>--uiautomator</code> XML grounding so the model can tap exact UI elements by label.</p>
+            <h3 data-i18n="features.f4Title">Voice + Text Dual-Mode</h3>
+            <p data-i18n-html="features.f4Desc">Speak naturally at 48 kHz Opus with Android 11+ phone-audio mixing, type in the terminal anytime, or enable <code>--uiautomator</code> XML grounding so the model can tap exact UI elements by label.</p>
           </article>
 
           <article class="feature-card glass-panel">
             <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-devices"/></svg></div>
-            <h3>Concurrent Multi-Device</h3>
-            <p>Drive several phones or emulators in parallel with <code>--device A --device B</code>. Random per-device <code>scid</code> sockets, dynamic ADB port forwarding, and isolated session registries prevent cross-talk.</p>
+            <h3 data-i18n="features.f5Title">Concurrent Multi-Device</h3>
+            <p data-i18n-html="features.f5Desc">Drive several phones or emulators in parallel with <code>--device A --device B</code>. Random per-device <code>scid</code> sockets, dynamic ADB port forwarding, and isolated session registries prevent cross-talk.</p>
           </article>
 
           <article class="feature-card glass-panel">
             <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg></div>
-            <h3>Wireless ADB &amp; Emulator Presets</h3>
-            <p>Pair Android 11+ wireless debugging in one command, auto-reconnect dropped streams while keeping WebRTC alive, and connect MuMu, LDPlayer, Nox, or BlueStacks with built-in port presets.</p>
+            <h3 data-i18n="features.f6Title">Wireless ADB &amp; Emulator Presets</h3>
+            <p data-i18n="features.f6Desc">Pair Android 11+ wireless debugging in one command, auto-reconnect dropped streams while keeping WebRTC alive, and connect MuMu, LDPlayer, Nox, or BlueStacks with built-in port presets.</p>
           </article>
         </div>
 
         <figure class="pipeline-showcase glass-panel">
           <div class="pipeline-header">
             <div>
-              <span class="eyebrow">UNDER THE HOOD</span>
-              <h3>Hardware H.264 in. Millisecond actions out.</h3>
+              <span class="eyebrow" data-i18n="features.pipeEyebrow">UNDER THE HOOD</span>
+              <h3 data-i18n="features.pipeTitle">Hardware H.264 in. Millisecond actions out.</h3>
             </div>
             <a class="text-link" href="https://github.com/qybaihe/skyphone#how-skyphone-works" target="_blank" rel="noopener noreferrer">
-              Architecture docs <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+              <span data-i18n="features.pipeLink">Architecture docs</span> <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
             </a>
           </div>
           <div class="pipeline-scroll">
-            <img src="assets/hero.svg" alt="Diagram of ChatGPT Skydive voice and text flowing via WebRTC into the skyphone Rust H.264 passthrough bridge, then diving into an Android phone with atomic geometry mapping and ~2ms touch." width="1280" height="440" decoding="async" />
+            <img src="assets/hero.svg" alt="Diagram of ChatGPT Skydive voice and text flowing via WebRTC into the skyphone Rust H.264 passthrough bridge, then diving into an Android phone with atomic geometry mapping and ~2ms touch." data-i18n-alt="features.pipeAlt" width="1280" height="440" decoding="async" />
           </div>
         </figure>
       </div>
@@ -393,55 +433,55 @@
     <section class="section-pad section-tint" id="quickstart">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">QUICK START</span>
-          <h2>Two commands to <span class="text-gradient">take the controls.</span></h2>
-          <p>Install the single ~12 MiB binary (or grab a prebuilt desktop app from <a href="#download">Download</a>), sign in with ChatGPT, and start talking to your phone.</p>
+          <span class="eyebrow" data-i18n="quick.eyebrow">QUICK START</span>
+          <h2 data-i18n-html="quick.title">Two commands to <span class="text-gradient">take the controls.</span></h2>
+          <p data-i18n-html="quick.lead">Install the single ~12 MiB binary (or grab a prebuilt desktop app from <a href="#download" data-i18n="nav.download">Download</a>), sign in with ChatGPT, and start talking to your phone.</p>
         </div>
 
         <div class="steps-grid">
           <article class="step-card glass-panel">
             <div class="step-num">01</div>
-            <h3>Install</h3>
-            <p>Requires Rust 1.85+, <code>adb</code>, and <code>libopus</code>. Add <code>--features ios</code> for iOS Simulator support.</p>
-            <div class="os-tabs" role="tablist" aria-label="Operating system install instructions">
+            <h3 data-i18n="quick.s1Title">Install</h3>
+            <p data-i18n-html="quick.s1Desc">Requires Rust 1.85+, <code>adb</code>, and <code>libopus</code>. Add <code>--features ios</code> for iOS Simulator support.</p>
+            <div class="os-tabs" role="tablist" aria-label="Operating system install instructions" data-i18n-aria-label="quick.osAria">
               <button type="button" role="tab" class="os-tab is-active" id="tab-macos" aria-selected="true" aria-controls="panel-macos" data-os="macos">macOS</button>
               <button type="button" role="tab" class="os-tab" id="tab-linux" aria-selected="false" aria-controls="panel-linux" data-os="linux" tabindex="-1">Ubuntu / Debian</button>
               <button type="button" role="tab" class="os-tab" id="tab-windows" aria-selected="false" aria-controls="panel-windows" data-os="windows" tabindex="-1">Windows</button>
             </div>
             <div class="code-window" id="panel-macos" role="tabpanel" aria-labelledby="tab-macos" data-os-panel="macos">
-              <button class="copy-btn copy-btn--icon" type="button" data-copy="brew install opus pkg-config android-platform-tools&#10;git clone https://github.com/qybaihe/skyphone.git &amp;&amp; cd skyphone&#10;cargo install --path ." aria-label="Copy macOS install commands">
+              <button class="copy-btn copy-btn--icon" type="button" data-copy="brew install opus pkg-config android-platform-tools&#10;git clone https://github.com/qybaihe/skyphone.git &amp;&amp; cd skyphone&#10;cargo install --path ." aria-label="Copy macOS install commands" data-i18n-aria-label="quick.copyMacAria">
                 <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                 <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
               </button>
-              <pre><code><span class="c-muted"># System dependencies</span>
+              <pre><code><span class="c-muted" data-i18n="quick.cSysDeps"># System dependencies</span>
 brew install opus pkg-config \
   android-platform-tools
 
-<span class="c-muted"># Build &amp; install the single-file CLI</span>
+<span class="c-muted" data-i18n="quick.cBuild"># Build &amp; install the single-file CLI</span>
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .</code></pre>
             </div>
             <div class="code-window" id="panel-linux" role="tabpanel" aria-labelledby="tab-linux" data-os-panel="linux" hidden>
-              <button class="copy-btn copy-btn--icon" type="button" data-copy="sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb&#10;git clone https://github.com/qybaihe/skyphone.git &amp;&amp; cd skyphone&#10;cargo install --path ." aria-label="Copy Ubuntu and Debian install commands">
+              <button class="copy-btn copy-btn--icon" type="button" data-copy="sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb&#10;git clone https://github.com/qybaihe/skyphone.git &amp;&amp; cd skyphone&#10;cargo install --path ." aria-label="Copy Ubuntu and Debian install commands" data-i18n-aria-label="quick.copyLinuxAria">
                 <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                 <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
               </button>
-              <pre><code><span class="c-muted"># System dependencies</span>
+              <pre><code><span class="c-muted" data-i18n="quick.cSysDeps"># System dependencies</span>
 sudo apt-get install pkg-config libopus-dev \
   libasound2-dev libudev-dev adb
 
-<span class="c-muted"># Build &amp; install the single-file CLI</span>
+<span class="c-muted" data-i18n="quick.cBuild"># Build &amp; install the single-file CLI</span>
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone &amp;&amp; cargo install --path .</code></pre>
             </div>
             <div class="code-window" id="panel-windows" role="tabpanel" aria-labelledby="tab-windows" data-os-panel="windows" hidden>
-              <button class="copy-btn copy-btn--icon" type="button" data-copy="git clone https://github.com/qybaihe/skyphone.git; cd skyphone; cargo install --path ." aria-label="Copy Windows install commands">
+              <button class="copy-btn copy-btn--icon" type="button" data-copy="git clone https://github.com/qybaihe/skyphone.git; cd skyphone; cargo install --path ." aria-label="Copy Windows install commands" data-i18n-aria-label="quick.copyWinAria">
                 <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                 <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
               </button>
-              <pre><code><span class="c-muted"># Install Rust 1.85+, LLVM/Clang, CMake &amp; adb</span>
-<span class="c-muted"># Desktop app (.msi): see Download below</span>
+              <pre><code><span class="c-muted" data-i18n="quick.cWinDeps"># Install Rust 1.85+, LLVM/Clang, CMake &amp; adb</span>
+<span class="c-muted" data-i18n="quick.cWinMsi"># Desktop app (.msi): see Download below</span>
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone; cargo install --path .</code></pre>
             </div>
@@ -449,58 +489,58 @@ cd skyphone; cargo install --path .</code></pre>
 
           <article class="step-card glass-panel">
             <div class="step-num">02</div>
-            <h3>Sign in with ChatGPT</h3>
-            <p>Browser OAuth 2.0 PKCE with auto-refreshing credentials stored at <code>~/.skyphone/auth.json</code> (<code>0600</code>). Reuse Codex CLI or sign in over SSH.</p>
+            <h3 data-i18n="quick.s2Title">Sign in with ChatGPT</h3>
+            <p data-i18n-html="quick.s2Desc">Browser OAuth 2.0 PKCE with auto-refreshing credentials stored at <code>~/.skyphone/auth.json</code> (<code>0600</code>). Reuse Codex CLI or sign in over SSH.</p>
             <div class="code-window code-window--grow">
-              <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone login" aria-label="Copy skyphone login command">
+              <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone login" aria-label="Copy skyphone login command" data-i18n-aria-label="quick.copyLoginAria">
                 <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                 <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
               </button>
               <pre><code><span class="c-prompt">$</span> skyphone login
 
-<span class="c-muted"># Or reuse Codex CLI (~/.codex/auth.json)</span>
+<span class="c-muted" data-i18n="quick.cCodex"># Or reuse Codex CLI (~/.codex/auth.json)</span>
 <span class="c-prompt">$</span> skyphone login --import-codex
 
-<span class="c-muted"># SSH / headless: paste callback URL back</span>
+<span class="c-muted" data-i18n="quick.cSsh"># SSH / headless: paste callback URL back</span>
 <span class="c-prompt">$</span> skyphone login --manual</code></pre>
             </div>
           </article>
 
           <article class="step-card glass-panel">
             <div class="step-num">03</div>
-            <h3>Run</h3>
-            <p>Talk by default, type anytime, or let <code>up</code> handle login, ADB startup, emulator auto-connect, and prefetch in one step.</p>
+            <h3 data-i18n="quick.s3Title">Run</h3>
+            <p data-i18n-html="quick.s3Desc">Talk by default, type anytime, or let <code>up</code> handle login, ADB startup, emulator auto-connect, and prefetch in one step.</p>
             <div class="code-window code-window--grow">
-              <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone run" aria-label="Copy skyphone run command">
+              <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone run" aria-label="Copy skyphone run command" data-i18n-aria-label="quick.copyRunAria">
                 <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                 <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
               </button>
-              <pre><code><span class="c-muted"># Voice + terminal text</span>
+              <pre><code><span class="c-muted" data-i18n="quick.cVoice"># Voice + terminal text</span>
 <span class="c-prompt">$</span> skyphone run
 
-<span class="c-muted"># One-command setup &amp; launch</span>
+<span class="c-muted" data-i18n="quick.cUp"># One-command setup &amp; launch</span>
 <span class="c-prompt">$</span> skyphone up --voice
 
-<span class="c-muted"># Single bounded task</span>
+<span class="c-muted" data-i18n="quick.cOnce"># Single bounded task</span>
 <span class="c-prompt">$</span> skyphone run --once \
     --max-duration 60 \
-    --text "Check battery usage"</code></pre>
+    --text "<span data-i18n="quick.batteryPrompt">Check battery usage</span>"</code></pre>
             </div>
           </article>
         </div>
 
         <div class="wireless-bar glass-panel">
           <div class="wireless-copy">
-            <strong>No cable? Pair wireless ADB or launch an emulator.</strong>
-            <span>Android 11+ wireless debugging &amp; one-tap emulator presets.</span>
+            <strong data-i18n="quick.wirelessTitle">No cable? Pair wireless ADB or launch an emulator.</strong>
+            <span data-i18n="quick.wirelessDesc">Android 11+ wireless debugging &amp; one-tap emulator presets.</span>
           </div>
           <div class="code-window code-window--inline">
-            <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555&#10;skyphone connect mumu" aria-label="Copy wireless ADB and emulator commands">
+            <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555&#10;skyphone connect mumu" aria-label="Copy wireless ADB and emulator commands" data-i18n-aria-label="quick.copyWirelessAria">
               <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
               <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
             </button>
             <pre><code>skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
-skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or ldplayer · nox · bluestacks</span></code></pre>
+skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted" data-i18n="quick.cPresets"># or ldplayer · nox · bluestacks</span></code></pre>
           </div>
         </div>
       </div>
@@ -510,50 +550,50 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
     <section class="section-pad" id="desktop-app">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">DESKTOP APP · MACOS &amp; WINDOWS</span>
-          <h2>Talk to your phone. <br /><span class="text-gradient">Watch it happen.</span></h2>
-          <p>A native menu-bar / tray app built with Tauri and Rust. Sign in once, plug in any Android phone, emulator, or iOS Simulator, and watch ChatGPT Skydive tap, swipe, and type in a live preview.</p>
+          <span class="eyebrow" data-i18n="app.eyebrow">DESKTOP APP · MACOS &amp; WINDOWS</span>
+          <h2 data-i18n-html="app.title">Talk to your phone. <br /><span class="text-gradient">Watch it happen.</span></h2>
+          <p data-i18n="app.lead">A native menu-bar / tray app built with Tauri and Rust. Sign in once, plug in any Android phone, emulator, or iOS Simulator, and watch ChatGPT Skydive tap, swipe, and type in a live preview.</p>
         </div>
 
         <div class="app-tour glass-panel" data-reveal>
           <div class="app-tour-top">
             <div class="window-dots app-tour-dots-win" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="app-tour-tabs" role="tablist" aria-label="Desktop app states">
+            <div class="app-tour-tabs" role="tablist" aria-label="Desktop app states" data-i18n-aria-label="app.tabsAria">
               <button type="button" role="tab" class="app-tab is-active" id="app-tab-connected" aria-selected="true" aria-controls="app-panel-connected" data-app-tab="connected">
                 <span class="app-tab-step">01</span>
-                <span>Live control</span>
+                <span data-i18n="app.tabConnected">Live control</span>
               </button>
               <button type="button" role="tab" class="app-tab" id="app-tab-signin" aria-selected="false" aria-controls="app-panel-signin" data-app-tab="signin" tabindex="-1">
                 <span class="app-tab-step">02</span>
-                <span>One-click sign in</span>
+                <span data-i18n="app.tabSignin">One-click sign in</span>
               </button>
               <button type="button" role="tab" class="app-tab" id="app-tab-idle" aria-selected="false" aria-controls="app-panel-idle" data-app-tab="idle" tabindex="-1">
                 <span class="app-tab-step">03</span>
-                <span>Device discovery</span>
+                <span data-i18n="app.tabIdle">Device discovery</span>
               </button>
             </div>
-            <span class="app-tour-title mono" id="app-window-title">skyphone — Live device preview</span>
-            <span class="badge badge--cyan app-tour-badge">ZERO-TRANSCODE H.264</span>
+            <span class="app-tour-title mono" id="app-window-title" data-i18n="app.winConnected">skyphone — Live device preview</span>
+            <span class="badge badge--cyan app-tour-badge" data-i18n="app.badge">ZERO-TRANSCODE H.264</span>
           </div>
 
           <figure class="app-showcase-main">
             <div class="app-panels">
               <div class="app-panel is-active" id="app-panel-connected" role="tabpanel" aria-labelledby="app-tab-connected" data-app-panel="connected">
-                <img src="assets/app-connected.png" alt="skyphone desktop app connected to a phone with a live screen preview, frame rate and bitrate telemetry, and voice or text input controls" width="1200" height="923" loading="lazy" decoding="async" />
+                <img src="assets/app-connected.png" alt="skyphone desktop app connected to a phone with a live screen preview, frame rate and bitrate telemetry, and voice or text input controls" data-i18n-alt="app.altConnected" width="1200" height="923" loading="lazy" decoding="async" />
               </div>
               <div class="app-panel" id="app-panel-signin" role="tabpanel" aria-labelledby="app-tab-signin" data-app-panel="signin" hidden>
-                <img src="assets/app-signin.png" alt="skyphone desktop app sign-in screen with Sign in with ChatGPT and Import from Codex CLI options" width="1200" height="923" decoding="async" />
+                <img src="assets/app-signin.png" alt="skyphone desktop app sign-in screen with Sign in with ChatGPT and Import from Codex CLI options" data-i18n-alt="app.altSignin" width="1200" height="923" decoding="async" />
               </div>
               <div class="app-panel" id="app-panel-idle" role="tabpanel" aria-labelledby="app-tab-idle" data-app-panel="idle" hidden>
-                <img src="assets/app-idle.png" alt="skyphone desktop app scanning for Android phones over USB or wireless ADB and iOS Simulator devices" width="1200" height="923" decoding="async" />
+                <img src="assets/app-idle.png" alt="skyphone desktop app scanning for Android phones over USB or wireless ADB and iOS Simulator devices" data-i18n-alt="app.altIdle" width="1200" height="923" decoding="async" />
               </div>
             </div>
           </figure>
 
           <div class="app-tour-caption" aria-live="polite">
             <div class="app-tour-copy">
-              <h3 id="app-caption-title">Real-time screen, voice &amp; text in one window</h3>
-              <p id="app-caption-desc">Watch ChatGPT Skydive tap, swipe, and type with live FPS and bitrate telemetry — speak naturally or type an instruction anytime.</p>
+              <h3 id="app-caption-title" data-i18n="app.capConnectedTitle">Real-time screen, voice &amp; text in one window</h3>
+              <p id="app-caption-desc" data-i18n="app.capConnectedDesc">Watch ChatGPT Skydive tap, swipe, and type with live FPS and bitrate telemetry — speak naturally or type an instruction anytime.</p>
             </div>
             <div class="app-tour-dots" aria-hidden="true">
               <span class="is-active" data-app-dot="connected"></span>
@@ -565,16 +605,16 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
 
         <div class="app-showcase-cta glass-panel">
           <div>
-            <strong>Ready for macOS &amp; Windows</strong>
-            <span>Apple Silicon &amp; Intel <code>.dmg</code> · Windows x64 <code>.msi</code> / <code>.exe</code> · Works with ChatGPT Plus, Pro &amp; ProMax</span>
+            <strong data-i18n="app.ctaTitle">Ready for macOS &amp; Windows</strong>
+            <span data-i18n-html="app.ctaDesc">Apple Silicon &amp; Intel <code>.dmg</code> · Windows x64 <code>.msi</code> / <code>.exe</code> · Works with ChatGPT Plus, Pro &amp; ProMax</span>
           </div>
           <div class="app-showcase-actions">
             <a class="btn btn--primary" href="https://github.com/qybaihe/skyphone/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-              <span>Download Desktop App v0.1.0</span>
+              <span data-i18n="app.ctaDownload">Download Desktop App v0.1.0</span>
             </a>
             <a class="btn btn--glass" href="#download">
-              <span>All installers</span>
+              <span data-i18n="app.ctaAll">All installers</span>
               <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
             </a>
           </div>
@@ -586,26 +626,26 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
     <section class="section-pad" id="agents">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">AGENT-NATIVE BY DEFAULT</span>
-          <h2>Give Codex, Claude Code &amp; Cursor <br /><span class="text-gradient">a pair of hands.</span></h2>
-          <p>Register the bundled Skill and stdio MCP server once. Your coding agent self-diagnoses setup issues, drives your phone with 10 MCP tools, or keeps a resident session running in the background.</p>
+          <span class="eyebrow" data-i18n="agents.eyebrow">AGENT-NATIVE BY DEFAULT</span>
+          <h2 data-i18n-html="agents.title">Give Codex, Claude Code &amp; Cursor <br /><span class="text-gradient">a pair of hands.</span></h2>
+          <p data-i18n="agents.lead">Register the bundled Skill and stdio MCP server once. Your coding agent self-diagnoses setup issues, drives your phone with 10 MCP tools, or keeps a resident session running in the background.</p>
         </div>
 
         <div class="agents-grid">
           <div class="agent-setup glass-panel">
             <div class="panel-titlebar">
               <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-              <span>Agent onboarding — 4 commands</span>
+              <span data-i18n="agents.setupTitle">Agent onboarding — 4 commands</span>
             </div>
 
             <div class="agent-cmd-list">
               <div class="agent-cmd">
                 <div class="agent-cmd-head">
                   <div>
-                    <strong>Install the Agent Skill</strong>
-                    <span>Writes <code>SKILL.md</code> to <code>~/.codex</code>, <code>~/.claude</code> &amp; <code>~/.agents</code></span>
+                    <strong data-i18n="agents.a1Title">Install the Agent Skill</strong>
+                    <span data-i18n-html="agents.a1Desc">Writes <code>SKILL.md</code> to <code>~/.codex</code>, <code>~/.claude</code> &amp; <code>~/.agents</code></span>
                   </div>
-                  <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone skill install" aria-label="Copy skyphone skill install">
+                  <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone skill install" aria-label="Copy skyphone skill install" data-i18n-aria-label="agents.a1Copy">
                     <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                     <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
                   </button>
@@ -616,10 +656,10 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
               <div class="agent-cmd">
                 <div class="agent-cmd-head">
                   <div>
-                    <strong>Register the MCP server (10 tools)</strong>
-                    <span>Supports <code>--agent codex|claude|cursor</code> with automatic <code>.bak</code> backup</span>
+                    <strong data-i18n="agents.a2Title">Register the MCP server (10 tools)</strong>
+                    <span data-i18n-html="agents.a2Desc">Supports <code>--agent codex|claude|cursor</code> with automatic <code>.bak</code> backup</span>
                   </div>
-                  <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone mcp install --agent codex" aria-label="Copy skyphone mcp install">
+                  <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone mcp install --agent codex" aria-label="Copy skyphone mcp install" data-i18n-aria-label="agents.a2Copy">
                     <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                     <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
                   </button>
@@ -630,10 +670,10 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
               <div class="agent-cmd">
                 <div class="agent-cmd-head">
                   <div>
-                    <strong>Machine-readable self-healing doctor</strong>
-                    <span>Returns JSON <code>checks[]</code> with executable <code>fix</code> commands</span>
+                    <strong data-i18n="agents.a3Title">Machine-readable self-healing doctor</strong>
+                    <span data-i18n-html="agents.a3Desc">Returns JSON <code>checks[]</code> with executable <code>fix</code> commands</span>
                   </div>
-                  <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone doctor --json" aria-label="Copy skyphone doctor json">
+                  <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone doctor --json" aria-label="Copy skyphone doctor json" data-i18n-aria-label="agents.a3Copy">
                     <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                     <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
                   </button>
@@ -644,10 +684,10 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
               <div class="agent-cmd">
                 <div class="agent-cmd-head">
                   <div>
-                    <strong>Stay resident in the background</strong>
-                    <span>Inspect with <code>skyphone status --json</code>, stop with <code>skyphone stop --all</code></span>
+                    <strong data-i18n="agents.a4Title">Stay resident in the background</strong>
+                    <span data-i18n-html="agents.a4Desc">Inspect with <code>skyphone status --json</code>, stop with <code>skyphone stop --all</code></span>
                   </div>
-                  <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone up --daemon" aria-label="Copy skyphone up daemon">
+                  <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone up --daemon" aria-label="Copy skyphone up daemon" data-i18n-aria-label="agents.a4Copy">
                     <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                     <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
                   </button>
@@ -656,7 +696,7 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
               </div>
             </div>
 
-            <div class="mcp-tags" aria-label="Bundled MCP tools">
+            <div class="mcp-tags" aria-label="Bundled MCP tools" data-i18n-aria-label="agents.mcpAria">
               <span>list_devices</span><span>screenshot</span><span>tap</span><span>swipe</span><span>tap_text</span><span>launch_app</span><span>nav</span><span>start_session</span><span>send_instruction</span><span>stop_session</span>
             </div>
           </div>
@@ -666,31 +706,31 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
             <div class="panel-titlebar">
               <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
               <span>codex — ~/workspace</span>
-              <span class="badge badge--cyan">LIVE EXAMPLE</span>
+              <span class="badge badge--cyan" data-i18n="agents.liveBadge">LIVE EXAMPLE</span>
             </div>
             <div class="codex-body">
               <div class="chat-msg chat-msg--user">
-                <span class="chat-role">You</span>
-                <p>连上我的 MuMu 模拟器，帮我打开设置看看电池用量。 (Connect to my MuMu emulator and check battery usage in Settings.)</p>
+                <span class="chat-role" data-i18n="agents.you">You</span>
+                <p data-i18n="agents.userMsg">Connect to my MuMu emulator and check battery usage in Settings.</p>
               </div>
 
               <div class="chat-msg chat-msg--agent">
-                <span class="chat-role">Codex <span class="chat-sub">· skyphone skill</span></span>
+                <span class="chat-role">Codex <span class="chat-sub" data-i18n="agents.skillSub">· skyphone skill</span></span>
                 <div class="tool-step">
                   <div class="tool-line">
                     <svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>
                     <code>skyphone doctor --json</code>
                   </div>
-                  <p class="tool-out">1 warning: no emulator connected → fix: <code>skyphone connect mumu</code></p>
+                  <p class="tool-out" data-i18n-html="agents.doctorOut">1 warning: no emulator connected → fix: <code>skyphone connect mumu</code></p>
                 </div>
                 <div class="tool-step">
                   <div class="tool-line">
                     <svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>
-                    <code>skyphone connect mumu &amp;&amp; skyphone up --once --max-duration 60 --text "Open Settings and check battery usage"</code>
+                    <code>skyphone connect mumu &amp;&amp; skyphone up --once --max-duration 60 --text "<span data-i18n="agents.cmdPrompt">Open Settings and check battery usage</span>"</code>
                   </div>
-                  <p class="tool-out tool-out--ok">Connected 127.0.0.1:16384 · session ready in 1.7s · 6 actions completed</p>
+                  <p class="tool-out tool-out--ok" data-i18n="agents.connectOut">Connected 127.0.0.1:16384 · session ready in 1.7s · 6 actions completed</p>
                 </div>
-                <p class="chat-summary">已打开「设置 → 电池」：当前电量 <strong>84%</strong>，屏幕亮屏 3 小时 12 分，最高耗电应用为相机 (18%)。需要我开启省电模式吗？</p>
+                <p class="chat-summary" data-i18n-html="agents.summary">Opened <strong>Settings → Battery</strong>: current charge <strong>84%</strong>, screen on for 3h 12m, top battery consumer is Camera (18%). Want me to turn on Battery Saver?</p>
               </div>
             </div>
           </div>
@@ -702,21 +742,21 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
     <section class="section-pad section-tint" id="speed">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">SPEED TIERS &amp; LATENCY</span>
-          <h2>Tune responsiveness <span class="text-gradient">against quota.</span></h2>
-          <p>Pick <code>--speed</code> on <code>run</code>, <code>up</code>, or <code>serve</code> (or <code>speed</code> in MCP <code>start_session</code>), and combine it with <code>--reasoning</code> to balance per-step deliberation.</p>
+          <span class="eyebrow" data-i18n="speed.eyebrow">SPEED TIERS &amp; LATENCY</span>
+          <h2 data-i18n-html="speed.title">Tune responsiveness <span class="text-gradient">against quota.</span></h2>
+          <p data-i18n-html="speed.lead">Pick <code>--speed</code> on <code>run</code>, <code>up</code>, or <code>serve</code> (or <code>speed</code> in MCP <code>start_session</code>), and combine it with <code>--reasoning</code> to balance per-step deliberation.</p>
         </div>
 
         <div class="speed-cards">
           <article class="speed-card glass-panel">
             <div class="speed-card-top">
-              <span class="badge badge--cyan">DEFAULT · 1× QUOTA</span>
+              <span class="badge badge--cyan" data-i18n="speed.defaultBadge">DEFAULT · 1× QUOTA</span>
               <code class="speed-model">sd-fast</code>
             </div>
-            <h3>Balanced everyday control</h3>
-            <p>Crisp ~0.93s median per-step action intervals for mobile QA, UI automation, and long-running sessions.</p>
+            <h3 data-i18n="speed.s1Title">Balanced everyday control</h3>
+            <p data-i18n="speed.s1Desc">Crisp ~0.93s median per-step action intervals for mobile QA, UI automation, and long-running sessions.</p>
             <div class="code-window code-window--inline">
-              <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone run --speed default --reasoning low" aria-label="Copy default speed command">
+              <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone run --speed default --reasoning low" aria-label="Copy default speed command" data-i18n-aria-label="speed.s1Copy">
                 <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                 <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
               </button>
@@ -726,13 +766,13 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
 
           <article class="speed-card glass-panel speed-card--ultrafast">
             <div class="speed-card-top">
-              <span class="badge badge--amber">LOWEST LATENCY · UP TO 10× QUOTA</span>
+              <span class="badge badge--amber" data-i18n="speed.ultraBadge">LOWEST LATENCY · UP TO 10× QUOTA</span>
               <code class="speed-model">sd-ultrafast</code>
             </div>
-            <h3>Real-time conversational voice</h3>
-            <p>Minimum model turnaround when speaking live to your phone. OpenAI notes <code>sd-ultrafast</code> can consume <strong>up to 10× more quota</strong> than the default tier.</p>
+            <h3 data-i18n="speed.s2Title">Real-time conversational voice</h3>
+            <p data-i18n-html="speed.s2Desc">Minimum model turnaround when speaking live to your phone. OpenAI notes <code>sd-ultrafast</code> can consume <strong>up to 10× more quota</strong> than the default tier.</p>
             <div class="code-window code-window--inline">
-              <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone up --voice --speed ultrafast" aria-label="Copy ultrafast speed command">
+              <button class="copy-btn copy-btn--icon" type="button" data-copy="skyphone up --voice --speed ultrafast" aria-label="Copy ultrafast speed command" data-i18n-aria-label="speed.s2Copy">
                 <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
                 <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
               </button>
@@ -745,30 +785,30 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
           <table class="speed-table">
             <thead>
               <tr>
-                <th scope="col">CLI flag</th>
+                <th scope="col" data-i18n="speed.thFlag">CLI flag</th>
                 <th scope="col"><code>session.model</code></th>
-                <th scope="col">Behavior</th>
-                <th scope="col">Quota impact</th>
+                <th scope="col" data-i18n="speed.thBehavior">Behavior</th>
+                <th scope="col" data-i18n="speed.thQuota">Quota impact</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><code>--speed default</code> <span class="table-tag">default</span></td>
+                <td><code>--speed default</code> <span class="table-tag" data-i18n="speed.tagDefault">default</span></td>
                 <td><code>sd-fast</code></td>
-                <td>Balanced responsiveness for QA, automation, and long sessions</td>
-                <td><span class="quota-ok">1× baseline</span></td>
+                <td data-i18n="speed.r1Behavior">Balanced responsiveness for QA, automation, and long sessions</td>
+                <td><span class="quota-ok" data-i18n="speed.r1Quota">1× baseline</span></td>
               </tr>
               <tr>
                 <td><code>--speed ultrafast</code></td>
                 <td><code>sd-ultrafast</code></td>
-                <td>Lowest response latency for interactive voice control</td>
-                <td><span class="quota-warn">Up to 10× (per OpenAI)</span></td>
+                <td data-i18n="speed.r2Behavior">Lowest response latency for interactive voice control</td>
+                <td><span class="quota-warn" data-i18n="speed.r2Quota">Up to 10× (per OpenAI)</span></td>
               </tr>
               <tr>
                 <td><code>--model &lt;slug&gt;</code></td>
                 <td><code>&lt;slug&gt;</code></td>
-                <td>Explicit model override; takes precedence over <code>--speed</code></td>
-                <td>Depends on model</td>
+                <td data-i18n-html="speed.r3Behavior">Explicit model override; takes precedence over <code>--speed</code></td>
+                <td data-i18n="speed.r3Quota">Depends on model</td>
               </tr>
             </tbody>
           </table>
@@ -777,8 +817,8 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
         <div class="reasoning-note glass-panel">
           <div class="reasoning-icon"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></div>
           <div>
-            <strong>Reasoning effort: <code>--reasoning low|medium|high|xhigh</code> (default <code>low</code>)</strong>
-            <p>Keep <code>low</code> for fast tap-by-tap navigation and voice loops. Bump to <code>medium</code> or <code>high</code> when an agent needs to plan across complex, unfamiliar screens.</p>
+            <strong data-i18n-html="speed.reasonTitle">Reasoning effort: <code>--reasoning low|medium|high|xhigh</code> (default <code>low</code>)</strong>
+            <p data-i18n-html="speed.reasonDesc">Keep <code>low</code> for fast tap-by-tap navigation and voice loops. Bump to <code>medium</code> or <code>high</code> when an agent needs to plan across complex, unfamiliar screens.</p>
           </div>
         </div>
       </div>
@@ -788,76 +828,76 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
     <section class="section-pad" id="compatibility">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">COMPATIBILITY &amp; REQUIREMENTS</span>
-          <h2>Real phones, emulators, <span class="text-gradient">and iOS Simulator.</span></h2>
-          <p>Transparent about what works out of the box, what needs a system toggle, and where the platform boundaries are.</p>
+          <span class="eyebrow" data-i18n="compat.eyebrow">COMPATIBILITY &amp; REQUIREMENTS</span>
+          <h2 data-i18n-html="compat.title">Real phones, emulators, <span class="text-gradient">and iOS Simulator.</span></h2>
+          <p data-i18n="compat.lead">Transparent about what works out of the box, what needs a system toggle, and where the platform boundaries are.</p>
         </div>
 
         <div class="compat-grid">
           <article class="compat-card glass-panel">
             <div class="compat-head">
               <h3>Android 5–16</h3>
-              <span class="badge badge--cyan">ZERO-TRANSCODE</span>
+              <span class="badge badge--cyan" data-i18n="compat.androidBadge">ZERO-TRANSCODE</span>
             </div>
-            <p>USB &amp; Wireless ADB via hardware MediaCodec H.264 (SDP-gated H.265 fallback). Auto-wakes screen and unlocks swipe lockscreens.</p>
+            <p data-i18n="compat.androidDesc">USB &amp; Wireless ADB via hardware MediaCodec H.264 (SDP-gated H.265 fallback). Auto-wakes screen and unlocks swipe lockscreens.</p>
             <ul class="check-list">
-              <li><strong>Xiaomi / Redmi / POCO:</strong> enable <em>USB debugging (Security settings)</em> (USB 调试（安全设置）)</li>
-              <li><strong>OPPO / OnePlus / realme:</strong> enable USB simulated taps &amp; <em>Disable permission monitoring</em> (禁止权限监控)</li>
-              <li><strong>vivo / iQOO:</strong> enable <em>USB simulated clicks</em> (USB 模拟点击)</li>
+              <li data-i18n-html="compat.oemXiaomi"><strong>Xiaomi / Redmi / POCO:</strong> enable <em>USB debugging (Security settings)</em></li>
+              <li data-i18n-html="compat.oemOppo"><strong>OPPO / OnePlus / realme:</strong> enable USB simulated taps &amp; <em>Disable permission monitoring</em></li>
+              <li data-i18n-html="compat.oemVivo"><strong>vivo / iQOO:</strong> enable <em>USB simulated clicks</em></li>
             </ul>
           </article>
 
           <article class="compat-card glass-panel">
             <div class="compat-head">
-              <h3>Android Emulators</h3>
-              <span class="badge badge--cyan">ONE-CLICK PRESETS</span>
+              <h3 data-i18n="compat.emuTitle">Android Emulators</h3>
+              <span class="badge badge--cyan" data-i18n="compat.emuBadge">ONE-CLICK PRESETS</span>
             </div>
-            <p>Auto-discovers and connects local emulator ADB ports — including MuMu's bundled <code>adb</code> fallback on macOS.</p>
+            <p data-i18n-html="compat.emuDesc">Auto-discovers and connects local emulator ADB ports — including MuMu's bundled <code>adb</code> fallback on macOS.</p>
             <ul class="preset-list">
-              <li><code>skyphone connect mumu</code><span>MuMu Player · 16384 / 5555</span></li>
-              <li><code>skyphone connect ldplayer</code><span>LDPlayer 雷电 · 5555 / 5557</span></li>
-              <li><code>skyphone connect nox</code><span>Nox 夜神 · 62001 / 62025</span></li>
-              <li><code>skyphone connect bluestacks</code><span>BlueStacks · 5555</span></li>
+              <li><code>skyphone connect mumu</code><span data-i18n="compat.emuMuMu">MuMu Player · 16384 / 5555</span></li>
+              <li><code>skyphone connect ldplayer</code><span data-i18n="compat.emuLd">LDPlayer · 5555 / 5557</span></li>
+              <li><code>skyphone connect nox</code><span data-i18n="compat.emuNox">Nox · 62001 / 62025</span></li>
+              <li><code>skyphone connect bluestacks</code><span data-i18n="compat.emuBs">BlueStacks · 5555</span></li>
             </ul>
           </article>
 
           <article class="compat-card glass-panel">
             <div class="compat-head">
               <h3>iOS Simulator</h3>
-              <span class="badge badge--indigo">VERIFIED · ~19.7 FPS</span>
+              <span class="badge badge--indigo" data-i18n="compat.iosBadge">VERIFIED · ~19.7 FPS</span>
             </div>
-            <p>Build with <code>--features ios</code> (use <code>--release</code>) and run unsigned WebDriverAgent on a booted simulator — no Apple ID required.</p>
+            <p data-i18n-html="compat.iosDesc">Build with <code>--features ios</code> (use <code>--release</code>) and run unsigned WebDriverAgent on a booted simulator — no Apple ID required.</p>
             <ul class="check-list">
-              <li>Tested end-to-end on <strong>iPhone 17 Simulator</strong></li>
-              <li>WDA MJPEG → OpenH264 Baseline → WebRTC (~49 ms capture+encode)</li>
-              <li>3-layer <code>IosCoordMapper</code> + WDA W3C Actions tap &amp; scroll</li>
+              <li data-i18n-html="compat.iosLi1">Tested end-to-end on <strong>iPhone 17 Simulator</strong></li>
+              <li data-i18n="compat.iosLi2">WDA MJPEG → OpenH264 Baseline → WebRTC (~49 ms capture+encode)</li>
+              <li data-i18n-html="compat.iosLi3">3-layer <code>IosCoordMapper</code> + WDA W3C Actions tap &amp; scroll</li>
             </ul>
           </article>
 
           <article class="compat-card glass-panel">
             <div class="compat-head">
-              <h3>Physical iPhone</h3>
-              <span class="badge badge--muted">EXPERIMENTAL</span>
+              <h3 data-i18n="compat.iphoneTitle">Physical iPhone</h3>
+              <span class="badge badge--muted" data-i18n="compat.iphoneBadge">EXPERIMENTAL</span>
             </div>
-            <p>Supported through the same <code>--ios</code> WDA adapter, but not yet hardware-verified and higher latency than Android's zero-transcode channel.</p>
+            <p data-i18n-html="compat.iphoneDesc">Supported through the same <code>--ios</code> WDA adapter, but not yet hardware-verified and higher latency than Android's zero-transcode channel.</p>
             <ul class="check-list">
-              <li>Trusted / paired iPhone with <strong>Developer Mode</strong> enabled</li>
-              <li>Apple-signed <strong>WebDriverAgent</strong> build installed</li>
-              <li>iOS 17+: CoreDevice tunnel (<code>pymobiledevice3</code> or <code>go-ios</code>) forwarding ports 8100 / 9100</li>
+              <li data-i18n-html="compat.iphoneLi1">Trusted / paired iPhone with <strong>Developer Mode</strong> enabled</li>
+              <li data-i18n-html="compat.iphoneLi2">Apple-signed <strong>WebDriverAgent</strong> build installed</li>
+              <li data-i18n-html="compat.iphoneLi3">iOS 17+: CoreDevice tunnel (<code>pymobiledevice3</code> or <code>go-ios</code>) forwarding ports 8100 / 9100</li>
             </ul>
           </article>
         </div>
 
         <div class="limits-grid">
           <div class="limit-callout glass-panel">
-            <span class="badge badge--cyan">PAID CHATGPT SUBSCRIPTION</span>
-            <h3>Works with ChatGPT Plus, Pro &amp; ProMax</h3>
-            <p>Live Skydive control works with an <strong>active paid ChatGPT subscription</strong> — <strong>Plus, Pro, and ProMax</strong> are all supported. Sign in with your ChatGPT account (browser OAuth or imported Codex CLI credentials); Free accounts require an upgrade for realtime sessions. Direct MCP tools (<code>screenshot</code>, <code>tap</code>, <code>swipe</code>, <code>launch_app</code>) do not use Skydive and work without sign-in.</p>
+            <span class="badge badge--cyan" data-i18n="compat.planBadge">PAID CHATGPT SUBSCRIPTION</span>
+            <h3 data-i18n="compat.planTitle">Works with ChatGPT Plus, Pro &amp; ProMax</h3>
+            <p data-i18n-html="compat.planDesc">Live Skydive control works with an <strong>active paid ChatGPT subscription</strong> — <strong>Plus, Pro, and ProMax</strong> are all supported. Sign in with your ChatGPT account (browser OAuth or imported Codex CLI credentials); Free accounts require an upgrade for realtime sessions. Direct MCP tools (<code>screenshot</code>, <code>tap</code>, <code>swipe</code>, <code>launch_app</code>) do not use Skydive and work without sign-in.</p>
           </div>
           <div class="limit-callout glass-panel">
-            <span class="badge badge--indigo">ANDROID SYSTEM DESIGN</span>
-            <h3><code>FLAG_SECURE</code> pages show black frames</h3>
-            <p>Banking, payment, and password screens (e.g. WeChat Pay) block screen capture at the Android OS level, so the model sees black frames. skyphone keeps the WebRTC session open and logs a non-blocking hint — complete the secure step manually on the phone and control resumes automatically.</p>
+            <span class="badge badge--indigo" data-i18n="compat.secureBadge">ANDROID SYSTEM DESIGN</span>
+            <h3 data-i18n-html="compat.secureTitle"><code>FLAG_SECURE</code> pages show black frames</h3>
+            <p data-i18n="compat.secureDesc">Banking, payment, and password screens (e.g. WeChat Pay) block screen capture at the Android OS level, so the model sees black frames. skyphone keeps the WebRTC session open and logs a non-blocking hint — complete the secure step manually on the phone and control resumes automatically.</p>
           </div>
         </div>
       </div>
@@ -867,13 +907,13 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
     <section class="section-pad section-tint" id="download">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">DOWNLOAD</span>
-          <h2>Ready on <span class="text-gradient">macOS, Windows &amp; CLI.</span></h2>
-          <p id="release-status">Get the latest desktop installers and single-file Rust binaries from GitHub Releases, or build from source in one command.</p>
+          <span class="eyebrow" data-i18n="download.eyebrow">DOWNLOAD</span>
+          <h2 data-i18n-html="download.title">Ready on <span class="text-gradient">macOS, Windows &amp; CLI.</span></h2>
+          <p id="release-status" data-i18n="download.lead">Get the latest desktop installers and single-file Rust binaries from GitHub Releases, or build from source in one command.</p>
           <div class="release-pill-row">
-            <span class="release-badge" id="release-badge" data-state="fallback">GitHub Releases</span>
+            <span class="release-badge" id="release-badge" data-state="fallback" data-i18n="download.releaseFallback">GitHub Releases</span>
             <a class="btn btn--ghost btn--sm" id="releases-fallback-link" href="https://github.com/qybaihe/skyphone/releases" target="_blank" rel="noopener noreferrer">
-              View releases on GitHub
+              <span data-i18n="download.viewReleases">View releases on GitHub</span>
               <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
             </a>
           </div>
@@ -884,8 +924,8 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
             <div class="download-icon"><svg class="icon" aria-hidden="true"><use href="#i-apple"/></svg></div>
             <div class="download-meta">
               <span class="download-os">macOS</span>
-              <strong>Apple Silicon</strong>
-              <span class="download-detail">M1 / M2 / M3 / M4 · <code>.dmg</code></span>
+              <strong data-i18n="download.macArm">Apple Silicon</strong>
+              <span class="download-detail" data-i18n-html="download.macArmDetail">M1 / M2 / M3 / M4 · <code>.dmg</code></span>
             </div>
             <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg>
           </a>
@@ -894,8 +934,8 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
             <div class="download-icon"><svg class="icon" aria-hidden="true"><use href="#i-apple"/></svg></div>
             <div class="download-meta">
               <span class="download-os">macOS</span>
-              <strong>Intel</strong>
-              <span class="download-detail">x86_64 Mac · <code>.dmg</code></span>
+              <strong data-i18n="download.macIntel">Intel</strong>
+              <span class="download-detail" data-i18n-html="download.macIntelDetail">x86_64 Mac · <code>.dmg</code></span>
             </div>
             <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg>
           </a>
@@ -904,8 +944,8 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
             <div class="download-icon"><svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg></div>
             <div class="download-meta">
               <span class="download-os">Windows</span>
-              <strong>Windows 10 / 11</strong>
-              <span class="download-detail">64-bit installer · <code>.msi</code></span>
+              <strong data-i18n="download.winTitle">Windows 10 / 11</strong>
+              <span class="download-detail" data-i18n-html="download.winDetail">64-bit installer · <code>.msi</code></span>
             </div>
             <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg>
           </a>
@@ -913,9 +953,9 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
           <a class="download-card glass-panel" data-platform="cli" href="https://github.com/qybaihe/skyphone/releases" target="_blank" rel="noopener noreferrer">
             <div class="download-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg></div>
             <div class="download-meta">
-              <span class="download-os">CLI Binary</span>
-              <strong>All platforms</strong>
-              <span class="download-detail">~12 MiB · macOS · Linux · Windows</span>
+              <span class="download-os" data-i18n="download.cliOs">CLI Binary</span>
+              <strong data-i18n="download.cliTitle">All platforms</strong>
+              <span class="download-detail" data-i18n="download.cliDetail">~12 MiB · macOS · Linux · Windows</span>
             </div>
             <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg>
           </a>
@@ -923,11 +963,11 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
 
         <div class="source-install glass-panel">
           <div>
-            <strong>Prefer <code>cargo install</code>?</strong>
-            <span>Build the latest CLI directly from source with Rust 1.85+.</span>
+            <strong data-i18n-html="download.sourceTitle">Prefer <code>cargo install</code>?</strong>
+            <span data-i18n="download.sourceDesc">Build the latest CLI directly from source with Rust 1.85+.</span>
           </div>
           <div class="code-window code-window--inline">
-            <button class="copy-btn copy-btn--icon" type="button" data-copy="git clone https://github.com/qybaihe/skyphone.git &amp;&amp; cd skyphone &amp;&amp; cargo install --path ." aria-label="Copy build from source command">
+            <button class="copy-btn copy-btn--icon" type="button" data-copy="git clone https://github.com/qybaihe/skyphone.git &amp;&amp; cd skyphone &amp;&amp; cargo install --path ." aria-label="Copy build from source command" data-i18n-aria-label="download.sourceCopy">
               <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"/></svg>
               <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"/></svg>
             </button>
@@ -942,58 +982,58 @@ cd skyphone &amp;&amp; cargo install --path .</code></pre>
     <section class="section-pad" id="faq">
       <div class="container container--narrow">
         <div class="section-head">
-          <span class="eyebrow">FAQ</span>
-          <h2>Questions, <span class="text-gradient">answered.</span></h2>
+          <span class="eyebrow" data-i18n="faq.eyebrow">FAQ</span>
+          <h2 data-i18n-html="faq.title">Questions, <span class="text-gradient">answered.</span></h2>
         </div>
 
         <div class="faq-list">
           <details class="faq-item glass-panel" open>
             <summary>
-              <span>Can I use skyphone with ChatGPT Plus or an API key?</span>
+              <span data-i18n="faq.q1">Can I use skyphone with ChatGPT Plus or an API key?</span>
               <span class="faq-chevron" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Yes — <strong>ChatGPT Plus, Pro, and ProMax</strong> all work with an active paid ChatGPT subscription. Realtime control calls ChatGPT's <code>/realtime/sd</code> endpoint using your ChatGPT sign-in (browser OAuth or imported Codex CLI credentials), not a platform API key. Free accounts need an active paid subscription for Skydive sessions, while direct MCP device tools (<code>screenshot</code>, <code>tap</code>, <code>swipe</code>, <code>tap_text</code>, <code>launch_app</code>, <code>nav</code>) do not use Skydive and work without a plan.</p>
+              <p data-i18n-html="faq.a1">Yes — <strong>ChatGPT Plus, Pro, and ProMax</strong> all work with an active paid ChatGPT subscription. Realtime control calls ChatGPT's <code>/realtime/sd</code> endpoint using your ChatGPT sign-in (browser OAuth or imported Codex CLI credentials), not a platform API key. Free accounts need an active paid subscription for Skydive sessions, while direct MCP device tools (<code>screenshot</code>, <code>tap</code>, <code>swipe</code>, <code>tap_text</code>, <code>launch_app</code>, <code>nav</code>) do not use Skydive and work without a plan.</p>
             </div>
           </details>
 
           <details class="faq-item glass-panel">
             <summary>
-              <span>Why does video work but taps do nothing on Xiaomi, OPPO, or vivo?</span>
+              <span data-i18n="faq.q2">Why does video work but taps do nothing on Xiaomi, OPPO, or vivo?</span>
               <span class="faq-chevron" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Chinese OEM ROMs gate simulated input behind a separate developer toggle. On <strong>Xiaomi / Redmi / POCO</strong>, enable <em>USB debugging (Security settings)</em> (USB 调试（安全设置）). On <strong>OPPO / OnePlus / realme</strong>, enable USB simulated taps and <em>Disable permission monitoring</em> (禁止权限监控). On <strong>vivo / iQOO</strong>, enable <em>USB simulated clicks</em> (USB 模拟点击). skyphone detects <code>INJECT_EVENTS</code> errors and prints brand-specific instructions without killing your session.</p>
+              <p data-i18n-html="faq.a2">Chinese OEM ROMs gate simulated input behind a separate developer toggle. On <strong>Xiaomi / Redmi / POCO</strong>, enable <em>USB debugging (Security settings)</em>. On <strong>OPPO / OnePlus / realme</strong>, enable USB simulated taps and <em>Disable permission monitoring</em>. On <strong>vivo / iQOO</strong>, enable <em>USB simulated clicks</em>. skyphone detects <code>INJECT_EVENTS</code> errors and prints brand-specific instructions without killing your session.</p>
             </div>
           </details>
 
           <details class="faq-item glass-panel">
             <summary>
-              <span>Why does the screen go black on payment or password pages?</span>
+              <span data-i18n="faq.q3">Why does the screen go black on payment or password pages?</span>
               <span class="faq-chevron" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Those apps mark their windows with Android's <code>FLAG_SECURE</code>, which forbids screen capture at the OS level — <code>scrcpy</code> receives black frames. Complete the secure step manually on the phone; skyphone keeps the WebRTC session open and resumes as soon as normal frames return. Pass <code>--secure-hint false</code> to silence the console hint.</p>
+              <p data-i18n-html="faq.a3">Those apps mark their windows with Android's <code>FLAG_SECURE</code>, which forbids screen capture at the OS level — <code>scrcpy</code> receives black frames. Complete the secure step manually on the phone; skyphone keeps the WebRTC session open and resumes as soon as normal frames return. Pass <code>--secure-hint false</code> to silence the console hint.</p>
             </div>
           </details>
 
           <details class="faq-item glass-panel">
             <summary>
-              <span>How do I sign in inside Codex CLI or on a headless SSH server?</span>
+              <span data-i18n="faq.q4">How do I sign in inside Codex CLI or on a headless SSH server?</span>
               <span class="faq-chevron" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Inside Codex (or any machine with <code>~/.codex/auth.json</code>), run <code>skyphone login --import-codex</code> — or <code>skyphone up</code>, which imports Codex credentials automatically on non-interactive stdin. On SSH/headless hosts, run <code>skyphone login --manual</code>, open the printed URL in any browser, and paste the redirected <code>http://localhost:1455/auth/callback?code=...&amp;state=...</code> URL back into the terminal.</p>
+              <p data-i18n-html="faq.a4">Inside Codex (or any machine with <code>~/.codex/auth.json</code>), run <code>skyphone login --import-codex</code> — or <code>skyphone up</code>, which imports Codex credentials automatically on non-interactive stdin. On SSH/headless hosts, run <code>skyphone login --manual</code>, open the printed URL in any browser, and paste the redirected <code>http://localhost:1455/auth/callback?code=...&amp;state=...</code> URL back into the terminal.</p>
             </div>
           </details>
 
           <details class="faq-item glass-panel">
             <summary>
-              <span>Does skyphone ask for confirmation before sending messages or purchases?</span>
+              <span data-i18n="faq.q5">Does skyphone ask for confirmation before sending messages or purchases?</span>
               <span class="faq-chevron" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>No. skyphone is deliberately non-blocking: there are no confirmation prompts, app allowlists, or rate limits — any screen ADB can mirror can be operated by the model. Use bounded prompts, test on secondary devices or emulators first, and stop sessions anytime with <code>Ctrl+C</code>, <code>skyphone stop --all</code>, HTTP <code>POST /stop</code>, or MCP <code>stop_session</code>.</p>
+              <p data-i18n-html="faq.a5">No. skyphone is deliberately non-blocking: there are no confirmation prompts, app allowlists, or rate limits — any screen ADB can mirror can be operated by the model. Use bounded prompts, test on secondary devices or emulators first, and stop sessions anytime with <code>Ctrl+C</code>, <code>skyphone stop --all</code>, HTTP <code>POST /stop</code>, or MCP <code>stop_session</code>.</p>
             </div>
           </details>
         </div>
@@ -1007,44 +1047,44 @@ cd skyphone &amp;&amp; cargo install --path .</code></pre>
       <div class="disclaimer-banner" role="note">
         <img src="assets/logo.svg" alt="" width="32" height="32" />
         <p>
-          <span>ChatGPT and Skydive are trademarks of OpenAI.</span>
+          <span data-i18n="footer.trademark">ChatGPT and Skydive are trademarks of OpenAI.</span>
         </p>
       </div>
 
       <div class="footer-main">
         <div class="footer-brand">
-          <a class="brand" href="#top" aria-label="Back to top">
+          <a class="brand" href="#top" aria-label="Back to top" data-i18n-aria-label="footer.backTop">
             <img src="assets/logo.svg" alt="" width="30" height="30" class="brand-logo" />
             <span class="brand-name">sky<span>phone</span></span>
           </a>
-          <p>Voice or text in, millisecond touch out.<br />An open-source Rust bridge for real-time mobile control.</p>
+          <p data-i18n-html="footer.tagline">Voice or text in, millisecond touch out.<br />An open-source Rust bridge for real-time mobile control.</p>
         </div>
 
-        <nav class="footer-links" aria-label="Footer navigation">
+        <nav class="footer-links" aria-label="Footer navigation" data-i18n-aria-label="footer.navAria">
           <div>
-            <strong>Project</strong>
+            <strong data-i18n="footer.colProject">Project</strong>
             <a href="https://github.com/qybaihe/skyphone" target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href="https://github.com/qybaihe/skyphone/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+            <a href="https://github.com/qybaihe/skyphone/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer.releases">Releases</a>
             <a href="https://github.com/qybaihe/skyphone/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT OR Apache-2.0</a>
           </div>
           <div>
-            <strong>Explore</strong>
-            <a href="#quickstart">Quick start</a>
-            <a href="#agents">AI Agents &amp; MCP</a>
-            <a href="#compatibility">Compatibility</a>
+            <strong data-i18n="footer.colExplore">Explore</strong>
+            <a href="#quickstart" data-i18n="nav.quickstart">Quick start</a>
+            <a href="#agents" data-i18n="footer.agents">AI Agents &amp; MCP</a>
+            <a href="#compatibility" data-i18n="footer.compat">Compatibility</a>
           </div>
           <div>
-            <strong>Resources</strong>
-            <a href="https://github.com/qybaihe/skyphone/blob/main/skills/skyphone/SKILL.md" target="_blank" rel="noopener noreferrer">Agent Skill</a>
-            <a href="https://github.com/qybaihe/skyphone/issues" target="_blank" rel="noopener noreferrer">Issues</a>
-            <a href="sitemap.xml">Sitemap</a>
+            <strong data-i18n="footer.colResources">Resources</strong>
+            <a href="https://github.com/qybaihe/skyphone/blob/main/skills/skyphone/SKILL.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.skill">Agent Skill</a>
+            <a href="https://github.com/qybaihe/skyphone/issues" target="_blank" rel="noopener noreferrer" data-i18n="footer.issues">Issues</a>
+            <a href="sitemap.xml" data-i18n="footer.sitemap">Sitemap</a>
           </div>
         </nav>
       </div>
 
       <div class="footer-bottom">
-        <span>Dual-licensed under <strong>MIT OR Apache-2.0</strong> · Copyright skyphone contributors</span>
-        <span><a href="https://skyphone.dev">skyphone.dev</a> · Built in Rust · Zero-transcode WebRTC</span>
+        <span data-i18n-html="footer.copyright">Dual-licensed under <strong>MIT OR Apache-2.0</strong> · Copyright skyphone contributors</span>
+        <span data-i18n-html="footer.built"><a href="https://skyphone.dev">skyphone.dev</a> · Built in Rust · Zero-transcode WebRTC</span>
       </div>
     </div>
   </footer>
