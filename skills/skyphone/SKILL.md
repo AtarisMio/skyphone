@@ -40,16 +40,21 @@ description: Control an Android phone or emulator in real time with voice, text,
 3. **Run a persistent background session (continuous voice or text):**
    ```sh
    skyphone up --voice --daemon
+   # speak directly into the Android phone's microphone (Android 11+):
+   skyphone up --voice --mic phone --daemon
    # or text-driven without a microphone:
    skyphone up --text "Stay on the home screen and follow my instructions" --daemon
    ```
+   - Choose the voice microphone with `--mic computer|phone` (default `computer`; also on `run`, `serve`, `mcp`):
+     - `--mic computer` uses the local computer microphone (`cpal`) and can be combined with `--phone-audio` to mix in device playback.
+     - `--mic phone` captures the Android device microphone via scrcpy (`audio=true audio_source=mic`, automatically falling back to `mic-voice-communication` then `mic-voice-recognition` if a source is unavailable) and streams it as WebRTC voice without opening the computer mic. Requires Android 11+; mutually exclusive with `--phone-audio`; not supported on `--ios` (use `--mic computer`).
    - Inspect running sessions and recent logs: `skyphone status [--json] [--device <serial>]`
    - Stop a session: `skyphone stop --device <serial>` or `skyphone stop --all`
    - Daemon state lives in `~/.skyphone/run/<serial>.pid` and `~/.skyphone/run/<serial>.log`.
 
 4. **Or use direct MCP tools (after `skyphone mcp install --agent codex|claude|cursor`):**
    - `list_devices` -> `screenshot` -> `tap_text` / `tap` / `swipe` / `launch_app` / `nav`
-   - `start_session` -> `send_instruction` -> `stop_session` for model-driven control.
+   - `start_session` -> `send_instruction` -> `stop_session` for model-driven control (`start_session` accepts `"voice": true` and `"mic": "computer" | "phone"`; invalid `mic` values are rejected).
 
 5. **Latency tuning (`--speed` / `--model`):**
    - Default speed is `--speed default` (`session.model = "sd-fast"`), which balances responsiveness and quota usage.
@@ -80,7 +85,8 @@ description: Control an Android phone or emulator in real time with voice, text,
 | **Taps/swipes do nothing (video is fine)** | OEM simulated-input permissions: **Xiaomi/Redmi/POCO** enable "USB debugging (Security settings)" (USB 调试（安全设置）); **OPPO/OnePlus/realme** enable USB simulated taps and "Disable permission monitoring" (禁止权限监控); **vivo/iQOO** enable "USB simulated clicks" (USB 模拟点击). Check stderr for `INJECT_EVENTS` / `SecurityException` hints. |
 | **Black/blank screen (`FLAG_SECURE`)** | Banking, password, and DRM screens block capture by Android design. Ask the user to enter credentials/complete the secure step manually on the phone; `skyphone` keeps running and resumes as soon as the secure page closes. |
 | **Screen off / lockscreen** | `skyphone` wakes the display and swipes up automatically. If a PIN/password/pattern is required, ask the user to unlock it once manually. |
-| **Microphone fails on macOS (`--voice`)** | Grant Microphone permission to the terminal/IDE in System Settings > Privacy & Security > Microphone, then restart the session — or use `--text` instead of `--voice`. |
+| **Microphone fails on macOS (`--voice --mic computer`)** | Grant Microphone permission to the terminal/IDE in System Settings > Privacy & Security > Microphone, then restart the session — or use `--mic phone` (Android 11+) / `--text`. |
+| **Phone microphone unavailable (`--mic phone`)** | Requires Android 11+ and an unlocked device. Some OEM ROMs (Xiaomi/Redmi/POCO, OPPO/OnePlus/realme, vivo/iQOO) require "USB debugging (Security settings)" (USB 调试（安全设置）) or disabling permission monitoring in Developer Options. Do not combine `--mic phone` with `--phone-audio`; iOS only supports `--mic computer`. |
 | **TLS reset / timeout on macOS or slow GitHub download** | macOS direct connections often hit IPv6 TLS resets to `chatgpt.com`. Set `HTTPS_PROXY=http://127.0.0.1:<port>` (and `HTTP_PROXY`), then run `skyphone doctor --prefetch`. |
 | **Leftover `app_process` or `adb forward` conflicts** | Run `skyphone doctor --fix --device <serial>` to kill orphaned `scrcpy-server` processes and remove stale `localabstract:scrcpy_*` forwards (active `up --daemon` sessions are left untouched). |
 | **Codec init loop / H.264 fallback issues** | Pass `--no-codec-fallback` to stop automatic H.264 -> H.265 fallback while diagnosing, or force `--video-codec h265` on `skyphone run` if the device H.264 encoder is broken. |

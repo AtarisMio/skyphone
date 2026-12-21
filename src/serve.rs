@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 use crate::adb::Adb;
-use crate::cli::{parse_model_slug, ServeArgs, SpeedTier};
+use crate::cli::{parse_model_slug, validate_audio_sources, MicSource, ServeArgs, SpeedTier};
 use crate::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use crate::scrcpy::ScrcpyConfig;
 use crate::session::SessionRegistry;
@@ -32,6 +32,7 @@ struct AppState {
     restore_clipboard: bool,
     uiautomator: bool,
     phone_audio: bool,
+    mic: MicSource,
     registry: SessionRegistry,
     device_locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
 }
@@ -47,6 +48,8 @@ struct TaskRequest {
     speed: Option<String>,
     #[serde(default)]
     model: Option<String>,
+    #[serde(default)]
+    mic: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -83,6 +86,7 @@ pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String
             display_id: args.display,
             video_codec: args.video_codec,
             phone_audio: args.phone_audio,
+            phone_mic: args.mic == MicSource::Phone,
         },
         reasoning: args.reasoning.as_str().to_owned(),
         speed: args.speed,
@@ -93,6 +97,7 @@ pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String
         restore_clipboard: !args.no_clipboard_restore,
         uiautomator: args.uiautomator,
         phone_audio: args.phone_audio,
+        mic: args.mic,
         registry: SessionRegistry::new(),
         device_locks: Arc::new(Mutex::new(HashMap::new())),
     };
@@ -155,6 +160,8 @@ async fn handle_task(
         Some(raw) => Some(parse_model_slug(raw).map_err(|e| (StatusCode::BAD_REQUEST, e))?),
         None => state.model.clone(),
     };
+    let mic = resolve_task_mic(req.mic.as_deref(), state.mic, state.phone_audio)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     crate::auth::ensure_valid_credentials(&state.auth_file, crate::auth::DEFAULT_TOKEN_URL)
         .await
         .map_err(|e| (StatusCode::UNAUTHORIZED, format!("{e:#}")))?;
@@ -178,6 +185,7 @@ async fn handle_task(
     let tier = StreamTier::default_for(ConnectionKind::from_serial(&serial));
     scrcpy.fps = tier.fps;
     scrcpy.bitrate = tier.bitrate;
+    scrcpy.phone_mic = mic == MicSource::Phone;
     let log = Arc::new(Mutex::new(Vec::new()));
     let (stx, srx) = tokio::sync::watch::channel(false);
     let (ctx, crx) = tokio::sync::watch::channel(None);
@@ -210,6 +218,7 @@ async fn handle_task(
         model,
         text: Some(req.text),
         voice: false,
+        mic,
         interactive_stdin: false,
         sd_url: state.sd_url.clone(),
         auth_file: state.auth_file.clone(),
@@ -242,4 +251,48 @@ async fn handle_task(
         summary,
         actions,
     }))
+}
+
+pub fn resolve_task_mic(
+    raw: Option<&str>,
+    default: MicSource,
+    phone_audio: bool,
+) -> std::result::Result<MicSource, String> {
+    let mic = match raw {
+        Some(value) => MicSource::parse_opt(value)
+            .ok_or_else(|| format!("invalid mic '{value}' (expected 'computer' or 'phone')"))?,
+        None => default,
+    };
+    validate_audio_sources(mic, phone_audio)?;
+    Ok(mic)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn task_mic_uses_server_default_and_validates_override() {
+        assert_eq!(
+            resolve_task_mic(None, MicSource::Phone, false).unwrap(),
+            MicSource::Phone
+        );
+        assert_eq!(
+            resolve_task_mic(Some("computer"), MicSource::Phone, true).unwrap(),
+            MicSource::Computer
+        );
+        assert_eq!(
+            resolve_task_mic(Some("phone"), MicSource::Computer, false).unwrap(),
+            MicSource::Phone
+        );
+        let bad = resolve_task_mic(Some("usb"), MicSource::Computer, false).unwrap_err();
+        assert!(bad.contains("invalid mic 'usb'"));
+        let conflict = resolve_task_mic(Some("phone"), MicSource::Computer, true).unwrap_err();
+        assert!(conflict.contains("cannot be used together"));
+
+        let req: TaskRequest =
+            serde_json::from_str(r#"{"text":"open settings","mic":"phone","wait_ms":1000}"#)
+                .unwrap();
+        assert_eq!(req.mic.as_deref(), Some("phone"));
+    }
 }

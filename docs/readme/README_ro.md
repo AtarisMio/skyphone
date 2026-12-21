@@ -125,6 +125,7 @@ skyphone run
 
 # Sau configurare și pornire într-o comandă: auto-login, pornire adb, autoconectare emulator, prefetch, curățare
 skyphone up --voice
+skyphone up --voice --mic phone   # vorbiți la microfonul telefonului cu Android 11+ în locul microfonului computerului
 skyphone up --voice --speed ultrafast   # nivel vocal cu latență minimă (până la 10x cotă)
 
 # Rulează o singură instrucțiune delimitată și iese la finalizare
@@ -273,6 +274,7 @@ Combină cu `--reasoning low|medium|high|xhigh` (implicit `low`) pentru a regla 
 | Adaptare rezoluție / rotație / ecrane pliabile | Da (`--displays`, `--display`, urmărire automată) | Da | Mapare puncte UIKit @2x/@3x, portret și peisaj |
 | Atingere, tragere, derulare, gesturi, ciupire, glisare | Da (control scrcpy multi-pointer 32B) | Da | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | Intrare vocală (`cpal` + Opus 48 kHz) | Da (implicit în `run` interactiv) | Da | Da (`run --ios`) |
+| Intrare microfon de pe telefon (`--mic phone`, Android 11+) | Da (scrcpy `audio_source=mic` Opus) | Da | Nu |
 | Flux audio de pe telefon (`--phone-audio`, Android 11+) | Da (socket Opus scrcpy, mixat cu microfonul) | Da | Nu |
 | Grounding hibrid UIAutomator (`--uiautomator`, `tap_text`) | Da | Da | Nu |
 | Lansare rapidă aplicații (`skyphone open`, `launch_app`) | Da (20+ aliasuri CN/EN + detectare cameră după marcă) | Da | Da (`skyphone open settings --device <udid>`) |
@@ -327,7 +329,7 @@ Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` 
 ### Integrarea agenților și sesiuni în fundal
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Verifică binarul, autentificarea, rețeaua, `adb`, dispozitivele, `scrcpy_server`, starea dispozitivului și microfonul; returnează `ok` / `warn` / `fail` plus comenzi `fix` executabile. `--prefetch` descarcă `scrcpy-server`; `--fix` curăță procesele `app_process` scrcpy rămase și intrările învechite `adb forward`.
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - Pornire dintr-o comandă: verificare autentificare (importă automat credențialele Codex cu `--import-codex` sau stdin neinteractiv), `adb start-server`, autoconectare emulator, prefetch scrcpy, curățare reziduuri, apoi `run`. `--daemon` rulează detașat în `~/.skyphone/run/<serial>.pid` și `<serial>.log`.
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - Inspectează și oprește controlat (`SIGTERM`) sesiunile `up --daemon` din fundal.
@@ -344,13 +346,13 @@ Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` 
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Injectează gesturi de sistem sau evenimente de taste.
 
 ### Sesiuni în timp real și servere
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Pornește una sau mai multe sesiuni concurente de voce/text în timp real (implicite: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`). `--ios` țintește un simulator/dispozitiv iOS prin WebDriverAgent (`SKYPHONE_WDA_URL`, implicit `http://127.0.0.1:8100`).
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - Pornește una sau mai multe sesiuni concurente de voce/text în timp real (implicite: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`). `--ios` țintește un simulator/dispozitiv iOS prin WebDriverAgent (`SKYPHONE_WDA_URL`, implicit `http://127.0.0.1:8100`).`--mic computer|phone` selectează microfonul vocal (implicit `computer`; `phone` capturează microfonul dispozitivului Android 11+ prin scrcpy `audio_source=mic` cu rezervă la `mic-voice-communication` / `mic-voice-recognition`, se exclude cu `--phone-audio` și nu este acceptat pe `--ios`).
   - **Codec și fallback:** Skydive (`/realtime/sd`) negociază în prezent **doar H.264**; `--video-codec h265` este pentru `--dry-run` sau puncte finale al căror răspuns SDP negociază H.265. Dacă H.264 se blochează, fallback-ul automat comută la H.265 doar când SDP-ul de la distanță a negociat H.265 (altfel repornește captura H.264); `--no-codec-fallback` dezactivează acest fallback/repornire automată.
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Rulează serverul MCP stdio JSON-RPC 2.0 pentru Claude Code, Codex, Cursor și alți clienți MCP.
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - API HTTP local: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop` (`{"serial": "..."}` sau `{}` pentru toate).
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Rulează serverul MCP stdio JSON-RPC 2.0 pentru Claude Code, Codex, Cursor și alți clienți MCP.`start_session` acceptă `"mic": "computer|phone"` (valorile invalide returnează o eroare).
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - API HTTP local: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`), `POST /stop` (`{"serial": "..."}` sau `{}` pentru toate).
 
 ---
 

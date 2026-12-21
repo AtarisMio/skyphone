@@ -125,6 +125,7 @@ skyphone run
 
 # Or one-command setup & launch: auto-login, adb start, emulator auto-connect, prefetch, cleanup
 skyphone up --voice
+skyphone up --voice --mic phone   # speak into the Android 11+ phone mic instead of the computer
 skyphone up --voice --speed ultrafast   # lowest-latency voice tier (up to 10x quota)
 
 # Run a single bounded instruction and exit on completion
@@ -273,6 +274,7 @@ Combine with `--reasoning low|medium|high|xhigh` (default `low`) to tune per-ste
 | Resolution / rotation / foldable adaptation | Yes (`--displays`, `--display`, auto-follow) | Yes | @2x/@3x UIKit point mapping, portrait & landscape |
 | Touch, drag, scroll, gestures, pinch, fling | Yes (32B multi-pointer scrcpy control) | Yes | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | Voice input (`cpal` + Opus 48 kHz) | Yes (default in interactive `run`) | Yes | Yes (`run --ios`) |
+| Phone microphone input (`--mic phone`, Android 11+) | Yes (scrcpy `audio_source=mic` Opus) | Yes | No |
 | Phone audio uplink (`--phone-audio`, Android 11+) | Yes (scrcpy Opus socket, mic-mixed) | Yes | No |
 | UIAutomator hybrid grounding (`--uiautomator`, `tap_text`) | Yes | Yes | No |
 | Quick app launch (`skyphone open`, `launch_app`) | Yes (20+ CN/EN aliases + brand camera probing) | Yes | Yes (`skyphone open settings --device <udid>`) |
@@ -327,7 +329,7 @@ Global flags (before or after any subcommand): `--auth-file <path>` (`SKYPHONE_A
 ### Agent onboarding & background sessions
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Checks binary, auth, network, `adb`, devices, `scrcpy_server`, device state, and microphone; returns `ok` / `warn` / `fail` plus executable `fix` commands. `--prefetch` downloads `scrcpy-server`; `--fix` cleans orphaned scrcpy `app_process` and stale `adb forward` entries.
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - One-command startup: login check (auto-imports Codex credentials with `--import-codex` or non-interactive stdin), `adb start-server`, emulator auto-connect, scrcpy prefetch, residue cleanup, then `run`. `--daemon` detaches into `~/.skyphone/run/<serial>.pid` and `<serial>.log`.
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - Inspect and gracefully stop (`SIGTERM`) background `up --daemon` sessions.
@@ -344,13 +346,13 @@ Global flags (before or after any subcommand): `--auth-file <path>` (`SKYPHONE_A
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Inject system gestures or keyevents.
 
 ### Real-time sessions & servers
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Starts one or more concurrent real-time voice/text sessions (defaults: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`). `--ios` targets an iOS simulator/device via WebDriverAgent (`SKYPHONE_WDA_URL`, default `http://127.0.0.1:8100`).
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - Starts one or more concurrent real-time voice/text sessions (defaults: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`). `--ios` targets an iOS simulator/device via WebDriverAgent (`SKYPHONE_WDA_URL`, default `http://127.0.0.1:8100`). `--mic computer|phone` selects the voice mic (default `computer`; `phone` captures the Android 11+ device mic via scrcpy `audio_source=mic` with fallback to `mic-voice-communication` / `mic-voice-recognition`, conflicts with `--phone-audio`, and is unsupported on `--ios`).
   - **Codec & fallback:** Skydive (`/realtime/sd`) currently negotiates **H.264 only**; `--video-codec h265` is for `--dry-run` or endpoints whose SDP answer negotiates H.265. If H.264 stalls, auto-fallback switches to H.265 only when the remote SDP negotiated H.265 (otherwise H.264 capture is restarted); `--no-codec-fallback` disables this automatic fallback/restart.
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Runs the stdio JSON-RPC 2.0 MCP server for Claude Code, Codex, Cursor, and other MCP clients.
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - Local HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop` (`{"serial": "..."}` or `{}` for all).
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Runs the stdio JSON-RPC 2.0 MCP server for Claude Code, Codex, Cursor, and other MCP clients. `start_session` accepts `"mic": "computer|phone"` (invalid values return an error).
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - Local HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`), `POST /stop` (`{"serial": "..."}` or `{}` for all).
 
 ---
 

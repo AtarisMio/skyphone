@@ -9,7 +9,7 @@ use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::now_unix_secs;
-use crate::cli::UpArgs;
+use crate::cli::{MicSource, UpArgs};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DaemonRecord {
@@ -19,6 +19,8 @@ pub struct DaemonRecord {
     pub started_at: i64,
     #[serde(default)]
     pub voice: bool,
+    #[serde(default)]
+    pub mic: MicSource,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     #[serde(default)]
@@ -34,6 +36,7 @@ pub struct DaemonStatus {
     pub running: bool,
     pub started_at: i64,
     pub voice: bool,
+    pub mic: MicSource,
     pub text: Option<String>,
     pub pid_file: PathBuf,
     pub log_path: PathBuf,
@@ -102,6 +105,7 @@ pub fn parse_pid_record(raw: &str, fallback_serial: &str, log_path: &Path) -> Re
         serial: fallback_serial.to_owned(),
         started_at: 0,
         voice: false,
+        mic: MicSource::Computer,
         text: None,
         log_path: log_path.to_path_buf(),
         args: Vec::new(),
@@ -271,6 +275,7 @@ impl DaemonRegistry {
                 running: true,
                 started_at: rec.started_at,
                 voice: rec.voice,
+                mic: rec.mic,
                 text: rec.text,
                 pid_file,
                 log_tail: read_log_tail(&log_path, 4096),
@@ -334,57 +339,7 @@ impl DaemonRegistry {
         let log_err = log_out.try_clone()?;
 
         let exe = env::current_exe().context("failed to locate current skyphone executable")?;
-        let mut run_args: Vec<String> = vec![
-            "--auth-file".into(),
-            auth_file.display().to_string(),
-            "--sd-url".into(),
-            sd_url.to_owned(),
-        ];
-        if let Some(adb) = adb_override {
-            run_args.push("--adb".into());
-            run_args.push(adb.display().to_string());
-        }
-        run_args.push("run".into());
-        run_args.push("--device".into());
-        run_args.push(serial.to_owned());
-        if args.voice {
-            run_args.push("--voice".into());
-        }
-        if let Some(text) = &args.text {
-            run_args.push("--text".into());
-            run_args.push(text.clone());
-        }
-        if args.once {
-            run_args.push("--once".into());
-        }
-        if let Some(dur) = args.max_duration {
-            run_args.push("--max-duration".into());
-            run_args.push(dur.to_string());
-        }
-        if args.no_codec_fallback {
-            run_args.push("--no-codec-fallback".into());
-        }
-        if args.uiautomator {
-            run_args.push("--uiautomator".into());
-        }
-        if args.phone_audio {
-            run_args.push("--phone-audio".into());
-        }
-        run_args.push("--reasoning".into());
-        run_args.push(args.reasoning.as_str().to_owned());
-        if args.speed != crate::cli::SpeedTier::Default {
-            run_args.push("--speed".into());
-            run_args.push(args.speed.as_str().to_owned());
-        }
-        if let Some(model) = args
-            .model
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            run_args.push("--model".into());
-            run_args.push(model.to_owned());
-        }
+        let run_args = daemon_run_args(args, serial, auth_file, adb_override, sd_url);
 
         let mut cmd = Command::new(&exe);
         cmd.args(&run_args)
@@ -405,6 +360,7 @@ impl DaemonRegistry {
             serial: serial.to_owned(),
             started_at: now_unix_secs(),
             voice: args.voice,
+            mic: args.mic,
             text: args.text.clone(),
             log_path: log_path.clone(),
             args: run_args,
@@ -427,12 +383,78 @@ impl DaemonRegistry {
             running: true,
             started_at: record.started_at,
             voice: record.voice,
+            mic: record.mic,
             text: record.text,
             pid_file,
             log_path,
             log_tail: None,
         })
     }
+}
+
+pub fn daemon_run_args(
+    args: &UpArgs,
+    serial: &str,
+    auth_file: &Path,
+    adb_override: Option<&Path>,
+    sd_url: &str,
+) -> Vec<String> {
+    let mut run_args: Vec<String> = vec![
+        "--auth-file".into(),
+        auth_file.display().to_string(),
+        "--sd-url".into(),
+        sd_url.to_owned(),
+    ];
+    if let Some(adb) = adb_override {
+        run_args.push("--adb".into());
+        run_args.push(adb.display().to_string());
+    }
+    run_args.push("run".into());
+    run_args.push("--device".into());
+    run_args.push(serial.to_owned());
+    if args.voice {
+        run_args.push("--voice".into());
+    }
+    if args.mic != MicSource::Computer {
+        run_args.push("--mic".into());
+        run_args.push(args.mic.as_str().to_owned());
+    }
+    if let Some(text) = &args.text {
+        run_args.push("--text".into());
+        run_args.push(text.clone());
+    }
+    if args.once {
+        run_args.push("--once".into());
+    }
+    if let Some(dur) = args.max_duration {
+        run_args.push("--max-duration".into());
+        run_args.push(dur.to_string());
+    }
+    if args.no_codec_fallback {
+        run_args.push("--no-codec-fallback".into());
+    }
+    if args.uiautomator {
+        run_args.push("--uiautomator".into());
+    }
+    if args.phone_audio {
+        run_args.push("--phone-audio".into());
+    }
+    run_args.push("--reasoning".into());
+    run_args.push(args.reasoning.as_str().to_owned());
+    if args.speed != crate::cli::SpeedTier::Default {
+        run_args.push("--speed".into());
+        run_args.push(args.speed.as_str().to_owned());
+    }
+    if let Some(model) = args
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        run_args.push("--model".into());
+        run_args.push(model.to_owned());
+    }
+    run_args
 }
 
 #[cfg(test)]
@@ -452,6 +474,7 @@ mod tests {
             serial: "127.0.0.1:5555".into(),
             started_at: 1_700_000_000,
             voice: true,
+            mic: MicSource::Computer,
             text: Some("open settings".into()),
             log_path: log.to_path_buf(),
             args: vec!["run".into()],
@@ -464,6 +487,64 @@ mod tests {
         assert!(parse_pid_record("0", "s", log).is_err());
         assert!(parse_pid_record("not-a-pid", "s", log).is_err());
         assert!(parse_pid_record("{bad json", "s", log).is_err());
+    }
+
+    #[test]
+    fn daemon_run_args_forward_mic_source_and_roundtrip_through_cli() {
+        use clap::Parser;
+        let mut args = crate::cli::UpArgs {
+            device: None,
+            text: None,
+            voice: true,
+            mic: MicSource::Phone,
+            daemon: true,
+            fix: false,
+            import_codex: false,
+            once: false,
+            max_duration: Some(45.0),
+            no_codec_fallback: false,
+            uiautomator: true,
+            phone_audio: false,
+            reasoning: crate::cli::ReasoningEffort::Low,
+            speed: crate::cli::SpeedTier::Default,
+            model: None,
+        };
+        let forwarded = daemon_run_args(
+            &args,
+            "cd198c0",
+            Path::new("/tmp/auth.json"),
+            Some(Path::new("/opt/adb")),
+            "https://chatgpt.com/realtime/sd",
+        );
+        assert!(forwarded.windows(2).any(|w| w == ["--mic", "phone"]));
+        assert!(forwarded.iter().any(|a| a == "--voice"));
+        assert!(!forwarded.iter().any(|a| a == "--phone-audio"));
+
+        let argv: Vec<&str> = std::iter::once("skyphone")
+            .chain(forwarded.iter().map(String::as_str))
+            .collect();
+        let parsed = crate::cli::Cli::try_parse_from(argv).unwrap();
+        match parsed.command {
+            crate::cli::Command::Run(r) => {
+                assert!(r.voice);
+                assert_eq!(r.mic, MicSource::Phone);
+                assert!(r.uiautomator);
+                assert_eq!(r.device, Some(vec!["cd198c0".to_owned()]));
+            }
+            _ => panic!("expected run"),
+        }
+
+        args.mic = MicSource::Computer;
+        args.phone_audio = true;
+        let default_mic_args = daemon_run_args(
+            &args,
+            "cd198c0",
+            Path::new("/tmp/auth.json"),
+            None,
+            "https://x",
+        );
+        assert!(!default_mic_args.iter().any(|a| a == "--mic"));
+        assert!(default_mic_args.iter().any(|a| a == "--phone-audio"));
     }
 
     #[test]
@@ -496,6 +577,7 @@ mod tests {
             serial: "emu-5554".into(),
             started_at: 123,
             voice: false,
+            mic: MicSource::Computer,
             text: None,
             log_path: reg.log_path("emu-5554"),
             args: vec![],
@@ -508,6 +590,7 @@ mod tests {
             serial: "stale-dev".into(),
             started_at: 100,
             voice: false,
+            mic: MicSource::Computer,
             text: None,
             log_path: reg.log_path("stale-dev"),
             args: vec![],

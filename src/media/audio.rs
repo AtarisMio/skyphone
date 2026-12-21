@@ -240,6 +240,92 @@ pub fn mix_pcm_i16(mic: Option<&[i16]>, phone: Option<&[i16]>) -> Vec<i16> {
     out
 }
 
+/// Decides which 48 kHz mono PCM frames go to the WebRTC uplink for `--mic computer|phone`.
+///
+/// scrcpy opens at most one phone audio socket per session: `output` (`--phone-audio`) or a
+/// microphone source (`--mic phone`). With `--mic computer`, cpal mic frames drive the clock and
+/// phone playback (if any) is mixed in; with `--mic phone`, decoded phone mic frames go straight
+/// to the uplink whenever voice is enabled (or in non-toggleable CLI/serve sessions).
+pub struct AudioUplinkMixer {
+    mic_source: crate::cli::MicSource,
+    voice_mutable: bool,
+    voice_enabled: bool,
+    phone_connected: bool,
+    latest_phone: Option<Vec<i16>>,
+}
+
+impl AudioUplinkMixer {
+    pub fn new(mic_source: crate::cli::MicSource, voice_mutable: bool) -> Self {
+        Self {
+            mic_source,
+            voice_mutable,
+            voice_enabled: false,
+            phone_connected: false,
+            latest_phone: None,
+        }
+    }
+
+    pub fn set_voice_enabled(&mut self, enabled: bool) {
+        if self.voice_enabled != enabled {
+            self.latest_phone = None;
+        }
+        self.voice_enabled = enabled;
+    }
+
+    pub fn set_phone_connected(&mut self, connected: bool) {
+        if !connected {
+            self.latest_phone = None;
+        }
+        self.phone_connected = connected;
+    }
+
+    pub fn phone_uplink_enabled(&self) -> bool {
+        match self.mic_source {
+            crate::cli::MicSource::Computer => self.phone_connected,
+            crate::cli::MicSource::Phone => {
+                self.phone_connected && (self.voice_enabled || !self.voice_mutable)
+            }
+        }
+    }
+
+    pub fn wants_silence_tick(&self) -> bool {
+        let computer_active =
+            self.mic_source == crate::cli::MicSource::Computer && self.voice_enabled;
+        !computer_active && !self.phone_uplink_enabled()
+    }
+
+    pub fn on_computer_mic_frame(&mut self, frame: &[i16]) -> Option<Vec<i16>> {
+        if self.mic_source != crate::cli::MicSource::Computer || !self.voice_enabled {
+            return None;
+        }
+        Some(mix_pcm_i16(Some(frame), self.latest_phone.as_deref()))
+    }
+
+    pub fn on_phone_frame(&mut self, frame: Vec<i16>) -> Option<Vec<i16>> {
+        match self.mic_source {
+            crate::cli::MicSource::Computer => {
+                self.latest_phone = Some(frame);
+                if self.voice_enabled {
+                    None
+                } else {
+                    self.latest_phone.clone()
+                }
+            }
+            crate::cli::MicSource::Phone => {
+                if self.phone_uplink_enabled() {
+                    Some(frame)
+                } else {
+                    None
+                }
+            }
+        }
+    }
+
+    pub fn silence_frame(&self) -> Vec<i16> {
+        vec![0i16; OPUS_FRAME_SAMPLES]
+    }
+}
+
 #[cfg(test)]
 mod audio_mix_tests {
     use super::*;
@@ -272,6 +358,58 @@ mod audio_mix_tests {
         assert_eq!(mixed.len(), OPUS_FRAME_SAMPLES);
         let clamped = mix_pcm_i16(Some(&vec![30000; OPUS_FRAME_SAMPLES]), None);
         assert_eq!(clamped[0], 30000);
+    }
+
+    #[test]
+    fn uplink_mixer_routes_phone_mic_directly_and_respects_mute() {
+        use crate::cli::MicSource;
+
+        let phone_frame = vec![4000i16; OPUS_FRAME_SAMPLES];
+        let computer_frame = vec![9000i16; OPUS_FRAME_SAMPLES];
+
+        let mut cli_phone = AudioUplinkMixer::new(MicSource::Phone, false);
+        cli_phone.set_phone_connected(true);
+        cli_phone.set_voice_enabled(true);
+        assert!(cli_phone.phone_uplink_enabled());
+        assert!(!cli_phone.wants_silence_tick());
+        assert!(cli_phone.on_computer_mic_frame(&computer_frame).is_none());
+        assert_eq!(
+            cli_phone.on_phone_frame(phone_frame.clone()),
+            Some(phone_frame.clone())
+        );
+
+        let mut app_phone = AudioUplinkMixer::new(MicSource::Phone, true);
+        app_phone.set_phone_connected(true);
+        app_phone.set_voice_enabled(false);
+        assert!(!app_phone.phone_uplink_enabled());
+        assert!(app_phone.wants_silence_tick());
+        assert!(app_phone.on_phone_frame(phone_frame.clone()).is_none());
+        assert_eq!(app_phone.silence_frame(), vec![0i16; OPUS_FRAME_SAMPLES]);
+
+        app_phone.set_voice_enabled(true);
+        assert!(app_phone.phone_uplink_enabled());
+        assert!(!app_phone.wants_silence_tick());
+        assert_eq!(
+            app_phone.on_phone_frame(phone_frame.clone()),
+            Some(phone_frame.clone())
+        );
+
+        let mut computer_with_playback = AudioUplinkMixer::new(MicSource::Computer, true);
+        computer_with_playback.set_phone_connected(true);
+        computer_with_playback.set_voice_enabled(true);
+        assert!(computer_with_playback
+            .on_phone_frame(phone_frame.clone())
+            .is_none());
+        let mixed = computer_with_playback
+            .on_computer_mic_frame(&computer_frame)
+            .unwrap();
+        assert_eq!(mixed[0], (9000 + 4000) / 2);
+
+        computer_with_playback.set_voice_enabled(false);
+        assert_eq!(
+            computer_with_playback.on_phone_frame(phone_frame.clone()),
+            Some(phone_frame)
+        );
     }
 }
 

@@ -125,6 +125,7 @@ skyphone run
 
 # Hoặc thiết lập & chạy bằng một lệnh: tự động đăng nhập, khởi động adb, tự kết nối giả lập, tải trước, dọn dẹp
 skyphone up --voice
+skyphone up --voice --mic phone   # nói trực tiếp vào mic điện thoại Android 11+ thay vì mic máy tính
 skyphone up --voice --speed ultrafast   # mức giọng nói độ trễ thấp nhất (tối đa 10x hạn ngạch)
 
 # Chạy một chỉ dẫn giới hạn thời gian duy nhất rồi tự thoát khi hoàn tất
@@ -273,6 +274,7 @@ Kết hợp với `--reasoning low|medium|high|xhigh` (mặc định `low`) đ�
 | Thích ứng độ phân giải / xoay / màn hình gập | Có (`--displays`, `--display`, tự động theo dõi) | Có | Ánh xạ điểm UIKit @2x/@3x, dọc & ngang |
 | Chạm, kéo, cuộn, cử chỉ, chụm, vuốt nhanh | Có (điều khiển scrcpy đa con trỏ 32B) | Có | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | Nhập giọng nói (`cpal` + Opus 48 kHz) | Có (mặc định trong `run` tương tác) | Có | Có (`run --ios`) |
+| Nhập giọng nói qua mic điện thoại (`--mic phone`, Android 11+) | Có (scrcpy `audio_source=mic` Opus) | Có | Không |
 | Đường lên âm thanh điện thoại (`--phone-audio`, Android 11+) | Có (socket Opus scrcpy, trộn với micrô) | Có | Không |
 | Định vị lai UIAutomator (`--uiautomator`, `tap_text`) | Có | Có | Không |
 | Mở nhanh ứng dụng (`skyphone open`, `launch_app`) | Có (20+ bí danh CN/EN + dò camera theo hãng) | Có | Có (`skyphone open settings --device <udid>`) |
@@ -327,7 +329,7 @@ Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--aut
 ### Tích hợp tác nhân & phiên chạy nền
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Kiểm tra tệp nhị phân, xác thực, mạng, `adb`, thiết bị, `scrcpy_server`, trạng thái thiết bị và micrô; trả về `ok` / `warn` / `fail` kèm lệnh `fix` thực thi được. `--prefetch` tải `scrcpy-server`; `--fix` dọn tiến trình scrcpy `app_process` sót lại và các mục `adb forward` cũ.
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - Khởi động một lệnh: kiểm tra đăng nhập (tự động nhập thông tin Codex với `--import-codex` hoặc khi stdin không tương tác), `adb start-server`, tự kết nối giả lập, tải trước scrcpy, dọn tàn dư, rồi chạy `run`. `--daemon` tách chạy nền vào `~/.skyphone/run/<serial>.pid` và `<serial>.log`.
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - Kiểm tra và dừng nhẹ nhàng (`SIGTERM`) các phiên nền `up --daemon`.
@@ -344,13 +346,13 @@ Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--aut
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Tiêm cử chỉ hệ thống hoặc sự kiện phím.
 
 ### Phiên thời gian thực & máy chủ
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Khởi chạy một hoặc nhiều phiên giọng nói/văn bản thời gian thực đồng thời (mặc định: USB `4 Mbps @ 24 fps`, không dây `2 Mbps @ 15 fps`). `--ios` nhắm tới trình mô phỏng/thiết bị iOS qua WebDriverAgent (`SKYPHONE_WDA_URL`, mặc định `http://127.0.0.1:8100`).
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - Khởi chạy một hoặc nhiều phiên giọng nói/văn bản thời gian thực đồng thời (mặc định: USB `4 Mbps @ 24 fps`, không dây `2 Mbps @ 15 fps`). `--ios` nhắm tới trình mô phỏng/thiết bị iOS qua WebDriverAgent (`SKYPHONE_WDA_URL`, mặc định `http://127.0.0.1:8100`).`--mic computer|phone` chọn nguồn micrô giọng nói (mặc định `computer`; `phone` thu mic thiết bị Android 11+ qua scrcpy `audio_source=mic`, tự chuyển dự phòng sang `mic-voice-communication` / `mic-voice-recognition`, loại trừ với `--phone-audio` và chưa hỗ trợ trên `--ios`).
   - **Bộ mã hóa & dự phòng:** Skydive (`/realtime/sd`) hiện chỉ thương lượng **H.264**; `--video-codec h265` dành cho `--dry-run` hoặc điểm cuối có phản hồi SDP thương lượng H.265. Nếu H.264 bị treo, dự phòng tự động chỉ chuyển sang H.265 khi SDP từ xa đã thương lượng H.265 (nếu không sẽ khởi động lại thu H.264); `--no-codec-fallback` tắt cơ chế dự phòng/khởi động lại tự động này.
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Chạy máy chủ MCP stdio JSON-RPC 2.0 cho Claude Code, Codex, Cursor và các máy khách MCP khác.
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - API HTTP cục bộ: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop` (`{"serial": "..."}` hoặc `{}` cho tất cả).
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Chạy máy chủ MCP stdio JSON-RPC 2.0 cho Claude Code, Codex, Cursor và các máy khách MCP khác.`start_session` chấp nhận `"mic": "computer|phone"` (giá trị không hợp lệ sẽ báo lỗi).
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - API HTTP cục bộ: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`), `POST /stop` (`{"serial": "..."}` hoặc `{}` cho tất cả).
 
 ---
 

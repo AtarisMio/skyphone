@@ -702,15 +702,25 @@ pub fn microphone_check() -> DoctorCheck {
         DoctorCheck::new(
             "microphone",
             CheckStatus::Ok,
-            "--voice requires Microphone permission for your terminal in System Settings > Privacy & Security > Microphone (or use --text)",
+            "--voice --mic computer (default) requires Microphone permission for your terminal in System Settings > Privacy & Security > Microphone (or use --mic phone / --text)",
         )
     } else {
         DoctorCheck::new(
             "microphone",
             CheckStatus::Ok,
-            "--voice requires microphone capture access (or use --text)",
+            "--voice --mic computer (default) requires microphone capture access (or use --mic phone / --text)",
         )
     }
+}
+
+pub fn phone_microphone_check() -> DoctorCheck {
+    DoctorCheck::new(
+        "phone_microphone",
+        CheckStatus::Ok,
+        "--mic phone (Android 11+, unlocked device): some ROMs (Xiaomi/Redmi/POCO/OPPO/vivo) also require \
+         \"USB debugging (Security settings)\" (USB 调试（安全设置）) or disabling permission monitoring \
+         in Developer Options so ADB shell can capture the phone microphone",
+    )
 }
 
 async fn check_scrcpy_cache(opts: &DoctorOptions) -> DoctorCheck {
@@ -885,6 +895,7 @@ pub async fn run_doctor(opts: &DoctorOptions) -> DoctorReport {
     }
 
     checks.push(microphone_check());
+    checks.push(phone_microphone_check());
     DoctorReport::from_checks(checks)
 }
 
@@ -1127,6 +1138,15 @@ mod tests {
             true,
         );
         assert_eq!(clean.status, CheckStatus::Ok);
+
+        let phone_mic = phone_microphone_check();
+        assert_eq!(phone_mic.status, CheckStatus::Ok);
+        assert!(phone_mic.message.contains("Android 11+"));
+        assert!(phone_mic
+            .message
+            .contains("USB debugging (Security settings)"));
+        assert!(phone_mic.message.contains("USB 调试（安全设置）"));
+        assert!(!DoctorReport::from_checks(vec![phone_mic]).has_failures());
     }
 
     #[cfg(unix)]

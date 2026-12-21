@@ -127,6 +127,12 @@ pub fn tool_definitions() -> Value {
                     "voice": {"type": "boolean", "default": false},
                     "uiautomator": {"type": "boolean", "default": false},
                     "phone_audio": {"type": "boolean", "default": false},
+                    "mic": {
+                        "type": "string",
+                        "enum": ["computer", "phone"],
+                        "default": "computer",
+                        "description": "Voice microphone source: computer (local mic) or phone (Android 11+ device mic via scrcpy; mutually exclusive with phone_audio=true)."
+                    },
                     "max_duration": {"type": "number"},
                     "speed": {
                         "type": "string",
@@ -175,6 +181,7 @@ pub struct McpContext {
     pub sd_url: String,
     pub default_scrcpy: crate::scrcpy::ScrcpyConfig,
     pub default_uiautomator: bool,
+    pub default_mic: crate::cli::MicSource,
 }
 
 impl McpContext {
@@ -406,6 +413,11 @@ impl McpContext {
                     }
                     _ => None,
                 };
+                let phone_audio = args
+                    .get("phone_audio")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(self.default_scrcpy.phone_audio);
+                let mic = parse_start_session_mic(args, self.default_mic, phone_audio)?;
                 crate::auth::ensure_valid_credentials(
                     &self.auth_file,
                     crate::auth::DEFAULT_TOKEN_URL,
@@ -429,10 +441,6 @@ impl McpContext {
                     .get("uiautomator")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(self.default_uiautomator);
-                let phone_audio = args
-                    .get("phone_audio")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false);
                 let max_duration = args.get("max_duration").and_then(|v| v.as_f64());
                 let (itx, irx) = tokio::sync::mpsc::unbounded_channel();
                 let (stx, srx) = tokio::sync::watch::channel(false);
@@ -454,6 +462,7 @@ impl McpContext {
                 self.registry.insert(&serial, handle).await;
                 let mut cfg = self.default_scrcpy;
                 cfg.phone_audio = phone_audio;
+                cfg.phone_mic = mic == crate::cli::MicSource::Phone;
                 let opts = crate::skydive::SessionOptions {
                     adb: self.adb.clone(),
                     serial: serial.clone(),
@@ -464,6 +473,7 @@ impl McpContext {
                     model,
                     text,
                     voice,
+                    mic,
                     interactive_stdin: false,
                     sd_url: self.sd_url.clone(),
                     auth_file: self.auth_file.clone(),
@@ -492,7 +502,7 @@ impl McpContext {
                     }
                 });
                 Ok(vec![
-                    json!({"type": "text", "text": format!("Started session on {serial}")}),
+                    json!({"type": "text", "text": format!("Started session on {serial} (mic={mic})")}),
                 ])
             }
             "send_instruction" => {
@@ -633,6 +643,25 @@ pub fn parse_request_line(line: &str) -> Result<JsonRpcRequest> {
     serde_json::from_str(line).context("invalid JSON-RPC request")
 }
 
+pub fn parse_start_session_mic(
+    args: &Value,
+    default: crate::cli::MicSource,
+    phone_audio: bool,
+) -> std::result::Result<crate::cli::MicSource, String> {
+    let mic = match args.get("mic") {
+        None | Some(Value::Null) => default,
+        Some(v) => {
+            let raw = v
+                .as_str()
+                .ok_or_else(|| "invalid mic: expected 'computer' or 'phone'".to_owned())?;
+            crate::cli::MicSource::parse_opt(raw)
+                .ok_or_else(|| format!("invalid mic '{raw}' (expected 'computer' or 'phone')"))?
+        }
+    };
+    crate::cli::validate_audio_sources(mic, phone_audio)?;
+    Ok(mic)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -688,6 +717,7 @@ mod tests {
             sd_url: "http://127.0.0.1:1".to_owned(),
             default_scrcpy: crate::scrcpy::ScrcpyConfig::default(),
             default_uiautomator: false,
+            default_mic: crate::cli::MicSource::Computer,
         };
         let note = JsonRpcRequest {
             jsonrpc: "2.0".to_owned(),
@@ -715,6 +745,74 @@ mod tests {
             start["inputSchema"]["properties"]["model"]["type"],
             "string"
         );
+        assert_eq!(
+            start["inputSchema"]["properties"]["mic"]["enum"],
+            json!(["computer", "phone"])
+        );
+        assert_eq!(
+            start["inputSchema"]["properties"]["mic"]["default"],
+            "computer"
+        );
+    }
+
+    #[tokio::test]
+    async fn start_session_validates_mic_enum_and_phone_audio_conflict() {
+        use crate::cli::MicSource;
+
+        assert_eq!(
+            parse_start_session_mic(&json!({}), MicSource::Computer, false).unwrap(),
+            MicSource::Computer
+        );
+        assert_eq!(
+            parse_start_session_mic(&json!({"mic": "phone"}), MicSource::Computer, false).unwrap(),
+            MicSource::Phone
+        );
+        assert!(
+            parse_start_session_mic(&json!({"mic": "usb"}), MicSource::Computer, false)
+                .unwrap_err()
+                .contains("invalid mic 'usb' (expected 'computer' or 'phone')")
+        );
+        assert!(
+            parse_start_session_mic(&json!({"mic": 7}), MicSource::Computer, false)
+                .unwrap_err()
+                .contains("invalid mic")
+        );
+        assert!(parse_start_session_mic(
+            &json!({"mic": "phone", "phone_audio": true}),
+            MicSource::Computer,
+            true
+        )
+        .unwrap_err()
+        .contains("cannot be used together"));
+
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = McpContext {
+            adb: Adb::new(std::path::PathBuf::from("/bin/true")),
+            registry: SessionRegistry::new(),
+            auth_file: dir.path().join("missing-auth.json"),
+            sd_url: "http://127.0.0.1:1".to_owned(),
+            default_scrcpy: crate::scrcpy::ScrcpyConfig::default(),
+            default_uiautomator: false,
+            default_mic: MicSource::Computer,
+        };
+        for bad_args in [
+            json!({"serial": "emu-1", "voice": true, "mic": "laptop"}),
+            json!({"serial": "emu-1", "voice": true, "mic": "phone", "phone_audio": true}),
+        ] {
+            let resp = ctx
+                .dispatch(JsonRpcRequest {
+                    jsonrpc: "2.0".to_owned(),
+                    id: Some(json!(11)),
+                    method: "tools/call".to_owned(),
+                    params: json!({"name": "start_session", "arguments": bad_args}),
+                })
+                .await
+                .unwrap();
+            let result = resp.result.unwrap();
+            assert_eq!(result["isError"], json!(true));
+            let text = result["content"][0]["text"].as_str().unwrap();
+            assert!(text.contains("mic"), "{text}");
+        }
     }
 
     #[tokio::test]
@@ -738,6 +836,7 @@ mod tests {
             sd_url: "http://127.0.0.1:1".to_owned(),
             default_scrcpy: crate::scrcpy::ScrcpyConfig::default(),
             default_uiautomator: false,
+            default_mic: crate::cli::MicSource::Computer,
         };
         let req = JsonRpcRequest {
             jsonrpc: "2.0".to_owned(),
@@ -782,6 +881,7 @@ mod tests {
             sd_url: "http://127.0.0.1:1".to_owned(),
             default_scrcpy: crate::scrcpy::ScrcpyConfig::default(),
             default_uiautomator: false,
+            default_mic: crate::cli::MicSource::Computer,
         };
         let call = JsonRpcRequest {
             jsonrpc: "2.0".to_owned(),

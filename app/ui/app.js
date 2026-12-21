@@ -52,6 +52,8 @@ const els = {
   speedSegment: $("speed-segment"),
   speedHint: $("speed-hint"),
   reasoningSegment: $("reasoning-segment"),
+  micSegment: $("mic-segment"),
+  micHint: $("mic-hint"),
   autoconnect: $("autoconnect-toggle"),
   optionsAccount: $("options-account"),
   optionsEmail: $("options-email"),
@@ -70,7 +72,7 @@ let toastTimer = null;
 let actionTimer = null;
 let currentObjectUrl = null;
 let renderedFrames = 0;
-let prefs = { speed: "default", reasoning: "low", auto_connect: true };
+let prefs = { speed: "default", reasoning: "low", auto_connect: true, mic: "computer" };
 
 function shortName(raw) {
   if (!raw) return "Phone";
@@ -288,9 +290,19 @@ function render(next) {
     ? "Tell your phone what to do…"
     : "Connect your phone to start…";
   els.sendBtn.disabled = !isLive || !els.prompt.value.trim();
+  const targetDevice =
+    active ||
+    (next.devices || []).find((d) => d.id === next.selected_device) ||
+    (next.devices || [])[0];
+  const targetIsIos = targetDevice?.platform === "ios";
+  const effectiveMic = targetIsIos ? "computer" : next.mic_source || prefs.mic || "computer";
+  const micLabel = effectiveMic === "phone" ? "手机麦克风" : "电脑麦克风";
+  const voiceTooltip = `${micLabel} · ${next.voice_enabled ? "关闭" : "开启"}语音控制`;
   els.voiceBtn.disabled = !isLive;
   els.voiceBtn.classList.toggle("is-active", !!next.voice_enabled);
   els.voiceBtn.setAttribute("aria-pressed", String(!!next.voice_enabled));
+  els.voiceBtn.title = voiceTooltip;
+  els.voiceBtn.setAttribute("aria-label", voiceTooltip);
 
   if (isSession) {
     els.connectBtn.disabled = false;
@@ -332,6 +344,19 @@ function render(next) {
 
   setSegment(els.speedSegment, prefs.speed);
   setSegment(els.reasoningSegment, prefs.reasoning);
+  setSegment(els.micSegment, effectiveMic);
+  for (const btn of els.micSegment.querySelectorAll("button")) {
+    const isPhoneBtn = btn.dataset.value === "phone";
+    btn.disabled = isPhoneBtn && targetIsIos;
+    btn.title = isPhoneBtn && targetIsIos
+      ? "iOS 暂不支持采集手机麦克风，请使用电脑麦克风"
+      : "";
+  }
+  els.micHint.textContent = targetIsIos
+    ? "iOS 暂不支持采集手机麦克风，请使用电脑麦克风。"
+    : effectiveMic === "phone"
+      ? "对着手机说话（需 Android 11+）；与手机播放声音采集互斥。"
+      : "使用电脑默认麦克风。";
   els.autoconnect.checked = prefs.auto_connect !== false;
   els.speedHint.textContent =
     prefs.speed === "ultrafast"
@@ -460,6 +485,20 @@ els.reasoningSegment.addEventListener("click", (e) => {
   prefs = { ...prefs, reasoning: value };
   invoke("update_preferences", { prefs });
   render({ ...state, preferences: prefs });
+});
+
+els.micSegment.addEventListener("click", async (e) => {
+  const value = e.target?.dataset?.value;
+  if (!value || value === (prefs.mic || "computer")) return;
+  const nextPrefs = { ...prefs, mic: value };
+  try {
+    await invoke("update_preferences", { prefs: nextPrefs });
+    prefs = nextPrefs;
+    if (state) render({ ...state, preferences: prefs, mic_source: value });
+  } catch (err) {
+    showToast(String(err));
+    if (state) render(state);
+  }
 });
 
 els.autoconnect.addEventListener("change", () => {
@@ -595,6 +634,15 @@ async function mockInvoke(cmd, args) {
     render(mockState);
     return null;
   }
+  if (cmd === "update_preferences") {
+    mockState = {
+      ...mockState,
+      preferences: args.prefs,
+      mic_source: args.prefs.mic || "computer",
+    };
+    render(mockState);
+    return null;
+  }
   if (cmd === "disconnect_device") {
     window.location.search = "?mock=idle";
     return null;
@@ -646,7 +694,9 @@ async function init() {
           frames_received: 412,
         },
         voice_enabled: false,
-        preferences: { speed: "default", reasoning: "low", auto_connect: true },
+        preferences: { speed: "default", reasoning: "low", auto_connect: true, mic: "computer" },
+        mic_source: "computer",
+        mic_label: "电脑麦克风",
         last_action: null,
         error: null,
       };
@@ -669,7 +719,9 @@ async function init() {
       active_device: null,
       telemetry: {},
       voice_enabled: false,
-      preferences: { speed: "default", reasoning: "low", auto_connect: true },
+      preferences: { speed: "default", reasoning: "low", auto_connect: true, mic: "computer" },
+      mic_source: "computer",
+      mic_label: "电脑麦克风",
       error: null,
     };
     render(mockState);

@@ -1134,6 +1134,11 @@ body.has-frames .screen-empty {
   box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.28);
 }
 
+.segmented button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
 .toggle-row {
   display: flex;
   align-items: center;

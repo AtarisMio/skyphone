@@ -52,6 +52,56 @@ impl VideoCodec {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioSource {
+    Output,
+    Mic,
+    MicVoiceCommunication,
+    MicVoiceRecognition,
+}
+
+impl AudioSource {
+    pub const PHONE_MIC_FALLBACKS: [Self; 3] = [
+        Self::Mic,
+        Self::MicVoiceCommunication,
+        Self::MicVoiceRecognition,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Output => "output",
+            Self::Mic => "mic",
+            Self::MicVoiceCommunication => "mic-voice-communication",
+            Self::MicVoiceRecognition => "mic-voice-recognition",
+        }
+    }
+
+    pub fn is_phone_mic(self) -> bool {
+        self != Self::Output
+    }
+}
+
+impl std::fmt::Display for AudioSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Matches scrcpy-server v5.1 option/capture errors indicating an unsupported or blocked `audio_source`.
+pub fn is_audio_source_error(stderr: &str) -> bool {
+    let l = stderr.to_ascii_lowercase();
+    l.contains("audio source ") && l.contains("not supported")
+        || l.contains("audio disabled")
+        || l.contains("cannot create audiorecord")
+        || l.contains("failed to start audio capture")
+        || l.contains("audiocaptureexception")
+        || l.contains("audio capture error")
+        || l.contains("audio recording error")
+        || l.contains("record_audio")
+        || l.contains("setaudiosource")
+        || l.contains("audiorecord")
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct ScrcpyConfig {
     pub max_long_edge: u32,
@@ -60,6 +110,21 @@ pub struct ScrcpyConfig {
     pub display_id: Option<u32>,
     pub video_codec: VideoCodec,
     pub phone_audio: bool,
+    pub phone_mic: bool,
+}
+
+impl ScrcpyConfig {
+    pub fn audio_enabled(self) -> bool {
+        self.phone_audio || self.phone_mic
+    }
+
+    pub fn preferred_audio_source(self) -> AudioSource {
+        if self.phone_mic {
+            AudioSource::Mic
+        } else {
+            AudioSource::Output
+        }
+    }
 }
 
 impl Default for ScrcpyConfig {
@@ -71,6 +136,7 @@ impl Default for ScrcpyConfig {
             display_id: None,
             video_codec: VideoCodec::H264,
             phone_audio: false,
+            phone_mic: false,
         }
     }
 }
@@ -85,10 +151,24 @@ pub fn scid_arg(scid: u32) -> String {
 
 /// scrcpy parses `scid` as hexadecimal (`Integer.parseInt(value, 16)`).
 pub fn build_server_command(scid: u32, config: &ScrcpyConfig) -> String {
-    let audio_opt = if config.phone_audio {
-        "audio=true audio_codec=opus"
+    build_server_command_with_source(scid, config, config.preferred_audio_source())
+}
+
+pub fn build_server_command_with_source(
+    scid: u32,
+    config: &ScrcpyConfig,
+    source: AudioSource,
+) -> String {
+    let audio_opt = if config.audio_enabled() {
+        match source {
+            AudioSource::Output => "audio=true audio_codec=opus".to_owned(),
+            other => format!(
+                "audio=true audio_codec=opus audio_source={}",
+                other.as_str()
+            ),
+        }
     } else {
-        "audio=false"
+        "audio=false".to_owned()
     };
     let mut cmd = format!(
         "CLASSPATH={DEVICE_SERVER_PATH} app_process / com.genymobile.scrcpy.Server {SCRCPY_VERSION} \
@@ -329,6 +409,7 @@ pub struct ScrcpySession {
     pub handshake: StreamHandshake,
     pub video: TcpStream,
     pub audio: Option<TcpStream>,
+    pub audio_source: Option<AudioSource>,
     pub control: ControlHandle,
 }
 
@@ -383,9 +464,72 @@ pub async fn start_scrcpy_with_binary(
 ) -> Result<ScrcpySession> {
     push_server_if_needed(adb, serial, server_path, server_len).await?;
 
+    if !config.phone_mic {
+        return match try_start_scrcpy_with_source(
+            adb,
+            serial,
+            config,
+            AudioSource::Output,
+            server_path,
+            server_len,
+        )
+        .await?
+        {
+            SingleStartOutcome::Ready(session) => Ok(*session),
+            SingleStartOutcome::AudioUnavailable(reason) => bail!(reason),
+        };
+    }
+
+    let mut reasons = Vec::new();
+    for (idx, source) in AudioSource::PHONE_MIC_FALLBACKS.iter().copied().enumerate() {
+        match try_start_scrcpy_with_source(adb, serial, config, source, server_path, server_len)
+            .await
+        {
+            Ok(SingleStartOutcome::Ready(session)) => {
+                if idx > 0 {
+                    tracing::info!("phone microphone connected via fallback audio_source={source}");
+                }
+                return Ok(*session);
+            }
+            Ok(SingleStartOutcome::AudioUnavailable(reason)) => {
+                tracing::warn!("scrcpy audio_source={source} unavailable: {reason}");
+                reasons.push(format!("{source}: {reason}"));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+
+    let tried = AudioSource::PHONE_MIC_FALLBACKS
+        .iter()
+        .map(|s| s.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    bail!(
+        "phone microphone capture unavailable (tried audio_source={tried}): {}. \
+         Phone mic requires Android 11+, an unlocked device, and ADB shell microphone access \
+         (some ROMs require \"USB debugging (Security settings)\" / USB 调试（安全设置） or \
+         disabling permission monitoring in Developer Options). \
+         Or use `--mic computer` to speak into your computer.",
+        reasons.join(" | ")
+    )
+}
+
+enum SingleStartOutcome {
+    Ready(Box<ScrcpySession>),
+    AudioUnavailable(String),
+}
+
+async fn try_start_scrcpy_with_source(
+    adb: &Adb,
+    serial: &str,
+    config: ScrcpyConfig,
+    source: AudioSource,
+    _server_path: &Path,
+    _server_len: u64,
+) -> Result<SingleStartOutcome> {
     let scid: u32 = rand::thread_rng().gen_range(1..=0x7fff_ffff);
     let port = allocate_forward(adb, serial, scid).await?;
-    let cmd = build_server_command(scid, &config);
+    let cmd = build_server_command_with_source(scid, &config, source);
     let mut child = Command::new(adb.path())
         .args(["-s", serial, "shell", &cmd])
         .stdin(Stdio::null())
@@ -404,9 +548,11 @@ pub async fn start_scrcpy_with_binary(
             .unwrap_or_default()
             .trim()
             .to_owned();
+        let phone_mic = config.phone_mic;
         tokio::spawn(async move {
             let mut lines = tokio::io::BufReader::new(stderr).lines();
             let mut warned_inject = false;
+            let mut warned_audio = false;
             while let Ok(Some(line)) = lines.next_line().await {
                 tracing::debug!(target: "scrcpy", "{line}");
                 if !warned_inject && crate::adapt::is_injection_failure_log(&line) {
@@ -414,6 +560,10 @@ pub async fn start_scrcpy_with_binary(
                     let hint = crate::adapt::rom_input_hint(&brand);
                     tracing::warn!("scrcpy input injection error detected: {line}. {hint}");
                     eprintln!("Warning: input injection may be blocked on this ROM. {hint}");
+                }
+                if phone_mic && !warned_audio && is_audio_source_error(&line) {
+                    warned_audio = true;
+                    tracing::warn!("scrcpy phone mic error (audio_source={source}): {line}");
                 }
                 let mut guard = tail.lock().await;
                 if guard.len() >= 8 {
@@ -449,13 +599,17 @@ pub async fn start_scrcpy_with_binary(
                     .collect::<Vec<_>>()
                     .join("\n");
                 guard.cleanup().await;
-                bail!("scrcpy-server exited prematurely with {status}: {tail}");
+                let msg = format!("scrcpy-server exited prematurely with {status}: {tail}");
+                if config.phone_mic && is_audio_source_error(&tail) {
+                    return Ok(SingleStartOutcome::AudioUnavailable(msg));
+                }
+                bail!(msg);
             }
         }
         let attempt = async {
             // scrcpy v5.1 tunnel_forward accepts sockets in strict order: video -> audio -> control.
             let mut video = TcpStream::connect(&addr).await?;
-            let mut audio = if config.phone_audio {
+            let mut audio = if config.audio_enabled() {
                 Some(TcpStream::connect(&addr).await?)
             } else {
                 None
@@ -467,6 +621,8 @@ pub async fn start_scrcpy_with_binary(
                 tokio::time::timeout(Duration::from_secs(1), read_handshake(&mut video))
                     .await
                     .context("scrcpy handshake read timed out")??;
+            let mut negotiated_source = None;
+            let mut audio_unavailable = None;
             if let Some(a) = audio.as_mut() {
                 let _ = a.set_nodelay(true);
                 let codec = tokio::time::timeout(
@@ -476,7 +632,13 @@ pub async fn start_scrcpy_with_binary(
                 .await
                 .context("scrcpy audio codec read timed out")??;
                 if codec == self::audio::CODEC_OPUS {
-                    tracing::info!("scrcpy phone audio enabled (opus 48kHz)");
+                    negotiated_source = Some(source);
+                    tracing::info!(
+                        "scrcpy phone audio enabled (audio_source={source}, opus 48kHz)"
+                    );
+                } else if config.phone_mic {
+                    audio_unavailable = Some(codec);
+                    audio = None;
                 } else {
                     tracing::warn!(
                         "scrcpy phone audio unavailable on device (codec={:?}); continuing without phone audio",
@@ -485,7 +647,7 @@ pub async fn start_scrcpy_with_binary(
                     audio = None;
                 }
             }
-            Ok::<_, anyhow::Error>((video, audio, control, handshake))
+            Ok::<_, anyhow::Error>((video, audio, negotiated_source, audio_unavailable, control, handshake))
         }
         .await;
 
@@ -501,7 +663,25 @@ pub async fn start_scrcpy_with_binary(
         }
     };
 
-    let (video, audio, control_stream, handshake) = connected;
+    let (video, audio, audio_source, audio_unavailable, control_stream, handshake) = connected;
+    if let Some(codec) = audio_unavailable {
+        let tail = stderr_tail
+            .lock()
+            .await
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("; ");
+        guard.cleanup().await;
+        return Ok(SingleStartOutcome::AudioUnavailable(format!(
+            "device disabled audio capture (codec={codec:?}){}",
+            if tail.is_empty() {
+                String::new()
+            } else {
+                format!(" [{tail}]")
+            }
+        )));
+    }
     tracing::info!(
         "connected scrcpy-server on {} (device='{}', scid={scid}, port={port})",
         serial,
@@ -510,13 +690,14 @@ pub async fn start_scrcpy_with_binary(
     let (read_half, write_half) = control_stream.into_split();
     let control = ControlHandle::new(read_half, write_half, true);
     guard.control = Some(control.clone());
-    Ok(ScrcpySession {
+    Ok(SingleStartOutcome::Ready(Box::new(ScrcpySession {
         guard,
         handshake,
         video,
         audio,
+        audio_source,
         control,
-    })
+    })))
 }
 
 #[cfg(test)]
@@ -534,5 +715,192 @@ mod tests {
         assert!(cmd.contains("video_codec=h264"));
         assert!(cmd.contains("send_dummy_byte=true"));
         assert!(cmd.contains("scid=1234abcd"));
+    }
+
+    #[test]
+    fn phone_mic_uses_mic_audio_source_while_phone_audio_keeps_default_output() {
+        let playback = ScrcpyConfig {
+            phone_audio: true,
+            ..Default::default()
+        };
+        let cmd = build_server_command(0x42, &playback);
+        assert!(cmd.contains("audio=true audio_codec=opus"));
+        assert!(!cmd.contains("audio_source="));
+        assert_eq!(playback.preferred_audio_source(), AudioSource::Output);
+        assert_eq!(AudioSource::Output.as_str(), "output");
+
+        let phone_mic = ScrcpyConfig {
+            phone_mic: true,
+            ..Default::default()
+        };
+        let cmd = build_server_command(0x42, &phone_mic);
+        assert!(cmd.contains("audio=true audio_codec=opus audio_source=mic"));
+        assert_eq!(phone_mic.preferred_audio_source(), AudioSource::Mic);
+
+        let fallbacks = AudioSource::PHONE_MIC_FALLBACKS;
+        assert_eq!(
+            fallbacks.map(AudioSource::as_str),
+            ["mic", "mic-voice-communication", "mic-voice-recognition"]
+        );
+        for (idx, source) in fallbacks.iter().copied().enumerate() {
+            let cmd = build_server_command_with_source(0x42, &phone_mic, source);
+            assert!(cmd.contains(&format!("audio_source={source}")), "{cmd}");
+            assert!(source.is_phone_mic());
+            if idx == 0 {
+                assert_eq!(source, AudioSource::Mic);
+            }
+        }
+    }
+
+    #[test]
+    fn detects_scrcpy_audio_source_errors_without_matching_video_errors() {
+        assert!(is_audio_source_error(
+            "java.lang.IllegalArgumentException: Audio source mic not supported"
+        ));
+        assert!(is_audio_source_error(
+            "[server] WARN: Audio disabled: it is not supported before Android 11"
+        ));
+        assert!(is_audio_source_error(
+            "[server] ERROR: Cannot create AudioRecord"
+        ));
+        assert!(is_audio_source_error(
+            "[server] ERROR: Failed to start audio capture"
+        ));
+        assert!(is_audio_source_error(
+            "java.lang.SecurityException: Permission Denial: recording from uid 2000 requires android.permission.RECORD_AUDIO"
+        ));
+        assert!(!is_audio_source_error(
+            "[server] ERROR: Could not create video encoder 'video/avc' for c2.qti.avc.encoder"
+        ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn start_scrcpy_phone_mic_falls_back_in_order_and_reports_when_all_disabled() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let server_bin = dir.join("scrcpy-server");
+        std::fs::write(&server_bin, vec![0u8; 123]).unwrap();
+        let log_file = dir.join("attempts.log");
+
+        let fake_adb = dir.join("fake_adb.py");
+        let script = r#"#!/usr/bin/env python3
+import os, re, socket, subprocess, sys, time
+
+state_dir = "__STATE_DIR__"
+args = sys.argv[1:]
+
+if args and args[0] == "--serve":
+    scid, port = args[1], int(args[2])
+    src_file = os.path.join(state_dir, scid + ".source")
+    deadline = time.time() + 5.0
+    while not os.path.exists(src_file) and time.time() < deadline:
+        time.sleep(0.01)
+    source = open(src_file).read().strip() if os.path.exists(src_file) else "output"
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", port))
+    s.listen(4)
+    s.settimeout(5.0)
+    try:
+        video, _ = s.accept()
+        audio, _ = s.accept()
+        control, _ = s.accept()
+        video.sendall(b"\x00" + b"FakePhone".ljust(64, b"\x00") + b"h264")
+        if source == "mic" or os.path.exists(os.path.join(state_dir, "all_disabled")):
+            audio.sendall(b"\x00\x00\x00\x00")
+        else:
+            audio.sendall(b"opus")
+        time.sleep(2.0)
+    except Exception:
+        pass
+    sys.exit(0)
+
+if "forward" in args and "tcp:0" in args:
+    remote = args[-1]
+    scid = remote.rsplit("_", 1)[-1]
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    subprocess.Popen(
+        [sys.executable, os.path.abspath(__file__), "--serve", scid, str(port)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        close_fds=True,
+    )
+    print(port)
+    sys.exit(0)
+
+if "shell" in args:
+    idx = args.index("shell")
+    cmd = args[idx + 1] if idx + 1 < len(args) else ""
+    if "wc -c" in cmd:
+        print("123")
+        sys.exit(0)
+    if "getprop" in cmd:
+        print("OPPO")
+        sys.exit(0)
+    if "com.genymobile.scrcpy.Server" in cmd:
+        m_scid = re.search(r"scid=([0-9a-f]+)", cmd)
+        m_src = re.search(r"audio_source=(\S+)", cmd)
+        scid = m_scid.group(1) if m_scid else "unknown"
+        source = m_src.group(1) if m_src else "output"
+        with open(os.path.join(state_dir, "attempts.log"), "a") as f:
+            f.write(source + "\n")
+        with open(os.path.join(state_dir, scid + ".source"), "w") as f:
+            f.write(source)
+        time.sleep(8.0)
+        sys.exit(0)
+    sys.exit(0)
+
+sys.exit(0)
+"#;
+        let script = script.replace("__STATE_DIR__", dir.to_str().unwrap());
+        std::fs::write(&fake_adb, script).unwrap();
+        std::fs::set_permissions(&fake_adb, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let adb = Adb::new(fake_adb);
+
+        let cfg = ScrcpyConfig {
+            phone_mic: true,
+            ..Default::default()
+        };
+        let mut session = start_scrcpy_with_binary(&adb, "fake-serial", cfg, &server_bin, 123)
+            .await
+            .expect("fallback to mic-voice-communication should succeed");
+        assert_eq!(
+            session.audio_source,
+            Some(AudioSource::MicVoiceCommunication)
+        );
+        assert!(session.audio.is_some());
+        session.guard.cleanup().await;
+
+        let attempts = std::fs::read_to_string(&log_file).unwrap();
+        assert_eq!(
+            attempts.lines().collect::<Vec<_>>(),
+            vec!["mic", "mic-voice-communication"]
+        );
+
+        std::fs::write(dir.join("all_disabled"), b"1").unwrap();
+        std::fs::remove_file(&log_file).unwrap();
+        let err = match start_scrcpy_with_binary(&adb, "fake-serial", cfg, &server_bin, 123).await {
+            Ok(mut s) => {
+                s.guard.cleanup().await;
+                panic!("expected all-disabled phone mic sources to fail");
+            }
+            Err(e) => e,
+        };
+        let msg = err.to_string();
+        assert!(msg.contains("phone microphone capture unavailable"));
+        assert!(msg.contains("audio_source=mic, mic-voice-communication, mic-voice-recognition"));
+        let attempts = std::fs::read_to_string(&log_file).unwrap();
+        assert_eq!(
+            attempts.lines().collect::<Vec<_>>(),
+            vec!["mic", "mic-voice-communication", "mic-voice-recognition"]
+        );
     }
 }
