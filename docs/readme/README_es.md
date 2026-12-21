@@ -17,7 +17,10 @@
 </div>
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive en tu teléfono Android. Una app CLI escrita en Rust que lleva el control por voz y texto de ChatGPT Skydive a Android y iPhone mediante WebRTC H.264 sin transcodificación." width="1200" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.svg" />
+  <img src="../assets/hero.svg" alt="skyphone — Skydive en tu teléfono Android. Una app CLI escrita en Rust que lleva el control por voz y texto de ChatGPT Skydive a Android y iPhone mediante WebRTC H.264 sin transcodificación." width="1200" />
+</picture>
 </div>
 
 <a id="one-sentence-setup"></a>

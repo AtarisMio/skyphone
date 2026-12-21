@@ -527,6 +527,16 @@ body.is-macos .toolbar {
   flex-shrink: 0;
 }
 
+.live-badge.is-preview {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
+.live-badge.is-preview .live-dot {
+  background: var(--warning-dot);
+}
+
 .live-dot {
   width: 6px;
   height: 6px;
@@ -1295,7 +1305,8 @@ body.is-connecting .emblem-ring.r1 {
 }
 
 .session-state-card.is-thinking,
-.session-state-card.is-reconnecting {
+.session-state-card.is-reconnecting,
+.session-state-card.is-preview {
   background: var(--warning-bg);
   border-color: var(--warning-border);
 }
@@ -1325,8 +1336,15 @@ body.is-connecting .emblem-ring.r1 {
 }
 
 .is-thinking .session-state-icon,
-.is-reconnecting .session-state-icon {
+.is-reconnecting .session-state-icon,
+.is-preview .session-state-icon {
   color: var(--warning);
+}
+
+.preview-retry-row {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--warning-border);
 }
 
 .session-state-title {
@@ -1459,7 +1477,7 @@ body.is-connecting .emblem-ring.r1 {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   text-align: center;
   padding: 20px 14px;
   border-radius: var(--r-md);
@@ -2145,7 +2163,31 @@ kbd {
     padding: 16px 14px;
   }
   .session-body {
-    padding: 14px 12px;
+    padding: 12px;
+  }
+  .session-state-card {
+    padding: 10px 12px;
+  }
+  .preview-retry-row {
+    margin-top: 8px;
+    padding-top: 7px;
+  }
+  .metrics-grid {
+    margin-top: 10px;
+  }
+  .metric-cell {
+    padding: 6px 9px;
+  }
+  .stream-header {
+    margin: 10px 2px 6px;
+  }
+  .stream-empty {
+    padding: 10px 12px;
+    gap: 4px;
+  }
+  .log-drawer {
+    margin-top: 6px;
+    padding-top: 6px;
   }
   .panel-heading h1 {
     font-size: 19px;
@@ -2282,6 +2324,26 @@ kbd {
 }
 
 @media (max-height: 700px) {
+  .session-body {
+    padding: 10px 12px;
+  }
+  .metrics-grid {
+    margin-top: 8px;
+  }
+  .metric-cell {
+    padding: 5px 9px;
+  }
+  .stream-header {
+    margin: 8px 2px 5px;
+  }
+  .stream-empty {
+    padding: 8px 10px;
+    gap: 3px;
+  }
+  .log-drawer {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
   .composer-wrap {
     padding-bottom: 8px;
     gap: 5px;

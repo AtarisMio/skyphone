@@ -238,6 +238,7 @@ async fn handle_task(
         voice_rx: None,
         shared_control: Some(ctx),
         shared_geometry: None,
+        restore_display_sleep: true,
         observer: None,
     };
     let wait = Duration::from_millis(req.wait_ms.clamp(1_000, 300_000));

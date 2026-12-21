@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-labelledby="heroTitle heroDesc" font-family="Helvetica Neue, Arial, Liberation Sans, sans-serif" fill="#fafafa">
+  <title id="heroTitle">skyphone — Control Android with OpenAI Skydive</title>
+  <desc id="heroDesc">Give a voice or text instruction. Through skyphone, Skydive sees the live Android screen and sends actions back, here tapping Battery in Settings.</desc>
+  <defs>
+    <filter id="soft" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="20"/></filter>
+    <filter id="near" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <linearGradient id="graphite" x2="0.75" y2="1">
+      <stop offset="0.0" stop-color="#242424"/>
+      <stop offset="0.5" stop-color="#181818"/>
+      <stop offset="1.0" stop-color="#101010"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="1" y2=".06">
+      <stop offset="0.0" stop-color="#474747"/>
+      <stop offset="0.1" stop-color="#ffffff"/>
+      <stop offset="0.2" stop-color="#878887"/>
+      <stop offset="0.3" stop-color="#d3d3d2"/>
+      <stop offset="0.4" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#bbbbb9"/>
+      <stop offset="0.6" stop-color="#656565"/>
+      <stop offset="0.7" stop-color="#ffffff"/>
+      <stop offset="0.8" stop-color="#797978"/>
+      <stop offset="0.9" stop-color="#eeeeea"/>
+      <stop offset="1.0" stop-color="#484849"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#ffffff"/>
+      <stop offset="0.25" stop-color="#b8b8b8"/>
+      <stop offset="0.5" stop-color="#676767"/>
+      <stop offset="0.75" stop-color="#ffffff"/>
+      <stop offset="1.0" stop-color="#555555"/>
+    </linearGradient>
+    <linearGradient id="display" x2=".6" y2="1">
+      <stop stop-color="#272727"/>
+      <stop offset="1" stop-color="#151515"/>
+    </linearGradient>
+    <linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="660" x2="907">
+      <stop stop-color="#818181"/>
+      <stop offset="1" stop-color="#f5f5f5"/>
+    </linearGradient>
+    <radialGradient id="touch">
+      <stop stop-color="#272727"/>
+      <stop offset="1" stop-color="#626262"/>
+    </radialGradient>
+  </defs>
+  <rect x=".5" y=".5" width="1279" height="439" rx="24" fill="url(#graphite)" stroke="#484848"/>
+  <g transform="translate(35 43) scale(.247)">
+  <g fill="none" stroke="#fafafa" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Rounded smartphone outline -->
+    <rect x="144" y="64" width="224" height="384" rx="56" stroke-width="36" />
+    <!-- Diving arc into optical tap center (256, 262) -->
+    <path d="M 316 168 C 329 206, 300 238, 275 253" stroke-width="22" />
+    <path d="M 316 168 L 321 193 M 316 168 L 292 173" stroke-width="20" />
+  </g>
+  <g fill="#fafafa">
+    <!-- Speaker island -->
+    <rect x="218" y="100" width="76" height="22" rx="11" />
+    <!-- Outer tap ripple annulus (center 256,262; r 56..70) -->
+    <path fill-rule="evenodd" d="M 256 192 A 70 70 0 1 1 255.99 192 Z M 256 206 A 56 56 0 1 0 256.01 206 Z" />
+    <!-- Inner tap ripple annulus (center 256,262; r 28..44) -->
+    <path fill-rule="evenodd" d="M 256 218 A 44 44 0 1 1 255.99 218 Z M 256 234 A 28 28 0 1 0 256.01 234 Z" />
+    <!-- Tap focal dot -->
+    <circle cx="256" cy="262" r="17" />
+    <!-- Home indicator -->
+    <rect x="220" y="404" width="72" height="18" rx="9" />
+  </g>
+  </g>
+  <text x="151" dx="0 0 5 3" y="139" font-size="110" font-weight="700" textLength="484" lengthAdjust="spacingAndGlyphs" letter-spacing="-3">skyphone</text>
+  <g font-size="54" letter-spacing="-1.7">
+    <text x="67" y="239">Control Android with</text>
+    <text x="67" y="301" font-weight="700" letter-spacing="-.6">OpenAI Skydive</text>
+  </g>
+  <g transform="translate(72 363)" fill="none" stroke="#d1d1d1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0-3v6m8-13v20m8-28v36m8-29v22m8-26v30m8-18v6"/>
+    <rect x="189" y="-15" width="47" height="31" rx="6" stroke-width="3"/>
+    <path d="M198-6h.2m9 0h.2m9 0h.2m9 0h.2M198 1h.2m9 0h.2m9 0h.2m9 0h.2M205 9h15" stroke-width="3.5"/>
+  </g>
+  <g font-size="38" fill="#ddd">
+    <text x="126" y="375">Voice</text>
+    <text x="323" y="375">Text</text>
+  </g>
+  <!-- Screen to Skydive, actions to Android -->
+  <g font-size="39" font-weight="500" text-anchor="middle" letter-spacing="-1">
+    <text x="785" y="152">Live screen</text>
+    <text x="785" y="271">Actions</text>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+    <path transform="translate(1570) scale(-1 1)" d="M660 182H907" stroke="url(#trail)"/>
+    <path d="M660 299H907" stroke="url(#trail)"/>
+    <path d="M681 165l-20 17 20 17m207 83 20 17-20 17" stroke="#f5f5f5"/>
+  </g>
+  <!-- Android handset -->
+  <g transform="translate(976 36) rotate(5 89 184)">
+    <rect x="6" y="9" width="200" height="386" rx="42" fill="#000" opacity=".6" filter="url(#soft)"/>
+    <rect x="-5" y="1" width="198" height="386" rx="42" fill="#000" opacity=".7" filter="url(#near)"/>
+    <g transform="translate(178 0)" fill="url(#steel)" stroke="#777">
+      <rect x="8" y="65" width="10" height="62" rx="3"/>
+      <rect x="8" y="144" width="10" height="34" rx="3"/>
+    </g>
+    <rect x="-12" y="-11" width="205" height="394" rx="41" fill="url(#steel)" stroke="#777"/>
+    <rect x="-10" y="-11" width="200" height="391" rx="40" fill="url(#edge)" stroke="#bbb"/>
+    <rect x="-7" y="-8" width="194" height="387" rx="39" fill="#080808" stroke="#bbb" stroke-width="1.6"/>
+    <rect width="180" height="370" rx="32" fill="url(#display)"/>
+    <circle cx="90" cy="12" r="5.5" fill="#111"/>
+    <circle cx="89" cy="11" r="1.6" fill="#555"/>
+    <text x="20" y="18" font-size="10" font-weight="600">9:41</text>
+    <path d="M133 12q5-5 10 0l-5 6zm11 6 8-8v8zm11-8h5v8h-5z"/>
+    <text x="13" y="77" font-size="31" letter-spacing="-1">Settings</text>
+    <rect x="10" y="92" width="160" height="35" rx="18" fill="#454545"/>
+    <g fill="none" stroke="#ddd" stroke-width="2">
+      <circle cx="29" cy="108" r="6"/>
+      <path d="M33 112l5 5"/>
+    </g>
+    <rect x="7" y="140" width="166" height="202" rx="19" fill="#303030"/>
+    <rect x="7" y="240" width="166" height="51" rx="5" fill="#535353"/>
+    <g font-size="19" font-weight="500" letter-spacing="-.5">
+      <text x="48" y="172">Network</text>
+      <text x="48" y="222">Apps</text>
+      <text x="48" y="272" font-weight="700">Battery</text>
+      <text x="48" y="322">Storage</text>
+    </g>
+    <path d="M15 161q13-11 26 0l-13 14zM19 206h8v8h-8zm10 0h8v8h-8zm-10 10h8v8h-8zm10 0h8v8h-8zM22 257h3v-3h6v3h3v18H22zM18 307h20v4H18zm0 6h20v4H18zm0 6h20v4H18z"/>
+    <path d="M62 361h56" stroke="#fafafa" stroke-width="4" stroke-linecap="round"/>
+    <!-- Touch feedback echoes the skyphone mark -->
+    <g transform="translate(142 265)">
+      <circle r="29" fill="none" stroke="#eee" stroke-opacity=".65" stroke-width="1.5"/>
+      <circle r="21" fill="url(#touch)" stroke="#fff" stroke-width="2"/>
+      <circle r="12" fill="#202020" stroke="#ddd" stroke-width="2"/>
+      <circle r="6"/>
+    </g>
+  </g>
+</svg>

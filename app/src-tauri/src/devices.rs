@@ -20,12 +20,15 @@ impl DevicePoller {
     }
 
     pub async fn poll(&mut self) -> Vec<DeviceSummary> {
-        let mut out = self.poll_android().await;
+        let android = self.poll_android().await;
         #[cfg(target_os = "macos")]
         {
-            out.extend(poll_ios().await);
+            let mut devices = android;
+            devices.extend(poll_ios().await);
+            devices
         }
-        out
+        #[cfg(not(target_os = "macos"))]
+        android
     }
 
     async fn poll_android(&mut self) -> Vec<DeviceSummary> {
@@ -34,7 +37,8 @@ impl DevicePoller {
             return Vec::new();
         };
         let Ok(raw_list) = adb.output(&["devices", "-l"]).await else {
-            return Vec::new();
+            // A failed query is not evidence of an unplug/replug.
+            return self.android_cache.values().cloned().collect();
         };
         let rows = parse_adb_rows(&raw_list);
         let serials: Vec<String> = rows

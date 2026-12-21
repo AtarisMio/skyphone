@@ -159,8 +159,9 @@ mod tests {
 
     #[test]
     fn bundled_skill_has_frontmatter_and_playbook() {
-        assert!(SKILL_MD.starts_with("---\nname: skyphone\n"));
-        assert!(SKILL_MD.contains("description:"));
+        let skill_md = SKILL_MD.replace("\r\n", "\n");
+        assert!(skill_md.starts_with("---\nname: skyphone\n"));
+        assert!(skill_md.contains("description:"));
         for needle in [
             "skyphone doctor --json",
             "skyphone login --import-codex",
