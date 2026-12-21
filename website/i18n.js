@@ -43,13 +43,14 @@
   "nav.download": "Download",
   "a11y.toggleMenu": "Toggle navigation menu",
   "hero.pill": "SKYDIVE → ANDROID · RUST CLI & DESKTOP APP",
-  "hero.title": "Skydive, on your <span class=\"text-gradient\">Android phone.<\/span>",
-  "hero.lead": "<strong>Voice or text in, millisecond touch out.<\/strong> A Rust CLI and desktop app that brings ChatGPT Skydive to any Android phone, emulator, or iPhone — hardware-encoded H.264 over zero-transcode WebRTC, resolution-adaptive control, and one-click setup for AI agents.",
+  "hero.title": "Say the word. <br /><span class=\"text-gradient\">AI runs your phone.<\/span>",
+  "hero.lead": "Speak or type what you want done — ChatGPT Skydive sees your Android phone, emulator, or iPhone screen and taps, swipes, and types for you in real time.",
   "hero.ctaDownload": "Download for macOS · Windows",
   "hero.ctaStar": "Star on GitHub",
   "hero.copyAria": "Copy quick start command",
   "ui.copy": "Copy",
   "hero.note": "Works with <a href=\"#compatibility\">ChatGPT Plus, Pro, and ProMax<\/a> (active paid subscription required). Direct MCP tools work without sign-in.",
+  "hero.techSummary": "Rust CLI & desktop app · Hardware H.264 zero-transcode WebRTC · Resolution-adaptive control · One-click MCP & Skill for AI agents",
   "hero.metricsAria": "Measured performance metrics",
   "hero.mReady": "Session ready",
   "hero.mStep": "Median step",
@@ -364,7 +365,7 @@
 
     const promise = new Promise((resolve) => {
       const script = document.createElement('script');
-      script.src = `${SCRIPT_BASE}i18n/${code}.js?v=20261221`;
+      script.src = `${SCRIPT_BASE}i18n/${code}.js?v=20261221b`;
       script.async = true;
       script.onload = () => {
         pendingLoads.delete(code);
