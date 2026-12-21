@@ -1,0 +1,459 @@
+{
+  "app": {
+    "name": "skyphone",
+    "about": "skyphone {version} · ChatGPT Skydive 데스크톱 브리지"
+  },
+  "toolbar": {
+    "settings": "설정",
+    "language": "언어",
+    "theme": "테마",
+    "devices": "기기 목록",
+    "dismiss": "닫기",
+    "close": "닫기",
+    "refresh": "기기 새로고침",
+    "listening": "듣는 중"
+  },
+  "device": {
+    "none": "연결된 기기 없음",
+    "count": {
+      "one": "기기 {count}대",
+      "few": "기기 {count}대",
+      "many": "기기 {count}대",
+      "other": "기기 {count}대"
+    },
+    "status": {
+      "online": "온라인",
+      "unauthorized": "미승인",
+      "offline": "오프라인"
+    },
+    "connection": {
+      "usb": "USB",
+      "wireless": "Wi-Fi",
+      "emulator": "에뮬레이터",
+      "simulator": "시뮬레이터"
+    },
+    "detail": {
+      "android": "Android {version} · {connection}",
+      "ios": "iOS {version} · {connection}",
+      "unauthorized": "USB 디버깅 미승인 · {connection}",
+      "offline": "오프라인 · {connection}"
+    },
+    "unauthorizedShort": "USB 디버깅 허용 필요",
+    "unauthorizedHint": "휴대폰 잠금을 해제하고 'USB 디버깅 허용'을 탭하세요",
+    "offlineHint": "케이블을 다시 연결하거나 화면을 켠 후 새로고침하세요",
+    "genericAndroid": "Android 기기",
+    "emptyTips": {
+      "android": "Android: 개발자 옵션 → USB 디버깅을 켜세요.",
+      "ios": "iOS: 시뮬레이터를 실행하거나 iPhone에서 이 Mac을 신뢰하세요."
+    },
+    "popoverFootnote": "온라인 기기가 한 대이면 자동으로 연결합니다. 설정에서 변경할 수 있습니다."
+  },
+  "stage": {
+    "phonePreview": "휴대폰 화면 미리보기",
+    "notConnected": "연결 안 됨",
+    "portrait": "세로",
+    "landscape": "가로",
+    "badge": {
+      "live": "실시간",
+      "reconnecting": "재연결 중",
+      "acting": "실행 중",
+      "voice": "음성",
+      "preview": "미리보기"
+    },
+    "empty": {
+      "signedOut": {
+        "title": "로그인하여 시작하세요",
+        "sub": "휴대폰 화면이 여기에 표시됩니다"
+      },
+      "idle": {
+        "title": "휴대폰 연결 대기 중",
+        "sub": "USB, Wi-Fi로 연결하거나 시뮬레이터를 실행하세요"
+      },
+      "ready": {
+        "title": "스트리밍 준비 완료",
+        "sub": "세션 시작을 눌러 휴대폰 화면을 실시간으로 확인하세요"
+      },
+      "connecting": {
+        "title": "{name}에 연결 중…",
+        "sub": "영상 브리지 및 Skydive 세션 시작 중",
+        "loader": "스트림 시작 중…"
+      },
+      "preview": {
+        "title": "영상 대기 중",
+        "sub": "휴대폰 잠금을 해제하면 미리보기가 시작됩니다"
+      },
+      "error": {
+        "title": "세션 일시 중지됨",
+        "sub": "위 안내를 확인하고 다시 시도하세요"
+      }
+    },
+    "reconnecting": "재연결 중…",
+    "canvasLabel": "휴대폰 화면 미리보기 {width} × {height}"
+  },
+  "onboarding": {
+    "signedOut": {
+      "title": "말 한마디로 폰을 제어하세요.",
+      "sub": "세 단계만으로 탭, 스와이프, 입력을 Skydive에 맡길 수 있습니다."
+    },
+    "idle": {
+      "title": "휴대폰을 연결하세요.",
+      "sub": "로그인되었습니다. Android 또는 iOS 기기를 연결하여 계속하세요."
+    },
+    "ready": {
+      "title": "휴대폰이 준비되었습니다.",
+      "sub": "라이브 세션을 시작해 Skydive가 작업하는 모습을 실시간으로 확인하세요."
+    },
+    "error": {
+      "title": "문제를 해결하고 다시 시작하세요.",
+      "sub": "위 안내를 해결한 후 세션을 다시 시작하세요."
+    },
+    "step": {
+      "account": {
+        "signedOut": {
+          "title": "ChatGPT에 로그인",
+          "desc": "기존 ChatGPT 계정으로 Skydive를 사용합니다."
+        },
+        "signedIn": {
+          "title": "ChatGPT 로그인됨",
+          "desc": "실시간 Skydive 세션을 사용할 준비가 되었습니다."
+        },
+        "expired": {
+          "title": "ChatGPT에 로그인",
+          "desc": "이전 세션이 만료되었습니다. 계정을 다시 연결하세요."
+        },
+        "unpaidDesc": "실시간 제어에는 Plus, Pro 또는 ProMax 구독이 필요합니다.",
+        "signIn": "ChatGPT로 로그인",
+        "importCodex": "Codex CLI에서 가져오기",
+        "waiting": "브라우저에서 로그인을 완료하세요…",
+        "cancel": "취소",
+        "reauth": "다시 로그인"
+      },
+      "device": {
+        "title": "휴대폰 연결",
+        "desc": "Android(USB / Wi-Fi) 및 iOS 시뮬레이터, iPhone 지원."
+      },
+      "start": {
+        "title": "실시간 제어 시작",
+        "locked": "로그인하고 휴대폰을 연결하면 시작할 수 있습니다.",
+        "noDevice": "온라인 휴대폰을 기다리는 중…",
+        "ready": "{name}에서 스트리밍할 준비가 되었습니다.",
+        "auto": "휴대폰 한 대가 연결되면 자동으로 연결합니다.",
+        "button": "세션 시작",
+        "retry": "연결 재시도",
+        "connecting": "연결 중…"
+      }
+    }
+  },
+  "session": {
+    "state": {
+      "connected": {
+        "title": "명령 대기 중",
+        "sub": "아래에 입력하거나 음성 제어를 켜세요"
+      },
+      "connecting": {
+        "title": "연결 중…",
+        "sub": "영상 및 Skydive 브리지 설정 중"
+      },
+      "reconnecting": {
+        "title": "재연결 중…",
+        "sub": "스트림이 복구되는 동안 마지막 프레임을 유지합니다"
+      },
+      "listening": {
+        "title": "듣는 중",
+        "sub": "자연스럽게 말씀하세요 · {mic}"
+      },
+      "thinking": {
+        "title": "생각 중…",
+        "sub": "Skydive가 다음 단계를 계획하고 있습니다"
+      },
+      "acting": {
+        "title": "휴대폰 조작 중",
+        "sub": "Skydive가 탭, 스와이프, 입력을 수행하고 있습니다"
+      },
+      "preview": {
+        "title": "로컬 미리보기",
+        "sub": "휴대폰 화면을 볼 수 있습니다. 음성 및 텍스트 제어는 사용할 수 없습니다."
+      }
+    },
+    "previewRetry": "원격 제어 재시도",
+    "taskLabel": "작업",
+    "metrics": {
+      "latency": "지연 시간",
+      "fps": "프레임 레이트",
+      "bitrate": "비트레이트",
+      "resolution": "해상도"
+    },
+    "units": {
+      "ms": "ms",
+      "fps": "fps",
+      "mbps": "Mbps"
+    },
+    "activity": "활동",
+    "rawLogs": "원시 로그",
+    "stream": {
+      "empty": {
+        "title": "아직 작업 기록이 없습니다",
+        "sub": "명령을 병낸 후 탭, 스와이프, 입력이 여기에 표시됩니다."
+      },
+      "waiting": {
+        "title": "실시간 스트림 대기 중…",
+        "sub": "휴대폰이 연결되면 Skydive의 작업이 여기에 표시됩니다."
+      },
+      "reconnect": {
+        "title": "스트림 재연결 중…",
+        "sub": "연결이 복구되면 활동이 자동으로 이어집니다."
+      },
+      "preview": {
+        "title": "로컬 미리보기 활성",
+        "sub": "원격 제어가 다시 연결되면 작업 기록이 표시됩니다."
+      }
+    },
+    "action": {
+      "click": "화면 탭",
+      "tap_text": "텍스트 요소 탭",
+      "text": "텍스트 입력",
+      "swipe": "화면 스와이프",
+      "scroll": "스크롤",
+      "drag": "드래그",
+      "fling": "빠른 스와이프",
+      "long_press": "길게 누르기",
+      "pinch": "핀치 줌",
+      "press": "키 누르기",
+      "wait": "화면 대기",
+      "launch_app": "앱 열기",
+      "stop": "작업 완료",
+      "back": "뒤로 가기",
+      "home": "홈으로 이동",
+      "screenshot": "화면 캡처",
+      "move": "커서 이동",
+      "release": "터치 해제",
+      "gesture": "제스처 실행"
+    },
+    "actionDone": "완료",
+    "actionFailed": "실패",
+    "previewRetrying": "재시도 중…"
+  },
+  "composer": {
+    "placeholder": {
+      "live": "휴대폰에 내릴 명령을 입력하세요…",
+      "voice": "듣는 중… 텍스트로도 입력할 수 있습니다…",
+      "offline": "휴대폰을 연결하면 명령을 병낼 수 있습니다…",
+      "preview": "로컬 미리보기 전용"
+    },
+    "send": "명령 보내기",
+    "stop": "중지",
+    "voiceToggle": "음성 제어 전환",
+    "micSource": "마이크 소스 전환",
+    "mic": {
+      "computer": "컴퓨터 마이크",
+      "phone": "휴대폰 마이크"
+    },
+    "voiceOnTitle": "{mic} · 클릭하여 음성 음소거",
+    "voiceOffTitle": "{mic} · 클릭하여 음성 제어 시작",
+    "quick": {
+      "wechat": {
+        "label": "WeChat 열기",
+        "prompt": "WeChat을 열고 읽지 않은 메시지 확인해 줘"
+      },
+      "scroll": {
+        "label": "아래로 스크롤",
+        "prompt": "아래로 스크롤해 줘"
+      },
+      "home": {
+        "label": "홈으로 이동",
+        "prompt": "홈 화면으로 돌아가 줘"
+      },
+      "screen": {
+        "label": "화면에 뭐가 있어?",
+        "prompt": "지금 화면에 표시된 내용을 설명해 줘"
+      }
+    },
+    "shortcuts": {
+      "send": "보내기",
+      "newline": "줄 바꿈",
+      "focus": "입력 포커스",
+      "settings": "설정"
+    }
+  },
+  "settings": {
+    "title": "설정",
+    "appearance": "외관",
+    "theme": "테마",
+    "themeOptions": {
+      "system": "시스템",
+      "light": "라이트",
+      "dark": "다크"
+    },
+    "language": "언어",
+    "languageAuto": "자동 ({language})",
+    "languageSystem": "시스템 기본값",
+    "sessionSection": "Skydive 세션",
+    "speedTier": "속도 등급",
+    "speed": {
+      "default": "기본",
+      "ultrafast": "초고속"
+    },
+    "speedDefaultHint": "지연 시간과 쿼터의 균형을 맞춥니다(sd-fast).",
+    "speedUltraHint": "최소 지연 시간(sd-ultrafast), 쿼터 사용량 최대 10배.",
+    "reasoning": "추론 강도",
+    "reasoningOptions": {
+      "low": "낮음",
+      "medium": "중간",
+      "high": "높음",
+      "xhigh": "최대"
+    },
+    "micSource": "마이크 소스",
+    "micComputerHint": "컴퓨터의 기본 마이크를 사용합니다.",
+    "micPhoneHint": "Android 휴대폰 마이크를 사용합니다(Android 11+).",
+    "micIosHint": "iOS는 휴대폰 마이크를 지원하지 않아 컴퓨터 마이크를 사용합니다.",
+    "micIosDisabled": "iOS 기기에서는 휴대폰 마이크를 사용할 수 없습니다",
+    "autoConnect": "단일 기기 자동 연결",
+    "accountSection": "계정",
+    "signOut": "로그아웃"
+  },
+  "toast": {
+    "sent": "휴대폰으로 전송했습니다",
+    "codexImported": "Codex CLI 자격 증명을 가져왔습니다",
+    "refreshed": "기기 목록을 새로고침했습니다",
+    "noOnlineDevices": "온라인 휴대폰이 아직 감지되지 않았습니다",
+    "initFailed": "skyphone UI 초기화에 실패했습니다"
+  },
+  "notice": {
+    "free": {
+      "title": "ChatGPT {plan}(으)로 로그인됨",
+      "body": "실시간 제어에는 ChatGPT Plus, Pro 또는 ProMax가 필요합니다. 기기 연결은 테스트할 수 있습니다."
+    },
+    "reconnect": {
+      "title": "{name}에 재연결 중…",
+      "body": "스트림이 일시적으로 끊어졌습니다. skyphone이 자동으로 재시도합니다."
+    },
+    "preview": {
+      "title": "미리보기 전용",
+      "body": "원격 제어를 사용할 수 없습니다. 화면을 계속 보거나 재시도할 수 있습니다."
+    },
+    "retry": "재연결",
+    "switchAccount": "계정 전환",
+    "signInAgain": "다시 로그인",
+    "refresh": "새로고침"
+  },
+  "errors": {
+    "auth_required": "먼저 ChatGPT로 로그인하세요.",
+    "auth_expired": {
+      "title": "ChatGPT 세션 만료",
+      "body": "다시 로그인하여 실시간 Skydive 제어를 재개하세요."
+    },
+    "plan_required": {
+      "title": "유료 ChatGPT 플랜 필요",
+      "body": "실시간 Skydive 제어에는 ChatGPT Plus, Pro 또는 ProMax가 필요합니다(HTTP 403). 계정을 전환하거나 쿼터를 확인하세요."
+    },
+    "access_denied": {
+      "title": "원격 제어를 사용할 수 없음(HTTP 403)",
+      "body": "Skydive가 원격 제어를 거부했습니다. 구독, 지역 또는 네트워크를 확인한 후 재시도하세요."
+    },
+    "access_denied_region": {
+      "title": "이 지역에서는 Skydive를 사용할 수 없음",
+      "body": "현재 지역에서는 Skydive를 사용할 수 없습니다(HTTP 403). 로컬 미리보기는 계속됩니다."
+    },
+    "access_denied_network": {
+      "title": "예기치 않은 네트워크 응답",
+      "body": "Skydive 응답 대신 웹 페이지가 반환되었습니다(HTTP 403). 연결을 확인하고 재시도하세요."
+    },
+    "access_denied_model": {
+      "title": "Skydive 모델 사용 불가",
+      "body": "요청한 Skydive 모델을 사용할 수 없습니다(HTTP 403)."
+    },
+    "skydive_unavailable": {
+      "title": "Skydive를 사용할 수 없음",
+      "body": "Skydive에 연결할 수 없습니다(HTTP {status}). 잠시 후 다시 시도하세요."
+    },
+    "network_unreachable": {
+      "title": "네트워크 연결 실패",
+      "body": "Skydive에 연결할 수 없습니다. 네트워크를 확인하세요."
+    },
+    "unauthorized": {
+      "title": "휴대폰에서 USB 디버깅을 허용하세요",
+      "body": "Android 휴대폰 잠금을 해제하고 USB 디버깅 팝업에서 허용을 탭한 후 새로고침하세요."
+    },
+    "adb_missing": {
+      "title": "Android 도구(adb)를 찾을 수 없음",
+      "body": "Android platform-tools를 설치하거나 에뮬레이터를 시작한 후 다시 시도하세요."
+    },
+    "wda_unreachable": {
+      "title": "iOS 브리지에 연결할 수 없음",
+      "body": "이 iPhone의 8100 포트에서 WebDriverAgent가 실행 중인지 확인하고 재시도하세요."
+    },
+    "port_in_use": {
+      "title": "로컬 포트가 이미 사용 중",
+      "body": "다른 앱이 브리지 포트를 사용 중입니다. 닫고 다시 시도하세요."
+    },
+    "device_disconnected": {
+      "title": "휴대폰 연결 끊김",
+      "body": "{name} 연결이 끊어졌습니다. USB 케이블 또는 Wi-Fi 연결을 확인하고 다시 연결하세요."
+    },
+    "device_not_found": "선택한 기기가 더 이상 온라인 상태가 아닙니다.",
+    "no_device_selected": "선택된 기기가 없습니다.",
+    "instruction_empty": "명령은 비워 둘 수 없습니다.",
+    "not_connected": "먼저 휴대폰을 연결하세요.",
+    "session_closing": "세션이 종료되는 중입니다.",
+    "preview_ended": "미리보기가 종료되었습니다. 휴대폰을 다시 연결하세요.",
+    "remote_unavailable": "원격 제어를 사용할 수 없습니다.",
+    "app_closing": "애플리케이션을 종료하는 중입니다.",
+    "invalid_mic": "잘못된 마이크 '{value}'입니다('computer' 또는 'phone'이어야 함).",
+    "invalid_speed": "잘못된 속도 등급 '{value}'입니다.",
+    "invalid_reasoning": "잘못된 추론 강도 '{value}'입니다.",
+    "invalid_theme": "잘못된 테마 '{value}'입니다.",
+    "invalid_language": "지원하지 않는 언어 '{value}'입니다.",
+    "ios_phone_mic": "iOS는 휴대폰 마이크 캡처를 지원하지 않습니다. 컴퓨터 마이크를 사용하세요.",
+    "ios_macos_only": "iOS 기기는 macOS에서만 지원됩니다.",
+    "oauth_failed": "ChatGPT 로그인에 실패했습니다. 다시 시도하세요.",
+    "browser_open_failed": "브라우저를 열 수 없습니다. 기본 브라우저 설정을 확인하세요.",
+    "config_save_failed": "환경 설정을 저장할 수 없습니다.",
+    "generic": {
+      "title": "세션을 시작할 수 없습니다",
+      "body": "문제가 발생했습니다. 기기를 다시 연결해 보세요."
+    }
+  },
+  "status": {
+    "signedOut": "ChatGPT에 로그인",
+    "idle": "연결 안 됨",
+    "ready": "준비 완료 · {name}",
+    "devicesFound": {
+      "one": "기기 {count}대 발견",
+      "few": "기기 {count}대 발견",
+      "many": "기기 {count}대 발견",
+      "other": "기기 {count}대 발견"
+    },
+    "connecting": "연결 중 · {name}…",
+    "reconnecting": "재연결 중 · {name}…",
+    "connected": "연결됨 · {name} · {fps} fps · {rate}",
+    "controlling": "제어 중 · {name} · {fps} fps",
+    "previewOnly": "로컬 미리보기 · {name}",
+    "error": "문제 · {detail}",
+    "live": "실시간",
+    "connectionFailed": "연결 실패",
+    "phoneFallback": "휴대폰",
+    "deviceFallback": "기기",
+    "log": {
+      "connecting": "{name}({detail})에 연결 중…",
+      "instruction": "명령 · {text}",
+      "streamInterrupted": "스트림 중단 · 재연결 중…",
+      "streamRestored": "스트림 복구됨",
+      "streamConnected": "실시간 스트림 연결됨",
+      "previewOnly": "로컬 미리보기 전용 · {reason}"
+    },
+    "tray": {
+      "show": "skyphone 표시",
+      "connect": "연결",
+      "disconnect": "연결 해제",
+      "quit": "skyphone 종료",
+      "notConnected": "연결 안 됨"
+    },
+    "expiry": {
+      "unknown": "세션 활성",
+      "expired": "{ts} · 만료됨",
+      "minutes": "{ts} · {count}분 후 만료",
+      "hours": "{ts} · {count}시간 후 만료",
+      "days": "{ts} · {count}일 후 만료"
+    }
+  }
+}

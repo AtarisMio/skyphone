@@ -7,7 +7,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::session::AppController;
-use crate::state::AppSnapshot;
+use crate::view::DesktopState;
 
 const TRAY_ID: &str = "skyphone-tray";
 const MENU_SHOW: &str = "tray_show";
@@ -19,17 +19,44 @@ const MENU_QUIT: &str = "tray_quit";
 const TRAY_TEMPLATE: &[u8] = include_bytes!("../icons/tray-template.png");
 
 pub struct TrayItems {
+    show: MenuItem<Wry>,
     status: MenuItem<Wry>,
     toggle: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
 }
 
 pub fn setup_tray(app: &AppHandle<Wry>, controller: &Arc<AppController>) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, MENU_SHOW, "Show skyphone", true, None::<&str>)?;
-    let status = MenuItem::with_id(app, MENU_STATUS, "Not connected", false, None::<&str>)?;
-    let toggle = MenuItem::with_id(app, MENU_TOGGLE, "Connect", false, None::<&str>)?;
+    let bundle = controller.i18n();
+    let show = MenuItem::with_id(
+        app,
+        MENU_SHOW,
+        bundle.t("status.tray.show"),
+        true,
+        None::<&str>,
+    )?;
+    let status = MenuItem::with_id(
+        app,
+        MENU_STATUS,
+        bundle.t("status.tray.notConnected"),
+        false,
+        None::<&str>,
+    )?;
+    let toggle = MenuItem::with_id(
+        app,
+        MENU_TOGGLE,
+        bundle.t("status.tray.connect"),
+        false,
+        None::<&str>,
+    )?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, MENU_QUIT, "Quit skyphone", true, Some("CmdOrCtrl+Q"))?;
+    let quit = MenuItem::with_id(
+        app,
+        MENU_QUIT,
+        bundle.t("status.tray.quit"),
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?;
     let menu = Menu::with_items(app, &[&show, &status, &sep1, &toggle, &sep2, &quit])?;
 
     #[cfg(target_os = "macos")]
@@ -42,7 +69,7 @@ pub fn setup_tray(app: &AppHandle<Wry>, controller: &Arc<AppController>) -> taur
 
     let _tray = TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(icon)
-        .tooltip("skyphone — Not connected")
+        .tooltip("skyphone")
         .menu(&menu)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(move |app, event| {
@@ -84,8 +111,13 @@ pub fn setup_tray(app: &AppHandle<Wry>, controller: &Arc<AppController>) -> taur
         })
         .build(app)?;
 
-    app.manage(TrayItems { status, toggle });
-    sync_tray(app, &controller.snapshot());
+    app.manage(TrayItems {
+        show,
+        status,
+        toggle,
+        quit,
+    });
+    sync_tray(app, &controller.desktop_state());
     Ok(())
 }
 
@@ -97,7 +129,8 @@ pub fn show_main_window(app: &AppHandle<Wry>) {
     }
 }
 
-pub fn sync_tray(app: &AppHandle<Wry>, snapshot: &AppSnapshot) {
+pub fn sync_tray(app: &AppHandle<Wry>, state: &DesktopState) {
+    let snapshot = &state.snapshot;
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let title = if snapshot.tray_title.is_empty() {
             None
@@ -108,11 +141,16 @@ pub fn sync_tray(app: &AppHandle<Wry>, snapshot: &AppSnapshot) {
         let _ = tray.set_tooltip(Some(format!("skyphone — {}", snapshot.status_line)));
     }
     if let Some(items) = app.try_state::<TrayItems>() {
+        let _ = items.show.set_text(state.i18n.t("status.tray.show"));
+        let _ = items.quit.set_text(state.i18n.t("status.tray.quit"));
         let _ = items.status.set_text(&snapshot.status_line);
         let connected = snapshot.phase.is_session_active();
-        let _ = items
-            .toggle
-            .set_text(if connected { "Disconnect" } else { "Connect" });
+        let toggle_label = if connected {
+            state.i18n.t("status.tray.disconnect")
+        } else {
+            state.i18n.t("status.tray.connect")
+        };
+        let _ = items.toggle.set_text(toggle_label);
         let can_connect = snapshot.auth.signed_in && snapshot.devices.iter().any(|d| d.is_online());
         let _ = items
             .toggle

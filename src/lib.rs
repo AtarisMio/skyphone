@@ -9,6 +9,7 @@ pub mod doctor;
 pub mod geometry;
 pub mod gestures;
 pub mod http;
+pub mod i18n;
 #[cfg(feature = "ios")]
 pub mod ios;
 pub mod mcp;

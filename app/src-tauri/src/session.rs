@@ -1,26 +1,29 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tauri::{AppHandle, Emitter};
-use tokio::sync::{mpsc, watch};
-
 use skyphone::adb::Adb;
 use skyphone::auth::{
     begin_browser_login, default_auth_file, default_codex_auth_file, import_codex,
     logout_credentials, skyphone_auth_dir, OAuthConfig,
 };
 use skyphone::cli::{MicSource, SpeedTier};
+use skyphone::i18n::LocaleBundle;
 use skyphone::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use skyphone::scrcpy::{ensure_server_binary, ScrcpyConfig, VideoCodec};
 use skyphone::skydive::{
     run_session, ActionLogEntry, EncodedVideoFrame, SessionObserver, SessionOptions, SessionPhase,
     SessionTelemetry,
 };
+use tauri::{AppHandle, Emitter};
+use tokio::sync::{mpsc, watch};
 
+use crate::config::Preferences;
 use crate::devices::DevicePoller;
+use crate::error::AppError;
 use crate::preview::{spawn_preview_worker, PreviewMailbox};
-use crate::state::{AppCore, AppPhase, AppSnapshot, DeviceSummary, Preferences};
+use crate::state::{AppCore, AppPhase, AppSnapshot, DeviceSummary};
 use crate::tray;
+use crate::view::DesktopState;
 
 pub const STATE_EVENT: &str = "skyphone://state";
 
@@ -33,7 +36,6 @@ struct SessionHandle {
 
 pub struct AppController {
     core: Mutex<AppCore>,
-    // Serialize start/stop decisions without blocking the running task's completion.
     transition: tokio::sync::Mutex<()>,
     session: tokio::sync::Mutex<Option<SessionHandle>>,
     oauth_task: tokio::sync::Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
@@ -48,7 +50,7 @@ impl AppController {
     pub fn new(app: AppHandle) -> anyhow::Result<Arc<Self>> {
         let auth_file = default_auth_file()?;
         let core = AppCore::new(auth_file);
-        let initial = core.snapshot();
+        let initial = core.desktop_state();
         let controller = Arc::new(Self {
             core: Mutex::new(core),
             transition: tokio::sync::Mutex::new(()),
@@ -71,26 +73,42 @@ impl AppController {
             .snapshot()
     }
 
-    fn publish(&self, snapshot: &AppSnapshot) {
-        tray::sync_tray(&self.app, snapshot);
-        let _ = self.app.emit(STATE_EVENT, snapshot);
+    pub fn i18n(&self) -> LocaleBundle {
+        self.core
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .bundle()
+            .clone()
     }
 
-    fn update<F>(&self, f: F) -> AppSnapshot
+    pub fn desktop_state(&self) -> DesktopState {
+        self.core
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .desktop_state()
+    }
+
+    fn publish(&self, state: &DesktopState) {
+        tray::sync_tray(&self.app, state);
+        let _ = self.app.emit(STATE_EVENT, state);
+    }
+
+    fn update<F>(&self, f: F) -> DesktopState
     where
         F: FnOnce(&mut AppCore),
     {
-        let snap = {
+        let state = {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             f(&mut core);
-            core.snapshot()
+            core.desktop_state()
         };
-        self.publish(&snap);
-        snap
+        self.publish(&state);
+        state
     }
 
-    pub fn subscribe_frames(&self, channel: tauri::ipc::Channel) {
+    pub fn subscribe_frames(self: &Arc<Self>, channel: tauri::ipc::Channel) {
         *self.frame_channel.lock().unwrap_or_else(|e| e.into_inner()) = Some(channel);
+        self.start_polling();
     }
 
     pub async fn refresh_devices_manual(self: &Arc<Self>) {
@@ -106,13 +124,13 @@ impl AppController {
         if crate::SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
             return;
         }
-        let scan = {
+        let should_scan = {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             core.refresh_auth();
             let snap = core.snapshot();
             snap.auth.signed_in || snap.phase.is_session_active()
         };
-        let devices = if scan {
+        let devices = if should_scan {
             poller.poll().await
         } else {
             Vec::new()
@@ -126,12 +144,15 @@ impl AppController {
             let target = core.apply_devices(devices.clone());
             (target, core.snapshot())
         };
-        self.publish(&snap);
-        if let Some(active) = snap.active_device {
-            if !devices.iter().any(|d| d.id == active.id && d.is_online()) {
-                self.stop_session_internal(Some(format!("Device {} disconnected", active.name)))
-                    .await;
-            }
+        let active_missing = snap.active_device.and_then(|active| {
+            (!devices.iter().any(|d| d.id == active.id && d.is_online())).then_some(active)
+        });
+        self.publish(&self.desktop_state());
+        if let Some(missing) = active_missing {
+            self.stop_session_internal(Some(
+                AppError::new("device_disconnected").with_param("name", missing.name),
+            ))
+            .await;
         } else if let Some(dev) = auto_target {
             let _ = self.start_device(dev).await;
         }
@@ -150,7 +171,7 @@ impl AppController {
         });
     }
 
-    pub async fn start_oauth(self: &Arc<Self>) -> Result<String, String> {
+    pub async fn start_oauth(self: &Arc<Self>) -> Result<String, AppError> {
         if self.snapshot().auth.oauth_waiting {
             return Ok("already_waiting".to_owned());
         }
@@ -159,10 +180,10 @@ impl AppController {
         }
         let pending = begin_browser_login(&OAuthConfig::default())
             .await
-            .map_err(|e| format!("{e:#}"))?;
+            .map_err(|_| AppError::new("oauth_failed"))?;
         let url = pending.url().to_owned();
         tauri_plugin_opener::open_url(&url, None::<&str>)
-            .map_err(|e| format!("Could not open browser: {e}"))?;
+            .map_err(|_| AppError::new("browser_open_failed"))?;
 
         let auth_file = {
             let core = self.core.lock().unwrap_or_else(|e| e.into_inner());
@@ -203,7 +224,7 @@ impl AppController {
         self.update(|core| core.set_oauth_waiting(false));
     }
 
-    pub async fn import_codex_credentials(self: &Arc<Self>) -> Result<(), String> {
+    pub async fn import_codex_credentials(self: &Arc<Self>) -> Result<(), AppError> {
         let auth_file = {
             let core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             core.auth_file().to_path_buf()
@@ -211,29 +232,31 @@ impl AppController {
         let src = default_codex_auth_file();
         import_codex(Some(&src), &auth_file)
             .await
-            .map_err(|e| format!("{e:#}"))?;
+            .map_err(|e| AppError::from_raw(&format!("{e:#}")))?;
         self.update(|core| core.refresh_auth());
         self.poll_devices_now().await;
         Ok(())
     }
 
-    pub async fn logout(self: &Arc<Self>) -> Result<(), String> {
+    pub async fn logout(self: &Arc<Self>) -> Result<(), AppError> {
         self.cancel_oauth().await;
         let _transition = self.transition.lock().await;
         self.stop_session_internal(None).await;
         let (auth_file, dir) = {
             let core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             let file = core.auth_file().to_path_buf();
-            let dir = skyphone_auth_dir().map_err(|e| format!("{e:#}"))?;
+            let dir = skyphone_auth_dir().map_err(|e| AppError::from_raw(&format!("{e:#}")))?;
             (file, dir)
         };
-        logout_credentials(&auth_file, &dir).map_err(|e| format!("{e:#}"))?;
+        logout_credentials(&auth_file, &dir).map_err(|e| AppError::from_raw(&format!("{e:#}")))?;
         self.update(|core| core.signed_out());
         Ok(())
     }
 
-    pub async fn connect_device(self: &Arc<Self>, device_id: Option<String>) -> Result<(), String> {
-        let _transition = self.transition.lock().await;
+    pub async fn connect_device(
+        self: &Arc<Self>,
+        device_id: Option<String>,
+    ) -> Result<(), AppError> {
         let device = {
             let snap = self.snapshot();
             let want = device_id.or(snap.selected_device);
@@ -243,11 +266,12 @@ impl AppController {
                     .iter()
                     .find(|d| d.id == id)
                     .cloned()
-                    .ok_or_else(|| "Selected device is no longer online.".to_owned())?,
+                    .ok_or_else(|| AppError::new("device_not_found"))?,
                 None if snap.devices.len() == 1 => snap.devices[0].clone(),
-                None => return Err("No device selected.".to_owned()),
+                None => return Err(AppError::new("no_device_selected")),
             }
         };
+        let _transition = self.transition.lock().await;
         let current = self.snapshot();
         if current
             .active_device
@@ -256,8 +280,7 @@ impl AppController {
         {
             if current.phase == AppPhase::PreviewOnly {
                 if let Some(tx) = self.retry.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                    tx.send(())
-                        .map_err(|_| "Preview has ended. Reconnect the phone.".to_owned())?;
+                    tx.send(()).map_err(|_| AppError::new("preview_ended"))?;
                 }
             }
             return Ok(());
@@ -265,16 +288,15 @@ impl AppController {
         self.start_device(device).await
     }
 
-    // Caller holds transition, including during replacement of an active session.
-    async fn start_device(self: &Arc<Self>, device: DeviceSummary) -> Result<(), String> {
+    async fn start_device(self: &Arc<Self>, device: DeviceSummary) -> Result<(), AppError> {
         if self.session.lock().await.is_some() {
             self.stop_session_internal(None).await;
         }
         let begin_result = {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             let res = core.begin_connect(&device);
-            let snap = core.snapshot();
-            (res, snap)
+            let state = core.desktop_state();
+            (res, state)
         };
         self.publish(&begin_result.1);
         begin_result.0?;
@@ -283,21 +305,19 @@ impl AppController {
         let (instruction_tx, instruction_rx) = mpsc::unbounded_channel();
         let (voice_tx, voice_rx) = watch::channel(false);
         let ctrl = Arc::clone(self);
-        // Register the handle before even an immediately failing task can remove it.
+        let dev_for_task = device.clone();
         let mut session = self.session.lock().await;
         if crate::SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err("Application is closing.".into());
+            return Err(AppError::new("app_closing"));
         }
-        let dev_for_task = device.clone();
         let join = tauri::async_runtime::spawn(async move {
             let err = ctrl
                 .run_session_task(dev_for_task, instruction_rx, stop_rx, voice_rx)
                 .await
                 .err()
-                .map(|e| clean_error_message(&format!("{e:#}")));
+                .map(|e| clean_error(&format!("{e:#}")));
             let mut slot = ctrl.session.lock().await;
             if slot.take().is_some() {
-                // When stop_session_internal took the handle, it owns the final state.
                 ctrl.update(|core| core.on_session_ended(err));
             }
         });
@@ -435,30 +455,30 @@ impl AppController {
         })
     }
 
-    pub async fn send_instruction(&self, text: String) -> Result<(), String> {
+    pub async fn send_instruction(&self, text: String) -> Result<(), AppError> {
         if self.snapshot().phase == AppPhase::PreviewOnly {
-            return Err("Remote control is unavailable.".into());
+            return Err(AppError::new("remote_unavailable"));
         }
         let trimmed = text.trim();
         if trimmed.is_empty() {
-            return Err("Instruction must not be empty.".to_owned());
+            return Err(AppError::new("instruction_empty"));
         }
         let guard = self.session.lock().await;
         let handle = guard
             .as_ref()
-            .ok_or_else(|| "Connect to a phone first.".to_owned())?;
+            .ok_or_else(|| AppError::new("not_connected"))?;
         handle
             .instruction_tx
             .send(trimmed.to_owned())
-            .map_err(|_| "Session is closing.".to_owned())?;
+            .map_err(|_| AppError::new("session_closing"))?;
         drop(guard);
         self.update(|core| core.set_instruction(Some(trimmed.to_owned())));
         Ok(())
     }
 
-    pub async fn set_voice(&self, enabled: bool) -> Result<(), String> {
+    pub async fn set_voice(&self, enabled: bool) -> Result<(), AppError> {
         if enabled && self.snapshot().phase == AppPhase::PreviewOnly {
-            return Err("Remote control is unavailable.".into());
+            return Err(AppError::new("remote_unavailable"));
         }
         let guard = self.session.lock().await;
         if let Some(handle) = guard.as_ref() {
@@ -473,9 +493,12 @@ impl AppController {
         self.update(|core| core.select_device(id));
     }
 
-    pub async fn update_preferences(self: &Arc<Self>, prefs: Preferences) -> Result<(), String> {
+    pub async fn update_preferences(
+        self: &Arc<Self>,
+        prefs: Preferences,
+    ) -> Result<DesktopState, AppError> {
         let _transition = self.transition.lock().await;
-        let (mic_changed, active_android, was_voice) = {
+        let (mic_changed, active_android, was_voice, state) = {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             let before = core.effective_mic();
             core.set_preferences(prefs)?;
@@ -486,8 +509,14 @@ impl AppController {
                 .as_ref()
                 .filter(|d| !d.platform.eq_ignore_ascii_case("ios"))
                 .cloned();
-            (before != after, active_android, snap.voice_enabled)
+            (
+                before != after,
+                active_android,
+                snap.voice_enabled,
+                core.desktop_state(),
+            )
         };
+        self.publish(&state);
         if mic_changed {
             if let Some(device) = active_android {
                 self.start_device(device).await?;
@@ -496,7 +525,7 @@ impl AppController {
                 }
             }
         }
-        Ok(())
+        Ok(self.desktop_state())
     }
 
     pub async fn disconnect(&self) {
@@ -505,7 +534,7 @@ impl AppController {
         self.stop_session_internal(None).await;
     }
 
-    async fn stop_session_internal(&self, reason: Option<String>) {
+    async fn stop_session_internal(&self, reason: Option<AppError>) {
         *self.retry.lock().unwrap_or_else(|e| e.into_inner()) = None;
         let handle = self.session.lock().await.take();
         if let Some(mut h) = handle {
@@ -542,13 +571,11 @@ impl SessionObserver for DesktopObserver {
         error: &skyphone::skydive::handshake::SkydiveError,
     ) -> Option<tokio::sync::oneshot::Receiver<()>> {
         use skyphone::skydive::handshake::SkydiveError;
-        let message = match error {
-            SkydiveError::Forbidden(reason) => access_denied_message(reason),
-            SkydiveError::Unauthorized => "Sign in again to use remote control. (HTTP 401)".into(),
-            SkydiveError::Http { status, .. } => format!("Skydive is unavailable. (HTTP {status})"),
-            SkydiveError::Transport(_) => {
-                "Could not connect to Skydive. Check your network.".into()
-            }
+        let app_error = match error {
+            SkydiveError::Forbidden(reason) => AppError::from_skydive_http(403, reason),
+            SkydiveError::Unauthorized => AppError::from_skydive_http(401, ""),
+            SkydiveError::Http { status, .. } => AppError::from_skydive_http(*status, ""),
+            SkydiveError::Transport(_) => AppError::from_skydive_http(0, ""),
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
         *self
@@ -556,7 +583,7 @@ impl SessionObserver for DesktopObserver {
             .retry
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = Some(tx);
-        self.controller.update(|core| core.preview_only(message));
+        self.controller.update(|core| core.preview_only(app_error));
         Some(rx)
     }
 
@@ -584,64 +611,17 @@ impl SessionObserver for DesktopObserver {
 pub fn resolve_device_mic(
     prefs: &Preferences,
     device: &DeviceSummary,
-) -> Result<MicSource, String> {
-    let mic = MicSource::parse_opt(&prefs.mic).ok_or_else(|| {
-        format!(
-            "invalid mic '{}' (expected 'computer' or 'phone')",
-            prefs.mic
-        )
-    })?;
+) -> Result<MicSource, AppError> {
+    let mic = MicSource::parse_opt(&prefs.mic)
+        .ok_or_else(|| AppError::new("invalid_mic").with_param("value", &prefs.mic))?;
     if mic == MicSource::Phone && device.platform.eq_ignore_ascii_case("ios") {
-        return Err(skyphone::cli::IOS_PHONE_MIC_ERROR.to_owned());
+        return Err(AppError::new("ios_phone_mic"));
     }
     Ok(mic)
 }
 
-fn access_denied_message(reason: &str) -> String {
-    // Never forward the raw HTTP body (which may contain HTML or account details).
-    let lower = reason.to_ascii_lowercase();
-    let detail = if lower.contains("unsupported_country") || lower.contains("unsupported_region") {
-        "Skydive is unavailable in this region."
-    } else if lower.contains("cloudflare") || lower.contains("<html") {
-        "The network returned a web page instead of a Skydive response."
-    } else if lower.contains("model_not_found") || lower.contains("model_not_available") {
-        "The requested Skydive model is unavailable."
-    } else {
-        "Skydive denied remote control."
-    };
-    format!("{detail} (HTTP 403)")
-}
-
-pub fn clean_error_message(raw: &str) -> String {
-    match crate::state::classify_error_kind(raw) {
-        "plan_required" => {
-            "Live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax) (received HTTP 403)."
-                .to_owned()
-        }
-        "access_denied" => access_denied_message(raw),
-        "auth_expired" => "Your ChatGPT session expired. Please sign in again.".to_owned(),
-        "unauthorized" => {
-            "USB debugging is not authorized on this phone. Unlock it and tap Allow.".to_owned()
-        }
-        "adb_missing" => {
-            "Android platform-tools (adb) not found. Install adb or start a supported emulator."
-                .to_owned()
-        }
-        "wda_unreachable" => {
-            "WebDriverAgent is not reachable on this iOS device. Start WDA on port 8100 and retry."
-                .to_owned()
-        }
-        "port_in_use" => {
-            "A local bridge port is already in use. Close the conflicting app and retry.".to_owned()
-        }
-        _ => raw
-            .lines()
-            .next()
-            .unwrap_or(raw)
-            .chars()
-            .take(160)
-            .collect(),
-    }
+pub fn clean_error(raw: &str) -> AppError {
+    AppError::from_raw(raw)
 }
 
 #[cfg(test)]
@@ -651,16 +631,23 @@ mod tests {
     #[test]
     fn error_messages_are_actionable_and_truncated() {
         assert_eq!(
-            clean_error_message("handshake failed: HTTP 403"),
-            "Skydive denied remote control. (HTTP 403)"
+            clean_error("handshake failed: HTTP 403").code,
+            "access_denied"
         );
-        assert!(access_denied_message("<html>name</html>").contains("web page"));
-        assert!(!access_denied_message("private data").contains("private data"));
-        assert!(clean_error_message("adb not found in PATH").contains("platform-tools"));
-        assert!(clean_error_message("WebDriverAgent at 127.0.0.1 failed").contains("8100"));
-        assert!(clean_error_message("HTTP 401 unauthorized").contains("sign in again"));
-        assert!(clean_error_message("Address already in use (os error 48)").contains("port"));
-        assert_eq!(clean_error_message("first line\nsecond"), "first line");
+        assert_eq!(clean_error("adb not found in PATH").code, "adb_missing");
+        assert_eq!(
+            clean_error("WebDriverAgent at 127.0.0.1 failed").code,
+            "wda_unreachable"
+        );
+        assert_eq!(clean_error("HTTP 401 unauthorized").code, "auth_expired");
+        assert_eq!(
+            clean_error("Address already in use (os error 48)").code,
+            "port_in_use"
+        );
+        assert_eq!(
+            clean_error("first line\nsecond").detail.as_deref(),
+            Some("first line")
+        );
     }
 
     #[test]
@@ -688,6 +675,6 @@ mod tests {
             MicSource::Phone
         );
         let err = resolve_device_mic(&prefs, &ios).unwrap_err();
-        assert!(err.contains("iOS 暂不支持采集手机麦克风"));
+        assert_eq!(err.code, "ios_phone_mic");
     }
 }

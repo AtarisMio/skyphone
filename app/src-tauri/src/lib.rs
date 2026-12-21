@@ -1,47 +1,119 @@
+mod config;
 mod devices;
+mod error;
+#[cfg(test)]
+mod fixture;
 mod preview;
 mod session;
 mod state;
 mod tray;
+mod view;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use config::Preferences;
+use error::AppError;
 use session::AppController;
-use state::{AppSnapshot, Preferences};
+use skyphone::i18n::{params, translate, LocaleBundle, MessageMap};
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent, Wry};
+use view::{compute_preview_layout, DesktopState, PreviewLayout};
 
 static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
-fn get_state(ctrl: tauri::State<'_, Arc<AppController>>) -> AppSnapshot {
-    ctrl.snapshot()
+fn get_state(ctrl: tauri::State<'_, Arc<AppController>>) -> DesktopState {
+    ctrl.desktop_state()
+}
+
+#[tauri::command]
+fn get_i18n(ctrl: tauri::State<'_, Arc<AppController>>) -> LocaleBundle {
+    ctrl.i18n()
+}
+
+#[tauri::command]
+fn translate_message(
+    key: String,
+    args: Option<MessageMap>,
+    locale: Option<String>,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> String {
+    let empty = MessageMap::new();
+    let params_ref = args.as_ref().unwrap_or(&empty);
+    match locale {
+        Some(tag) => translate(&tag, &key, params_ref),
+        None => ctrl.i18n().format(&key, params_ref),
+    }
+}
+
+#[tauri::command]
+async fn set_locale(
+    locale: Option<String>,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<DesktopState, AppError> {
+    let prefs = Preferences {
+        language: locale,
+        ..ctrl.snapshot().preferences
+    };
+    Arc::clone(&ctrl).update_preferences(prefs).await
+}
+
+#[tauri::command]
+async fn set_theme(
+    theme: String,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<DesktopState, AppError> {
+    let prefs = Preferences {
+        theme,
+        ..ctrl.snapshot().preferences
+    };
+    Arc::clone(&ctrl).update_preferences(prefs).await
+}
+
+#[tauri::command]
+fn fit_preview_frame(bounds_w: f64, bounds_h: f64, stream_w: u32, stream_h: u32) -> PreviewLayout {
+    compute_preview_layout(bounds_w, bounds_h, stream_w, stream_h)
+}
+
+#[tauri::command]
+fn localize_action(
+    kind: String,
+    locale: Option<String>,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> String {
+    let bundle = ctrl.i18n();
+    let _ = params(&[]);
+    let target = locale.unwrap_or(bundle.locale);
+    translate(
+        &target,
+        &format!("session.action.{kind}"),
+        &MessageMap::new(),
+    )
 }
 
 #[tauri::command]
 fn subscribe_frames(channel: tauri::ipc::Channel, ctrl: tauri::State<'_, Arc<AppController>>) {
-    ctrl.subscribe_frames(channel);
-    ctrl.start_polling();
+    Arc::clone(&ctrl).subscribe_frames(channel);
 }
 
 #[tauri::command]
-async fn start_oauth(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<String, String> {
+async fn start_oauth(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<String, AppError> {
     Arc::clone(&ctrl).start_oauth().await
 }
 
 #[tauri::command]
-async fn cancel_oauth(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), String> {
+async fn cancel_oauth(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
     ctrl.cancel_oauth().await;
     Ok(())
 }
 
 #[tauri::command]
-async fn import_codex(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), String> {
+async fn import_codex(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
     Arc::clone(&ctrl).import_codex_credentials().await
 }
 
 #[tauri::command]
-async fn logout(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), String> {
+async fn logout(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
     Arc::clone(&ctrl).logout().await
 }
 
@@ -49,12 +121,12 @@ async fn logout(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), String
 async fn connect_device(
     device_id: Option<String>,
     ctrl: tauri::State<'_, Arc<AppController>>,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     Arc::clone(&ctrl).connect_device(device_id).await
 }
 
 #[tauri::command]
-async fn disconnect_device(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), String> {
+async fn disconnect_device(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
     ctrl.disconnect().await;
     Ok(())
 }
@@ -63,7 +135,7 @@ async fn disconnect_device(ctrl: tauri::State<'_, Arc<AppController>>) -> Result
 async fn send_instruction(
     text: String,
     ctrl: tauri::State<'_, Arc<AppController>>,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     ctrl.send_instruction(text).await
 }
 
@@ -71,7 +143,7 @@ async fn send_instruction(
 async fn set_voice(
     enabled: bool,
     ctrl: tauri::State<'_, Arc<AppController>>,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     ctrl.set_voice(enabled).await
 }
 
@@ -84,12 +156,12 @@ fn select_device(device_id: Option<String>, ctrl: tauri::State<'_, Arc<AppContro
 async fn update_preferences(
     prefs: Preferences,
     ctrl: tauri::State<'_, Arc<AppController>>,
-) -> Result<(), String> {
+) -> Result<DesktopState, AppError> {
     Arc::clone(&ctrl).update_preferences(prefs).await
 }
 
 #[tauri::command]
-async fn refresh_devices(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), String> {
+async fn refresh_devices(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
     Arc::clone(&ctrl).refresh_devices_manual().await;
     Ok(())
 }
@@ -117,6 +189,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             get_state,
+            get_i18n,
+            translate_message,
+            set_locale,
+            set_theme,
+            fit_preview_frame,
+            localize_action,
             subscribe_frames,
             start_oauth,
             cancel_oauth,
@@ -134,7 +212,6 @@ pub fn run() {
         .setup(|app| {
             let controller = AppController::new(app.handle().clone())?;
             tray::setup_tray(app.handle(), &controller)?;
-
             app.manage(controller);
             Ok(())
         })

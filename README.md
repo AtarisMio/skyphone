@@ -173,7 +173,15 @@ skyphone devices --displays --json
 
 ## 🖥️ Desktop App (macOS & Windows)
 
-Prefer a visual window over the terminal? The native desktop app pairs a menu-bar / tray icon with a real-time phone preview — sign in with ChatGPT, connect over USB, wireless ADB, or an emulator, and talk or type to watch Skydive control your screen. **[Download Desktop App v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+Prefer a visual window over the terminal? The native desktop app pairs a menu-bar / tray icon with a real-time phone preview — sign in with ChatGPT, connect over USB, wireless ADB, or an emulator, and talk or type to watch Skydive control your screen. Available in **8 languages** (English, 简体中文, 日本語, 한국어, Deutsch, Español, Français, Русский) with light and dark monochrome themes. **[Download Desktop App v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+To build the desktop app from source (requires Node.js 22+; the root CLI binary needs only Rust):
+
+```bash
+cd app
+npm ci && npm run build   # builds Vite + React UI into app/ui/dist
+npm run build:app         # bundles the Tauri desktop app
+```
 
 <div align="center">
 <table>

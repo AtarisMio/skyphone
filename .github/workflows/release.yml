@@ -127,9 +127,11 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - name: Install Tauri CLI frontend tooling
+      - name: Install frontend tooling and build UI assets
         working-directory: app
-        run: npm ci --no-audit --no-fund
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
 
       - name: Install system dependencies (macOS)
         if: runner.os == 'macOS'

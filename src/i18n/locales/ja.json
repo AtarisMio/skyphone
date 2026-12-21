@@ -1,0 +1,459 @@
+{
+  "app": {
+    "name": "skyphone",
+    "about": "skyphone {version} · ChatGPT Skydive デスクトップブリッジ"
+  },
+  "toolbar": {
+    "settings": "設定",
+    "language": "言語",
+    "theme": "テーマ",
+    "devices": "デバイス一覧",
+    "dismiss": "閉じる",
+    "close": "閉じる",
+    "refresh": "デバイスを再読み込み",
+    "listening": "音声を聞き取り中"
+  },
+  "device": {
+    "none": "デバイスなし",
+    "count": {
+      "one": "{count} 台のデバイス",
+      "few": "{count} 台のデバイス",
+      "many": "{count} 台のデバイス",
+      "other": "{count} 台のデバイス"
+    },
+    "status": {
+      "online": "オンライン",
+      "unauthorized": "未承認",
+      "offline": "オフライン"
+    },
+    "connection": {
+      "usb": "USB",
+      "wireless": "Wi-Fi",
+      "emulator": "エミュレーター",
+      "simulator": "シミュレーター"
+    },
+    "detail": {
+      "android": "Android {version} · {connection}",
+      "ios": "iOS {version} · {connection}",
+      "unauthorized": "USB デバッグが未承認 · {connection}",
+      "offline": "オフライン · {connection}"
+    },
+    "unauthorizedShort": "USB デバッグの許可が必要",
+    "unauthorizedHint": "スマホのロックを解除し「USB デバッグを許可」をタップ",
+    "offlineHint": "ケーブルを接続し直すか画面を点灯して再読み込み",
+    "genericAndroid": "Android デバイス",
+    "emptyTips": {
+      "android": "Android：「開発者向けオプション」→「USB デバッグ」をオンにします。",
+      "ios": "iOS：シミュレーターを起動するか、iPhone でこの Mac を信頼します。"
+    },
+    "popoverFootnote": "オンラインのデバイスが 1 台の場合は自動接続します。設定で変更できます。"
+  },
+  "stage": {
+    "phonePreview": "スマホ画面プレビュー",
+    "notConnected": "未接続",
+    "portrait": "縦向き",
+    "landscape": "横向き",
+    "badge": {
+      "live": "LIVE",
+      "reconnecting": "再接続中",
+      "acting": "操作中",
+      "voice": "音声",
+      "preview": "プレビュー"
+    },
+    "empty": {
+      "signedOut": {
+        "title": "サインインして開始",
+        "sub": "スマホの画面がここに表示されます"
+      },
+      "idle": {
+        "title": "スマホの接続を待っています",
+        "sub": "USB・Wi-Fi で接続するかシミュレーターを起動"
+      },
+      "ready": {
+        "title": "ストリーミングの準備完了",
+        "sub": "「セッション開始」を押すとスマホ画面が表示されます"
+      },
+      "connecting": {
+        "title": "{name} に接続中…",
+        "sub": "映像ブリッジと Skydive セッションを起動中",
+        "loader": "ストリームを開始中…"
+      },
+      "preview": {
+        "title": "映像を待っています",
+        "sub": "スマホのロックを解除するとプレビューが始まります"
+      },
+      "error": {
+        "title": "セッションが一時停止しました",
+        "sub": "上の通知を確認して再試行してください"
+      }
+    },
+    "reconnecting": "再接続中…",
+    "canvasLabel": "スマホ画面プレビュー {width} × {height}"
+  },
+  "onboarding": {
+    "signedOut": {
+      "title": "声や文字でスマホを操作。",
+      "sub": "3 つの簡単なステップで、タップ・スワイプ・入力を Skydive に任せられます。"
+    },
+    "idle": {
+      "title": "スマホを接続しましょう。",
+      "sub": "サインイン済みです。Android または iOS デバイスを接続してください。"
+    },
+    "ready": {
+      "title": "スマホの準備ができました。",
+      "sub": "ライブセッションを開始して、Skydive の操作をリアルタイムで確認。"
+    },
+    "error": {
+      "title": "問題を解決して再開しましょう。",
+      "sub": "上の案内を確認してから、セッションをもう一度開始してください。"
+    },
+    "step": {
+      "account": {
+        "signedOut": {
+          "title": "ChatGPT にサインイン",
+          "desc": "既存の ChatGPT アカウントで Skydive に接続します。"
+        },
+        "signedIn": {
+          "title": "ChatGPT にサインイン済み",
+          "desc": "リアルタイムの Skydive セッションを利用できます。"
+        },
+        "expired": {
+          "title": "ChatGPT にサインイン",
+          "desc": "前回のセッションが期限切れです。アカウントを再接続してください。"
+        },
+        "unpaidDesc": "ライブ操作には Plus・Pro・ProMax プランが必要です。",
+        "signIn": "ChatGPT でサインイン",
+        "importCodex": "Codex CLI から認証情報を読み込む",
+        "waiting": "ブラウザーでサインインを完了してください…",
+        "cancel": "キャンセル",
+        "reauth": "再度サインイン"
+      },
+      "device": {
+        "title": "スマホを接続",
+        "desc": "Android（USB / Wi-Fi）、iOS シミュレーター、iPhone に対応。"
+      },
+      "start": {
+        "title": "ライブ操作を開始",
+        "locked": "サインインしてスマホを接続すると開始できます。",
+        "noDevice": "オンラインのスマホを待っています…",
+        "ready": "{name} からストリーミングできます。",
+        "auto": "スマホを 1 台接続すると自動的に接続します。",
+        "button": "セッション開始",
+        "retry": "接続を再試行",
+        "connecting": "接続中…"
+      }
+    }
+  },
+  "session": {
+    "state": {
+      "connected": {
+        "title": "指示を待っています",
+        "sub": "下に入力するか音声操作をオンにしてください"
+      },
+      "connecting": {
+        "title": "接続中…",
+        "sub": "映像と Skydive ブリッジを準備中"
+      },
+      "reconnecting": {
+        "title": "再接続中…",
+        "sub": "復旧するまで最後のフレームを保持します"
+      },
+      "listening": {
+        "title": "音声を聞き取り中",
+        "sub": "自然に話しかけてください · {mic}"
+      },
+      "thinking": {
+        "title": "考えています…",
+        "sub": "Skydive が次のステップを計画しています"
+      },
+      "acting": {
+        "title": "スマホを操作中",
+        "sub": "Skydive がタップ・スワイプ・入力を実行中"
+      },
+      "preview": {
+        "title": "ローカルプレビュー",
+        "sub": "画面を表示できます。音声とテキスト操作は利用できません。"
+      }
+    },
+    "previewRetry": "リモート操作を再試行",
+    "taskLabel": "タスク",
+    "metrics": {
+      "latency": "レイテンシ",
+      "fps": "フレームレート",
+      "bitrate": "ビットレート",
+      "resolution": "解像度"
+    },
+    "units": {
+      "ms": "ms",
+      "fps": "fps",
+      "mbps": "Mbps"
+    },
+    "activity": "アクティビティ",
+    "rawLogs": "ログ",
+    "stream": {
+      "empty": {
+        "title": "操作履歴はまだありません",
+        "sub": "指示を送ると、タップ・スワイプ・入力がここに表示されます。"
+      },
+      "waiting": {
+        "title": "ライブ映像を待っています…",
+        "sub": "接続されると Skydive の操作がここに表示されます。"
+      },
+      "reconnect": {
+        "title": "ストリームを再接続中…",
+        "sub": "接続が回復すると自動的に再開します。"
+      },
+      "preview": {
+        "title": "ローカルプレビュー表示中",
+        "sub": "リモート操作が再接続されると操作履歴が表示されます。"
+      }
+    },
+    "action": {
+      "click": "画面をタップ",
+      "tap_text": "テキスト要素をタップ",
+      "text": "テキストを入力",
+      "swipe": "画面をスワイプ",
+      "scroll": "スクロール",
+      "drag": "ドラッグ",
+      "fling": "高速スワイプ",
+      "long_press": "長押し",
+      "pinch": "ピンチでズーム",
+      "press": "キーを押下",
+      "wait": "画面の応答を待機",
+      "launch_app": "アプリを起動",
+      "stop": "タスク完了",
+      "back": "戻る",
+      "home": "ホームへ移動",
+      "screenshot": "画面をキャプチャ",
+      "move": "カーソルを移動",
+      "release": "タッチを離す",
+      "gesture": "ジェスチャーを実行"
+    },
+    "actionDone": "完了",
+    "actionFailed": "失敗",
+    "previewRetrying": "再試行中…"
+  },
+  "composer": {
+    "placeholder": {
+      "live": "スマホへの指示を入力…",
+      "voice": "聞き取り中… テキストでも指示できます…",
+      "offline": "スマホを接続すると指示を送れます…",
+      "preview": "ローカルプレビューのみ"
+    },
+    "send": "指示を送信",
+    "stop": "停止",
+    "voiceToggle": "音声操作を切り替え",
+    "micSource": "マイクの切り替え",
+    "mic": {
+      "computer": "PC のマイク",
+      "phone": "スマホのマイク"
+    },
+    "voiceOnTitle": "{mic} · クリックして音声をミュート",
+    "voiceOffTitle": "{mic} · クリックして音声操作を開始",
+    "quick": {
+      "wechat": {
+        "label": "WeChat を開く",
+        "prompt": "WeChat を開いて未読メッセージを確認して"
+      },
+      "scroll": {
+        "label": "下にスクロール",
+        "prompt": "下にスクロールして"
+      },
+      "home": {
+        "label": "ホームへ戻る",
+        "prompt": "ホーム画面に戻って"
+      },
+      "screen": {
+        "label": "画面の内容は？",
+        "prompt": "今画面に表示されている内容を説明して"
+      }
+    },
+    "shortcuts": {
+      "send": "送信",
+      "newline": "改行",
+      "focus": "入力にフォーカス",
+      "settings": "設定"
+    }
+  },
+  "settings": {
+    "title": "設定",
+    "appearance": "外観",
+    "theme": "テーマ",
+    "themeOptions": {
+      "system": "自動",
+      "light": "ライト",
+      "dark": "ダーク"
+    },
+    "language": "言語",
+    "languageAuto": "自動（{language}）",
+    "languageSystem": "システム設定に従う",
+    "sessionSection": "Skydive セッション",
+    "speedTier": "速度モード",
+    "speed": {
+      "default": "標準",
+      "ultrafast": "超高速"
+    },
+    "speedDefaultHint": "遅延とクォータのバランスに優れたモード（sd-fast）。",
+    "speedUltraHint": "最小遅延（sd-ultrafast）。クォータ消費は最大 10 倍。",
+    "reasoning": "推論レベル",
+    "reasoningOptions": {
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "xhigh": "最大"
+    },
+    "micSource": "マイク入力元",
+    "micComputerHint": "コンピューターの標準マイクを使用します。",
+    "micPhoneHint": "Android スマホのマイクを使用します（Android 11 以降）。",
+    "micIosHint": "iOS はスマホのマイクに未対応のため、PC のマイクを使用します。",
+    "micIosDisabled": "iOS デバイスではスマホのマイクを利用できません",
+    "autoConnect": "デバイスが 1 台のとき自動接続",
+    "accountSection": "アカウント",
+    "signOut": "サインアウト"
+  },
+  "toast": {
+    "sent": "スマホに送信しました",
+    "codexImported": "Codex CLI の認証情報を読み込みました",
+    "refreshed": "デバイス一覧を更新しました",
+    "noOnlineDevices": "オンラインのスマホが見つかりません",
+    "initFailed": "skyphone UI の初期化に失敗しました"
+  },
+  "notice": {
+    "free": {
+      "title": "ChatGPT {plan} でサインイン中",
+      "body": "ライブ操作には Plus・Pro・ProMax が必要です。接続テストは引き続き利用できます。"
+    },
+    "reconnect": {
+      "title": "{name} に再接続中…",
+      "body": "ストリームが一時的に切断されました。skyphone が自動で再試行します。"
+    },
+    "preview": {
+      "title": "プレビューのみ",
+      "body": "リモート操作は利用できません。画面の表示を続けるか再試行できます。"
+    },
+    "retry": "再接続",
+    "switchAccount": "アカウントを切り替え",
+    "signInAgain": "再度サインイン",
+    "refresh": "再読み込み"
+  },
+  "errors": {
+    "auth_required": "先に ChatGPT でサインインしてください。",
+    "auth_expired": {
+      "title": "ChatGPT セッションが期限切れです",
+      "body": "再度サインインして Skydive のライブ操作を再開してください。"
+    },
+    "plan_required": {
+      "title": "有料の ChatGPT プランが必要です",
+      "body": "ライブ操作には ChatGPT Plus・Pro・ProMax（HTTP 403）が必要です。アカウントの切り替えやクォータをご確認ください。"
+    },
+    "access_denied": {
+      "title": "リモート操作を利用できません（HTTP 403）",
+      "body": "Skydive がリモート操作を拒否しました。プラン・地域・ネットワークを確認して再試行してください。"
+    },
+    "access_denied_region": {
+      "title": "この地域では Skydive を利用できません",
+      "body": "お住まいの地域では Skydive を利用できません（HTTP 403）。ローカルプレビューは継続します。"
+    },
+    "access_denied_network": {
+      "title": "予期しないネットワーク応答",
+      "body": "Skydive の応答の代わりにウェブページが返されました（HTTP 403）。接続を確認して再試行してください。"
+    },
+    "access_denied_model": {
+      "title": "Skydive モデルを利用できません",
+      "body": "指定された Skydive モデルは利用できません（HTTP 403）。"
+    },
+    "skydive_unavailable": {
+      "title": "Skydive を利用できません",
+      "body": "Skydive に接続できませんでした（HTTP {status}）。しばらくしてから再試行してください。"
+    },
+    "network_unreachable": {
+      "title": "ネットワーク接続に失敗しました",
+      "body": "Skydive に接続できませんでした。ネットワークを確認してください。"
+    },
+    "unauthorized": {
+      "title": "スマホで USB デバッグを許可してください",
+      "body": "Android のロックを解除し、USB デバッグのダイアログで「許可」をタップして再読み込みしてください。"
+    },
+    "adb_missing": {
+      "title": "Android ツール（adb）が見つかりません",
+      "body": "Android platform-tools をインストールするか、エミュレーターを起動して再試行してください。"
+    },
+    "wda_unreachable": {
+      "title": "iOS ブリッジに接続できません",
+      "body": "この iPhone のポート 8100 で WebDriverAgent が起動しているか確認し、再試行してください。"
+    },
+    "port_in_use": {
+      "title": "ローカルポートが使用中です",
+      "body": "別のアプリがブリッジポートを使用しています。閉じてから再試行してください。"
+    },
+    "device_disconnected": {
+      "title": "スマホが切断されました",
+      "body": "{name} が切断されました。USB ケーブルや Wi-Fi を確認して再接続してください。"
+    },
+    "device_not_found": "選択したデバイスはオフラインになりました。",
+    "no_device_selected": "デバイスが選択されていません。",
+    "instruction_empty": "指示を入力してください。",
+    "not_connected": "先にスマホを接続してください。",
+    "session_closing": "セッションを終了しています。",
+    "preview_ended": "プレビューが終了しました。スマホを再接続してください。",
+    "remote_unavailable": "リモート操作は利用できません。",
+    "app_closing": "アプリを終了しています。",
+    "invalid_mic": "無効なマイク「{value}」です（computer または phone を指定）。",
+    "invalid_speed": "無効な速度モード「{value}」です。",
+    "invalid_reasoning": "無効な推論レベル「{value}」です。",
+    "invalid_theme": "無効なテーマ「{value}」です。",
+    "invalid_language": "未対応の言語「{value}」です。",
+    "ios_phone_mic": "iOS ではスマホのマイクを使用できません。PC のマイクをご利用ください。",
+    "ios_macos_only": "iOS デバイスは macOS のみでサポートされています。",
+    "oauth_failed": "ChatGPT へのサインインに失敗しました。もう一度お試しください。",
+    "browser_open_failed": "ブラウザーを開けませんでした。既定のブラウザー設定を確認してください。",
+    "config_save_failed": "設定を保存できませんでした。",
+    "generic": {
+      "title": "セッションを開始できませんでした",
+      "body": "問題が発生しました。デバイスを再接続してみてください。"
+    }
+  },
+  "status": {
+    "signedOut": "ChatGPT にサインイン",
+    "idle": "未接続",
+    "ready": "準備完了 · {name}",
+    "devicesFound": {
+      "one": "{count} 台のデバイスを検出",
+      "few": "{count} 台のデバイスを検出",
+      "many": "{count} 台のデバイスを検出",
+      "other": "{count} 台のデバイスを検出"
+    },
+    "connecting": "接続中 · {name}…",
+    "reconnecting": "再接続中 · {name}…",
+    "connected": "接続済み · {name} · {fps} fps · {rate}",
+    "controlling": "操作中 · {name} · {fps} fps",
+    "previewOnly": "ローカルプレビュー · {name}",
+    "error": "問題 · {detail}",
+    "live": "ライブ",
+    "connectionFailed": "接続に失敗しました",
+    "phoneFallback": "スマホ",
+    "deviceFallback": "デバイス",
+    "log": {
+      "connecting": "{name}（{detail}）に接続中…",
+      "instruction": "指示 · {text}",
+      "streamInterrupted": "ストリーム中断 · 再接続中…",
+      "streamRestored": "ストリームが復旧しました",
+      "streamConnected": "ライブストリームに接続しました",
+      "previewOnly": "ローカルプレビューのみ · {reason}"
+    },
+    "tray": {
+      "show": "skyphone を表示",
+      "connect": "接続",
+      "disconnect": "切断",
+      "quit": "skyphone を終了",
+      "notConnected": "未接続"
+    },
+    "expiry": {
+      "unknown": "セッション有効",
+      "expired": "{ts} · 期限切れ",
+      "minutes": "{ts} · あと{count}分",
+      "hours": "{ts} · あと{count}時間",
+      "days": "{ts} · あと{count}日"
+    }
+  }
+}

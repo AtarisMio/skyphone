@@ -1,12 +1,17 @@
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use skyphone::auth::{
-    display_plan, existing_codex_auth_file, format_expiry, inspect_status, is_paid_plan,
-    now_unix_secs, plan_notice, AuthStatus,
+    display_plan, existing_codex_auth_file, inspect_status, is_paid_plan, now_unix_secs, AuthStatus,
 };
 use skyphone::cli::MicSource;
+use skyphone::i18n::{params, translate, LocaleBundle};
 use skyphone::skydive::{ActionLogEntry, SessionPhase, SessionTelemetry};
+
+use crate::config::{default_config_path, load_preferences, save_preferences, Preferences};
+use crate::error::AppError;
+use crate::view::{connection_key, derive_view, DesktopState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -66,11 +71,48 @@ pub struct DeviceSummary {
     pub status: String,
     #[serde(default)]
     pub connection: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub os_version: Option<String>,
 }
 
 impl DeviceSummary {
     pub fn is_online(&self) -> bool {
         self.status.is_empty() || self.status == "online"
+    }
+
+    pub fn localized_detail(&self, locale: &str) -> String {
+        let conn = translate(
+            locale,
+            connection_key(self),
+            &skyphone::i18n::MessageMap::new(),
+        );
+        if self.status == "unauthorized" {
+            return translate(
+                locale,
+                "device.detail.unauthorized",
+                &params(&[("connection", &conn)]),
+            );
+        }
+        if !self.is_online() {
+            return translate(
+                locale,
+                "device.detail.offline",
+                &params(&[("connection", &conn)]),
+            );
+        }
+        if let Some(ver) = &self.os_version {
+            let key = if self.platform.eq_ignore_ascii_case("ios") {
+                "device.detail.ios"
+            } else {
+                "device.detail.android"
+            };
+            return translate(
+                locale,
+                key,
+                &params(&[("version", ver), ("connection", &conn)]),
+            );
+        }
+        self.detail.clone()
     }
 }
 
@@ -97,30 +139,6 @@ pub struct TelemetrySnapshot {
     pub frames_received: u64,
 }
 
-fn default_mic_preference() -> String {
-    "computer".to_owned()
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Preferences {
-    pub speed: String,
-    pub reasoning: String,
-    pub auto_connect: bool,
-    #[serde(default = "default_mic_preference")]
-    pub mic: String,
-}
-
-impl Default for Preferences {
-    fn default() -> Self {
-        Self {
-            speed: "default".to_owned(),
-            reasoning: "low".to_owned(),
-            auto_connect: true,
-            mic: default_mic_preference(),
-        }
-    }
-}
-
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppSnapshot {
     pub phase: AppPhase,
@@ -140,7 +158,9 @@ pub struct AppSnapshot {
     pub activity_log: Vec<String>,
     #[serde(default)]
     pub current_instruction: Option<String>,
-    pub error: Option<String>,
+    #[serde(default)]
+    pub instruction_sent_ms: Option<f64>,
+    pub error: Option<AppError>,
     #[serde(default)]
     pub error_kind: Option<String>,
     #[serde(default)]
@@ -149,18 +169,49 @@ pub struct AppSnapshot {
     pub tray_title: String,
 }
 
+pub fn now_epoch_ms() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as f64)
+        .unwrap_or_default()
+}
+
 pub struct AppCore {
     auth_file: PathBuf,
+    config_path: PathBuf,
+    bundle: LocaleBundle,
     snapshot: AppSnapshot,
     suppressed_autoconnect: Option<String>,
+    raw_logs: Vec<LogLine>,
+    auth_expires_unix: Option<i64>,
+}
+
+#[derive(Debug, Clone)]
+enum LogLine {
+    Key(&'static str, Vec<(String, String)>),
+    Raw(String),
 }
 
 impl AppCore {
     pub fn new(auth_file: PathBuf) -> Self {
+        let config_path = default_config_path();
+        Self::with_config_path(auth_file, config_path)
+    }
+
+    pub fn with_config_path(auth_file: PathBuf, config_path: PathBuf) -> Self {
+        let prefs = load_preferences(&config_path);
+        let bundle = LocaleBundle::new(prefs.language.as_deref());
         let mut core = Self {
             auth_file,
-            snapshot: AppSnapshot::default(),
+            config_path,
+            bundle,
+            snapshot: AppSnapshot {
+                preferences: prefs,
+                ..AppSnapshot::default()
+            },
             suppressed_autoconnect: None,
+            raw_logs: Vec::new(),
+            auth_expires_unix: None,
         };
         core.refresh_auth();
         core.sync_labels();
@@ -169,6 +220,20 @@ impl AppCore {
 
     pub fn snapshot(&self) -> AppSnapshot {
         self.snapshot.clone()
+    }
+
+    pub fn bundle(&self) -> &LocaleBundle {
+        &self.bundle
+    }
+
+    pub fn desktop_state(&self) -> DesktopState {
+        let snapshot = self.snapshot.clone();
+        let view = derive_view(&snapshot, &self.bundle, now_epoch_ms());
+        DesktopState {
+            snapshot,
+            i18n: self.bundle.clone(),
+            view,
+        }
     }
 
     pub fn auth_file(&self) -> &Path {
@@ -205,7 +270,7 @@ impl AppCore {
             .is_some_and(|d| d.platform.eq_ignore_ascii_case("ios"))
             && MicSource::parse_opt(&self.snapshot.preferences.mic) == Some(MicSource::Phone)
         {
-            self.snapshot.preferences.mic = default_mic_preference();
+            self.snapshot.preferences.mic = "computer".to_owned();
         }
     }
 
@@ -217,22 +282,33 @@ impl AppCore {
                 creds,
                 expired,
                 can_refresh,
-            } if !expired || can_refresh => AuthSnapshot {
-                signed_in: true,
-                email: creds.email.clone(),
-                account_id: Some(creds.account_id.clone()),
-                plan: Some(display_plan(creds.plan_type.as_deref()).to_owned()),
-                is_paid: is_paid_plan(creds.plan_type.as_deref()),
-                plan_notice: plan_notice(creds.plan_type.as_deref()).map(str::to_owned),
-                expires_at: Some(format_expiry(creds.expires_at, now_unix_secs())),
-                codex_available,
-                oauth_waiting: self.snapshot.auth.oauth_waiting,
-            },
-            _ => AuthSnapshot {
-                codex_available,
-                oauth_waiting: self.snapshot.auth.oauth_waiting,
-                ..AuthSnapshot::default()
-            },
+            } if !expired || can_refresh => {
+                self.auth_expires_unix = Some(creds.expires_at);
+                AuthSnapshot {
+                    signed_in: true,
+                    email: creds.email.clone(),
+                    account_id: Some(creds.account_id.clone()),
+                    plan: Some(display_plan(creds.plan_type.as_deref()).to_owned()),
+                    is_paid: is_paid_plan(creds.plan_type.as_deref()),
+                    plan_notice: (!is_paid_plan(creds.plan_type.as_deref()))
+                        .then(|| self.bundle.t("notice.free.body")),
+                    expires_at: Some(skyphone::i18n::format_expiry_localized(
+                        &self.bundle,
+                        creds.expires_at,
+                        now_unix_secs(),
+                    )),
+                    codex_available,
+                    oauth_waiting: self.snapshot.auth.oauth_waiting,
+                }
+            }
+            _ => {
+                self.auth_expires_unix = None;
+                AuthSnapshot {
+                    codex_available,
+                    oauth_waiting: self.snapshot.auth.oauth_waiting,
+                    ..AuthSnapshot::default()
+                }
+            }
         };
         if !self.snapshot.auth.signed_in && !self.snapshot.phase.is_session_active() {
             self.snapshot.phase = AppPhase::SignedOut;
@@ -258,8 +334,10 @@ impl AppCore {
         self.snapshot.error = None;
         self.snapshot.error_kind = None;
         self.snapshot.current_instruction = None;
+        self.snapshot.instruction_sent_ms = None;
         self.snapshot.actions.clear();
         self.snapshot.activity_log.clear();
+        self.raw_logs.clear();
         self.refresh_auth();
     }
 
@@ -269,22 +347,61 @@ impl AppCore {
 
     pub fn set_instruction(&mut self, text: Option<String>) {
         if let Some(t) = &text {
-            self.push_log(format!("instruction · {t}"));
+            self.push_log_key("status.log.instruction", &[("text", t)]);
+            self.snapshot.instruction_sent_ms = Some(now_epoch_ms());
+        } else {
+            self.snapshot.instruction_sent_ms = None;
         }
         self.snapshot.current_instruction = text;
     }
 
-    pub fn push_log(&mut self, line: String) {
-        if self.snapshot.activity_log.len() >= MAX_ACTIVITY_LOGS {
-            let drop = self.snapshot.activity_log.len() - MAX_ACTIVITY_LOGS + 1;
-            self.snapshot.activity_log.drain(..drop);
+    fn push_log_line(&mut self, line: LogLine) {
+        if self.raw_logs.len() >= MAX_ACTIVITY_LOGS {
+            let drop = self.raw_logs.len() - MAX_ACTIVITY_LOGS + 1;
+            self.raw_logs.drain(..drop);
         }
-        self.snapshot.activity_log.push(line);
+        self.raw_logs.push(line);
+        self.rebuild_logs();
+    }
+
+    pub fn push_log(&mut self, line: String) {
+        self.push_log_line(LogLine::Raw(line));
+    }
+
+    fn push_log_key(&mut self, key: &'static str, pairs: &[(&str, &str)]) {
+        let owned = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        self.push_log_line(LogLine::Key(key, owned));
+    }
+
+    fn rebuild_logs(&mut self) {
+        self.snapshot.activity_log = self
+            .raw_logs
+            .iter()
+            .map(|line| match line {
+                LogLine::Raw(s) => s.clone(),
+                LogLine::Key(key, pairs) => {
+                    let refs: Vec<(&str, &str)> = pairs
+                        .iter()
+                        .map(|(k, v)| (k.as_str(), v.as_str()))
+                        .collect();
+                    self.bundle.format(key, &params(&refs))
+                }
+            })
+            .collect();
     }
 
     /// Applies a fresh device poll. Returns a device to auto-connect when signed in and exactly
     /// one eligible device is online.
-    pub fn apply_devices(&mut self, devices: Vec<DeviceSummary>) -> Option<DeviceSummary> {
+    pub fn apply_devices(&mut self, mut devices: Vec<DeviceSummary>) -> Option<DeviceSummary> {
+        for d in &mut devices {
+            if d.name.trim().is_empty() {
+                d.name = self.bundle.t("device.genericAndroid");
+            }
+            d.detail = d.localized_detail(&self.bundle.locale);
+        }
         if let Some(id) = &self.suppressed_autoconnect {
             if !devices.iter().any(|d| &d.id == id) {
                 self.suppressed_autoconnect = None;
@@ -322,7 +439,10 @@ impl AppCore {
                 self.snapshot.phase = AppPhase::DeviceFound;
                 let mut online = self.snapshot.devices.iter().filter(|d| d.is_online());
                 let only = online.next();
-                if self.snapshot.preferences.auto_connect && online.next().is_none() {
+                if self.snapshot.preferences.auto_connect
+                    && online.next().is_none()
+                    && self.snapshot.phase != AppPhase::Error
+                {
                     if let Some(only) = only {
                         if self.suppressed_autoconnect.as_deref() != Some(only.id.as_str()) {
                             auto_target = Some(only.clone());
@@ -336,29 +456,23 @@ impl AppCore {
         auto_target
     }
 
-    pub fn begin_connect(&mut self, device: &DeviceSummary) -> Result<(), String> {
+    pub fn begin_connect(&mut self, device: &DeviceSummary) -> Result<(), AppError> {
         if !self.snapshot.auth.signed_in {
             self.snapshot.phase = AppPhase::SignedOut;
             self.sync_labels();
-            return Err("Sign in with ChatGPT first.".to_owned());
+            return Err(AppError::new("auth_required"));
         }
         if !device.is_online() {
-            let (kind, msg) = if device.status == "unauthorized" {
-                (
-                    "unauthorized",
-                    "Allow USB debugging on your phone, then try again.",
-                )
+            let err = if device.status == "unauthorized" {
+                AppError::new("unauthorized")
             } else {
-                (
-                    "device_disconnected",
-                    "This device is offline. Reconnect it and refresh.",
-                )
+                AppError::new("device_disconnected").with_param("name", device.name.clone())
             };
-            self.snapshot.error_kind = Some(kind.to_owned());
-            self.snapshot.error = Some(msg.to_owned());
+            self.snapshot.error_kind = Some(err.kind().to_owned());
+            self.snapshot.error = Some(err.clone());
             self.snapshot.phase = AppPhase::Error;
             self.sync_labels();
-            return Err(msg.to_owned());
+            return Err(err);
         }
         self.suppressed_autoconnect = None;
         self.snapshot.selected_device = Some(device.id.clone());
@@ -368,25 +482,28 @@ impl AppCore {
         self.snapshot.last_action = None;
         self.snapshot.actions.clear();
         self.snapshot.activity_log.clear();
+        self.raw_logs.clear();
         self.snapshot.current_instruction = None;
+        self.snapshot.instruction_sent_ms = None;
         self.snapshot.error = None;
         self.snapshot.error_kind = None;
         self.snapshot.phase = AppPhase::Connecting;
-        self.push_log(format!(
-            "Connecting to {} ({})…",
-            device.name, device.detail
-        ));
+        self.push_log_key(
+            "status.log.connecting",
+            &[("name", &device.name), ("detail", &device.detail)],
+        );
         self.sync_labels();
         Ok(())
     }
 
-    pub fn preview_only(&mut self, reason: String) {
+    pub fn preview_only(&mut self, error: AppError) {
         if self.snapshot.active_device.is_some() {
-            self.snapshot.error_kind = Some(classify_error_kind(&reason).to_owned());
+            let reason = error.localize(&self.bundle);
             self.snapshot.phase = AppPhase::PreviewOnly;
+            self.snapshot.error_kind = Some(error.kind().to_owned());
+            self.snapshot.error = Some(error);
             self.snapshot.voice_enabled = false;
-            self.push_log(format!("Local preview only · {reason}"));
-            self.snapshot.error = Some(reason);
+            self.push_log_key("status.log.previewOnly", &[("reason", &reason)]);
             self.sync_labels();
         }
     }
@@ -396,13 +513,11 @@ impl AppCore {
             return;
         }
         let prev = self.snapshot.phase;
-        self.snapshot.error = None;
-        self.snapshot.error_kind = None;
         self.snapshot.phase = match phase {
             SessionPhase::Connecting => AppPhase::Connecting,
             SessionPhase::Reconnecting => {
                 if prev != AppPhase::Reconnecting {
-                    self.push_log("Stream interrupted · reconnecting…".to_owned());
+                    self.push_log_key("status.log.streamInterrupted", &[]);
                 }
                 AppPhase::Reconnecting
             }
@@ -411,12 +526,17 @@ impl AppCore {
                     || prev == AppPhase::Reconnecting
                     || prev == AppPhase::PreviewOnly
                 {
-                    self.push_log(if prev == AppPhase::Reconnecting {
-                        "Stream restored".to_owned()
-                    } else {
-                        "Live stream connected".to_owned()
-                    });
+                    self.push_log_key(
+                        if prev == AppPhase::Reconnecting {
+                            "status.log.streamRestored"
+                        } else {
+                            "status.log.streamConnected"
+                        },
+                        &[],
+                    );
                 }
+                self.snapshot.error = None;
+                self.snapshot.error_kind = None;
                 AppPhase::Streaming
             }
             SessionPhase::Controlling => AppPhase::Controlling,
@@ -464,8 +584,7 @@ impl AppCore {
         self.sync_labels();
     }
 
-    pub fn on_session_ended(&mut self, error: Option<String>) {
-        // A completed session must not be restarted on every device poll.
+    pub fn on_session_ended(&mut self, error: Option<AppError>) {
         if self.snapshot.active_device.is_some() {
             self.suppress_autoconnect_current();
         }
@@ -473,13 +592,14 @@ impl AppCore {
         self.snapshot.voice_enabled = false;
         self.snapshot.telemetry = TelemetrySnapshot::default();
         self.snapshot.current_instruction = None;
+        self.snapshot.instruction_sent_ms = None;
         match error {
-            Some(msg) if !msg.trim().is_empty() => {
-                self.snapshot.error_kind = Some(classify_error_kind(&msg).to_owned());
-                self.snapshot.error = Some(msg);
+            Some(err) => {
+                self.snapshot.error_kind = Some(err.kind().to_owned());
+                self.snapshot.error = Some(err);
                 self.snapshot.phase = AppPhase::Error;
             }
-            _ => {
+            None => {
                 self.snapshot.error = None;
                 self.snapshot.error_kind = None;
                 self.snapshot.phase = if !self.snapshot.auth.signed_in {
@@ -517,52 +637,63 @@ impl AppCore {
         self.sync_labels();
     }
 
-    pub fn set_preferences(&mut self, mut prefs: Preferences) -> Result<(), String> {
-        let mic = MicSource::parse_opt(&prefs.mic).ok_or_else(|| {
-            format!(
-                "invalid mic '{}' (expected 'computer' or 'phone')",
-                prefs.mic
-            )
-        })?;
+    pub fn set_preferences(&mut self, prefs: Preferences) -> Result<(), AppError> {
+        let mut prefs = prefs.validate()?;
+        let mic = MicSource::parse_opt(&prefs.mic).unwrap_or_default();
         if mic == MicSource::Phone
             && self
                 .target_device()
                 .is_some_and(|d| d.platform.eq_ignore_ascii_case("ios"))
         {
-            return Err(skyphone::cli::IOS_PHONE_MIC_ERROR.to_owned());
+            return Err(AppError::new("ios_phone_mic"));
         }
         prefs.mic = mic.as_str().to_owned();
+        save_preferences(&self.config_path, &prefs)?;
+        let prev_locale = self.bundle.locale.clone();
+        self.bundle = LocaleBundle::new(prefs.language.as_deref());
         self.snapshot.preferences = prefs;
+        if self.bundle.locale != prev_locale {
+            for d in &mut self.snapshot.devices {
+                d.detail = d.localized_detail(&self.bundle.locale);
+            }
+            if let Some(active) = &mut self.snapshot.active_device {
+                active.detail = active.localized_detail(&self.bundle.locale);
+            }
+            if let Some(exp) = self.auth_expires_unix {
+                self.snapshot.auth.expires_at = Some(skyphone::i18n::format_expiry_localized(
+                    &self.bundle,
+                    exp,
+                    now_unix_secs(),
+                ));
+            }
+            self.snapshot.auth.plan_notice = (self.snapshot.auth.signed_in
+                && !self.snapshot.auth.is_paid)
+                .then(|| self.bundle.t("notice.free.body"));
+            self.rebuild_logs();
+        }
         self.sync_labels();
         Ok(())
     }
 
     pub fn sync_labels(&mut self) {
         let mic = self.effective_mic();
-        let mic_label = mic_source_label(mic);
-        let s = &self.snapshot;
-        let (mut status_line, tray_title) = compute_labels(
-            s.phase,
-            s.active_device.as_ref(),
-            &s.devices,
-            &s.telemetry,
-            s.error.as_deref(),
-        );
-        if s.voice_enabled && s.phase.is_session_active() {
-            status_line.push_str(" · ");
-            status_line.push_str(mic_label);
-        }
+        let mic_key = match mic {
+            MicSource::Computer => "composer.mic.computer",
+            MicSource::Phone => "composer.mic.phone",
+        };
+        let mic_label = self.bundle.t(mic_key);
+        let status_line = compute_status_line(&self.snapshot, &self.bundle);
+        let tray_title = compute_tray_title(&self.snapshot, &self.bundle);
+        let status_line = if self.snapshot.voice_enabled && self.snapshot.phase.is_session_active()
+        {
+            format!("{status_line} · {mic_label}")
+        } else {
+            status_line
+        };
         self.snapshot.mic_source = mic.as_str().to_owned();
-        self.snapshot.mic_label = mic_label.to_owned();
+        self.snapshot.mic_label = mic_label;
         self.snapshot.status_line = status_line;
         self.snapshot.tray_title = tray_title;
-    }
-}
-
-pub fn mic_source_label(mic: MicSource) -> &'static str {
-    match mic {
-        MicSource::Computer => "电脑麦克风",
-        MicSource::Phone => "手机麦克风",
     }
 }
 
@@ -576,69 +707,91 @@ pub fn short_device_name(raw: &str) -> String {
     trimmed.to_owned()
 }
 
-pub fn compute_labels(
-    phase: AppPhase,
-    active: Option<&DeviceSummary>,
-    devices: &[DeviceSummary],
-    telemetry: &TelemetrySnapshot,
-    error: Option<&str>,
-) -> (String, String) {
-    let dev_name = active
+pub fn compute_status_line(s: &AppSnapshot, bundle: &LocaleBundle) -> String {
+    let dev_name = s
+        .active_device
+        .as_ref()
         .map(|d| short_device_name(&d.name))
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "Phone".to_owned());
-    match phase {
-        AppPhase::SignedOut => ("Sign in to ChatGPT".to_owned(), String::new()),
-        AppPhase::Idle => ("Not connected".to_owned(), String::new()),
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| bundle.t("status.phoneFallback"));
+    match s.phase {
+        AppPhase::SignedOut => bundle.t("status.signedOut"),
+        AppPhase::Idle => bundle.t("status.idle"),
         AppPhase::DeviceFound => {
-            if devices.len() == 1 {
-                (
-                    format!("Ready · {}", short_device_name(&devices[0].name)),
-                    String::new(),
+            if s.devices.len() == 1 {
+                bundle.format(
+                    "status.ready",
+                    &params(&[("name", &short_device_name(&s.devices[0].name))]),
                 )
             } else {
-                (format!("{} devices found", devices.len()), String::new())
+                bundle.format(
+                    "status.devicesFound",
+                    &params(&[("count", &s.devices.len().to_string())]),
+                )
             }
         }
         AppPhase::Connecting => {
-            let name = active
+            let name = s
+                .active_device
+                .as_ref()
                 .map(|d| short_device_name(&d.name))
-                .unwrap_or_else(|| "device".to_owned());
-            (format!("Connecting · {name}…"), format!("… {name}"))
+                .unwrap_or_else(|| bundle.t("status.deviceFallback"));
+            bundle.format("status.connecting", &params(&[("name", &name)]))
         }
-        AppPhase::Reconnecting => (
-            format!("Reconnecting · {dev_name}…"),
-            format!("… {dev_name}"),
-        ),
-        AppPhase::PreviewOnly => (
-            format!("Local preview · {dev_name}"),
-            format!("Preview · {dev_name}"),
-        ),
+        AppPhase::Reconnecting => {
+            bundle.format("status.reconnecting", &params(&[("name", &dev_name)]))
+        }
+        AppPhase::PreviewOnly => {
+            bundle.format("status.previewOnly", &params(&[("name", &dev_name)]))
+        }
         AppPhase::Streaming => {
-            let fps = telemetry.fps.round().max(0.0) as u32;
-            let rate = if let Some(rtt) = telemetry.rtt_ms.filter(|v| *v > 0.0) {
+            let fps = s.telemetry.fps.round().max(0.0) as u32;
+            let rate = if let Some(rtt) = s.telemetry.rtt_ms.filter(|v| *v > 0.0) {
                 format!("{} ms", rtt.round() as u32)
-            } else if telemetry.bitrate_kbps > 0 {
-                format!("{:.1} Mbps", telemetry.bitrate_kbps as f64 / 1000.0)
+            } else if s.telemetry.bitrate_kbps > 0 {
+                format!("{:.1} Mbps", s.telemetry.bitrate_kbps as f64 / 1000.0)
             } else {
-                "live".to_owned()
+                bundle.t("status.live")
             };
-            (
-                format!("Connected · {dev_name} · {fps} fps · {rate}"),
-                format!("● {dev_name}"),
+            bundle.format(
+                "status.connected",
+                &params(&[
+                    ("name", &dev_name),
+                    ("fps", &fps.to_string()),
+                    ("rate", &rate),
+                ]),
             )
         }
         AppPhase::Controlling => {
-            let fps = telemetry.fps.round().max(0.0) as u32;
-            (
-                format!("Controlling · {dev_name} · {fps} fps"),
-                format!("● {dev_name}"),
+            let fps = s.telemetry.fps.round().max(0.0) as u32;
+            bundle.format(
+                "status.controlling",
+                &params(&[("name", &dev_name), ("fps", &fps.to_string())]),
             )
         }
         AppPhase::Error => {
-            let detail = error.unwrap_or("Connection failed");
-            (format!("Issue · {detail}"), String::new())
+            let detail = s
+                .error
+                .as_ref()
+                .map(|e| e.localize(bundle))
+                .unwrap_or_else(|| bundle.t("status.connectionFailed"));
+            bundle.format("status.error", &params(&[("detail", &detail)]))
         }
+    }
+}
+
+pub fn compute_tray_title(s: &AppSnapshot, bundle: &LocaleBundle) -> String {
+    let name = s
+        .active_device
+        .as_ref()
+        .map(|d| short_device_name(&d.name))
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| bundle.t("status.phoneFallback"));
+    match s.phase {
+        AppPhase::Connecting | AppPhase::Reconnecting => format!("… {name}"),
+        AppPhase::Streaming | AppPhase::Controlling => format!("● {name}"),
+        AppPhase::PreviewOnly => format!("○ {name}"),
+        _ => String::new(),
     }
 }
 
@@ -667,44 +820,18 @@ pub fn normalize_action_kind(raw: &str) -> &str {
     }
 }
 
-pub fn classify_error_kind(raw: &str) -> &'static str {
-    let lower = raw.to_ascii_lowercase();
-    if lower.contains("paid chatgpt subscription")
-        || lower.contains("plan_required")
-        || lower.contains("quota")
-    {
-        "plan_required"
-    } else if lower.contains("403") || lower.contains("forbidden") {
-        "access_denied"
-    } else if lower.contains("401")
-        || lower.contains("session expired")
-        || lower.contains("sign in again")
-        || lower.contains("not signed in")
-        || (lower.contains("credentials") && lower.contains("expired"))
-    {
-        "auth_expired"
-    } else if lower.contains("unauthorized") {
-        "unauthorized"
-    } else if lower.contains("adb not found") || lower.contains("platform-tools") {
-        "adb_missing"
-    } else if lower.contains("webdriveragent") || lower.contains("wda") || lower.contains("8100") {
-        "wda_unreachable"
-    } else if lower.contains("disconnected")
-        || lower.contains("offline")
-        || lower.contains("went offline")
-        || lower.contains("no longer online")
-    {
-        "device_disconnected"
-    } else if lower.contains("already in use") || lower.contains("port ") {
-        "port_in_use"
-    } else {
-        "generic"
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_core(auth_file: PathBuf) -> AppCore {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = dir.keep().join("config.json");
+        let mut core = AppCore::with_config_path(auth_file, cfg);
+        core.bundle = LocaleBundle::with_system_locale(Some("en"), None);
+        core.sync_labels();
+        core
+    }
 
     fn sample_device(id: &str, name: &str) -> DeviceSummary {
         DeviceSummary {
@@ -712,6 +839,7 @@ mod tests {
             platform: "android".to_owned(),
             name: name.to_owned(),
             detail: "Android 15 · USB".to_owned(),
+            os_version: Some("15".to_owned()),
             is_simulator: false,
             width: 480,
             height: 1056,
@@ -721,7 +849,7 @@ mod tests {
     }
 
     fn signed_in_core() -> AppCore {
-        let mut core = AppCore::new(PathBuf::from("/nonexistent/auth.json"));
+        let mut core = test_core(PathBuf::from("/nonexistent/auth.json"));
         core.snapshot.auth.signed_in = true;
         core.snapshot.auth.plan = Some("promax".to_owned());
         core.snapshot.auth.is_paid = true;
@@ -731,7 +859,7 @@ mod tests {
 
     #[test]
     fn signed_out_is_initial_state_without_credentials() {
-        let core = AppCore::new(PathBuf::from("/nonexistent/auth.json"));
+        let core = test_core(PathBuf::from("/nonexistent/auth.json"));
         assert_eq!(core.snapshot().phase, AppPhase::SignedOut);
         assert!(!core.snapshot().auth.signed_in);
         assert_eq!(core.snapshot().status_line, "Sign in to ChatGPT");
@@ -741,6 +869,7 @@ mod tests {
     fn plus_plan_is_paid_without_warning_while_free_warns() {
         let dir = tempfile::tempdir().unwrap();
         let auth_file = dir.path().join("auth.json");
+        let cfg = dir.path().join("config.json");
         for plan in ["plus", "pro", "promax"] {
             skyphone::auth::save_credentials(
                 &auth_file,
@@ -754,7 +883,7 @@ mod tests {
                 },
             )
             .unwrap();
-            let core = AppCore::new(auth_file.clone());
+            let core = AppCore::with_config_path(auth_file.clone(), cfg.clone());
             assert!(core.snapshot().auth.is_paid, "{plan}");
             assert!(core.snapshot().auth.plan_notice.is_none(), "{plan}");
         }
@@ -771,7 +900,7 @@ mod tests {
             },
         )
         .unwrap();
-        let core = AppCore::new(auth_file);
+        let core = AppCore::with_config_path(auth_file, cfg);
         assert!(!core.snapshot().auth.is_paid);
         assert!(core.snapshot().auth.plan_notice.is_some());
     }
@@ -793,7 +922,6 @@ mod tests {
         assert_eq!(core.snapshot().phase, AppPhase::DeviceFound);
         assert_eq!(core.apply_devices(vec![dev.clone()]), None);
 
-        // Unplugging and replugging clears suppression.
         assert_eq!(core.apply_devices(vec![]), None);
         assert_eq!(core.snapshot().phase, AppPhase::Idle);
         assert_eq!(
@@ -803,22 +931,21 @@ mod tests {
     }
 
     #[test]
-    fn failed_session_waits_for_retry_or_replug() {
+    fn failed_session_waits_for_manual_retry_and_preview_only_is_active() {
         let mut core = signed_in_core();
         let dev = sample_device("usb-1", "PHY110");
         core.apply_devices(vec![dev.clone()]);
         core.begin_connect(&dev).unwrap();
-        core.on_session_ended(Some("connection lost".into()));
-        for _ in 0..10 {
+        core.on_session_ended(Some(AppError::from_raw("HTTP 403 forbidden")));
+        for _ in 0..5 {
             assert_eq!(core.apply_devices(vec![dev.clone()]), None);
             assert_eq!(core.snapshot().phase, AppPhase::Error);
         }
         core.begin_connect(&dev).unwrap();
-        assert!(core.snapshot().error.is_none());
-        core.on_session_ended(None);
+        core.preview_only(AppError::new("access_denied"));
+        assert!(core.snapshot().phase.is_session_active());
         assert_eq!(core.apply_devices(vec![dev.clone()]), None);
-        core.apply_devices(vec![]);
-        assert_eq!(core.apply_devices(vec![dev.clone()]), Some(dev));
+        assert_eq!(core.snapshot().phase, AppPhase::PreviewOnly);
     }
 
     #[test]
@@ -827,7 +954,7 @@ mod tests {
         let dev = sample_device("usb-1", "Test");
         core.apply_devices(vec![dev.clone()]);
         core.begin_connect(&dev).unwrap();
-        core.preview_only("HTTP 403".into());
+        core.preview_only(AppError::new("access_denied"));
         assert_eq!(core.apply_devices(vec![dev.clone()]), None);
         assert_eq!(core.snapshot().phase, AppPhase::PreviewOnly);
         assert!(core.snapshot().phase.is_session_active());
@@ -891,15 +1018,18 @@ mod tests {
         core.on_session_phase(SessionPhase::Streaming);
         assert_eq!(core.snapshot().phase, AppPhase::Streaming);
 
-        core.on_session_ended(Some("scrcpy exited".to_owned()));
+        core.on_session_ended(Some(AppError::from_raw("scrcpy exited")));
         assert_eq!(core.snapshot().phase, AppPhase::Error);
         assert!(core.snapshot().active_device.is_none());
-        assert_eq!(core.snapshot().error.as_deref(), Some("scrcpy exited"));
+        assert_eq!(
+            core.snapshot().error.unwrap().detail.as_deref(),
+            Some("scrcpy exited")
+        );
     }
 
     #[test]
     fn connect_requires_sign_in() {
-        let mut core = AppCore::new(PathBuf::from("/nonexistent/auth.json"));
+        let mut core = test_core(PathBuf::from("/nonexistent/auth.json"));
         let dev = sample_device("usb-1", "PHY110");
         assert!(core.begin_connect(&dev).is_err());
         assert_eq!(core.snapshot().phase, AppPhase::SignedOut);
@@ -915,6 +1045,7 @@ mod tests {
         core.apply_devices(vec![android.clone()]);
         let mut prefs = core.snapshot().preferences.clone();
         prefs.mic = "phone".to_owned();
+        prefs.language = Some("zh".to_owned());
         core.set_preferences(prefs.clone()).unwrap();
         assert_eq!(core.effective_mic(), MicSource::Phone);
         assert_eq!(core.snapshot().mic_source, "phone");
@@ -926,18 +1057,22 @@ mod tests {
         assert!(core.snapshot().status_line.ends_with("· 手机麦克风"));
 
         core.on_session_ended(None);
-        assert!(core
-            .set_preferences(Preferences {
+        assert_eq!(
+            core.set_preferences(Preferences {
                 mic: "bogus".into(),
                 ..prefs.clone()
             })
-            .is_err());
+            .unwrap_err()
+            .code,
+            "invalid_mic"
+        );
 
         let ios = DeviceSummary {
             id: "ios-sim-1".to_owned(),
             platform: "ios".to_owned(),
             name: "iPhone 16".to_owned(),
             detail: "iOS 18 · Simulator".to_owned(),
+            os_version: Some("18".to_owned()),
             is_simulator: true,
             width: 393,
             height: 852,
@@ -954,8 +1089,37 @@ mod tests {
                 ..prefs
             })
             .unwrap_err();
-        assert!(err.contains("iOS 暂不支持采集手机麦克风"));
+        assert_eq!(err.code, "ios_phone_mic");
+        assert!(err.localize(core.bundle()).contains("iOS"));
         assert_eq!(core.snapshot().preferences.mic, "computer");
+    }
+
+    #[test]
+    fn switching_locale_relabels_devices_logs_and_tray_without_restart() {
+        let mut core = signed_in_core();
+        let dev = sample_device("usb-1", "PHY110");
+        core.apply_devices(vec![dev.clone()]);
+        core.begin_connect(&dev).unwrap();
+        core.on_session_phase(SessionPhase::Streaming);
+        assert_eq!(
+            core.snapshot().status_line,
+            "Connected · PHY110 · 0 fps · live"
+        );
+
+        let mut prefs = core.snapshot().preferences.clone();
+        prefs.language = Some("de".to_owned());
+        core.set_preferences(prefs).unwrap();
+        let state = core.desktop_state();
+        assert_eq!(state.i18n.locale, "de");
+        assert!(core
+            .snapshot()
+            .status_line
+            .starts_with("Verbunden · PHY110"));
+        assert!(core
+            .snapshot()
+            .activity_log
+            .iter()
+            .any(|l| l.contains("Live-Stream verbunden")));
     }
 
     #[test]
@@ -987,7 +1151,7 @@ mod tests {
             .status_line
             .starts_with("Reconnecting · PHY110"));
 
-        core.on_session_ended(Some("handshake failed: HTTP 403".to_owned()));
+        core.on_session_ended(Some(AppError::from_raw("handshake failed: HTTP 403")));
         assert_eq!(core.snapshot().error_kind.as_deref(), Some("access_denied"));
         assert!(core.snapshot().current_instruction.is_none());
     }
@@ -1001,7 +1165,7 @@ mod tests {
         assert_eq!(core.snapshot().phase, AppPhase::DeviceFound);
 
         let err = core.begin_connect(&unauth).unwrap_err();
-        assert!(err.contains("USB debugging"));
+        assert_eq!(err.code, "unauthorized");
         assert_eq!(core.snapshot().error_kind.as_deref(), Some("unauthorized"));
     }
 }

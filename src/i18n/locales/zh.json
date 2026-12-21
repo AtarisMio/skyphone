@@ -1,0 +1,459 @@
+{
+  "app": {
+    "name": "skyphone",
+    "about": "skyphone {version} · ChatGPT Skydive 桌面控制端"
+  },
+  "toolbar": {
+    "settings": "设置",
+    "language": "语言",
+    "theme": "主题",
+    "devices": "设备列表",
+    "dismiss": "关闭",
+    "close": "关闭",
+    "refresh": "刷新设备",
+    "listening": "正在聆听"
+  },
+  "device": {
+    "none": "未连接设备",
+    "count": {
+      "one": "{count} 台设备",
+      "few": "{count} 台设备",
+      "many": "{count} 台设备",
+      "other": "{count} 台设备"
+    },
+    "status": {
+      "online": "在线",
+      "unauthorized": "待授权",
+      "offline": "离线"
+    },
+    "connection": {
+      "usb": "USB",
+      "wireless": "无线",
+      "emulator": "模拟器",
+      "simulator": "模拟器"
+    },
+    "detail": {
+      "android": "Android {version} · {connection}",
+      "ios": "iOS {version} · {connection}",
+      "unauthorized": "USB 调试未授权 · {connection}",
+      "offline": "离线 · {connection}"
+    },
+    "unauthorizedShort": "需要允许 USB 调试",
+    "unauthorizedHint": "解锁手机并点按「允许 USB 调试」",
+    "offlineHint": "重新插拔数据线或唤醒设备后刷新",
+    "genericAndroid": "Android 设备",
+    "emptyTips": {
+      "android": "Android：开启「开发者选项」→「USB 调试」。",
+      "ios": "iOS：启动模拟器，或在 iPhone 上信任这台 Mac。"
+    },
+    "popoverFootnote": "检测到单台在线设备时会自动连接，可在设置中更改。"
+  },
+  "stage": {
+    "phonePreview": "手机画面预览",
+    "notConnected": "未连接",
+    "portrait": "竖屏",
+    "landscape": "横屏",
+    "badge": {
+      "live": "实时",
+      "reconnecting": "重连中",
+      "acting": "执行中",
+      "voice": "语音",
+      "preview": "仅预览"
+    },
+    "empty": {
+      "signedOut": {
+        "title": "登录后开始",
+        "sub": "手机屏幕将实时显示在这里"
+      },
+      "idle": {
+        "title": "等待手机接入",
+        "sub": "通过 USB、无线或启动模拟器连接"
+      },
+      "ready": {
+        "title": "准备就绪",
+        "sub": "点击「开始会话」查看实时画面"
+      },
+      "connecting": {
+        "title": "正在连接 {name}…",
+        "sub": "正在启动视频桥接与 Skydive 会话",
+        "loader": "正在建立画面…"
+      },
+      "preview": {
+        "title": "正在等待画面",
+        "sub": "解锁手机即可开始本地预览"
+      },
+      "error": {
+        "title": "会话已暂停",
+        "sub": "查看上方提示并重试"
+      }
+    },
+    "reconnecting": "正在重连…",
+    "canvasLabel": "手机画面预览 {width} × {height}"
+  },
+  "onboarding": {
+    "signedOut": {
+      "title": "用一句话操控手机。",
+      "sub": "只需三步，把点击、滑动和输入交给 Skydive。"
+    },
+    "idle": {
+      "title": "连接你的手机。",
+      "sub": "你已登录，接入 Android 或 iOS 设备即可继续。"
+    },
+    "ready": {
+      "title": "手机已就绪。",
+      "sub": "开启实时会话，看 Skydive 一步步完成你的指令。"
+    },
+    "error": {
+      "title": "排查后即可继续。",
+      "sub": "处理上方提示后，即可重新开始会话。"
+    },
+    "step": {
+      "account": {
+        "signedOut": {
+          "title": "登录 ChatGPT 账号",
+          "desc": "使用你现有的 ChatGPT 账号连接 Skydive。"
+        },
+        "signedIn": {
+          "title": "已登录 ChatGPT",
+          "desc": "账号已就绪，可以进行实时控制。"
+        },
+        "expired": {
+          "title": "登录 ChatGPT 账号",
+          "desc": "上一次登录已过期，重新连接账号即可继续。"
+        },
+        "unpaidDesc": "实时控制需要 Plus、Pro 或 ProMax 付费套餐。",
+        "signIn": "使用 ChatGPT 登录",
+        "importCodex": "从 Codex CLI 导入凭据",
+        "waiting": "请在浏览器中完成登录…",
+        "cancel": "取消",
+        "reauth": "重新登录"
+      },
+      "device": {
+        "title": "连接手机",
+        "desc": "支持 Android（USB / 无线）与 iOS 模拟器 / iPhone。"
+      },
+      "start": {
+        "title": "开始实时控制",
+        "locked": "完成登录并连接手机后即可开始。",
+        "noDevice": "正在等待在线手机…",
+        "ready": "已准备好连接 {name}。",
+        "auto": "接入单台手机时会自动连接。",
+        "button": "开始会话",
+        "retry": "重新连接",
+        "connecting": "连接中…"
+      }
+    }
+  },
+  "session": {
+    "state": {
+      "connected": {
+        "title": "待命，随时听候指令",
+        "sub": "在下方输入指令，或开启语音控制"
+      },
+      "connecting": {
+        "title": "正在连接…",
+        "sub": "正在建立视频流与 Skydive 通道"
+      },
+      "reconnecting": {
+        "title": "正在重连…",
+        "sub": "保留最后一帧画面，恢复后自动继续"
+      },
+      "listening": {
+        "title": "正在聆听",
+        "sub": "直接说出你的需求 · {mic}"
+      },
+      "thinking": {
+        "title": "正在思考…",
+        "sub": "Skydive 正在规划下一步操作"
+      },
+      "acting": {
+        "title": "正在操作手机",
+        "sub": "Skydive 正在点击、滑动或输入"
+      },
+      "preview": {
+        "title": "本地预览",
+        "sub": "你可以查看手机画面，语音与文字控制暂不可用。"
+      }
+    },
+    "previewRetry": "重试远程控制",
+    "taskLabel": "当前任务",
+    "metrics": {
+      "latency": "延迟",
+      "fps": "帧率",
+      "bitrate": "码率",
+      "resolution": "分辨率"
+    },
+    "units": {
+      "ms": "毫秒",
+      "fps": "帧/秒",
+      "mbps": "Mbps"
+    },
+    "activity": "动作流",
+    "rawLogs": "原始日志",
+    "stream": {
+      "empty": {
+        "title": "还没有操作记录",
+        "sub": "发送一条指令，每次点击、滑动和输入都会实时显示在这里。"
+      },
+      "waiting": {
+        "title": "正在等待实时画面…",
+        "sub": "手机连接成功后，Skydive 的每一步操作都会显示在这里。"
+      },
+      "reconnect": {
+        "title": "正在恢复连接…",
+        "sub": "连接恢复后，动作流会自动继续更新。"
+      },
+      "preview": {
+        "title": "本地预览进行中",
+        "sub": "恢复远程控制后即可在此查看操作记录。"
+      }
+    },
+    "action": {
+      "click": "点击屏幕",
+      "tap_text": "按文本点击元素",
+      "text": "输入文字",
+      "swipe": "滑动屏幕",
+      "scroll": "滚动页面",
+      "drag": "拖拽",
+      "fling": "快速滑动",
+      "long_press": "长按",
+      "pinch": "双指缩放",
+      "press": "按下按键",
+      "wait": "等待页面响应",
+      "launch_app": "打开应用",
+      "stop": "完成任务",
+      "back": "返回上一页",
+      "home": "回到桌面",
+      "screenshot": "截取屏幕",
+      "move": "移动指针",
+      "release": "抬起触摸",
+      "gesture": "执行手势"
+    },
+    "actionDone": "已完成",
+    "actionFailed": "失败",
+    "previewRetrying": "正在重试…"
+  },
+  "composer": {
+    "placeholder": {
+      "live": "告诉手机要做什么…",
+      "voice": "正在聆听… 也可以直接输入…",
+      "offline": "连接手机后即可发送指令…",
+      "preview": "仅本地预览模式"
+    },
+    "send": "发送指令",
+    "stop": "停止",
+    "voiceToggle": "切换语音控制",
+    "micSource": "切换麦克风来源",
+    "mic": {
+      "computer": "电脑麦克风",
+      "phone": "手机麦克风"
+    },
+    "voiceOnTitle": "{mic} · 点击关闭语音",
+    "voiceOffTitle": "{mic} · 点击开启语音控制",
+    "quick": {
+      "wechat": {
+        "label": "打开微信",
+        "prompt": "打开微信看看未读消息"
+      },
+      "scroll": {
+        "label": "向下滑动",
+        "prompt": "向下滑动"
+      },
+      "home": {
+        "label": "回到桌面",
+        "prompt": "回到手机桌面"
+      },
+      "screen": {
+        "label": "屏幕上有什么？",
+        "prompt": "描述一下现在屏幕上的内容"
+      }
+    },
+    "shortcuts": {
+      "send": "发送",
+      "newline": "换行",
+      "focus": "聚焦输入",
+      "settings": "设置"
+    }
+  },
+  "settings": {
+    "title": "设置",
+    "appearance": "外观",
+    "theme": "主题",
+    "themeOptions": {
+      "system": "自动",
+      "light": "浅色",
+      "dark": "深色"
+    },
+    "language": "语言",
+    "languageAuto": "自动（{language}）",
+    "languageSystem": "跟随系统",
+    "sessionSection": "Skydive 会话",
+    "speedTier": "速度档位",
+    "speed": {
+      "default": "标准",
+      "ultrafast": "极速"
+    },
+    "speedDefaultHint": "兼顾延迟与额度消耗（sd-fast）。",
+    "speedUltraHint": "最低延迟（sd-ultrafast），额度消耗最高可达 10 倍。",
+    "reasoning": "推理强度",
+    "reasoningOptions": {
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "xhigh": "最高"
+    },
+    "micSource": "麦克风来源",
+    "micComputerHint": "使用电脑默认麦克风。",
+    "micPhoneHint": "对着 Android 手机说话（需 Android 11+），与手机声音采集互斥。",
+    "micIosHint": "iOS 暂不支持采集手机麦克风，请使用电脑麦克风。",
+    "micIosDisabled": "iOS 设备暂不支持手机麦克风",
+    "autoConnect": "单台设备自动连接",
+    "accountSection": "账号",
+    "signOut": "退出登录"
+  },
+  "toast": {
+    "sent": "指令已发送到手机",
+    "codexImported": "已导入 Codex CLI 凭据",
+    "refreshed": "设备列表已刷新",
+    "noOnlineDevices": "暂未检测到在线手机",
+    "initFailed": "skyphone 界面初始化失败"
+  },
+  "notice": {
+    "free": {
+      "title": "当前登录为 ChatGPT {plan}",
+      "body": "实时控制需要 Plus、Pro 或 ProMax 套餐，你仍可以测试设备连接。"
+    },
+    "reconnect": {
+      "title": "正在重连 {name}…",
+      "body": "视频流暂时中断，skyphone 正在自动恢复。"
+    },
+    "preview": {
+      "title": "仅本地预览",
+      "body": "远程控制暂不可用，你可以继续查看画面或重试。"
+    },
+    "retry": "重新连接",
+    "switchAccount": "切换账号",
+    "signInAgain": "重新登录",
+    "refresh": "刷新设备"
+  },
+  "errors": {
+    "auth_required": "请先使用 ChatGPT 登录。",
+    "auth_expired": {
+      "title": "ChatGPT 登录已过期",
+      "body": "请重新登录以恢复 Skydive 实时控制。"
+    },
+    "plan_required": {
+      "title": "需要付费版 ChatGPT 套餐",
+      "body": "实时控制需要 ChatGPT Plus、Pro 或 ProMax（HTTP 403）。请检查额度或切换账号。"
+    },
+    "access_denied": {
+      "title": "远程控制不可用（HTTP 403）",
+      "body": "Skydive 拒绝了远程控制请求，请检查套餐、所在地区或网络后重试。"
+    },
+    "access_denied_region": {
+      "title": "当前地区暂不支持 Skydive",
+      "body": "Skydive 在当前地区不可用（HTTP 403），本地预览仍可继续。"
+    },
+    "access_denied_network": {
+      "title": "网络响应异常",
+      "body": "网络返回了网页而非 Skydive 响应（HTTP 403），请检查网络连接后重试。"
+    },
+    "access_denied_model": {
+      "title": "Skydive 模型不可用",
+      "body": "请求的 Skydive 模型暂不可用（HTTP 403）。"
+    },
+    "skydive_unavailable": {
+      "title": "Skydive 服务暂不可用",
+      "body": "无法连接 Skydive（HTTP {status}），请稍后重试。"
+    },
+    "network_unreachable": {
+      "title": "网络连接失败",
+      "body": "无法连接 Skydive，请检查网络设置。"
+    },
+    "unauthorized": {
+      "title": "请在手机上允许 USB 调试",
+      "body": "解锁 Android 手机，在弹窗中点按「允许」，然后刷新设备。"
+    },
+    "adb_missing": {
+      "title": "未找到 Android 调试工具（adb）",
+      "body": "请安装 Android platform-tools 或启动模拟器后重试。"
+    },
+    "wda_unreachable": {
+      "title": "无法连接 iOS 桥接服务",
+      "body": "请确认该 iPhone 的 8100 端口已启动 WebDriverAgent，然后重试。"
+    },
+    "port_in_use": {
+      "title": "本地端口被占用",
+      "body": "另一个应用正在占用桥接端口，关闭后重试即可。"
+    },
+    "device_disconnected": {
+      "title": "手机连接已断开",
+      "body": "{name} 已断开连接，请检查数据线或无线连接后重新连接。"
+    },
+    "device_not_found": "所选设备已不在线。",
+    "no_device_selected": "未选择设备。",
+    "instruction_empty": "指令不能为空。",
+    "not_connected": "请先连接手机。",
+    "session_closing": "会话正在关闭。",
+    "preview_ended": "预览已结束，请重新连接手机。",
+    "remote_unavailable": "远程控制暂不可用。",
+    "app_closing": "应用正在关闭。",
+    "invalid_mic": "无效的麦克风选项「{value}」（应为 computer 或 phone）。",
+    "invalid_speed": "无效的速度档位「{value}」。",
+    "invalid_reasoning": "无效的推理强度「{value}」。",
+    "invalid_theme": "无效的主题「{value}」。",
+    "invalid_language": "不支持的语言「{value}」。",
+    "ios_phone_mic": "iOS 暂不支持采集手机麦克风，请使用电脑麦克风。",
+    "ios_macos_only": "仅 macOS 支持 iOS 设备。",
+    "oauth_failed": "ChatGPT 登录失败，请重试。",
+    "browser_open_failed": "无法打开浏览器，请检查默认浏览器设置。",
+    "config_save_failed": "无法保存偏好设置。",
+    "generic": {
+      "title": "无法启动会话",
+      "body": "出现了问题，请尝试重新连接设备。"
+    }
+  },
+  "status": {
+    "signedOut": "登录 ChatGPT",
+    "idle": "未连接",
+    "ready": "就绪 · {name}",
+    "devicesFound": {
+      "one": "发现 {count} 台设备",
+      "few": "发现 {count} 台设备",
+      "many": "发现 {count} 台设备",
+      "other": "发现 {count} 台设备"
+    },
+    "connecting": "连接中 · {name}…",
+    "reconnecting": "重连中 · {name}…",
+    "connected": "已连接 · {name} · {fps} fps · {rate}",
+    "controlling": "控制中 · {name} · {fps} fps",
+    "previewOnly": "本地预览 · {name}",
+    "error": "异常 · {detail}",
+    "live": "实时",
+    "connectionFailed": "连接失败",
+    "phoneFallback": "手机",
+    "deviceFallback": "设备",
+    "log": {
+      "connecting": "正在连接 {name}（{detail}）…",
+      "instruction": "指令 · {text}",
+      "streamInterrupted": "画面中断 · 正在重连…",
+      "streamRestored": "画面已恢复",
+      "streamConnected": "实时画面已连接",
+      "previewOnly": "仅本地预览 · {reason}"
+    },
+    "tray": {
+      "show": "显示 skyphone",
+      "connect": "连接",
+      "disconnect": "断开连接",
+      "quit": "退出 skyphone",
+      "notConnected": "未连接"
+    },
+    "expiry": {
+      "unknown": "会话有效",
+      "expired": "{ts} · 已过期",
+      "minutes": "{ts} · {count} 分钟后到期",
+      "hours": "{ts} · {count} 小时后到期",
+      "days": "{ts} · {count} 天后到期"
+    }
+  }
+}

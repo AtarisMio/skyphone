@@ -60,12 +60,12 @@ impl DevicePoller {
                     info.model.clone()
                 };
                 let conn = android_connection(serial);
-                let conn_label = connection_label(conn);
                 let summary = DeviceSummary {
                     id: serial.clone(),
                     platform: "android".to_owned(),
                     name: short_device_name(&name),
-                    detail: format!("Android {} · {conn_label}", info.android_version),
+                    detail: String::new(),
+                    os_version: Some(info.android_version),
                     is_simulator: conn != "usb",
                     width: info.stream_width,
                     height: info.stream_height,
@@ -81,17 +81,12 @@ impl DevicePoller {
                 continue;
             }
             let conn = android_connection(&serial);
-            let conn_label = connection_label(conn);
-            let detail = if state == "unauthorized" {
-                format!("USB debugging not authorized · {conn_label}")
-            } else {
-                format!("Offline · {conn_label}")
-            };
             out.push(DeviceSummary {
                 id: serial,
                 platform: "android".to_owned(),
-                name: "Android device".to_owned(),
-                detail,
+                name: String::new(),
+                detail: String::new(),
+                os_version: None,
                 is_simulator: conn != "usb",
                 width: 0,
                 height: 0,
@@ -110,15 +105,6 @@ pub fn android_connection(serial: &str) -> &'static str {
         "wireless"
     } else {
         "usb"
-    }
-}
-
-fn connection_label(conn: &str) -> &'static str {
-    match conn {
-        "wireless" => "Wireless",
-        "emulator" => "Emulator",
-        "simulator" => "Simulator",
-        _ => "USB",
     }
 }
 
@@ -158,7 +144,8 @@ async fn poll_ios() -> Vec<DeviceSummary> {
                 id: d.udid,
                 platform: "ios".to_owned(),
                 name: short_device_name(&name),
-                detail: format!("iOS {} · {}", d.ios_version, d.connection),
+                detail: String::new(),
+                os_version: Some(d.ios_version),
                 is_simulator: d.is_simulator,
                 width: w,
                 height: h,
