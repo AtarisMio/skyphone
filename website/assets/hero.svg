@@ -25,6 +25,13 @@
     <clipPath id="screenClip">
       <rect x="1056" y="72" width="158" height="296" rx="22" />
     </clipPath>
+    <radialGradient id="dive" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="46">
+      <stop offset="0" stop-color="#000c64"/>
+      <stop offset=".27" stop-color="#003f6c"/>
+      <stop offset=".58" stop-color="#399cf3"/>
+      <stop offset=".78" stop-color="#5cd5fb"/>
+      <stop offset="1" stop-color="#4184f0"/>
+    </radialGradient>
   </defs>
 
   <!-- Porcelain canvas + engineering dot grid -->
@@ -70,8 +77,13 @@
     <rect x="454" y="106" width="350" height="244" rx="20" fill="url(#bridgeGrad)" stroke="#27272a" />
   </g>
   <rect x="476" y="126" width="24" height="24" rx="6" fill="#fafafa" />
-  <rect x="483" y="130" width="10" height="16" rx="3" fill="none" stroke="#0a0a0a" stroke-width="1.6" />
-  <circle cx="488" cy="139" r="2.2" fill="none" stroke="#0a0a0a" stroke-width="1.2" />
+  <g transform="translate(478 128) scale(.2)" fill="url(#dive)">
+    <g fill-rule="evenodd" transform="rotate(14 50 50)">
+      <path d="M86 22 Q75 18 65 22 Q62 23 58 23 H41 Q34 23 34 30 V60 Q34 65 30 67 L19 70 Q14 72 12 66 C-5 42 13 6 48 5 C70 4 79 10 86 22Z"/>
+      <path transform="rotate(180 50 50)" d="M86 22 Q75 18 65 22 Q62 23 58 23 H41 Q34 23 34 30 V60 Q34 65 30 67 L19 70 Q14 72 12 66 C-5 42 13 6 48 5 C70 4 79 10 86 22Z"/>
+      <rect x="43" y="27" width="14" height="4" rx="2"/>
+    </g>
+  </g>
   <text x="510" y="142" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700" fill="#a1a1aa" letter-spacing="0.1em">SKYPHONE BRIDGE</text>
   <circle cx="780" cy="138" r="3.5" fill="#71717a" />
   <text x="476" y="176" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="19" font-weight="650" fill="#fafafa" letter-spacing="-0.02em">H.264 Passthrough</text>

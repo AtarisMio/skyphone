@@ -1,88 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="logoTitle logoDesc">
-  <title id="logoTitle">skyphone logo</title>
-  <desc id="logoDesc">A machined graphite smartphone inside a porcelain white squircle, with a crisp white diving arc landing on concentric tap ripples.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">
+  <title>skyphone</title>
   <defs>
-    <linearGradient id="porcelainBase" x1="15%" y1="0%" x2="85%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="52%" stop-color="#f6f6f5" />
-      <stop offset="100%" stop-color="#e7e7e5" />
+    <linearGradient id="surface" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#dedfe2"/>
     </linearGradient>
-    <linearGradient id="porcelainRim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="50%" stop-color="#d4d4d8" />
-      <stop offset="100%" stop-color="#a1a1aa" />
-    </linearGradient>
-    <linearGradient id="innerBevel" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-    </linearGradient>
-    <linearGradient id="titaniumFrame" x1="10%" y1="0%" x2="90%" y2="100%">
-      <stop offset="0%" stop-color="#71717a" />
-      <stop offset="38%" stop-color="#a1a1aa" />
-      <stop offset="70%" stop-color="#3f3f46" />
-      <stop offset="100%" stop-color="#27272a" />
-    </linearGradient>
-    <linearGradient id="graphiteScreen" x1="25%" y1="0%" x2="75%" y2="100%">
-      <stop offset="0%" stop-color="#27272a" />
-      <stop offset="45%" stop-color="#141416" />
-      <stop offset="100%" stop-color="#09090b" />
-    </linearGradient>
-    <radialGradient id="screenSheen" cx="30%" cy="18%" r="75%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14" />
-      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.03" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    <radialGradient id="dive" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="46">
+      <stop offset="0" stop-color="#000c64"/>
+      <stop offset=".27" stop-color="#003f6c"/>
+      <stop offset=".58" stop-color="#399cf3"/>
+      <stop offset=".78" stop-color="#5cd5fb"/>
+      <stop offset="1" stop-color="#4184f0"/>
     </radialGradient>
-    <linearGradient id="arcInk" gradientUnits="userSpaceOnUse" x1="316" y1="160" x2="256" y2="262">
-      <stop offset="0%" stop-color="#d4d4d8" stop-opacity="0.85" />
-      <stop offset="55%" stop-color="#fafafa" />
-      <stop offset="100%" stop-color="#ffffff" />
-    </linearGradient>
-    <filter id="neutralShadow" x="-35%" y="-20%" width="170%" height="160%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="16" result="blurWide" />
-      <feOffset in="blurWide" dy="16" result="offWide" />
-      <feFlood flood-color="#000000" flood-opacity="0.14" result="colWide" />
-      <feComposite in="colWide" in2="offWide" operator="in" result="shWide" />
-      <feGaussianBlur in="SourceAlpha" stdDeviation="4" result="blurTight" />
-      <feOffset in="blurTight" dy="4" result="offTight" />
-      <feFlood flood-color="#000000" flood-opacity="0.18" result="colTight" />
-      <feComposite in="colTight" in2="offTight" operator="in" result="shTight" />
-      <feMerge>
-        <feMergeNode in="shWide" />
-        <feMergeNode in="shTight" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
   </defs>
-
-  <!-- Porcelain squircle with hairline rim -->
-  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#porcelainBase)" stroke="url(#porcelainRim)" stroke-width="2" />
-  <rect x="20" y="20" width="472" height="472" rx="108" fill="none" stroke="url(#innerBevel)" stroke-width="2.5" />
-
-  <!-- Machined graphite phone -->
-  <g filter="url(#neutralShadow)">
-    <rect x="143" y="142" width="5" height="30" rx="2.5" fill="#71717a" />
-    <rect x="143" y="180" width="5" height="30" rx="2.5" fill="#71717a" />
-    <rect x="364" y="158" width="5" height="44" rx="2.5" fill="#52525b" />
-    <rect x="146" y="68" width="220" height="376" rx="54" fill="url(#titaniumFrame)" />
-    <rect x="153" y="75" width="206" height="362" rx="47" fill="url(#graphiteScreen)" />
-    <rect x="153" y="75" width="206" height="362" rx="47" fill="url(#screenSheen)" />
-    <rect x="154" y="76" width="204" height="360" rx="46" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.5" />
+  <rect x="2" y="2" width="96" height="96" rx="23" fill="url(#surface)" stroke="#bcbec2" stroke-width=".65"/>
+  <rect x="3" y="3" width="94" height="94" rx="22" fill="none" stroke="#fff"/>
+  <g transform="translate(12 12) scale(.76)" fill="url(#dive)">
+    <g fill-rule="evenodd" transform="rotate(14 50 50)">
+      <path d="M86 22 Q75 18 65 22 Q62 23 58 23 H41 Q34 23 34 30 V60 Q34 65 30 67 L19 70 Q14 72 12 66 C-5 42 13 6 48 5 C70 4 79 10 86 22Z"/>
+      <path transform="rotate(180 50 50)" d="M86 22 Q75 18 65 22 Q62 23 58 23 H41 Q34 23 34 30 V60 Q34 65 30 67 L19 70 Q14 72 12 66 C-5 42 13 6 48 5 C70 4 79 10 86 22Z"/>
+       <rect x="43" y="27" width="14" height="4" rx="2"/>
+    </g>
   </g>
-
-  <!-- Speaker island -->
-  <rect x="222" y="94" width="68" height="14" rx="7" fill="#09090b" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1" />
-  <circle cx="274" cy="101" r="2.4" fill="#52525b" />
-
-  <!-- Diving arc -->
-  <path d="M 316 164 C 326 204, 298 238, 274 252" fill="none" stroke="url(#arcInk)" stroke-width="8" stroke-linecap="round" />
-  <path d="M 316 164 L 321 187 M 316 164 L 294 170" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
-
-  <!-- Concentric tap ripples -->
-  <circle cx="256" cy="262" r="58" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="2.5" />
-  <circle cx="256" cy="262" r="40" fill="none" stroke="#ffffff" stroke-opacity="0.72" stroke-width="3" />
-  <circle cx="256" cy="262" r="22" fill="#fafafa" />
-  <circle cx="256" cy="262" r="8" fill="#0a0a0a" />
-
-  <!-- Home indicator -->
-  <rect x="224" y="414" width="64" height="6" rx="3" fill="#ffffff" fill-opacity="0.65" />
 </svg>
