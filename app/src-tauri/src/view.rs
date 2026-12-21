@@ -538,24 +538,6 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
             "dimmed",
             t.t("onboarding.step.start.locked"),
         )
-    } else if selected_online.is_none() {
-        let is_err = phase == AppPhase::Error;
-        (
-            t.t(if is_err {
-                "onboarding.error.title"
-            } else {
-                "onboarding.idle.title"
-            }),
-            t.t(if is_err {
-                "onboarding.error.sub"
-            } else {
-                "onboarding.idle.sub"
-            }),
-            if unpaid { "warning" } else { "done" },
-            "current",
-            "dimmed",
-            t.t("onboarding.step.start.noDevice"),
-        )
     } else if let Some(online) = selected_online {
         let is_err = phase == AppPhase::Error;
         let ready_name = short_device_name(&online.name);
@@ -583,6 +565,24 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
                     &params(&[("name", &ready_name)]),
                 )
             },
+        )
+    } else {
+        let is_err = phase == AppPhase::Error;
+        (
+            t.t(if is_err {
+                "onboarding.error.title"
+            } else {
+                "onboarding.idle.title"
+            }),
+            t.t(if is_err {
+                "onboarding.error.sub"
+            } else {
+                "onboarding.idle.sub"
+            }),
+            if unpaid { "warning" } else { "done" },
+            "current",
+            "dimmed",
+            t.t("onboarding.step.start.noDevice"),
         )
     };
 

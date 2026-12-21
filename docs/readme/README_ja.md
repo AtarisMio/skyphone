@@ -17,7 +17,10 @@
 </div>
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Android スマホで Skydive を。無トランスコード H.264 WebRTC で ChatGPT Skydive の音声・テキスト操作を Android と iPhone へ届ける Rust 製 CLI アプリ。" width="1200" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.svg" />
+  <img src="../assets/hero.svg" alt="skyphone — Android スマホで Skydive を。無トランスコード H.264 WebRTC で ChatGPT Skydive の音声・テキスト操作を Android と iPhone へ届ける Rust 製 CLI アプリ。" width="1200" />
+</picture>
 </div>
 
 <a id="one-sentence-setup"></a>

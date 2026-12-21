@@ -4,7 +4,7 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-F4gLU42qKM3fFtBzZ+MP1en4Qv9x69RMb9idj1JZ0aw='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-ILo4CgnW4xtOawI2foUV3TbBVOg1qoN2+JwSTLW3wh0='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # HTML documents: always revalidate so releases & content stay fresh
 /
@@ -16,7 +16,20 @@
 /404.html
   Cache-Control: public, max-age=0, must-revalidate
 
-# Static assets (SVGs, OG image, touch icon): long-lived immutable cache
+# Brand & social assets: revalidate hourly alongside versioned URLs
+/assets/og.png
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/assets/logo.svg
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/assets/hero.svg
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/assets/apple-touch-icon.png
+  Cache-Control: public, max-age=3600, must-revalidate
+
+# Static assets (app screenshots, template mark): long-lived immutable cache
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 

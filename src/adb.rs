@@ -58,6 +58,23 @@ impl Adb {
         Self { path }
     }
 
+    pub(crate) fn std_command(&self) -> std::process::Command {
+        let mut cmd = std::process::Command::new(&self.path);
+        cmd.stdin(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        cmd
+    }
+
+    pub(crate) fn command(&self) -> Command {
+        let mut cmd = Command::from(self.std_command());
+        cmd.kill_on_drop(true);
+        cmd
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -90,16 +107,10 @@ impl Adb {
     }
 
     pub async fn output(&self, args: &[&str]) -> Result<String> {
-        let out = tokio::time::timeout(
-            Duration::from_secs(20),
-            Command::new(&self.path)
-                .args(args)
-                .stdin(Stdio::null())
-                .output(),
-        )
-        .await
-        .with_context(|| format!("adb timed out: {args:?}"))?
-        .with_context(|| format!("failed to execute {} {args:?}", self.path.display()))?;
+        let out = tokio::time::timeout(Duration::from_secs(20), self.command().args(args).output())
+            .await
+            .with_context(|| format!("adb timed out: {args:?}"))?
+            .with_context(|| format!("failed to execute {} {args:?}", self.path.display()))?;
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr);
             bail!("adb {args:?} failed ({}): {}", out.status, stderr.trim());
@@ -108,16 +119,10 @@ impl Adb {
     }
 
     pub async fn output_bytes(&self, args: &[&str]) -> Result<Vec<u8>> {
-        let out = tokio::time::timeout(
-            Duration::from_secs(20),
-            Command::new(&self.path)
-                .args(args)
-                .stdin(Stdio::null())
-                .output(),
-        )
-        .await
-        .with_context(|| format!("adb timed out: {args:?}"))?
-        .with_context(|| format!("failed to execute {} {args:?}", self.path.display()))?;
+        let out = tokio::time::timeout(Duration::from_secs(20), self.command().args(args).output())
+            .await
+            .with_context(|| format!("adb timed out: {args:?}"))?
+            .with_context(|| format!("failed to execute {} {args:?}", self.path.display()))?;
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr);
             bail!("adb {args:?} failed ({}): {}", out.status, stderr.trim());

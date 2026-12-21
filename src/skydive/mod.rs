@@ -141,6 +141,13 @@ pub struct EncodedVideoFrame {
 /// Optional callbacks for embedders (e.g. the Tauri desktop app) without changing CLI behavior.
 pub trait SessionObserver: Send + Sync {
     fn on_phase(&self, _phase: SessionPhase) {}
+    /// Embedders can keep the local stream and signal a manual handshake retry.
+    fn on_handshake_failed(
+        &self,
+        _error: &handshake::SkydiveError,
+    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        None
+    }
     fn on_telemetry(&self, _telemetry: &SessionTelemetry) {}
     fn on_encoded_frame(&self, _frame: EncodedVideoFrame) {}
     fn on_preview_image(&self, _bytes: &[u8], _is_jpeg: bool) {}
@@ -163,6 +170,8 @@ pub struct SessionOptions {
     pub auth_file: PathBuf,
     pub action_log: Option<Arc<Mutex<Vec<ActionLogEntry>>>>,
     pub secure_hint: bool,
+    /// Put a display woken by this session back to sleep on stream teardown.
+    pub restore_display_sleep: bool,
     pub restore_clipboard: bool,
     pub once: bool,
     pub max_duration: Option<f64>,
@@ -204,6 +213,7 @@ impl SessionOptions {
             auth_file,
             action_log: None,
             secure_hint: true,
+            restore_display_sleep: true,
             restore_clipboard: true,
             once: true,
             max_duration: Some(15.0),
@@ -264,6 +274,7 @@ impl Clone for SessionOptions {
             auth_file: self.auth_file.clone(),
             action_log: self.action_log.clone(),
             secure_hint: self.secure_hint,
+            restore_display_sleep: self.restore_display_sleep,
             restore_clipboard: self.restore_clipboard,
             once: self.once,
             max_duration: self.max_duration,
@@ -988,6 +999,7 @@ pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
         &geometry,
         &shared_video,
         opts.secure_hint,
+        opts.restore_display_sleep,
     )
     .await?;
 
@@ -1031,6 +1043,7 @@ async fn open_stream_attached(
     geometry: &Arc<GeometryTracker>,
     shared: &Arc<SharedVideo>,
     secure_hint: bool,
+    restore_display_sleep: bool,
 ) -> Result<(DeviceStream, crate::adapt::ScreenState)> {
     let power_snap = adb.power_settings_snapshot(serial).await.ok();
     if auto_display {
@@ -1086,6 +1099,8 @@ async fn open_stream_attached(
     } = session;
     guard.power_snapshot = power_snap;
     let screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
+    // Disarm both explicit cleanup and Drop before the next cancellation point.
+    guard.woke_display &= restore_display_sleep;
     shared
         .attach(video, Arc::clone(geometry), *cfg, secure_hint, &control)
         .await;
@@ -1122,6 +1137,7 @@ async fn reopen_scrcpy_preserving_session(
         geometry,
         shared_video,
         opts.secure_hint,
+        opts.restore_display_sleep,
     )
     .await?;
     *stream = new_stream;
@@ -1222,6 +1238,25 @@ fn spawn_phone_audio_task(
             }
         }
     })
+}
+
+async fn wait_for_preview_retry(
+    video: &SharedVideo,
+    stop: &mut tokio::sync::watch::Receiver<bool>,
+    retry: tokio::sync::oneshot::Receiver<()>,
+) -> Result<bool> {
+    tokio::select! {
+        biased;
+        _ = stop.wait_for(|stop| *stop) => Ok(false),
+        _ = async {
+            loop {
+                let changed = video.notify.notified();
+                if video.is_eof() { break; }
+                changed.await;
+            }
+        } => anyhow::bail!("Phone video stream ended. Reconnect your device."),
+        result = retry => Ok(result.is_ok()),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1400,6 +1435,20 @@ async fn run_session_supervisor(
             Ok(hs) => hs,
             Err(e) => {
                 let _ = peer.pc.close().await;
+                // Never keep a phone microphone open for a view-only session.
+                if cfg.video_codec == VideoCodec::H264 && !cfg.audio_enabled() {
+                    if let (Some(obs), Some(stop)) = (&opts.observer, &mut stop_rx) {
+                        if let Some(retry) = obs.on_handshake_failed(&e) {
+                            if wait_for_preview_retry(shared_video, stop, retry).await? {
+                                obs.on_phase(SessionPhase::Connecting);
+                                current_phase = SessionPhase::Connecting;
+                                continue 'session;
+                            }
+                            stop_reason.set("stopped");
+                            break 'session;
+                        }
+                    }
+                }
                 match reconnect.on_disconnect(DisconnectKind::HandshakeFailed) {
                     ReconnectDecision::RetryFullSession { delay, attempt } => {
                         set_phase(SessionPhase::Reconnecting, &mut current_phase);
@@ -2347,6 +2396,23 @@ mod tests {
     use super::*;
     use crate::cli::SpeedTier;
     use crate::scrcpy::protocol::{FLAG_CODEC_CONFIG, FLAG_KEYFRAME, FLAG_STREAM_META};
+
+    #[tokio::test]
+    async fn local_preview_only_retries_on_request_and_prioritizes_stop() {
+        let video = SharedVideo::new();
+        let (stop_tx, mut stop) = tokio::sync::watch::channel(false);
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        tx.send(()).unwrap();
+        assert!(wait_for_preview_retry(&video, &mut stop, rx).await.unwrap());
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        stop_tx.send_replace(true);
+        tx.send(()).unwrap();
+        assert!(!wait_for_preview_retry(&video, &mut stop, rx).await.unwrap());
+        stop_tx.send_replace(false);
+        let (_tx, rx) = tokio::sync::oneshot::channel();
+        video.eof.store(true, Ordering::SeqCst);
+        assert!(wait_for_preview_retry(&video, &mut stop, rx).await.is_err());
+    }
 
     #[test]
     fn effective_model_maps_speed_and_honors_explicit_override() {

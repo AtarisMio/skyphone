@@ -949,6 +949,21 @@ mod tests {
     }
 
     #[test]
+    fn preview_survives_polling_and_stops_on_disconnect() {
+        let mut core = signed_in_core();
+        let dev = sample_device("usb-1", "Test");
+        core.apply_devices(vec![dev.clone()]);
+        core.begin_connect(&dev).unwrap();
+        core.preview_only(AppError::new("access_denied"));
+        assert_eq!(core.apply_devices(vec![dev.clone()]), None);
+        assert_eq!(core.snapshot().phase, AppPhase::PreviewOnly);
+        assert!(core.snapshot().phase.is_session_active());
+        core.on_session_ended(None);
+        assert_eq!(core.apply_devices(vec![dev]), None);
+        assert!(core.snapshot().error.is_none());
+    }
+
+    #[test]
     fn multiple_devices_wait_for_selection() {
         let mut core = signed_in_core();
         let target = core.apply_devices(vec![

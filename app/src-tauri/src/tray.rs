@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+#[cfg(target_os = "macos")]
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -14,6 +15,7 @@ const MENU_STATUS: &str = "tray_status";
 const MENU_TOGGLE: &str = "tray_toggle";
 const MENU_QUIT: &str = "tray_quit";
 
+#[cfg(target_os = "macos")]
 const TRAY_TEMPLATE: &[u8] = include_bytes!("../icons/tray-template.png");
 
 pub struct TrayItems {

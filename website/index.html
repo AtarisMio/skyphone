@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>skyphone — Skydive, on your Android phone.</title>
   <meta name="description" content="A CLI app written in Rust that brings ChatGPT Skydive to any Android phone, emulator, or iPhone — hardware-encoded H.264 straight over zero-transcode WebRTC, resolution-adaptive control, and one-click MCP & Skill setup for AI agents." />
-  <meta name="theme-color" content="#060b18" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="color-scheme" content="light" />
   <link rel="canonical" href="https://skyphone.dev/" />
   <link rel="alternate" hreflang="en" href="https://skyphone.dev/" />
   <link rel="alternate" hreflang="zh" href="https://skyphone.dev/?lang=zh" />
@@ -24,7 +24,7 @@
   <meta property="og:url" content="https://skyphone.dev/" />
   <meta property="og:title" content="skyphone — Skydive, on your Android phone." />
   <meta property="og:description" content="ChatGPT Skydive → your Android phone. Voice or text in, millisecond touch out. Zero-transcode H.264 WebRTC at ~2% CPU, built in Rust." />
-  <meta property="og:image" content="https://skyphone.dev/assets/og.png" />
+  <meta property="og:image" content="https://skyphone.dev/assets/og.png?v=20261221" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="skyphone — ChatGPT Skydive voice and text flowing through the zero-transcode Rust WebRTC bridge into an Android phone." data-i18n-content="meta.ogImageAlt" />
@@ -34,36 +34,27 @@
   <meta name="twitter:url" content="https://skyphone.dev/" />
   <meta name="twitter:title" content="skyphone — Skydive, on your Android phone." />
   <meta name="twitter:description" content="A CLI app written in Rust bringing ChatGPT Skydive to Android and iPhone over zero-transcode H.264 WebRTC. Voice or text in, millisecond touch out." />
-  <meta name="twitter:image" content="https://skyphone.dev/assets/og.png" />
+  <meta name="twitter:image" content="https://skyphone.dev/assets/og.png?v=20261221" />
 
   <!-- Icons -->
-  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
-  <link rel="mask-icon" href="assets/logo-mark.svg" color="#38bdf8" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=20261221" />
+  <link rel="mask-icon" href="assets/logo-mark.svg" color="#0a0a0a" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221" />
 
-  <link rel="stylesheet" href="styles.css" />
-  <script src="i18n.js" defer></script>
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261221" />
+  <script src="i18n.js?v=20261221" defer></script>
+  <script src="app.js?v=20261221" defer></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"skyphone","url":"https://skyphone.dev/","description":"A CLI app written in Rust that brings ChatGPT Skydive voice and text control to any Android phone, emulator, or iPhone over zero-transcode H.264 WebRTC.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/qybaihe/skyphone","downloadUrl":"https://github.com/qybaihe/skyphone/releases","programmingLanguage":"Rust","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
 
   <div class="ambient" aria-hidden="true">
-    <div class="ambient-orb ambient-orb--cyan"></div>
-    <div class="ambient-orb ambient-orb--indigo"></div>
     <div class="ambient-grid"></div>
   </div>
 
   <!-- SVG symbol library (zero external requests) -->
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="iconAurora" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#67e8f9" />
-        <stop offset="55%" stop-color="#38bdf8" />
-        <stop offset="100%" stop-color="#818cf8" />
-      </linearGradient>
-    </defs>
     <symbol id="i-globe" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/>
       <path d="M3.5 9.5h17M3.5 14.5h17M12 3c2.3 2.5 3.5 5.5 3.5 9s-1.2 6.5-3.5 9c-2.3-2.5-3.5-5.5-3.5-9s1.2-6.5 3.5-9Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
@@ -82,31 +73,31 @@
       <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24">
-      <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" fill="none" stroke="url(#iconAurora)" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
     </symbol>
     <symbol id="i-screen" viewBox="0 0 24 24">
-      <rect x="3" y="4" width="12" height="16" rx="2.2" fill="none" stroke="url(#iconAurora)" stroke-width="1.7"/>
-      <rect x="13" y="7" width="8" height="13" rx="2" fill="none" stroke="url(#iconAurora)" stroke-width="1.7" stroke-dasharray="2.5 2.5"/>
-      <path d="M7.5 17h3" stroke="url(#iconAurora)" stroke-width="1.7" stroke-linecap="round"/>
+      <rect x="3" y="4" width="12" height="16" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <rect x="13" y="7" width="8" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.5 2.5"/>
+      <path d="M7.5 17h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
     </symbol>
     <symbol id="i-touch" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="3" fill="none" stroke="url(#iconAurora)" stroke-width="1.7"/>
-      <circle cx="12" cy="12" r="7.5" fill="none" stroke="url(#iconAurora)" stroke-width="1.5" stroke-dasharray="3 3"/>
-      <path d="M19 3c1.2 3.2-.8 6.4-4 8" fill="none" stroke="url(#iconAurora)" stroke-width="1.7" stroke-linecap="round"/>
-      <path d="m19.2 6.2-.2-3.2-3.2.3" fill="none" stroke="url(#iconAurora)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <path d="M19 3c1.2 3.2-.8 6.4-4 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="m19.2 6.2-.2-3.2-3.2.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
     <symbol id="i-voice" viewBox="0 0 24 24">
-      <rect x="9" y="2.5" width="6" height="11" rx="3" fill="none" stroke="url(#iconAurora)" stroke-width="1.7"/>
-      <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4.5M8.5 21.5h7" fill="none" stroke="url(#iconAurora)" stroke-width="1.7" stroke-linecap="round"/>
+      <rect x="9" y="2.5" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4.5M8.5 21.5h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
     </symbol>
     <symbol id="i-devices" viewBox="0 0 24 24">
-      <rect x="2.5" y="5" width="9" height="15" rx="2" fill="none" stroke="url(#iconAurora)" stroke-width="1.7"/>
-      <rect x="12.5" y="5" width="9" height="15" rx="2" fill="none" stroke="url(#iconAurora)" stroke-width="1.7"/>
-      <path d="M6 17h2M16 17h2" stroke="url(#iconAurora)" stroke-width="1.7" stroke-linecap="round"/>
+      <rect x="2.5" y="5" width="9" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <rect x="12.5" y="5" width="9" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M6 17h2M16 17h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
     </symbol>
     <symbol id="i-wifi" viewBox="0 0 24 24">
-      <path d="M2.5 8.5a14.5 14.5 0 0 1 19 0M5.8 12.2a9.5 9.5 0 0 1 12.4 0M9.2 15.8a4.5 4.5 0 0 1 5.6 0" fill="none" stroke="url(#iconAurora)" stroke-width="1.7" stroke-linecap="round"/>
-      <circle cx="12" cy="19.5" r="1.5" fill="url(#iconAurora)"/>
+      <path d="M2.5 8.5a14.5 14.5 0 0 1 19 0M5.8 12.2a9.5 9.5 0 0 1 12.4 0M9.2 15.8a4.5 4.5 0 0 1 5.6 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="12" cy="19.5" r="1.5" fill="currentColor"/>
     </symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24">
       <path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -129,7 +120,7 @@
   <header class="site-header" id="top">
     <div class="container nav-inner">
       <a class="brand" href="#top" aria-label="skyphone home" data-i18n-aria-label="a11y.home">
-        <img src="assets/logo.svg" alt="" width="34" height="34" class="brand-logo" />
+        <img src="assets/logo.svg?v=20261221" alt="" width="34" height="34" class="brand-logo" />
         <span class="brand-name">sky<span>phone</span></span>
       </a>
 
@@ -250,8 +241,15 @@
 
             <div class="demo-body">
               <div class="demo-bridge">
+                <div class="bridge-source" aria-hidden="true">
+                  <div class="bridge-source-card">
+                    <span class="bridge-source-label mono">Skydive · /realtime/sd</span>
+                    <span class="bridge-source-mode mono" id="demo-source-mode">48 kHz Opus</span>
+                  </div>
+                  <span class="bridge-vline"><i></i></span>
+                </div>
                 <div class="bridge-node">
-                  <img src="assets/logo.svg" alt="" width="28" height="28" />
+                  <img src="assets/logo.svg?v=20261221" alt="" width="28" height="28" />
                   <div>
                     <strong data-i18n="demo.bridgeTitle">H.264 Passthrough</strong>
                     <span>scrcpy v5.1 → RTP</span>
@@ -283,7 +281,7 @@
                     <span class="phone-status-icons" aria-hidden="true">
                       <svg viewBox="0 0 16 12" width="13" height="10"><rect x="0" y="7" width="2.6" height="5" rx="0.8" fill="currentColor"/><rect x="4.2" y="5" width="2.6" height="7" rx="0.8" fill="currentColor"/><rect x="8.4" y="2.5" width="2.6" height="9.5" rx="0.8" fill="currentColor"/><rect x="12.6" y="0" width="2.6" height="12" rx="0.8" fill="currentColor" opacity="0.45"/></svg>
                       <svg viewBox="0 0 16 12" width="13" height="10"><path d="M1.5 4.2a10 10 0 0 1 13 0M4 7a6.2 6.2 0 0 1 8 0M6.5 9.6a2.4 2.4 0 0 1 3 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11" r="1" fill="currentColor"/></svg>
-                      <svg viewBox="0 0 22 11" width="18" height="10"><rect x="0.6" y="0.6" width="18" height="9.8" rx="2.4" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.1"/><rect x="2.4" y="2.4" width="13" height="6.2" rx="1.2" fill="#67e8f9"/><path d="M20.2 3.6v3.8" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.4" stroke-linecap="round"/></svg>
+                      <svg viewBox="0 0 22 11" width="18" height="10"><rect x="0.6" y="0.6" width="18" height="9.8" rx="2.4" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.1"/><rect x="2.4" y="2.4" width="13" height="6.2" rx="1.2" fill="currentColor"/><path d="M20.2 3.6v3.8" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.4" stroke-linecap="round"/></svg>
                     </span>
                   </div>
 
@@ -313,8 +311,8 @@
                   </div>
 
                   <svg class="phone-swipe" viewBox="0 0 180 200" aria-hidden="true">
-                    <path class="phone-swipe-path" d="M40 160 C80 150, 115 125, 140 85" fill="none" stroke="url(#iconAurora)" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/>
-                    <path d="M131 87 141 82 141 94" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path class="phone-swipe-path" d="M40 160 C80 150, 115 125, 140 85" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/>
+                    <path d="M131 87 141 82 141 94" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
 
                   <div class="tap-target" id="demo-tap" aria-hidden="true">
@@ -360,40 +358,140 @@
         </div>
 
         <div class="features-grid">
-          <article class="feature-card glass-panel">
-            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></div>
-            <h3 data-i18n="features.f1Title">H.264 Zero-Transcode WebRTC</h3>
-            <p data-i18n-html="features.f1Desc"><code>scrcpy-server</code> v5.1 (SHA-256 verified) encodes once in hardware MediaCodec. skyphone packetizes Annex-B straight into RTP (<code>STAP-A</code> / <code>FU-A</code>) at ~2% CPU and 17–24 fps — no FFmpeg decode/re-encode loop.</p>
+          <!-- Bento micro-illustrations inspired by 21st.dev Feature Bento & fancy-ui Bento Grid (MIT) -->
+          <article class="feature-card feature-card--7 glass-panel">
+            <div class="bento-visual" aria-hidden="true">
+              <div class="bv-pipeline">
+                <div class="bv-pipe-row bv-pipe-row--main">
+                  <span class="bv-node bv-node--solid">H.264</span>
+                  <div class="bv-rail"><i></i><i></i><i></i></div>
+                  <span class="bv-node">RTP</span>
+                  <div class="bv-rail bv-rail--short"><i></i><i></i></div>
+                  <span class="bv-node bv-node--dark">WebRTC</span>
+                </div>
+                <div class="bv-pipe-row bv-pipe-row--bypass">
+                  <span class="bv-tag">Annex-B · STAP-A / FU-A</span>
+                  <div class="bv-bypass-line"><s>decode → re-encode</s></div>
+                  <span class="bv-pill">0x transcode</span>
+                </div>
+              </div>
+            </div>
+            <div class="feature-body">
+              <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></div>
+              <h3 data-i18n="features.f1Title">H.264 Zero-Transcode WebRTC</h3>
+              <p data-i18n-html="features.f1Desc"><code>scrcpy-server</code> v5.1 (SHA-256 verified) encodes once in hardware MediaCodec. skyphone packetizes Annex-B straight into RTP (<code>STAP-A</code> / <code>FU-A</code>) at ~2% CPU and 17–24 fps — no FFmpeg decode/re-encode loop.</p>
+            </div>
           </article>
 
-          <article class="feature-card glass-panel">
-            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg></div>
-            <h3 data-i18n="features.f2Title">Full-Res, Portrait, Landscape &amp; Foldables</h3>
-            <p data-i18n-html="features.f2Desc">An atomic 3-layer <code>GeometrySnapshot</code> (Wire → Video → Pixel) maps model coordinates to physical pixels. Rotate, resize, or hot-swap foldable inner and outer displays without losing tap accuracy.</p>
+          <article class="feature-card feature-card--5 glass-panel">
+            <div class="bento-visual" aria-hidden="true">
+              <div class="bv-geometry">
+                <div class="bv-geo-stage">
+                  <div class="bv-device bv-device--portrait"><span class="bv-target"></span></div>
+                  <div class="bv-device bv-device--fold"><span class="bv-hinge"></span><span class="bv-target"></span></div>
+                  <div class="bv-device bv-device--landscape"><span class="bv-target"></span></div>
+                </div>
+                <div class="bv-geo-meta mono">
+                  <span>Wire</span><b>→</b><span>Video</span><b>→</b><span>Pixel</span>
+                </div>
+              </div>
+            </div>
+            <div class="feature-body">
+              <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg></div>
+              <h3 data-i18n="features.f2Title">Full-Res, Portrait, Landscape &amp; Foldables</h3>
+              <p data-i18n-html="features.f2Desc">An atomic 3-layer <code>GeometrySnapshot</code> (Wire → Video → Pixel) maps model coordinates to physical pixels. Rotate, resize, or hot-swap foldable inner and outer displays without losing tap accuracy.</p>
+            </div>
           </article>
 
-          <article class="feature-card glass-panel">
-            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-touch"/></svg></div>
-            <h3 data-i18n="features.f3Title">Millisecond Touch &amp; Gestures</h3>
-            <p data-i18n="features.f3Desc">32-byte multi-pointer scrcpy control writes in ~2 ms. Edge back/home gestures, two-finger pinch zoom, inertial flings, long-press, and UTF-8 clipboard paste (Chinese included) with automatic clipboard restore.</p>
+          <article class="feature-card feature-card--5 glass-panel">
+            <div class="bento-visual" aria-hidden="true">
+              <div class="bv-touch">
+                <div class="bv-latency">
+                  <div class="bv-lat-row">
+                    <span class="mono">skyphone</span>
+                    <div class="bv-bar"><i class="bv-bar--fast"></i></div>
+                    <strong class="mono">~2ms</strong>
+                  </div>
+                  <div class="bv-lat-row bv-lat-row--muted">
+                    <span class="mono">re-encode</span>
+                    <div class="bv-bar"><i class="bv-bar--slow"></i></div>
+                    <span class="mono">80ms+</span>
+                  </div>
+                </div>
+                <div class="bv-ripple"><i></i><i></i><b></b></div>
+              </div>
+            </div>
+            <div class="feature-body">
+              <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-touch"/></svg></div>
+              <h3 data-i18n="features.f3Title">Millisecond Touch &amp; Gestures</h3>
+              <p data-i18n="features.f3Desc">32-byte multi-pointer scrcpy control writes in ~2 ms. Edge back/home gestures, two-finger pinch zoom, inertial flings, long-press, and UTF-8 clipboard paste (Chinese included) with automatic clipboard restore.</p>
+            </div>
           </article>
 
-          <article class="feature-card glass-panel">
-            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-voice"/></svg></div>
-            <h3 data-i18n="features.f4Title">Voice + Text Dual-Mode</h3>
-            <p data-i18n-html="features.f4Desc">Speak naturally at 48 kHz Opus with Android 11+ phone-audio mixing, type in the terminal anytime, or enable <code>--uiautomator</code> XML grounding so the model can tap exact UI elements by label.</p>
+          <article class="feature-card feature-card--7 glass-panel">
+            <div class="bento-visual" aria-hidden="true">
+              <div class="bv-voice">
+                <div class="bv-voice-wave">
+                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <div class="bv-voice-mid mono">48 kHz Opus</div>
+                <div class="bv-xml">
+                  <span class="bv-xml-scan"></span>
+                  <span class="mono">--uiautomator · bounds[84,412][312,496]</span>
+                </div>
+              </div>
+            </div>
+            <div class="feature-body">
+              <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-voice"/></svg></div>
+              <h3 data-i18n="features.f4Title">Voice + Text Dual-Mode</h3>
+              <p data-i18n-html="features.f4Desc">Speak naturally at 48 kHz Opus with Android 11+ phone-audio mixing, type in the terminal anytime, or enable <code>--uiautomator</code> XML grounding so the model can tap exact UI elements by label.</p>
+            </div>
           </article>
 
-          <article class="feature-card glass-panel">
-            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-devices"/></svg></div>
-            <h3 data-i18n="features.f5Title">Concurrent Multi-Device</h3>
-            <p data-i18n-html="features.f5Desc">Drive several phones or emulators in parallel with <code>--device A --device B</code>. Random per-device <code>scid</code> sockets, dynamic ADB port forwarding, and isolated session registries prevent cross-talk.</p>
+          <article class="feature-card feature-card--6 glass-panel">
+            <div class="bento-visual" aria-hidden="true">
+              <div class="bv-multi">
+                <div class="bv-lane">
+                  <span class="mono">--device A</span>
+                  <div class="bv-lane-track"><i></i></div>
+                  <code>scid 8f2a</code>
+                </div>
+                <div class="bv-lane">
+                  <span class="mono">--device B</span>
+                  <div class="bv-lane-track"><i></i></div>
+                  <code>scid 31c9</code>
+                </div>
+                <div class="bv-lane">
+                  <span class="mono">--device C</span>
+                  <div class="bv-lane-track"><i></i></div>
+                  <code>scid e704</code>
+                </div>
+              </div>
+            </div>
+            <div class="feature-body">
+              <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-devices"/></svg></div>
+              <h3 data-i18n="features.f5Title">Concurrent Multi-Device</h3>
+              <p data-i18n-html="features.f5Desc">Drive several phones or emulators in parallel with <code>--device A --device B</code>. Random per-device <code>scid</code> sockets, dynamic ADB port forwarding, and isolated session registries prevent cross-talk.</p>
+            </div>
           </article>
 
-          <article class="feature-card glass-panel">
-            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg></div>
-            <h3 data-i18n="features.f6Title">Wireless ADB &amp; Emulator Presets</h3>
-            <p data-i18n="features.f6Desc">Pair Android 11+ wireless debugging in one command, auto-reconnect dropped streams while keeping WebRTC alive, and connect MuMu, LDPlayer, Nox, or BlueStacks with built-in port presets.</p>
+          <article class="feature-card feature-card--6 glass-panel">
+            <div class="bento-visual" aria-hidden="true">
+              <div class="bv-wireless">
+                <div class="bv-radar"><i></i><i></i><i></i><b></b></div>
+                <div class="bv-presets mono">
+                  <span>mumu</span>
+                  <span>ldplayer</span>
+                  <span>nox</span>
+                  <span>bluestacks</span>
+                </div>
+              </div>
+            </div>
+            <div class="feature-body">
+              <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg></div>
+              <h3 data-i18n="features.f6Title">Wireless ADB &amp; Emulator Presets</h3>
+              <p data-i18n="features.f6Desc">Pair Android 11+ wireless debugging in one command, auto-reconnect dropped streams while keeping WebRTC alive, and connect MuMu, LDPlayer, Nox, or BlueStacks with built-in port presets.</p>
+            </div>
           </article>
         </div>
 
@@ -408,14 +506,14 @@
             </a>
           </div>
           <div class="pipeline-scroll">
-            <img src="assets/hero.svg" alt="Diagram of ChatGPT Skydive voice and text flowing via WebRTC into the skyphone Rust H.264 passthrough bridge, then diving into an Android phone with atomic geometry mapping and ~2ms touch." data-i18n-alt="features.pipeAlt" width="1280" height="440" decoding="async" />
+            <img src="assets/hero.svg?v=20261221" alt="Diagram of ChatGPT Skydive voice and text flowing via WebRTC into the skyphone Rust H.264 passthrough bridge, then diving into an Android phone with atomic geometry mapping and ~2ms touch." data-i18n-alt="features.pipeAlt" width="1280" height="440" decoding="async" />
           </div>
         </figure>
       </div>
     </section>
 
     <!-- 4. Quick Start -->
-    <section class="section-pad section-tint" id="quickstart">
+    <section class="section-pad section-dark" id="quickstart">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow" data-i18n="quick.eyebrow">QUICK START</span>
@@ -913,6 +1011,7 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted" data-
               <span class="download-detail" data-i18n-html="download.macArmDetail">M1 / M2 / M3 / M4 · <code>.dmg</code></span>
             </div>
             <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg>
+            <svg class="icon download-check" aria-hidden="true"><use href="#i-check"/></svg>
           </a>
 
           <a class="download-card glass-panel" data-platform="macos-x64" href="https://github.com/qybaihe/skyphone/releases" target="_blank" rel="noopener noreferrer">
@@ -923,6 +1022,7 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted" data-
               <span class="download-detail" data-i18n-html="download.macIntelDetail">x86_64 Mac · <code>.dmg</code></span>
             </div>
             <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg>
+            <svg class="icon download-check" aria-hidden="true"><use href="#i-check"/></svg>
           </a>
 
           <a class="download-card glass-panel" data-platform="windows-x64" href="https://github.com/qybaihe/skyphone/releases" target="_blank" rel="noopener noreferrer">
@@ -933,6 +1033,7 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted" data-
               <span class="download-detail" data-i18n-html="download.winDetail">64-bit installer · <code>.msi</code></span>
             </div>
             <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg>
+            <svg class="icon download-check" aria-hidden="true"><use href="#i-check"/></svg>
           </a>
 
           <a class="download-card glass-panel" data-platform="cli" href="https://github.com/qybaihe/skyphone/releases" target="_blank" rel="noopener noreferrer">
@@ -943,6 +1044,7 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted" data-
               <span class="download-detail" data-i18n="download.cliDetail">~12 MiB · macOS · Linux · Windows</span>
             </div>
             <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg>
+            <svg class="icon download-check" aria-hidden="true"><use href="#i-check"/></svg>
           </a>
         </div>
 
@@ -1030,7 +1132,7 @@ cd skyphone &amp;&amp; cargo install --path .</code></pre>
   <footer class="site-footer">
     <div class="container">
       <div class="disclaimer-banner" role="note">
-        <img src="assets/logo.svg" alt="" width="32" height="32" />
+        <img src="assets/logo.svg?v=20261221" alt="" width="32" height="32" />
         <p>
           <span data-i18n="footer.trademark">ChatGPT and Skydive are trademarks of OpenAI.</span>
         </p>
@@ -1039,7 +1141,7 @@ cd skyphone &amp;&amp; cargo install --path .</code></pre>
       <div class="footer-main">
         <div class="footer-brand">
           <a class="brand" href="#top" aria-label="Back to top" data-i18n-aria-label="footer.backTop">
-            <img src="assets/logo.svg" alt="" width="30" height="30" class="brand-logo" />
+            <img src="assets/logo.svg?v=20261221" alt="" width="30" height="30" class="brand-logo" />
             <span class="brand-name">sky<span>phone</span></span>
           </a>
           <p data-i18n-html="footer.tagline">Voice or text in, millisecond touch out.<br />An open-source Rust bridge for real-time mobile control.</p>
@@ -1070,6 +1172,11 @@ cd skyphone &amp;&amp; cargo install --path .</code></pre>
       <div class="footer-bottom">
         <span data-i18n-html="footer.copyright">Dual-licensed under <strong>MIT OR Apache-2.0</strong> · Copyright skyphone contributors</span>
         <span data-i18n-html="footer.built"><a href="https://skyphone.dev">skyphone.dev</a> · Built in Rust · Zero-transcode WebRTC</span>
+      </div>
+
+      <!-- Giant wordmark pattern inspired by 21st.dev Giant Wordmark Footer -->
+      <div class="footer-wordmark" aria-hidden="true">
+        <span>s</span><span>k</span><span>y</span><span>p</span><span>h</span><span>o</span><span>n</span><span>e</span>
       </div>
     </div>
   </footer>

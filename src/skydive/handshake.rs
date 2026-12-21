@@ -5,8 +5,9 @@ use thiserror::Error;
 use crate::auth::AuthCredentials;
 
 pub const DEFAULT_SD_URL: &str = "https://chatgpt.com/realtime/sd";
-pub const SKYDIVE_USER_AGENT: &str = "Skydive/1.0 (macOS) SkydiveEvents/1";
-pub const OAI_CLIENT_VERSION: &str = "26.1212.21740";
+// Identify this client by its own build. Skyphone is not a particular release
+// of the first-party desktop application.
+pub const SKYDIVE_USER_AGENT: &str = concat!("skyphone/", env!("CARGO_PKG_VERSION"));
 pub const DEFAULT_MODEL: &str = "sd-fast";
 pub const ULTRAFAST_MODEL: &str = "sd-ultrafast";
 
@@ -49,10 +50,7 @@ pub struct HandshakeTransport {
 
 #[derive(Debug, Error)]
 pub enum SkydiveError {
-    #[error(
-        "Skydive access denied (HTTP 403 forbidden). Live Skydive control requires an active \
-         paid ChatGPT subscription (Plus, Pro, or ProMax) with Skydive access enabled. Server said: {0}"
-    )]
+    #[error("Skydive denied session creation (HTTP 403). The response does not confirm a subscription problem.")]
     Forbidden(String),
     #[error(
         "Skydive authentication failed (HTTP 401). Run `skyphone login` to refresh your session."
@@ -143,7 +141,6 @@ pub async fn create_session_with_config(
         .header("Authorization", format!("Bearer {}", creds.access_token))
         .header("ChatGPT-Account-ID", &creds.account_id)
         .header("User-Agent", SKYDIVE_USER_AGENT)
-        .header("OAI-Client-Version", OAI_CLIENT_VERSION)
         .header("X-Skydive-Preview", "1")
         .header("Content-Type", "application/json")
         .json(&body)
@@ -210,11 +207,11 @@ mod tests {
     }
 
     #[test]
-    fn forbidden_error_explains_plan_requirement() {
+    fn forbidden_does_not_infer_plan_or_echo_the_response() {
         let err = SkydiveError::Forbidden("forbidden".to_owned()).to_string();
         assert!(err.contains("403"));
-        assert!(err.contains("paid ChatGPT subscription"));
-        assert!(err.contains("Plus, Pro, or ProMax"));
+        assert!(!err.contains("forbidden"));
+        assert!(!err.contains("Plus"));
     }
 
     #[test]

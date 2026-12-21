@@ -89,8 +89,8 @@ impl AppError {
             || (lower.contains("credentials") && lower.contains("expired"))
         {
             Self::new("auth_expired")
-        } else if (lower.contains("unauthorized")
-            || (lower.contains("usb debugging") && lower.contains("allow")))
+        } else if lower.contains("unauthorized")
+            || (lower.contains("usb debugging") && lower.contains("allow"))
         {
             Self::new("unauthorized")
         } else if lower.contains("adb not found") || lower.contains("platform-tools") {

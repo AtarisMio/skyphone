@@ -583,8 +583,7 @@ impl SessionObserver for DesktopObserver {
             .retry
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = Some(tx);
-        self.controller
-            .update(|core| core.preview_only(app_error));
+        self.controller.update(|core| core.preview_only(app_error));
         Some(rx)
     }
 
