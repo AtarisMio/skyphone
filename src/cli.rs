@@ -7,7 +7,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 #[command(
     name = "skyphone",
     version,
-    about = "Control any Android phone or emulator in real time with voice or text"
+    about = "Control any Android phone or emulator in real time with ChatGPT Skydive using voice or text"
 )]
 pub struct Cli {
     /// Path to auth JSON (overrides ~/.skyphone/auth.json)
