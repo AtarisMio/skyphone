@@ -21,7 +21,7 @@
   --cyan-bg: rgba(56, 189, 248, 0.11);
   --grad-aurora: linear-gradient(96deg, #a5f3fc 0%, #67e8f9 26%, #38bdf8 60%, #818cf8 100%);
   --grad-btn: linear-gradient(135deg, #0ea5e9 0%, #2563eb 54%, #4f46e5 100%);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "PingFang TC", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Apple SD Gothic Neo", "Malgun Gothic", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans Arabic", "Tahoma", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Apple SD Gothic Neo", "Malgun Gothic", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", "JetBrains Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --radius-sm: 10px;
   --radius: 16px;
@@ -3105,66 +3105,6 @@ html.js-reveal [data-reveal].is-revealed {
   .lang-menu {
     width: min(260px, calc(100vw - 36px));
   }
-}
-
-/* Keep terminals, code, telemetry & phone mockup LTR inside RTL locales */
-.code-window,
-.cmd-line,
-.agent-code,
-.tool-line,
-.tool-out,
-.mcp-tags,
-.demo-stage,
-.speed-model,
-.preset-list,
-.app-tour-title,
-.metrics-strip,
-.not-found-cmd {
-  direction: ltr;
-  unicode-bidi: isolate;
-}
-
-.code-window pre,
-.cmd-line,
-.agent-code,
-.tool-line,
-.tool-out {
-  text-align: left;
-}
-
-/* RTL mirroring refinements */
-[dir="rtl"] .text-link .icon,
-[dir="rtl"] .app-showcase-actions .btn--glass .icon,
-[dir="rtl"] #releases-fallback-link .icon,
-[dir="rtl"] .download-arrow {
-  transform: scaleX(-1);
-}
-
-[dir="rtl"] .download-card:hover .download-arrow {
-  transform: scaleX(-1) translateY(2px);
-}
-
-[dir="rtl"] .hero-title,
-[dir="rtl"] .section-head h2,
-[dir="rtl"] .feature-card h3,
-[dir="rtl"] .step-card h3,
-[dir="rtl"] .speed-card h3,
-[dir="rtl"] .compat-head h3,
-[dir="rtl"] .faq-item summary {
-  letter-spacing: 0;
-  line-height: 1.28;
-}
-
-[dir="rtl"] .hero-title {
-  line-height: 1.2;
-}
-
-:lang(th) .hero-title,
-:lang(th) .section-head h2,
-:lang(ml) .hero-title,
-:lang(ml) .section-head h2 {
-  letter-spacing: -0.01em;
-  line-height: 1.22;
 }
 
 @keyframes langMenuIn {
