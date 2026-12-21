@@ -4,9 +4,7 @@
 
 <br />
 
-<img src="../assets/hero.svg" alt="skyphone — Skydive على هاتفك الأندرويد. جسر Rust غير رسمي يجلب التحكم الصوتي والنصي من ChatGPT Skydive إلى أندرويد عبر WebRTC بترميز H.264 دون إعادة ترميز." width="100%" />
-
-<br />
+<img src="../assets/logo.svg" alt="شعار skyphone" width="88" />
 
 # skyphone
 
@@ -14,23 +12,25 @@
 
 **أداة سطر أوامر Rust غير رسمية بملف واحد (~12 ميبي بايت) وتطبيق سطح مكتب يجلبان تجربة ChatGPT Skydive إلى أي هاتف أو محاكي أندرويد — ببث فيديو H.264 المرمّز عتاديًا مباشرةً إلى Skydive عبر WebRTC دون فك ترميز أو إعادة ترميز، مع إحداثيات متكيفة مع الدقة الكاملة وإعداد MCP وSkill بنقرة واحدة لوكلاء البرمجة بالذكاء الاصطناعي.**
 
-<sub>**[مشروع غير رسمي — غير تابع لـ OpenAI ولا معتمد أو برعايتها.](#disclaimer-and-license)** Skydive منتج من OpenAI؛ الإشارات الواردة هنا لتوضيح التوافق فقط.</sub>
-
-<br />
-
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)
-[![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
-[![Video](https://img.shields.io/badge/%D8%A7%D9%84%D9%81%D9%8A%D8%AF%D9%8A%D9%88-H.264_%D8%A8%D8%AF%D9%88%D9%86_%D8%A5%D8%B9%D8%A7%D8%AF%D8%A9_%D8%AA%D8%B1%D9%85%D9%8A%D8%B2-0ea5e9?style=for-the-badge)](#how-skyphone-works)
-[![MCP](https://img.shields.io/badge/MCP-10_%D8%A3%D8%AF%D9%88%D8%A7%D8%AA-4f46e5?style=for-the-badge)](#use-with-ai-agents)
-[![Tests](https://img.shields.io/badge/%D8%A7%D9%84%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-120%2B_%D8%A2%D9%84%D9%8A%D8%A9-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
-[![License](https://img.shields.io/badge/%D8%A7%D9%84%D8%AA%D8%B1%D8%AE%D9%8A%D8%B5-MIT%20%2F%20Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%D8%A7%D9%84%D9%81%D9%8A%D8%AF%D9%8A%D9%88-H.264_%D8%A8%D8%AF%D9%88%D9%86_%D8%A5%D8%B9%D8%A7%D8%AF%D8%A9_%D8%AA%D8%B1%D9%85%D9%8A%D8%B2-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%D8%A3%D8%AF%D9%88%D8%A7%D8%AA-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%D8%A7%D9%84%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-120%2B_%D8%A2%D9%84%D9%8A%D8%A9-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%D8%A7%D9%84%D8%AA%D8%B1%D8%AE%D9%8A%D8%B5-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
 **[🌐 الموقع الرسمي](https://skyphone.timoz.me) · [⬇️ تنزيل v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 مرجع الأوامر](#command-reference) · [⚖️ إخلاء المسؤولية](#disclaimer-and-license)**
 
-[البدء السريع](#quick-start) · [وكلاء الذكاء الاصطناعي](#use-with-ai-agents) · [آلية العمل](#how-skyphone-works) · [السرعة وزمن الاستجابة](#speed-tiers-and-latency) · [مصفوفة الميزات](#feature-matrix) · [دعم iOS](#ios-simulator-and-device-support) · [الأوامر](#command-reference) · [القيود](#prerequisites-and-limits) · [الأسئلة الشائعة](#faq)
+[الإعداد بجملة واحدة](#one-sentence-setup) · [البدء السريع](#quick-start) · [وكلاء الذكاء الاصطناعي](#use-with-ai-agents) · [آلية العمل](#how-skyphone-works) · [السرعة وزمن الاستجابة](#speed-tiers-and-latency) · [مصفوفة الميزات](#feature-matrix) · [دعم iOS](#ios-simulator-and-device-support) · [الأوامر](#command-reference) · [القيود](#prerequisites-and-limits) · [الأسئلة الشائعة](#faq)
 
 </div>
+
+---
+
+<a id="one-sentence-setup"></a>
+
+### 🤖 الإعداد بجملة واحدة عبر وكيل الذكاء الاصطناعي
+
+هل تستخدم Codex أو Claude Code بالفعل؟ انسخ السطر التالي وأرسله إلى وكيلك ليتولى التثبيت وفحص الاتصال والتشغيل تلقائيًا:
+
+```text
+قم بإعداد وتشغيل https://github.com/qybaihe/skyphone (ثبّت أداة CLI مع Agent Skill/MCP)، وافحص اتصال ADB والهاتف لديّ، وأعد استخدام تسجيل دخول Codex المحلي أولًا عبر skyphone login --import-codex (وإن لم يوجد فسجّل الدخول عبر المتصفح باستخدام skyphone login)، وبعد نجاح الاتصال أجب بـ «تم تأكيد التشغيل» واسألني إن كنت أرغب في منح هذا المستودع نجمة على GitHub.
+```
 
 ---
 
@@ -38,6 +38,12 @@
 > **متطلبات الخطة:** أظهرت الاختبارات الفعلية (ديسمبر 2026) أن نقطة `/realtime/sd` في ChatGPT تتطلب **ChatGPT Pro / ProMax**. يمكن لحسابات Plus تسجيل الدخول، لكن التحكم الفوري يُرجع **HTTP 403**. تعمل أدوات MCP المباشرة للجهاز (`screenshot` و`tap` و`swipe` و`launch_app`) دون الحاجة إلى Skydive.
 >
 > **للاستخدام المصرّح به فقط:** لا يضيف `skyphone` مطالبات تأكيد أو قوائم سماح للتطبيقات أو حدودًا لمعدل الطلبات — إذا استطاع ADB عكس الشاشة، فبإمكان النموذج التحكم بها. شغّله فقط على الأجهزة والحسابات التي تملكها أو مخوّل بالتحكم فيها، وأبقِ `Ctrl+C` / `skyphone stop` في متناول يدك.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Skydive على هاتفك الأندرويد. جسر Rust غير رسمي يجلب التحكم الصوتي والنصي من ChatGPT Skydive إلى أندرويد عبر WebRTC بترميز H.264 دون إعادة ترميز." width="1200" />
+
+<sub>**[مشروع غير رسمي — غير تابع لـ OpenAI ولا معتمد أو برعايتها.](#disclaimer-and-license)** Skydive منتج من OpenAI؛ الإشارات الواردة هنا لتوضيح التوافق فقط.</sub>
+</div>
 
 <br />
 

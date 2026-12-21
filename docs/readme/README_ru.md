@@ -4,9 +4,7 @@
 
 <br />
 
-<img src="../assets/hero.svg" alt="skyphone — Skydive на вашем Android-смартфоне. Неофициальный Rust-мост для голосового и текстового управления Android через ChatGPT Skydive по WebRTC H.264 без транскодирования." width="100%" />
-
-<br />
+<img src="../assets/logo.svg" alt="Логотип skyphone" width="88" />
 
 # skyphone
 
@@ -14,23 +12,25 @@
 
 **Неофициальный однофайловый Rust CLI (~12 МиБ) и десктопное приложение, переносящие ChatGPT Skydive на любой Android-смартфон или эмулятор: аппаратный H.264 передаётся напрямую в Skydive по WebRTC без декодирования и перекодирования, с адаптивными координатами для любого разрешения и настройкой MCP и Skill в один клик для AI-агентов.**
 
-<sub>**[Неофициальный проект — не связан с OpenAI, не одобрен и не спонсируется OpenAI.](#disclaimer-and-license)** Skydive является продуктом OpenAI; упоминания здесь служат исключительно для иллюстрации совместимости.</sub>
-
-<br />
-
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)
-[![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
-[![Video](https://img.shields.io/badge/%D0%92%D0%B8%D0%B4%D0%B5%D0%BE-H.264_%D0%91%D0%B5%D0%B7_%D0%A2%D1%80%D0%B0%D0%BD%D1%81%D0%BA%D0%BE%D0%B4%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F-0ea5e9?style=for-the-badge)](#how-skyphone-works)
-[![MCP](https://img.shields.io/badge/MCP-10_%D0%98%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2-4f46e5?style=for-the-badge)](#use-with-ai-agents)
-[![Tests](https://img.shields.io/badge/%D0%A2%D0%B5%D1%81%D1%82%D1%8B-120%2B_%D0%90%D0%B2%D1%82%D0%BE%D1%82%D0%B5%D1%81%D1%82%D0%BE%D0%B2-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
-[![License](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT%20%2F%20Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%D0%92%D0%B8%D0%B4%D0%B5%D0%BE-H.264_%D0%91%D0%B5%D0%B7_%D0%A2%D1%80%D0%B0%D0%BD%D1%81%D0%BA%D0%BE%D0%B4%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%D0%98%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%D0%A2%D0%B5%D1%81%D1%82%D1%8B-120%2B_%D0%90%D0%B2%D1%82%D0%BE%D1%82%D0%B5%D1%81%D1%82%D0%BE%D0%B2-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
 **[🌐 Официальный сайт](https://skyphone.timoz.me) · [⬇️ Скачать v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Справочник команд](#command-reference) · [⚖️ Отказ от ответственности](#disclaimer-and-license)**
 
-[Быстрый старт](#quick-start) · [AI-агенты](#use-with-ai-agents) · [Как это работает](#how-skyphone-works) · [Скорость и задержка](#speed-tiers-and-latency) · [Таблица возможностей](#feature-matrix) · [Поддержка iOS](#ios-simulator-and-device-support) · [Команды](#command-reference) · [Ограничения](#prerequisites-and-limits) · [FAQ](#faq)
+[Настройка одной фразой](#one-sentence-setup) · [Быстрый старт](#quick-start) · [AI-агенты](#use-with-ai-agents) · [Как это работает](#how-skyphone-works) · [Скорость и задержка](#speed-tiers-and-latency) · [Таблица возможностей](#feature-matrix) · [Поддержка iOS](#ios-simulator-and-device-support) · [Команды](#command-reference) · [Ограничения](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
+
+---
+
+<a id="one-sentence-setup"></a>
+
+### 🤖 Настройка одной фразой через AI-агента
+
+Уже используете Codex или Claude Code? Скопируйте строку ниже и отправьте своему агенту — он сам установит skyphone, проверит подключение и запустит сессию:
+
+```text
+Установи и запусти https://github.com/qybaihe/skyphone (включая CLI и Agent Skill/MCP), проверь мой ADB и подключение телефона, сначала используй мой локальный вход Codex через skyphone login --import-codex (если его нет — войди через браузер командой skyphone login), а после успешного подключения ответь «Запуск подтверждён» и спроси, хочу ли я поставить звезду этому репозиторию на GitHub.
+```
 
 ---
 
@@ -38,6 +38,12 @@
 > **Требование к тарифу:** Живые тесты (декабрь 2026 г.) показывают, что `/realtime/sd` в ChatGPT требует **ChatGPT Pro / ProMax**. Аккаунты Plus могут войти, но управление в реальном времени возвращает **HTTP 403**. Прямые MCP-инструменты устройства (`screenshot`, `tap`, `swipe`, `launch_app`) работают без Skydive.
 >
 > **Только для авторизованного использования:** В `skyphone` нет диалогов подтверждения, белых списков приложений или ограничений частоты — если ADB может транслировать экран, модель может им управлять. Запускайте только на собственных или авторизованных устройствах и аккаунтах и держите `Ctrl+C` / `skyphone stop` под рукой.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Skydive на вашем Android-смартфоне. Неофициальный Rust-мост для голосового и текстового управления Android через ChatGPT Skydive по WebRTC H.264 без транскодирования." width="1200" />
+
+<sub>**[Неофициальный проект — не связан с OpenAI, не одобрен и не спонсируется OpenAI.](#disclaimer-and-license)** Skydive является продуктом OpenAI; упоминания здесь служат исключительно для иллюстрации совместимости.</sub>
+</div>
 
 <br />
 

@@ -4,9 +4,7 @@
 
 <br />
 
-<img src="../assets/hero.svg" alt="skyphone —— 在安卓手机上运行 Skydive。非官方 Rust 桥接工具，通过 H.264 零转码 WebRTC 将 ChatGPT Skydive 的语音与文字操控带到安卓设备。" width="100%" />
-
-<br />
+<img src="../assets/logo.svg" alt="skyphone 标志" width="88" />
 
 # skyphone
 
@@ -14,23 +12,25 @@
 
 **非官方的单文件 ~12 MiB Rust CLI 与桌面应用，将 ChatGPT Skydive 体验带到任意安卓真机或模拟器 —— 手机硬件编码的 H.264 视频经 WebRTC 零解码、零重编码直通 Skydive，全分辨率坐标自适应，并为 AI 编程 Agent 提供一键接入的 MCP 与 Skill。**
 
-<sub>**[非官方开源项目，与 OpenAI 无任何隶属、背书或赞助关系。](#disclaimer-and-license)** Skydive 是 OpenAI 的产品，本文提及仅用于说明兼容性。</sub>
-
-<br />
-
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E5%8F%91%E5%B8%83-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)
-[![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
-[![Video](https://img.shields.io/badge/%E8%A7%86%E9%A2%91-H.264_%E9%9B%B6%E8%BD%AC%E7%A0%81%E7%9B%B4%E9%80%9A-0ea5e9?style=for-the-badge)](#how-skyphone-works)
-[![MCP](https://img.shields.io/badge/MCP-10_%E9%A1%B9%E5%B7%A5%E5%85%B7-4f46e5?style=for-the-badge)](#use-with-ai-agents)
-[![Tests](https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-120%2B_%E9%A1%B9%E8%87%AA%E5%8A%A8%E5%8C%96-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
-[![License](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT%20%2F%20Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E5%8F%91%E5%B8%83-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%E8%A7%86%E9%A2%91-H.264_%E9%9B%B6%E8%BD%AC%E7%A0%81%E7%9B%B4%E9%80%9A-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%E9%A1%B9%E5%B7%A5%E5%85%B7-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-120%2B_%E9%A1%B9%E8%87%AA%E5%8A%A8%E5%8C%96-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
 **[🌐 官方网站](https://skyphone.timoz.me) · [⬇️ 下载 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 命令参考](#command-reference) · [⚖️ 免责声明](#disclaimer-and-license)**
 
-[快速上手](#quick-start) · [接入 AI Agent](#use-with-ai-agents) · [工作原理](#how-skyphone-works) · [速度档位与延迟](#speed-tiers-and-latency) · [功能矩阵](#feature-matrix) · [iOS 支持](#ios-simulator-and-device-support) · [命令参考](#command-reference) · [限制说明](#prerequisites-and-limits) · [常见问题](#faq)
+[一句话配置](#one-sentence-setup) · [快速上手](#quick-start) · [接入 AI Agent](#use-with-ai-agents) · [工作原理](#how-skyphone-works) · [速度档位与延迟](#speed-tiers-and-latency) · [功能矩阵](#feature-matrix) · [iOS 支持](#ios-simulator-and-device-support) · [命令参考](#command-reference) · [限制说明](#prerequisites-and-limits) · [常见问题](#faq)
 
 </div>
+
+---
+
+<a id="one-sentence-setup"></a>
+
+### 🤖 一句话交给 Agent 自动配置
+
+正在用 Codex 或 Claude Code？复制下面这句话直接发给你的 Agent，即可自动完成安装、检查连接并启动：
+
+```text
+帮我安装并启动 https://github.com/qybaihe/skyphone（安装 CLI 及 Agent Skill/MCP），检查我的 ADB 和手机连接情况，优先用 skyphone login --import-codex 复用我本机的 Codex 登录态（没有则走浏览器登录），启动成功后回复“确认启动”，并问我要不要给这个 GitHub 项目点个 Star。
+```
 
 ---
 
@@ -38,6 +38,12 @@
 > **套餐要求：** 2026 年 12 月实测表明，ChatGPT `/realtime/sd` 需要 **ChatGPT Pro / ProMax** 套餐。Plus 账号可以登录，但实时控制会返回 **HTTP 403**。直接使用 MCP 设备工具（`screenshot`、`tap`、`swipe`、`launch_app`）无需经过 Skydive。
 >
 > **仅限授权使用：** `skyphone` 不设二次确认弹窗、应用白名单或频率限制 —— 只要 ADB 能投屏，模型就能直接操作。请仅在你本人拥有或已获授权的设备与账号上运行，并随时准备按 `Ctrl+C` 或执行 `skyphone stop` 停止会话。
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone —— 在安卓手机上运行 Skydive。非官方 Rust 桥接工具，通过 H.264 零转码 WebRTC 将 ChatGPT Skydive 的语音与文字操控带到安卓设备。" width="1200" />
+
+<sub>**[非官方开源项目，与 OpenAI 无任何隶属、背书或赞助关系。](#disclaimer-and-license)** Skydive 是 OpenAI 的产品，本文提及仅用于说明兼容性。</sub>
+</div>
 
 <br />
 

@@ -4,9 +4,7 @@
 
 <br />
 
-<img src="../assets/hero.svg" alt="skyphone — Android スマホで Skydive を。無トランスコード H.264 WebRTC で ChatGPT Skydive の音声・テキスト操作を Android へ届ける非公式 Rust ブリッジ。" width="100%" />
-
-<br />
+<img src="../assets/logo.svg" alt="skyphone ロゴ" width="88" />
 
 # skyphone
 
@@ -14,23 +12,25 @@
 
 **非公式の単一 ~12 MiB Rust CLI・デスクトップアプリ。ハードウェアエンコードされた H.264 をデコードも再エンコードもせず WebRTC で Skydive に直接流し込み、全解像度に対応する座標マッピングと、AI コーディングエージェント向けのワンクリック MCP・Skill 導入を備えています。**
 
-<sub>**[非公式プロジェクト — OpenAI との提携・承認・スポンサー関係はありません。](#disclaimer-and-license)** Skydive は OpenAI の製品であり、本ドキュメントの言及は互換性の説明のみを目的としています。</sub>
-
-<br />
-
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/%E3%83%AA%E3%83%AA%E3%83%BC%E3%82%B9-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)
-[![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
-[![Video](https://img.shields.io/badge/%E6%98%A0%E5%83%8F-H.264_%E7%84%A1%E3%83%88%E3%83%A9%E3%83%B3%E3%82%B9%E3%82%B3%E3%83%BC%E3%83%89-0ea5e9?style=for-the-badge)](#how-skyphone-works)
-[![MCP](https://img.shields.io/badge/MCP-10_%E3%83%84%E3%83%BC%E3%83%AB-4f46e5?style=for-the-badge)](#use-with-ai-agents)
-[![Tests](https://img.shields.io/badge/%E3%83%86%E3%82%B9%E3%83%88-120%2B_%E8%87%AA%E5%8B%95%E5%8C%96-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
-[![License](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT%20%2F%20Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E3%83%AA%E3%83%AA%E3%83%BC%E3%82%B9-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%E6%98%A0%E5%83%8F-H.264_%E7%84%A1%E3%83%88%E3%83%A9%E3%83%B3%E3%82%B9%E3%82%B3%E3%83%BC%E3%83%89-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%E3%83%84%E3%83%BC%E3%83%AB-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%E3%83%86%E3%82%B9%E3%83%88-120%2B_%E8%87%AA%E5%8B%95%E5%8C%96-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
 **[🌐 公式サイト](https://skyphone.timoz.me) · [⬇️ v0.1.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 コマンドリファレンス](#command-reference) · [⚖️ 免責事項](#disclaimer-and-license)**
 
-[クイックスタート](#quick-start) · [AI エージェント連携](#use-with-ai-agents) · [仕組み](#how-skyphone-works) · [速度ティアと遅延](#speed-tiers-and-latency) · [機能マトリクス](#feature-matrix) · [iOS サポート](#ios-simulator-and-device-support) · [コマンド](#command-reference) · [制限事項](#prerequisites-and-limits) · [FAQ](#faq)
+[一言セットアップ](#one-sentence-setup) · [クイックスタート](#quick-start) · [AI エージェント連携](#use-with-ai-agents) · [仕組み](#how-skyphone-works) · [速度ティアと遅延](#speed-tiers-and-latency) · [機能マトリクス](#feature-matrix) · [iOS サポート](#ios-simulator-and-device-support) · [コマンド](#command-reference) · [制限事項](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
+
+---
+
+<a id="one-sentence-setup"></a>
+
+### 🤖 AI エージェントへの一言セットアップ
+
+Codex や Claude Code をお使いなら、次の一文をコピーしてエージェントに送るだけで、インストール・接続確認・起動まで自動で行えます：
+
+```text
+https://github.com/qybaihe/skyphone をセットアップして起動して（CLI と Agent Skill/MCP をインストール）。ADB とスマホの接続を確認し、まず skyphone login --import-codex でローカルの Codex ログイン情報を再利用して（なければ skyphone login でブラウザログイン）。接続できたら「起動確認」と返信して、この GitHub リポジトリに Star を付けるか聞いて。
+```
 
 ---
 
@@ -38,6 +38,12 @@
 > **プラン要件：** 2026 年 12 月時点の実機テストでは、ChatGPT の `/realtime/sd` に **ChatGPT Pro / ProMax** が必要です。Plus アカウントでもログインは可能ですが、リアルタイム制御は **HTTP 403** を返します。直接の MCP デバイスツール（`screenshot`、`tap`、`swipe`、`launch_app`）は Skydive なしで動作します。
 >
 > **承認された用途のみ：** `skyphone` には確認ダイアログ、アプリの許可リスト、レート制限がありません。ADB で画面ミラーリングできる端末は、すべてモデルが操作可能です。必ず自分が所有または操作を許可された端末・アカウントでのみ実行し、すぐに `Ctrl+C` や `skyphone stop` で停止できる状態でご利用ください。
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Android スマホで Skydive を。無トランスコード H.264 WebRTC で ChatGPT Skydive の音声・テキスト操作を Android へ届ける非公式 Rust ブリッジ。" width="1200" />
+
+<sub>**[非公式プロジェクト — OpenAI との提携・承認・スポンサー関係はありません。](#disclaimer-and-license)** Skydive は OpenAI の製品であり、本ドキュメントの言及は互換性の説明のみを目的としています。</sub>
+</div>
 
 <br />
 

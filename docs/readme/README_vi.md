@@ -4,9 +4,7 @@
 
 <br />
 
-<img src="../assets/hero.svg" alt="skyphone — Skydive trên điện thoại Android của bạn. Cầu nối Rust không chính thức đưa điều khiển bằng giọng nói và văn bản của ChatGPT Skydive lên Android qua WebRTC H.264 không chuyển mã." width="100%" />
-
-<br />
+<img src="../assets/logo.svg" alt="Biểu tượng skyphone" width="88" />
 
 # skyphone
 
@@ -14,23 +12,25 @@
 
 **CLI Rust một tệp duy nhất ~12 MiB và ứng dụng máy tính không chính thức mang trải nghiệm ChatGPT Skydive đến mọi điện thoại hoặc trình giả lập Android — truyền H.264 mã hóa phần cứng thẳng vào Skydive qua WebRTC, không giải mã, không mã hóa lại, tọa độ tự thích ứng mọi độ phân giải và thiết lập MCP &amp; Skill một chạm cho các tác nhân lập trình AI.**
 
-<sub>**[Dự án không chính thức — không liên kết, được chứng nhận hay tài trợ bởi OpenAI.](#disclaimer-and-license)** Skydive là sản phẩm của OpenAI; các đề cập tại đây chỉ nhằm minh họa khả năng tương thích.</sub>
-
-<br />
-
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/B%E1%BA%A3n_ph%C3%A1t_h%C3%A0nh-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)
-[![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
-[![Video](https://img.shields.io/badge/Video-H.264_Kh%C3%B4ng_Chuy%E1%BB%83n_M%C3%A3-0ea5e9?style=for-the-badge)](#how-skyphone-works)
-[![MCP](https://img.shields.io/badge/MCP-10_C%C3%B4ng_c%E1%BB%A5-4f46e5?style=for-the-badge)](#use-with-ai-agents)
-[![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-120%2B_T%E1%BB%B1_%C4%91%E1%BB%99ng-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
-[![License](https://img.shields.io/badge/Gi%E1%BA%A5y_ph%C3%A9p-MIT%20%2F%20Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/B%E1%BA%A3n_ph%C3%A1t_h%C3%A0nh-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_Kh%C3%B4ng_Chuy%E1%BB%83n_M%C3%A3-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_C%C3%B4ng_c%E1%BB%A5-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-120%2B_T%E1%BB%B1_%C4%91%E1%BB%99ng-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Gi%E1%BA%A5y_ph%C3%A9p-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
 **[🌐 Trang web chính thức](https://skyphone.timoz.me) · [⬇️ Tải v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Tham chiếu lệnh](#command-reference) · [⚖️ Tuyên bố miễn trừ](#disclaimer-and-license)**
 
-[Bắt đầu nhanh](#quick-start) · [Tác nhân AI](#use-with-ai-agents) · [Cách hoạt động](#how-skyphone-works) · [Tốc độ &amp; Độ trễ](#speed-tiers-and-latency) · [Ma trận tính năng](#feature-matrix) · [Hỗ trợ iOS](#ios-simulator-and-device-support) · [Lệnh](#command-reference) · [Giới hạn](#prerequisites-and-limits) · [Câu hỏi thường gặp](#faq)
+[Cấu hình một câu](#one-sentence-setup) · [Bắt đầu nhanh](#quick-start) · [Tác nhân AI](#use-with-ai-agents) · [Cách hoạt động](#how-skyphone-works) · [Tốc độ &amp; Độ trễ](#speed-tiers-and-latency) · [Ma trận tính năng](#feature-matrix) · [Hỗ trợ iOS](#ios-simulator-and-device-support) · [Lệnh](#command-reference) · [Giới hạn](#prerequisites-and-limits) · [Câu hỏi thường gặp](#faq)
 
 </div>
+
+---
+
+<a id="one-sentence-setup"></a>
+
+### 🤖 Cấu hình bằng một câu với tác nhân AI
+
+Bạn đang dùng Codex hoặc Claude Code? Chỉ cần sao chép một dòng dưới đây gửi cho tác nhân để tự động cài đặt, kiểm tra kết nối và khởi chạy:
+
+```text
+Hãy cài đặt và khởi chạy https://github.com/qybaihe/skyphone (cài CLI cùng Agent Skill/MCP), kiểm tra ADB và kết nối điện thoại của tôi, ưu tiên dùng lại thông tin đăng nhập Codex trên máy qua skyphone login --import-codex trước (nếu không có thì dùng skyphone login để đăng nhập qua trình duyệt), khi kết nối thành công hãy trả lời "Đã xác nhận khởi động" và hỏi tôi có muốn tặng sao cho kho lưu trữ này trên GitHub không.
+```
 
 ---
 
@@ -38,6 +38,12 @@
 > **Yêu cầu gói cước:** Kiểm thử thực tế (tháng 12 năm 2026) cho thấy `/realtime/sd` của ChatGPT yêu cầu **ChatGPT Pro / ProMax**. Tài khoản Plus có thể đăng nhập nhưng điều khiển thời gian thực trả về **HTTP 403**. Các công cụ MCP trực tiếp (`screenshot`, `tap`, `swipe`, `launch_app`) hoạt động mà không cần Skydive.
 >
 > **Chỉ dành cho mục đích được ủy quyền:** `skyphone` không thêm hộp thoại xác nhận, danh sách cho phép ứng dụng hay giới hạn tần suất — nếu ADB có thể phản chiếu màn hình, mô hình có thể thao tác trên đó. Chỉ chạy trên thiết bị và tài khoản bạn sở hữu hoặc được phép điều khiển, và luôn giữ `Ctrl+C` / `skyphone stop` trong tầm tay.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Skydive trên điện thoại Android của bạn. Cầu nối Rust không chính thức đưa điều khiển bằng giọng nói và văn bản của ChatGPT Skydive lên Android qua WebRTC H.264 không chuyển mã." width="1200" />
+
+<sub>**[Dự án không chính thức — không liên kết, được chứng nhận hay tài trợ bởi OpenAI.](#disclaimer-and-license)** Skydive là sản phẩm của OpenAI; các đề cập tại đây chỉ nhằm minh họa khả năng tương thích.</sub>
+</div>
 
 <br />
 
