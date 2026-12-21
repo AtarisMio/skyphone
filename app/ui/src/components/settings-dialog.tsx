@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Globe, LogOut } from "lucide-react";
 import { AnimatedTabs } from "@/components/motion/animated-tabs";
-import { LogoMark } from "@/components/logo-mark";
 import { Badge } from "@/components/ui/badge";
+import logoUrl from "../../assets/logo.svg?url";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -242,7 +242,14 @@ export function SettingsDialog({
         </div>
 
         <div className="flex shrink-0 items-center justify-center gap-2 border-t border-border bg-secondary/35 px-4 py-2 text-[10.5px] text-muted-foreground">
-          <LogoMark className="h-3.5 w-3.5" />
+          <img
+            src={logoUrl}
+            alt=""
+            width={14}
+            height={14}
+            draggable={false}
+            className="h-3.5 w-3.5 shrink-0 rounded-[3px] object-contain"
+          />
           <span className="truncate">
             {translate(i18n, "app.about", { version: "0.1.0" })}
           </span>

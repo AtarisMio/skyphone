@@ -9,8 +9,8 @@ import {
   Smartphone,
   Sun,
 } from "lucide-react";
-import { LogoMark } from "@/components/logo-mark";
 import { Badge } from "@/components/ui/badge";
+import logoUrl from "../../assets/logo.svg?url";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -77,9 +77,14 @@ export function Toolbar({
       )}
     >
       <div data-tauri-drag-region className="flex min-w-0 items-center gap-2.5">
-        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950">
-          <LogoMark className="h-4 w-4" />
-        </div>
+        <img
+          src={logoUrl}
+          alt=""
+          width={24}
+          height={24}
+          draggable={false}
+          className="h-6 w-6 shrink-0 select-none rounded-[6px] object-contain"
+        />
         <span className="text-[14.5px] font-semibold tracking-[-0.02em] text-foreground">
           skyphone
         </span>
