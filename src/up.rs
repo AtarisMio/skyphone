@@ -9,7 +9,7 @@ use crate::auth::{
     default_codex_auth_file, ensure_valid_credentials, import_codex, load_credentials,
     now_unix_secs, plan_warning, AuthCredentials, DEFAULT_TOKEN_URL,
 };
-use crate::cli::{RunArgs, UpArgs};
+use crate::cli::{validate_audio_sources, validate_run_args, MicSource, RunArgs, UpArgs};
 use crate::daemon::DaemonRegistry;
 use crate::doctor::{
     cleanup_device_residue, is_remote_session, login_fix_command, print_human_report,
@@ -20,6 +20,7 @@ use crate::scrcpy::{ensure_server_binary, ScrcpyConfig, VideoCodec};
 use crate::skydive::{dry_run_device, run_session, SessionOptions};
 use crate::wireless::connect_target;
 
+#[allow(clippy::too_many_arguments)]
 pub fn scrcpy_config_for_serial(
     serial: &str,
     max_long_edge: u32,
@@ -28,6 +29,7 @@ pub fn scrcpy_config_for_serial(
     display_id: Option<u32>,
     video_codec: VideoCodec,
     phone_audio: bool,
+    mic: MicSource,
 ) -> ScrcpyConfig {
     let tier = StreamTier::default_for(ConnectionKind::from_serial(serial));
     ScrcpyConfig {
@@ -37,6 +39,7 @@ pub fn scrcpy_config_for_serial(
         display_id,
         video_codec,
         phone_audio,
+        phone_mic: mic == MicSource::Phone,
     }
 }
 
@@ -155,6 +158,7 @@ pub fn up_to_run_args(args: &UpArgs, serial: &str) -> RunArgs {
         wda_url: None,
         text: args.text.clone(),
         voice,
+        mic: args.mic,
         max_long_edge: 1056,
         fps: None,
         bitrate: None,
@@ -185,6 +189,7 @@ pub async fn run_up(
     adb_override: Option<&Path>,
     sd_url: &str,
 ) -> Result<()> {
+    validate_audio_sources(args.mic, args.phone_audio).map_err(anyhow::Error::msg)?;
     let non_interactive = args.daemon || !std::io::stdin().is_terminal();
     let codex_file = default_codex_auth_file();
     ensure_logged_in(
@@ -225,8 +230,13 @@ pub async fn run_up(
     if args.daemon {
         let daemon = DaemonRegistry::default_dir()?;
         let status = daemon.start_daemon(args, &serial, auth_file, adb_override, sd_url)?;
+        let mic_info = if status.voice {
+            format!(" mic={}", status.mic)
+        } else {
+            String::new()
+        };
         println!(
-            "Started background skyphone session for {} (pid {}).",
+            "Started background skyphone session for {} (pid {}{mic_info}).",
             status.serial, status.pid
         );
         println!("  log:    {}", status.log_path.display());
@@ -245,6 +255,7 @@ pub async fn run_foreground_sessions(
     auth_file: PathBuf,
     sd_url: String,
 ) -> Result<()> {
+    validate_run_args(args).map_err(anyhow::Error::msg)?;
     let serials = match &args.device {
         Some(list) if !list.is_empty() => {
             for s in list {
@@ -264,6 +275,7 @@ pub async fn run_foreground_sessions(
                 args.display,
                 args.video_codec,
                 args.phone_audio,
+                args.mic,
             );
             dry_run_device(&adb, serial, cfg, args.dry_run_secs)
         }))
@@ -295,6 +307,7 @@ pub async fn run_foreground_sessions(
             args.display,
             args.video_codec,
             args.phone_audio,
+            args.mic,
         );
         let text = if serials.len() > 1 {
             args.text.clone().map(|t| format!("[Device {serial}] {t}"))
@@ -311,6 +324,7 @@ pub async fn run_foreground_sessions(
             model: args.model.clone(),
             text,
             voice: voice && idx == 0,
+            mic: args.mic,
             interactive_stdin: !args.once && serials.len() == 1,
             sd_url: sd_url.clone(),
             auth_file: auth_file.clone(),
@@ -364,6 +378,7 @@ mod tests {
             no_codec_fallback: false,
             uiautomator: false,
             phone_audio: false,
+            mic: MicSource::Computer,
             reasoning: ReasoningEffort::Low,
             speed: crate::cli::SpeedTier::Default,
             model: None,

@@ -125,6 +125,7 @@ skyphone run
 
 # Ή ρύθμιση & εκκίνηση με μία εντολή: αυτόματη σύνδεση, εκκίνηση adb, αυτόματη σύνδεση εξομοιωτή, προλήψη, καθαρισμός
 skyphone up --voice
+skyphone up --voice --mic phone   # μιλήστε στο μικρόφωνο του τηλεφώνου Android 11+ αντί για το μικρόφωνο του υπολογιστή
 skyphone up --voice --speed ultrafast   # φωνητικό επίπεδο χαμηλότερης καθυστέρησης (έως και 10x ποσόστωση)
 
 # Εκτελεί μία οριοθετημένη οδηγία και τερματίζει με την ολοκλήρωση
@@ -273,6 +274,7 @@ flowchart LR
 | Προσαρμογή ανάλυσης / περιστροφής / αναδιπλούμενων οθονών | Ναι (`--displays`, `--display`, αυτόματη παρακολούθηση) | Ναι | Αντιστοίχιση σημείων UIKit @2x/@3x, κατακόρυφη & οριζόντια |
 | Άγγιγμα, μεταφορά, κύλιση, χειρονομίες, τσίμπημα, σάρωση | Ναι (έλεγχος scrcpy πολλαπλών δεικτών 32B) | Ναι | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | Φωνητική είσοδος (`cpal` + Opus 48 kHz) | Ναι (προεπιλογή σε διαδραστικό `run`) | Ναι | Ναι (`run --ios`) |
+| Είσοδος μικροφώνου τηλεφώνου (`--mic phone`, Android 11+) | Ναι (scrcpy `audio_source=mic` Opus) | Ναι | Όχι |
 | Ανοδικός ήχος τηλεφώνου (`--phone-audio`, Android 11+) | Ναι (υποδοχή Opus scrcpy, μιγμένη με μικρόφωνο) | Ναι | Όχι |
 | Υβριδική γείωση UIAutomator (`--uiautomator`, `tap_text`) | Ναι | Ναι | Όχι |
 | Γρήγορη εκκίνηση εφαρμογών (`skyphone open`, `launch_app`) | Ναι (20+ ψευδώνυμα CN/EN + ανίχνευση κάμερας ανά μάρκα) | Ναι | Ναι (`skyphone open settings --device <udid>`) |
@@ -327,7 +329,7 @@ cargo build --release --features ios
 ### Ενσωμάτωση πρακτόρων & συνεδρίες παρασκηνίου
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Ελέγχει δυαδικό, έλεγχο ταυτότητας, δίκτυο, `adb`, συσκευές, `scrcpy_server`, κατάσταση συσκευής και μικρόφωνο· επιστρέφει `ok` / `warn` / `fail` συν εκτελέσιμες εντολές `fix`. Το `--prefetch` κατεβάζει το `scrcpy-server`· το `--fix` καθαρίζει ορφανές διεργασίες scrcpy `app_process` και παλιές καταχωρήσεις `adb forward`.
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - Εκκίνηση με μία εντολή: έλεγχος σύνδεσης (αυτόματη εισαγωγή διαπιστευτηρίων Codex με `--import-codex` ή μη διαδραστικό stdin), `adb start-server`, αυτόματη σύνδεση εξομοιωτή, προλήψη scrcpy, καθαρισμός υπολειμμάτων και έπειτα `run`. Το `--daemon` αποσυνδέεται στο `~/.skyphone/run/<serial>.pid` και `<serial>.log`.
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - Επιθεωρεί και τερματίζει ομαλά (`SIGTERM`) τις συνεδρίες παρασκηνίου `up --daemon`.
@@ -344,13 +346,13 @@ cargo build --release --features ios
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Εγχέει χειρονομίες συστήματος ή συμβάντα πλήκτρων.
 
 ### Συνεδρίες πραγματικού χρόνου & διακομιστές
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Ξεκινά μία ή περισσότερες ταυτόχρονες φωνητικές/γραπτές συνεδρίες πραγματικού χρόνου (προεπιλογές: USB `4 Mbps @ 24 fps`, ασύρματο `2 Mbps @ 15 fps`). Το `--ios` στοχεύει σε προσομοιωτή/συσκευή iOS μέσω WebDriverAgent (`SKYPHONE_WDA_URL`, προεπιλογή `http://127.0.0.1:8100`).
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - Ξεκινά μία ή περισσότερες ταυτόχρονες φωνητικές/γραπτές συνεδρίες πραγματικού χρόνου (προεπιλογές: USB `4 Mbps @ 24 fps`, ασύρματο `2 Mbps @ 15 fps`). Το `--ios` στοχεύει σε προσομοιωτή/συσκευή iOS μέσω WebDriverAgent (`SKYPHONE_WDA_URL`, προεπιλογή `http://127.0.0.1:8100`).Το `--mic computer|phone` επιλέγει το μικρόφωνο φωνής (προεπιλογή `computer`· το `phone` καταγράφει το μικρόφωνο της συσκευής Android 11+ μέσω scrcpy `audio_source=mic` με εναλλακτική υποστήριξη `mic-voice-communication` / `mic-voice-recognition`, αποκλείεται με το `--phone-audio` και δεν υποστηρίζεται στο `--ios`).
   - **Κωδικοποιητής & εφεδρεία:** Το Skydive (`/realtime/sd`) διαπραγματεύεται προς το παρόν **μόνο H.264**· το `--video-codec h265` προορίζεται για `--dry-run` ή τελικά σημεία των οποίων η απάντηση SDP διαπραγματεύεται H.265. Αν το H.264 κολλήσει, η αυτόματη εφεδρεία μεταβαίνει σε H.265 μόνο όταν το απομακρυσμένο SDP διαπραγματεύτηκε H.265 (αλλιώς επανεκκινείται η καταγραφή H.264)· το `--no-codec-fallback` απενεργοποιεί αυτή την αυτόματη εφεδρεία/επανεκκίνηση.
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Εκτελεί τον διακομιστή MCP stdio JSON-RPC 2.0 για Claude Code, Codex, Cursor και άλλους πελάτες MCP.
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - Τοπικό HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop` (`{"serial": "..."}` ή `{}` για όλες).
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Εκτελεί τον διακομιστή MCP stdio JSON-RPC 2.0 για Claude Code, Codex, Cursor και άλλους πελάτες MCP.Το `start_session` δέχεται `"mic": "computer|phone"` (μη έγκυρες τιμές επιστρέφουν σφάλμα).
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - Τοπικό HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`), `POST /stop` (`{"serial": "..."}` ή `{}` για όλες).
 
 ---
 

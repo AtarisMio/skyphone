@@ -96,6 +96,41 @@ fn doctor_json_is_clean_stdout_and_up_exits_nonzero_without_login() {
     assert!(!up.status.success());
     let stderr = String::from_utf8(up.stderr).unwrap();
     assert!(stderr.contains("skyphone login"), "stderr was: {stderr}");
+
+    let doctor_val: Value = serde_json::from_str(&stdout).unwrap();
+    let phone_mic_check = doctor_val["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == "phone_microphone")
+        .expect("doctor should include phone_microphone hint");
+    assert_eq!(phone_mic_check["status"], "ok");
+
+    let ios_mic = run_cli(home, &["run", "--ios", "--mic", "phone", "--dry-run"]);
+    assert!(!ios_mic.status.success());
+    let ios_err = String::from_utf8(ios_mic.stderr).unwrap();
+    assert!(
+        ios_err.contains("iOS 暂不支持采集手机麦克风，请使用 `--mic computer`"),
+        "stderr was: {ios_err}"
+    );
+
+    let conflict = run_cli(
+        home,
+        &[
+            "run",
+            "--voice",
+            "--mic",
+            "phone",
+            "--phone-audio",
+            "--dry-run",
+        ],
+    );
+    assert!(!conflict.status.success());
+    let conflict_err = String::from_utf8(conflict.stderr).unwrap();
+    assert!(
+        conflict_err.contains("cannot be used together"),
+        "stderr was: {conflict_err}"
+    );
 }
 
 #[test]

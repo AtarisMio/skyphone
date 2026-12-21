@@ -125,6 +125,7 @@ skyphone run
 
 # അല്ലെങ്കിൽ ഒറ്റ കമാൻഡിൽ സെറ്റപ്പും സമാരംഭവും: ഓട്ടോ-ലോഗിൻ, adb സ്റ്റാർട്ട്, എമുലേറ്റർ ഓട്ടോ-കണക്റ്റ്, പ്രീഫെച്ച്, ക്ലീനപ്പ്
 skyphone up --voice
+skyphone up --voice --mic phone   # കമ്പ്യൂട്ടർ മൈക്കിന് പകരം Android 11+ ഫോണിന്റെ മൈക്കിലേക്ക് സംസാരിക്കുക
 skyphone up --voice --speed ultrafast   # ഏറ്റവും കുറഞ്ഞ ലേറ്റൻസിയുള്ള വോയ്സ് ടയർ (10x വരെ ക്വോട്ട)
 
 # സമയപരിധിയുള്ള ഒരു നിർദ്ദേശം റൺ ചെയ്ത് പൂർത്തിയാകുമ്പോൾ പുറത്തുകടക്കുക
@@ -273,6 +274,7 @@ flowchart LR
 | റെസല്യൂഷൻ / റോട്ടേഷൻ / ഫോൾഡബിൾ പൊരുത്തപ്പെടുത്തൽ | അതെ (`--displays`, `--display`, ഓട്ടോ-ഫോളോ) | അതെ | @2x/@3x UIKit പോയിന്റ് മാപ്പിംഗ്, പോർട്രെയ്റ്റ് & ലാൻഡ്‌സ്‌കേപ്പ് |
 | ടച്ച്, ഡ്രാഗ്, സ്ക്രോൾ, ആംഗ്യങ്ങൾ, പിൻച്ച്, ഫ്ലിംഗ് | അതെ (32B മൾട്ടി-പോയിന്റർ scrcpy കൺട്രോൾ) | അതെ | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | വോയ്സ് ഇൻപുട്ട് (`cpal` + Opus 48 kHz) | അതെ (ഇൻ്ററാക്ടീവ് `run`-ൽ ഡിഫോൾട്ട്) | അതെ | അതെ (`run --ios`) |
+| ഫോൺ മൈക്രോഫോൺ വോയ്സ് ഇൻപുട്ട് (`--mic phone`, Android 11+) | അതെ (scrcpy `audio_source=mic` Opus) | അതെ | അല്ല |
 | ഫോൺ ഓഡിയോ അപ്‌ലിങ്ക് (`--phone-audio`, Android 11+) | അതെ (scrcpy Opus സോക്കറ്റ്, മൈക്കുമായി മിക്സ് ചെയ്തത്) | അതെ | അല്ല |
 | UIAutomator ഹൈബ്രിഡ് ഗ്രൗണ്ടിംഗ് (`--uiautomator`, `tap_text`) | അതെ | അതെ | അല്ല |
 | വേഗത്തിലുള്ള ആപ്പ് ലോഞ്ച് (`skyphone open`, `launch_app`) | അതെ (20+ CN/EN അപരനാമങ്ങൾ + ബ്രാൻഡ് ക്യാമറ തിരച്ചിൽ) | അതെ | അതെ (`skyphone open settings --device <udid>`) |
@@ -327,7 +329,7 @@ cargo build --release --features ios
 ### ഏജന്റ് ഓൺബോർഡിംഗും പശ്ചാത്തല സെഷനുകളും
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - ബൈനറി, ഓത്ത്, നെറ്റ്‌വർക്ക്, `adb`, ഡിവൈസുകൾ, `scrcpy_server`, ഡിവൈസ് നില, മൈക്രോഫോൺ എന്നിവ പരിശോധിക്കുന്നു; `ok` / `warn` / `fail` എന്നിവയും പ്രവർത്തനക്ഷമമായ `fix` കമാൻഡുകളും നൽകുന്നു. `--prefetch` `scrcpy-server` ഡൗൺലോഡ് ചെയ്യുന്നു; `--fix` അനാഥമായ scrcpy `app_process`-ഉം പഴയ `adb forward` എൻട്രികളും ക്ലീൻ ചെയ്യുന്നു.
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - ഒറ്റ-കമാൻഡ് സ്റ്റാർട്ടപ്പ്: ലോഗിൻ പരിശോധന (`--import-codex` അല്ലെങ്കിൽ ഇൻ്ററാക്ടീവ് അല്ലാത്ത stdin ഉപയോഗിച്ച് Codex ക്രെഡൻഷ്യലുകൾ ഓട്ടോമാറ്റിക്കായി ഇറക്കുമതി ചെയ്യുന്നു), `adb start-server`, എമുലേറ്റർ ഓട്ടോ-കണക്റ്റ്, scrcpy പ്രീഫെച്ച്, ശേഷിക്കുന്നവ ക്ലീൻ ചെയ്യൽ, തുടർന്ന് `run`. `--daemon` `~/.skyphone/run/<serial>.pid`, `<serial>.log` എന്നിവയിലേക്ക് പശ്ചാത്തലത്തിൽ മാറുന്നു.
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - പശ്ചാത്തല `up --daemon` സെഷനുകൾ പരിശോധിക്കുകയും സൗമ്യമായി നിർത്തുകയും (`SIGTERM`) ചെയ്യുന്നു.
@@ -344,13 +346,13 @@ cargo build --release --features ios
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — സിസ്റ്റം ആംഗ്യങ്ങളോ കീ ഇവന്റുകളോ ഇഞ്ചക്ട് ചെയ്യുന്നു.
 
 ### തത്സമയ സെഷനുകളും സെർവറുകളും
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - ഒന്നോ അതിലധികമോ സമാന്തര തത്സമയ വോയ്സ്/ടെക്‌സ്റ്റ് സെഷനുകൾ ആരംഭിക്കുന്നു (ഡിഫോൾട്ടുകൾ: USB `4 Mbps @ 24 fps`, വയർലെസ് `2 Mbps @ 15 fps`). `--ios` WebDriverAgent വഴി ഒരു iOS സിമുലേറ്ററിനെയോ ഡിവൈസിനെയോ ലക്ഷ്യമിടുന്നു (`SKYPHONE_WDA_URL`, ഡിഫോൾട്ട് `http://127.0.0.1:8100`).
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - ഒന്നോ അതിലധികമോ സമാന്തര തത്സമയ വോയ്സ്/ടെക്‌സ്റ്റ് സെഷനുകൾ ആരംഭിക്കുന്നു (ഡിഫോൾട്ടുകൾ: USB `4 Mbps @ 24 fps`, വയർലെസ് `2 Mbps @ 15 fps`). `--ios` WebDriverAgent വഴി ഒരു iOS സിമുലേറ്ററിനെയോ ഡിവൈസിനെയോ ലക്ഷ്യമിടുന്നു (`SKYPHONE_WDA_URL`, ഡിഫോൾട്ട് `http://127.0.0.1:8100`).`--mic computer|phone` വോയ്സ് മൈക്രോഫോൺ തിരഞ്ഞെടുക്കുന്നു (ഡിഫോൾട്ട് `computer`; `phone` scrcpy `audio_source=mic` വഴി Android 11+ ഉപകരണത്തിന്റെ മൈക്ക് പകർത്തുകയും ആവശ്യമെങ്കിൽ `mic-voice-communication` / `mic-voice-recognition` എന്നിവയിലേക്ക് മാറുകയും ചെയ്യുന്നു; `--phone-audio`-യോടൊപ്പം ഉപയോഗിക്കാനാവില്ല, `--ios`-ൽ പിന്തുണയില്ല).
   - **കോഡെക്കും ഫോൾബാക്കും:** Skydive (`/realtime/sd`) നിലവിൽ **H.264 മാത്രമേ** അംഗീകരിക്കൂ; `--video-codec h265` എന്നത് `--dry-run`-നോ SDP മറുപടിയിൽ H.265 അംഗീകരിക്കുന്ന എൻഡ്‌പോയിന്റുകൾക്കോ വേണ്ടിയാണ്. H.264 മുടങ്ങിയാൽ, റിമോട്ട് SDP H.265 അംഗീകരിച്ചിട്ടുണ്ടെങ്കിൽ മാത്രമേ ഓട്ടോ-ഫോൾബാക്ക് H.265-ലേക്ക് മാറൂ (അല്ലെങ്കിൽ H.264 ക്യാപ്ചർ പുനരാരംഭിക്കും); `--no-codec-fallback` ഈ സ്വയം ഫോൾബാക്ക്/പുനരാരംഭം പ്രവർത്തനരഹിതമാക്കുന്നു.
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Claude Code, Codex, Cursor, മറ്റ് MCP ക്ലയന്റുകൾ എന്നിവയ്ക്കായി stdio JSON-RPC 2.0 MCP സെർവർ ഓടിക്കുന്നു.
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - ലോക്കൽ HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop` (`{"serial": "..."}` അല്ലെങ്കിൽ എല്ലാത്തിനും `{}`).
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Claude Code, Codex, Cursor, മറ്റ് MCP ക്ലയന്റുകൾ എന്നിവയ്ക്കായി stdio JSON-RPC 2.0 MCP സെർവർ ഓടിക്കുന്നു.`start_session` `"mic": "computer|phone"` സ്വീകരിക്കുന്നു (അസാധുവായ മൂല്യങ്ങൾ പിശക് നൽകും).
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - ലോക്കൽ HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`), `POST /stop` (`{"serial": "..."}` അല്ലെങ്കിൽ എല്ലാത്തിനും `{}`).
 
 ---
 

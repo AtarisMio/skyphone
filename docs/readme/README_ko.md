@@ -125,6 +125,7 @@ skyphone run
 
 # 한 번에 설정 및 실행: 자동 로그인, adb 시작, 에뮬레이터 자동 연결, 사전 다운로드, 잔여 프로세스 정리
 skyphone up --voice
+skyphone up --voice --mic phone   # 컴퓨터 마이크 대신 Android 11+ 스마트폰 마이크에 말하기
 skyphone up --voice --speed ultrafast   # 최저 지연 음성 티어(쿼터 최대 10배 사용)
 
 # 제한 시간 안에 단일 지시를 수행하고 완료 시 자동 종료
@@ -273,6 +274,7 @@ flowchart LR
 | 해상도 / 회전 / 접이식 적응 | 지원(`--displays`, `--display`, 활성 화면 자동 추적) | 예 | @2x/@3x UIKit 포인트 매핑, 세로 및 가로 모드 |
 | 터치, 드래그, 스크롤, 제스처, 핀치, 플링 | 지원(32B 멀티포인터 scrcpy 제어) | 예 | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | 음성 입력(`cpal` + Opus 48 kHz) | 지원(대화형 `run`에서 기본 활성화) | 예 | 지원(`run --ios`) |
+| 스마트폰 마이크 음성 입력(`--mic phone`, Android 11+) | 지원(scrcpy `audio_source=mic` Opus) | 예 | 아니요 |
 | 휴폰 오디오 업링크(`--phone-audio`, Android 11+) | 지원(scrcpy Opus 소켓, 마이크와 믹싱) | 예 | 아니요 |
 | UIAutomator 하이브리드 그라울딩(`--uiautomator`, `tap_text`) | 예 | 예 | 아니요 |
 | 앱 빠른 실행(`skyphone open`, `launch_app`) | 지원(20+ 중/영 별칭 + 제조사별 기본 카메라 앱 탐색) | 예 | 지원(`skyphone open settings --device <udid>`) |
@@ -327,7 +329,7 @@ cargo build --release --features ios
 ### 에이전트 온볼딩 및 백그라운드 세션
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - 바이너리, 인증, 네트워크, `adb`, 기기, `scrcpy_server`, 기기 상태, 마이크를 점검하고 `ok` / `warn` / `fail`과 실행 가능한 `fix` 명령어를 반환합니다. `--prefetch`는 `scrcpy-server`를 미리 다운로드하고, `--fix`는 남아 있는 scrcpy `app_process`와 오래된 `adb forward` 항목을 정리합니다.
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - 원커맨드 시작: 로그인 확인(`--import-codex` 또는 비대화형 stdin일 때 Codex 자격 증명 자동 가져오기), `adb start-server`, 에뮬레이터 자동 연결, scrcpy 사전 다운로드, 잔여물 정리 후 `run` 실행. `--daemon`은 `~/.skyphone/run/<serial>.pid`와 `<serial>.log`로 분리해 백그라운드 실행합니다.
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - 백그라운드 `up --daemon` 세션을 조회하고 `SIGTERM`으로 정상 종료합니다.
@@ -344,13 +346,13 @@ cargo build --release --features ios
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — 시스템 제스처 또는 키 이벤트 주입.
 
 ### 실시간 세션 및 서버
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - 하나 이상의 실시간 음성/텍스트 세션을 동시에 시작합니다(기본값: USB `4 Mbps @ 24 fps`, 무선 `2 Mbps @ 15 fps`). `--ios`는 WebDriverAgent를 통해 iOS 시뮬레이터/기기를 대상으로 합니다(`SKYPHONE_WDA_URL`, 기본값 `http://127.0.0.1:8100`).
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - 하나 이상의 실시간 음성/텍스트 세션을 동시에 시작합니다(기본값: USB `4 Mbps @ 24 fps`, 무선 `2 Mbps @ 15 fps`). `--ios`는 WebDriverAgent를 통해 iOS 시뮬레이터/기기를 대상으로 합니다(`SKYPHONE_WDA_URL`, 기본값 `http://127.0.0.1:8100`).`--mic computer|phone`으로 음성 마이크를 선택합니다(기본값 `computer`; `phone`은 scrcpy `audio_source=mic`로 Android 11+ 기기 마이크를 수집하며 필요 시 `mic-voice-communication` / `mic-voice-recognition`으로 자동 전환, `--phone-audio`와 상호 배타적이며 `--ios`에서는 미지원).
   - **코덱 및 자동 대체:** Skydive(`/realtime/sd`)는 현재 **H.264만** 협상합니다. `--video-codec h265`는 `--dry-run`이나 SDP 응답에서 H.265를 협상하는 엔드포인트용입니다. H.264가 멈추면 원격 SDP가 H.265를 협상한 경우에만 H.265로 자동 전환하고(그렇지 않으면 H.264 캡처를 재시작), `--no-codec-fallback`은 이 자동 자동 대체/재시작을 끕니다.
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Claude Code, Codex, Cursor 등 MCP 클라이언트를 위한 stdio JSON-RPC 2.0 MCP 서버를 실행합니다.
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - 로컬 HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks`(`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop`(`{"serial": "..."}` 또는 전체 중지용 `{}`).
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Claude Code, Codex, Cursor 등 MCP 클라이언트를 위한 stdio JSON-RPC 2.0 MCP 서버를 실행합니다.`start_session`은 `"mic": "computer|phone"`을 지원합니다(잘못된 값은 오류를 반환).
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - 로컬 HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks`(`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`), `POST /stop`(`{"serial": "..."}` 또는 전체 중지용 `{}`).
 
 ---
 

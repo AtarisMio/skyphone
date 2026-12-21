@@ -5,6 +5,7 @@ use skyphone::auth::{
     display_plan, existing_codex_auth_file, format_expiry, inspect_status, is_paid_plan,
     now_unix_secs, plan_notice, AuthStatus,
 };
+use skyphone::cli::MicSource;
 use skyphone::skydive::{ActionLogEntry, SessionPhase, SessionTelemetry};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -61,11 +62,17 @@ pub struct TelemetrySnapshot {
     pub frames_received: u64,
 }
 
+fn default_mic_preference() -> String {
+    "computer".to_owned()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
     pub speed: String,
     pub reasoning: String,
     pub auto_connect: bool,
+    #[serde(default = "default_mic_preference")]
+    pub mic: String,
 }
 
 impl Default for Preferences {
@@ -74,6 +81,7 @@ impl Default for Preferences {
             speed: "default".to_owned(),
             reasoning: "low".to_owned(),
             auto_connect: true,
+            mic: default_mic_preference(),
         }
     }
 }
@@ -88,6 +96,8 @@ pub struct AppSnapshot {
     pub telemetry: TelemetrySnapshot,
     pub voice_enabled: bool,
     pub preferences: Preferences,
+    pub mic_source: String,
+    pub mic_label: String,
     pub last_action: Option<String>,
     pub error: Option<String>,
     pub status_line: String,
@@ -118,6 +128,40 @@ impl AppCore {
 
     pub fn auth_file(&self) -> &Path {
         &self.auth_file
+    }
+
+    pub fn target_device(&self) -> Option<&DeviceSummary> {
+        if let Some(active) = &self.snapshot.active_device {
+            return Some(active);
+        }
+        if let Some(sel) = &self.snapshot.selected_device {
+            if let Some(dev) = self.snapshot.devices.iter().find(|d| &d.id == sel) {
+                return Some(dev);
+            }
+        }
+        self.snapshot.devices.first()
+    }
+
+    pub fn effective_mic(&self) -> MicSource {
+        let requested = MicSource::parse_opt(&self.snapshot.preferences.mic).unwrap_or_default();
+        if requested == MicSource::Phone
+            && self
+                .target_device()
+                .is_some_and(|d| d.platform.eq_ignore_ascii_case("ios"))
+        {
+            return MicSource::Computer;
+        }
+        requested
+    }
+
+    fn normalize_mic_for_target(&mut self) {
+        if self
+            .target_device()
+            .is_some_and(|d| d.platform.eq_ignore_ascii_case("ios"))
+            && MicSource::parse_opt(&self.snapshot.preferences.mic) == Some(MicSource::Phone)
+        {
+            self.snapshot.preferences.mic = default_mic_preference();
+        }
     }
 
     pub fn refresh_auth(&mut self) {
@@ -208,6 +252,7 @@ impl AppCore {
                 }
             }
         }
+        self.normalize_mic_for_target();
         self.sync_labels();
         auto_target
     }
@@ -221,6 +266,7 @@ impl AppCore {
         self.suppressed_autoconnect = None;
         self.snapshot.selected_device = Some(device.id.clone());
         self.snapshot.active_device = Some(device.clone());
+        self.normalize_mic_for_target();
         self.snapshot.telemetry = TelemetrySnapshot::default();
         self.snapshot.last_action = None;
         self.snapshot.error = None;
@@ -314,25 +360,56 @@ impl AppCore {
                 self.snapshot.selected_device = Some(want);
             }
         }
+        self.normalize_mic_for_target();
         self.sync_labels();
     }
 
-    pub fn set_preferences(&mut self, prefs: Preferences) {
+    pub fn set_preferences(&mut self, mut prefs: Preferences) -> Result<(), String> {
+        let mic = MicSource::parse_opt(&prefs.mic).ok_or_else(|| {
+            format!(
+                "invalid mic '{}' (expected 'computer' or 'phone')",
+                prefs.mic
+            )
+        })?;
+        if mic == MicSource::Phone
+            && self
+                .target_device()
+                .is_some_and(|d| d.platform.eq_ignore_ascii_case("ios"))
+        {
+            return Err(skyphone::cli::IOS_PHONE_MIC_ERROR.to_owned());
+        }
+        prefs.mic = mic.as_str().to_owned();
         self.snapshot.preferences = prefs;
         self.sync_labels();
+        Ok(())
     }
 
     pub fn sync_labels(&mut self) {
+        let mic = self.effective_mic();
+        let mic_label = mic_source_label(mic);
         let s = &self.snapshot;
-        let (status_line, tray_title) = compute_labels(
+        let (mut status_line, tray_title) = compute_labels(
             s.phase,
             s.active_device.as_ref(),
             &s.devices,
             &s.telemetry,
             s.error.as_deref(),
         );
+        if s.voice_enabled && s.phase.is_session_active() {
+            status_line.push_str(" · ");
+            status_line.push_str(mic_label);
+        }
+        self.snapshot.mic_source = mic.as_str().to_owned();
+        self.snapshot.mic_label = mic_label.to_owned();
         self.snapshot.status_line = status_line;
         self.snapshot.tray_title = tray_title;
+    }
+}
+
+pub fn mic_source_label(mic: MicSource) -> &'static str {
+    match mic {
+        MicSource::Computer => "电脑麦克风",
+        MicSource::Phone => "手机麦克风",
     }
 }
 
@@ -569,5 +646,56 @@ mod tests {
         let dev = sample_device("usb-1", "PHY110");
         assert!(core.begin_connect(&dev).is_err());
         assert_eq!(core.snapshot().phase, AppPhase::SignedOut);
+    }
+
+    #[test]
+    fn mic_source_preference_defaults_validates_ios_and_updates_labels() {
+        let mut core = signed_in_core();
+        assert_eq!(core.snapshot().preferences.mic, "computer");
+        assert_eq!(core.effective_mic(), MicSource::Computer);
+
+        let android = sample_device("usb-1", "PHY110");
+        core.apply_devices(vec![android.clone()]);
+        let mut prefs = core.snapshot().preferences.clone();
+        prefs.mic = "phone".to_owned();
+        core.set_preferences(prefs.clone()).unwrap();
+        assert_eq!(core.effective_mic(), MicSource::Phone);
+        assert_eq!(core.snapshot().mic_source, "phone");
+        assert_eq!(core.snapshot().mic_label, "手机麦克风");
+
+        core.begin_connect(&android).unwrap();
+        core.on_session_phase(SessionPhase::Streaming);
+        core.set_voice(true);
+        assert!(core.snapshot().status_line.ends_with("· 手机麦克风"));
+
+        core.on_session_ended(None);
+        assert!(core
+            .set_preferences(Preferences {
+                mic: "bogus".into(),
+                ..prefs.clone()
+            })
+            .is_err());
+
+        let ios = DeviceSummary {
+            id: "ios-sim-1".to_owned(),
+            platform: "ios".to_owned(),
+            name: "iPhone 16".to_owned(),
+            detail: "iOS 18 · Simulator".to_owned(),
+            is_simulator: true,
+            width: 393,
+            height: 852,
+        };
+        core.apply_devices(vec![android, ios.clone()]);
+        core.select_device(Some(ios.id.clone()));
+        assert_eq!(core.effective_mic(), MicSource::Computer);
+        assert_eq!(core.snapshot().preferences.mic, "computer");
+        let err = core
+            .set_preferences(Preferences {
+                mic: "phone".to_owned(),
+                ..prefs
+            })
+            .unwrap_err();
+        assert!(err.contains("iOS 暂不支持采集手机麦克风"));
+        assert_eq!(core.snapshot().preferences.mic, "computer");
     }
 }

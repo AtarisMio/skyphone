@@ -9,6 +9,7 @@ use skyphone::auth::{
     begin_browser_login, default_auth_file, default_codex_auth_file, import_codex,
     logout_credentials, skyphone_auth_dir, OAuthConfig,
 };
+use skyphone::cli::{MicSource, SpeedTier};
 use skyphone::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use skyphone::scrcpy::{ensure_server_binary, ScrcpyConfig, VideoCodec};
 use skyphone::skydive::{
@@ -287,7 +288,14 @@ impl AppController {
         } else {
             "macos".to_owned()
         };
-        let speed = skyphone::cli::SpeedTier::parse_opt(&prefs.speed).unwrap_or_default();
+        let speed = SpeedTier::parse_opt(&prefs.speed).unwrap_or_default();
+        let mic = match resolve_device_mic(&prefs, &device) {
+            Ok(m) => m,
+            Err(e) => {
+                tracing::warn!("{e}");
+                MicSource::Computer
+            }
+        };
 
         if device.platform == "ios" {
             #[cfg(target_os = "macos")]
@@ -335,6 +343,7 @@ impl AppController {
             display_id: None,
             video_codec: VideoCodec::H264,
             phone_audio: false,
+            phone_mic: mic == MicSource::Phone,
         };
         let mut opts =
             SessionOptions::for_device(adb, device.id.clone(), scrcpy, auth_file, sd_url);
@@ -342,6 +351,7 @@ impl AppController {
         opts.reasoning = prefs.reasoning;
         opts.speed = speed;
         opts.voice = false;
+        opts.mic = mic;
         opts.once = false;
         opts.max_duration = None;
         opts.reconnect_policy = ReconnectPolicy::ScrcpyOnly;
@@ -402,8 +412,29 @@ impl AppController {
         self.update(|core| core.select_device(id));
     }
 
-    pub fn update_preferences(&self, prefs: Preferences) {
-        self.update(|core| core.set_preferences(prefs));
+    pub async fn update_preferences(self: &Arc<Self>, prefs: Preferences) -> Result<(), String> {
+        let (mic_changed, active_android, was_voice) = {
+            let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
+            let before = core.effective_mic();
+            core.set_preferences(prefs)?;
+            let after = core.effective_mic();
+            let snap = core.snapshot();
+            let active_android = snap
+                .active_device
+                .as_ref()
+                .filter(|d| !d.platform.eq_ignore_ascii_case("ios"))
+                .map(|d| d.id.clone());
+            (before != after, active_android, snap.voice_enabled)
+        };
+        if mic_changed {
+            if let Some(id) = active_android {
+                self.connect_device(Some(id)).await?;
+                if was_voice {
+                    self.set_voice(true).await?;
+                }
+            }
+        }
+        Ok(())
     }
 
     pub async fn disconnect(&self) {
@@ -465,6 +496,22 @@ impl SessionObserver for DesktopObserver {
     }
 }
 
+pub fn resolve_device_mic(
+    prefs: &Preferences,
+    device: &DeviceSummary,
+) -> Result<MicSource, String> {
+    let mic = MicSource::parse_opt(&prefs.mic).ok_or_else(|| {
+        format!(
+            "invalid mic '{}' (expected 'computer' or 'phone')",
+            prefs.mic
+        )
+    })?;
+    if mic == MicSource::Phone && device.platform.eq_ignore_ascii_case("ios") {
+        return Err(skyphone::cli::IOS_PHONE_MIC_ERROR.to_owned());
+    }
+    Ok(mic)
+}
+
 pub fn clean_error_message(raw: &str) -> String {
     let lower = raw.to_ascii_lowercase();
     if lower.contains("403") || lower.contains("forbidden") {
@@ -501,5 +548,33 @@ mod tests {
         assert!(clean_error_message("adb not found in PATH").contains("platform-tools"));
         assert!(clean_error_message("WebDriverAgent at 127.0.0.1 failed").contains("8100"));
         assert_eq!(clean_error_message("first line\nsecond"), "first line");
+    }
+
+    #[test]
+    fn resolves_desktop_mic_for_android_and_rejects_phone_mic_on_ios() {
+        let android = DeviceSummary {
+            id: "usb-1".to_owned(),
+            platform: "android".to_owned(),
+            name: "PHY110".to_owned(),
+            ..DeviceSummary::default()
+        };
+        let ios = DeviceSummary {
+            id: "sim-1".to_owned(),
+            platform: "ios".to_owned(),
+            name: "iPhone".to_owned(),
+            ..DeviceSummary::default()
+        };
+        let mut prefs = Preferences::default();
+        assert_eq!(
+            resolve_device_mic(&prefs, &android).unwrap(),
+            MicSource::Computer
+        );
+        prefs.mic = "phone".to_owned();
+        assert_eq!(
+            resolve_device_mic(&prefs, &android).unwrap(),
+            MicSource::Phone
+        );
+        let err = resolve_device_mic(&prefs, &ios).unwrap_err();
+        assert!(err.contains("iOS 暂不支持采集手机麦克风"));
     }
 }

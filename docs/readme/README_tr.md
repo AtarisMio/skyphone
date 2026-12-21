@@ -125,6 +125,7 @@ skyphone run
 
 # Veya tek komutla kurulum ve başlatma: otomatik giriş, adb başlatma, emülatör otomatik bağlanma, ön indirme, temizlik
 skyphone up --voice
+skyphone up --voice --mic phone   # bilgisayar yerine Android 11+ telefonun mikrofonuna konuşun
 skyphone up --voice --speed ultrafast   # en düşük gecikmeli ses katmanı (10 kata kadar kota kullanımı)
 
 # Süre sınırlı tek bir talimat çalıştırır ve tamamlanınca çıkar
@@ -273,6 +274,7 @@ Adım başına düşünme derinliğini ayarlamak için `--reasoning low|medium|h
 | Çözünürlük / döndürme / katlanabilir uyumu | Evet (`--displays`, `--display`, otomatik takip) | Evet | @2x/@3x UIKit nokta eşlemesi, dikey ve yatay |
 | Dokunma, sürükleme, kaydırma, hareketler, yakınlaştırma, fiske | Evet (32B çok işaretçili scrcpy kontrolü) | Evet | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | Ses girişi (`cpal` + Opus 48 kHz) | Evet (etkileşimli `run` içinde varsayılan) | Evet | Evet (`run --ios`) |
+| Telefon mikrofonu girişi (`--mic phone`, Android 11+) | Evet (scrcpy `audio_source=mic` Opus) | Evet | Hayır |
 | Telefon sesi yukarı akışı (`--phone-audio`, Android 11+) | Evet (scrcpy Opus soketi, mikrofonla karıştırılmış) | Evet | Hayır |
 | UIAutomator hibrit temellendirme (`--uiautomator`, `tap_text`) | Evet | Evet | Hayır |
 | Hızlı uygulama başlatma (`skyphone open`, `launch_app`) | Evet (20+ CN/EN takma adı + markaya göre kamera algılama) | Evet | Evet (`skyphone open settings --device <udid>`) |
@@ -327,7 +329,7 @@ Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path
 ### Ajan kurulumu ve arka plan oturumları
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - İkili dosyayı, kimlik doğrulamayı, ağı, `adb`'yi, cihazları, `scrcpy_server`'ı, cihaz durumunu ve mikrofonu kontrol eder; `ok` / `warn` / `fail` ile birlikte çalıştırılabilir `fix` komutları döndürür. `--prefetch` `scrcpy-server`'ı indirir; `--fix` sahipsiz scrcpy `app_process` süreçlerini ve eski `adb forward` kayıtlarını temizler.
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - Tek komutla başlatma: oturum kontrolü (`--import-codex` veya etkileşimsiz stdin ile Codex kimlik bilgilerini otomatik içe aktarır), `adb start-server`, emülatör otomatik bağlanma, scrcpy ön indirme, kalıntı temizliği, ardından `run`. `--daemon`, `~/.skyphone/run/<serial>.pid` ve `<serial>.log` içine ayrılarak arka planda çalışır.
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - Arka plandaki `up --daemon` oturumlarını inceler ve düzgünce durdurur (`SIGTERM`).
@@ -344,13 +346,13 @@ Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Sistem hareketleri veya tuş olayları enjekte eder.
 
 ### Gerçek zamanlı oturumlar ve sunucular
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Bir veya daha fazla eşzamanlı gerçek zamanlı sesli/metin oturumu başlatır (varsayılanlar: USB `4 Mbps @ 24 fps`, kablosuz `2 Mbps @ 15 fps`). `--ios`, WebDriverAgent aracılığıyla bir iOS simülatörünü/cihazını hedefler (`SKYPHONE_WDA_URL`, varsayılan `http://127.0.0.1:8100`).
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - Bir veya daha fazla eşzamanlı gerçek zamanlı sesli/metin oturumu başlatır (varsayılanlar: USB `4 Mbps @ 24 fps`, kablosuz `2 Mbps @ 15 fps`). `--ios`, WebDriverAgent aracılığıyla bir iOS simülatörünü/cihazını hedefler (`SKYPHONE_WDA_URL`, varsayılan `http://127.0.0.1:8100`).`--mic computer|phone` ses mikrofonunu seçer (varsayılan `computer`; `phone`, Android 11+ cihaz mikrofonunu scrcpy `audio_source=mic` ile alır, gerekirse `mic-voice-communication` / `mic-voice-recognition` kaynaklarına geri düşer; `--phone-audio` ile birlikte kullanılamaz ve `--ios` desteklemez).
   - **Kodek ve yedekleme:** Skydive (`/realtime/sd`) şu anda yalnızca **H.264** anlaşması yapmaktadır; `--video-codec h265`, `--dry-run` veya SDP yanıtı H.265 anlaşması yapan uç noktalar içindir. H.264 takılırsa, otomatik yedekleme yalnızca uzak SDP H.265 anlaşması yaptığında H.265'e geçer (aksi takdirde H.264 yakalama yeniden başlatılır); `--no-codec-fallback` bu otomatik yedekleme/yeniden başlatmayı devre dışı bırakır.
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Claude Code, Codex, Cursor ve diğer MCP istemcileri için stdio JSON-RPC 2.0 MCP sunucusunu çalıştırır.
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - Yerel HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop` (`{"serial": "..."}` veya tümü için `{}`).
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Claude Code, Codex, Cursor ve diğer MCP istemcileri için stdio JSON-RPC 2.0 MCP sunucusunu çalıştırır.`start_session`, `"mic": "computer|phone"` kabul eder (geçersiz değerler hata döndürür).
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - Yerel HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`), `POST /stop` (`{"serial": "..."}` veya tümü için `{}`).
 
 ---
 

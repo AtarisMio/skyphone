@@ -11,7 +11,9 @@ use skyphone::auth::{
     format_status, import_codex, inspect_status, login_browser, login_manual, logout_credentials,
     now_unix_secs, require_sign_in, skyphone_auth_dir, LogoutOutcome, OAuthConfig,
 };
-use skyphone::cli::{Cli, Command, McpCommand, SkillCommand};
+use skyphone::cli::{
+    validate_audio_sources, validate_run_args, Cli, Command, McpCommand, MicSource, SkillCommand,
+};
 use skyphone::daemon::DaemonRegistry;
 use skyphone::doctor::{print_human_report, run_doctor, DoctorOptions};
 use skyphone::mcp::{serve_stdio, McpContext};
@@ -173,6 +175,7 @@ async fn dispatch(cli: Cli) -> anyhow::Result<ExitCode> {
                 }
                 return Ok(ExitCode::SUCCESS);
             }
+            validate_audio_sources(args.mic, args.phone_audio).map_err(anyhow::Error::msg)?;
             if let Err(err) = require_sign_in(&auth_file) {
                 eprintln!("{err:#}");
                 return Ok(ExitCode::SUCCESS);
@@ -185,9 +188,11 @@ async fn dispatch(cli: Cli) -> anyhow::Result<ExitCode> {
                 sd_url: cli.sd_url,
                 default_scrcpy: ScrcpyConfig {
                     phone_audio: args.phone_audio,
+                    phone_mic: args.mic == MicSource::Phone,
                     ..Default::default()
                 },
                 default_uiautomator: args.uiautomator,
+                default_mic: args.mic,
             };
             serve_stdio(ctx).await?;
         }
@@ -393,6 +398,7 @@ async fn dispatch(cli: Cli) -> anyhow::Result<ExitCode> {
             }
         }
         Command::Run(args) => {
+            validate_run_args(&args).map_err(anyhow::Error::msg)?;
             if !args.dry_run {
                 require_sign_in(&auth_file)?;
             }
@@ -425,6 +431,7 @@ async fn dispatch(cli: Cli) -> anyhow::Result<ExitCode> {
             run_foreground_sessions(adb, &args, auth_file, cli.sd_url).await?;
         }
         Command::Serve(args) => {
+            validate_audio_sources(args.mic, args.phone_audio).map_err(anyhow::Error::msg)?;
             require_sign_in(&auth_file)?;
             let adb = Adb::discover(cli.adb.as_deref())?;
             skyphone::serve::serve(adb, args, auth_file, cli.sd_url).await?;
@@ -464,11 +471,11 @@ async fn dispatch(cli: Cli) -> anyhow::Result<ExitCode> {
             for s in sessions {
                 let state = if s.running { "running" } else { "exited" };
                 let mode = if s.voice {
-                    "voice"
+                    format!("voice mic={}", s.mic)
                 } else if s.text.is_some() {
-                    "text"
+                    "text".to_owned()
                 } else {
-                    "idle"
+                    "idle".to_owned()
                 };
                 println!("{}  pid={}  {}  mode={}", s.serial, s.pid, state, mode);
                 println!("  log: {}", s.log_path.display());
@@ -540,6 +547,9 @@ async fn run_ios_cli(
 ) -> anyhow::Result<()> {
     use skyphone::ios::session::{dry_run_ios, run_ios_session, IosSessionOptions};
 
+    if args.mic == MicSource::Phone {
+        anyhow::bail!(skyphone::cli::IOS_PHONE_MIC_ERROR);
+    }
     let devices = match pre_discovered {
         Some(list) => list,
         None => skyphone::ios::discover_all_devices().await,

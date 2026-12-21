@@ -125,6 +125,7 @@ skyphone run
 
 # 或一條指令完成啟動：自動登入檢查、啟動 adb、連接模擬器、預先下載並清理殘留
 skyphone up --voice
+skyphone up --voice --mic phone   # 直接對著 Android 11+ 手機麥克風說話，無需使用電腦麥克風
 skyphone up --voice --speed ultrafast   # 最低延遲語音檔位（配額消耗最高 10 倍）
 
 # 執行單條限時指令，完成後自動結束
@@ -273,6 +274,7 @@ flowchart LR
 | 解析度 / 旋轉 / 摺疊螢幕自適應 | 支援（`--displays`、`--display` 自動跟隨） | 是 | @2x/@3x UIKit 點座標映射，支援直向與橫向 |
 | 觸控、拖曳、捲動、手勢、捏合、快滑 | 支援（32B 多指 scrcpy 控制協定） | 是 | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | 語音輸入（`cpal` + Opus 48 kHz） | 支援（互動式 `run` 預設開啟） | 是 | 支援（`run --ios`） |
+| 手機麥克風語音輸入（`--mic phone`，Android 11+） | 支援（scrcpy `audio_source=mic` Opus） | 是 | 否 |
 | 手機音訊上行（`--phone-audio`，Android 11+） | 支援（scrcpy Opus 音訊，與麥克風混音） | 是 | 否 |
 | UIAutomator 混合定位（`--uiautomator`、`tap_text`） | 是 | 是 | 否 |
 | 快速啟動應用程式（`skyphone open`、`launch_app`） | 支援（20+ 中英文別名 + 品牌相機自動偵測） | 是 | 支援（`skyphone open settings --device <udid>`） |
@@ -327,7 +329,7 @@ cargo build --release --features ios
 ### Agent 接入與背景工作階段
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - 檢查執行檔、登入狀態、網路、`adb`、裝置、`scrcpy_server` 快取、裝置狀態與麥克風；回傳 `ok` / `warn` / `fail` 以及可執行的 `fix` 指令。`--prefetch` 預先下載 `scrcpy-server`；`--fix` 清理殘留的 scrcpy `app_process` 與過期的 `adb forward` 項目。
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - 一鍵啟動：檢查登入（`--import-codex` 或非互動式 stdin 時自動匯入 Codex 憑證）、執行 `adb start-server`、自動連接模擬器、預取 scrcpy、清理殘留，然後執行 `run`。`--daemon` 分離至背景，寫入 `~/.skyphone/run/<serial>.pid` 與 `<serial>.log`。
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - 檢視背景 `up --daemon` 工作階段，並發送 `SIGTERM` 優雅停止。
@@ -344,13 +346,13 @@ cargo build --release --features ios
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — 注入系統手勢或按鍵事件。
 
 ### 即時工作階段與伺服器
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - 啟動一個或多個並發即時語音/文字工作階段（預設：USB `4 Mbps @ 24 fps`，無線 `2 Mbps @ 15 fps`）。`--ios` 透過 WebDriverAgent 連接 iOS 模擬器/裝置（`SKYPHONE_WDA_URL`，預設 `http://127.0.0.1:8100`）。
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - 啟動一個或多個並發即時語音/文字工作階段（預設：USB `4 Mbps @ 24 fps`，無線 `2 Mbps @ 15 fps`）。`--ios` 透過 WebDriverAgent 連接 iOS 模擬器/裝置（`SKYPHONE_WDA_URL`，預設 `http://127.0.0.1:8100`）。`--mic computer|phone` 選擇語音麥克風來源（預設 `computer`；`phone` 透過 scrcpy `audio_source=mic` 擷取 Android 11+ 手機麥克風，不支援時自動回退至 `mic-voice-communication` / `mic-voice-recognition`，與 `--phone-audio` 互斥，`--ios` 暫不支援）。
   - **編碼器與回退：** Skydive（`/realtime/sd`）目前僅協商 **H.264**；`--video-codec h265` 適用於 `--dry-run` 或 SDP 應答協商 H.265 的端點。若 H.264 停滯，僅在遠端 SDP 協商支援 H.265 時自動切換（否則重啟 H.264 擷取）；`--no-codec-fallback` 可停用此自動回退/重啟。
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - 執行 stdio JSON-RPC 2.0 MCP 伺服器，供 Claude Code、Codex、Cursor 及其他 MCP 用戶端使用。
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - 本機 HTTP API：`GET /healthz`、`GET /v1/sessions`、`POST /v1/tasks`（`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`）、`POST /stop`（`{"serial": "..."}` 或 `{}` 停止全部）。
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - 執行 stdio JSON-RPC 2.0 MCP 伺服器，供 Claude Code、Codex、Cursor 及其他 MCP 用戶端使用。`start_session` 支援 `"mic": "computer|phone"` 參數（非法值會明確報錯）。
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - 本機 HTTP API：`GET /healthz`、`GET /v1/sessions`、`POST /v1/tasks`（`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`）、`POST /stop`（`{"serial": "..."}` 或 `{}` 停止全部）。
 
 ---
 

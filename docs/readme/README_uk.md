@@ -125,6 +125,7 @@ skyphone run
 
 # Або налаштування й запуск однією командою: автовхід, запуск adb, автопідключення емулятора, попереднє завантаження, очищення
 skyphone up --voice
+skyphone up --voice --mic phone   # говоріть у мікрофон телефона на Android 11+ замість мікрофона комп'ютера
 skyphone up --voice --speed ultrafast   # голосовий режим із мінімальною затримкою (до 10x витрати квоти)
 
 # Виконати одну обмежену в часі інструкцію та завершити роботу
@@ -273,6 +274,7 @@ flowchart LR
 | Адаптація до роздільної здатності / повороту / складаних екранів | Так (`--displays`, `--display`, автослідкування) | Так | Маппінг точок UIKit @2x/@3x, портретна й альбомна орієнтація |
 | Дотик, перетягування, прокручування, жести, щипок, свайп | Так (32-байтовий мультитач-контролер scrcpy) | Так | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | Голосове введення (`cpal` + Opus 48 кГц) | Так (за замовчуванням в інтерактивному `run`) | Так | Так (`run --ios`) |
+| Мікрофон телефона для голосу (`--mic phone`, Android 11+) | Так (scrcpy `audio_source=mic` Opus) | Так | Ні |
 | Передача звуку телефона (`--phone-audio`, Android 11+) | Так (Opus-сокет scrcpy, змішується з мікрофоном) | Так | Ні |
 | Гібридна прив’язка через UIAutomator (`--uiautomator`, `tap_text`) | Так | Так | Ні |
 | Швидкий запуск застосунків (`skyphone open`, `launch_app`) | Так (20+ псевдонімів CN/EN + пошук камери за брендом) | Так | Так (`skyphone open settings --device <udid>`) |
@@ -327,7 +329,7 @@ cargo build --release --features ios
 ### Підключення агентів і фонові сесії
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Перевіряє бінарний файл, автентифікацію, мережу, `adb`, пристрої, `scrcpy_server`, стан пристрою та мікрофон; повертає `ok` / `warn` / `fail` разом із виконуваними командами `fix`. `--prefetch` завантажує `scrcpy-server`; `--fix` очищує загублені процеси scrcpy `app_process` та застарілі записи `adb forward`.
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - Запуск однією командою: перевірка входу (автоматично імпортує облікові дані Codex з `--import-codex` або при неінтерактивному stdin), `adb start-server`, автопідключення емулятора, попереднє завантаження scrcpy, очищення залишків, потім `run`. `--daemon` переходить у фон, створюючи `~/.skyphone/run/<serial>.pid` і `<serial>.log`.
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - Перегляд і коректна зупинка (`SIGTERM`) фонових сесій `up --daemon`.
@@ -344,13 +346,13 @@ cargo build --release --features ios
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Ін’єкція системних жестів або натискань клавіш.
 
 ### Сесії реального часу та сервери
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Запускає одну або кілька паралельних голосових/текстових сесій реального часу (за замовчуванням: USB `4 Mbps @ 24 fps`, бездротовий `2 Mbps @ 15 fps`). `--ios` націлений на симулятор/пристрій iOS через WebDriverAgent (`SKYPHONE_WDA_URL`, за замовчуванням `http://127.0.0.1:8100`).
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - Запускає одну або кілька паралельних голосових/текстових сесій реального часу (за замовчуванням: USB `4 Mbps @ 24 fps`, бездротовий `2 Mbps @ 15 fps`). `--ios` націлений на симулятор/пристрій iOS через WebDriverAgent (`SKYPHONE_WDA_URL`, за замовчуванням `http://127.0.0.1:8100`).`--mic computer|phone` вибирає мікрофон для голосу (типово `computer`; `phone` захоплює мікрофон пристрою на Android 11+ через scrcpy `audio_source=mic` із відкатом на `mic-voice-communication` / `mic-voice-recognition`, несумісний із `--phone-audio` і не підтримується на `--ios`).
   - **Кодек і відкат:** Skydive (`/realtime/sd`) зараз узгоджує **лише H.264**; `--video-codec h265` призначений для `--dry-run` або кінцевих точок, чия SDP-відповідь узгоджує H.265. Якщо H.264 зависає, автовідкат перемикається на H.265 лише за узгодження H.265 у віддаленому SDP (інакше перезапускається захоплення H.264); `--no-codec-fallback` вимикає цей автоматичний відкат/перезапуск.
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Запускає MCP-сервер stdio JSON-RPC 2.0 для Claude Code, Codex, Cursor та інших MCP-клієнтів.
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - Локальний HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop` (`{"serial": "..."}` або `{}` для всіх).
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Запускає MCP-сервер stdio JSON-RPC 2.0 для Claude Code, Codex, Cursor та інших MCP-клієнтів.`start_session` приймає `"mic": "computer|phone"` (некоректні значення повертають помилку).
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - Локальний HTTP API: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`), `POST /stop` (`{"serial": "..."}` або `{}` для всіх).
 
 ---
 

@@ -2,6 +2,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -89,6 +90,10 @@ pub struct McpArgs {
     /// Capture phone audio in start_session by default (Android 11+)
     #[arg(long)]
     pub phone_audio: bool,
+
+    /// Default voice microphone source in start_session: computer or phone (Android 11+)
+    #[arg(long, value_enum, default_value_t = MicSource::Computer)]
+    pub mic: MicSource,
 }
 
 #[derive(Debug, Subcommand)]
@@ -149,9 +154,13 @@ pub struct UpArgs {
     #[arg(long, conflicts_with = "voice")]
     pub text: Option<String>,
 
-    /// Capture microphone audio and stream Opus at 48 kHz
+    /// Capture microphone audio (--mic computer|phone) and stream Opus at 48 kHz
     #[arg(long)]
     pub voice: bool,
+
+    /// Voice microphone source: computer (default) or phone (Android 11+ device mic via scrcpy; mutually exclusive with --phone-audio)
+    #[arg(long, value_enum, default_value_t = MicSource::Computer)]
+    pub mic: MicSource,
 
     /// Run the session in the background (manage with `skyphone status` / `skyphone stop`)
     #[arg(long)]
@@ -181,7 +190,7 @@ pub struct UpArgs {
     #[arg(long)]
     pub uiautomator: bool,
 
-    /// Capture device audio output (Android 11+ Opus) and mix into WebRTC uplink
+    /// Capture device audio output (Android 11+ Opus) and mix into WebRTC uplink (mutually exclusive with --mic phone)
     #[arg(long)]
     pub phone_audio: bool,
 
@@ -377,6 +386,57 @@ pub struct DevicesArgs {
     pub displays: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum MicSource {
+    #[default]
+    Computer,
+    Phone,
+}
+
+impl MicSource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Computer => "computer",
+            Self::Phone => "phone",
+        }
+    }
+
+    pub fn parse_opt(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "computer" => Some(Self::Computer),
+            "phone" => Some(Self::Phone),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for MicSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+pub const IOS_PHONE_MIC_ERROR: &str =
+    "iOS 暂不支持采集手机麦克风，请使用 `--mic computer` (phone microphone capture is not supported on iOS; use `--mic computer`)";
+
+pub const MIC_PHONE_AUDIO_CONFLICT_ERROR: &str =
+    "`--mic phone` and `--phone-audio` cannot be used together: scrcpy captures one phone audio source per session. Use `--mic phone` for the phone microphone, `--phone-audio` (with `--mic computer`) to mix computer mic + phone playback, or `--mic computer` alone.";
+
+pub fn validate_audio_sources(mic: MicSource, phone_audio: bool) -> Result<(), String> {
+    if mic == MicSource::Phone && phone_audio {
+        return Err(MIC_PHONE_AUDIO_CONFLICT_ERROR.to_owned());
+    }
+    Ok(())
+}
+
+pub fn validate_run_args(args: &RunArgs) -> Result<(), String> {
+    if args.ios && args.mic == MicSource::Phone {
+        return Err(IOS_PHONE_MIC_ERROR.to_owned());
+    }
+    validate_audio_sources(args.mic, args.phone_audio)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
 pub enum SpeedTier {
     #[default]
@@ -463,9 +523,13 @@ pub struct RunArgs {
     #[arg(long)]
     pub text: Option<String>,
 
-    /// Capture microphone audio and stream Opus at 48 kHz
+    /// Capture microphone audio (--mic computer|phone) and stream Opus at 48 kHz
     #[arg(long)]
     pub voice: bool,
+
+    /// Voice microphone source: computer (default) or phone (Android 11+ device mic via scrcpy; mutually exclusive with --phone-audio)
+    #[arg(long, value_enum, default_value_t = MicSource::Computer)]
+    pub mic: MicSource,
 
     /// Target long edge in pixels for the video stream
     #[arg(long, default_value_t = 1056)]
@@ -547,7 +611,7 @@ pub struct RunArgs {
     #[arg(long)]
     pub uiautomator: bool,
 
-    /// Capture device audio output (Android 11+ Opus) and mix into WebRTC uplink
+    /// Capture device audio output (Android 11+ Opus) and mix into WebRTC uplink (mutually exclusive with --mic phone)
     #[arg(long)]
     pub phone_audio: bool,
 }
@@ -606,9 +670,13 @@ pub struct ServeArgs {
     #[arg(long)]
     pub uiautomator: bool,
 
-    /// Capture device audio output (Android 11+ Opus) and mix into WebRTC uplink
+    /// Capture device audio output (Android 11+ Opus) and mix into WebRTC uplink (mutually exclusive with --mic phone)
     #[arg(long)]
     pub phone_audio: bool,
+
+    /// Default voice microphone source for tasks: computer or phone (Android 11+; mutually exclusive with --phone-audio when phone)
+    #[arg(long, value_enum, default_value_t = MicSource::Computer)]
+    pub mic: MicSource,
 }
 
 #[cfg(test)]
@@ -936,6 +1004,7 @@ mod phase2_tests {
             Command::Mcp(McpArgs {
                 uiautomator: true,
                 phone_audio: true,
+                mic: MicSource::Computer,
                 command: None,
             })
         ));
@@ -1096,5 +1165,70 @@ mod agent_onboarding_tests {
             })
         ));
         assert!(Cli::try_parse_from(["skyphone", "up", "--speed", "bogus"]).is_err());
+    }
+}
+
+#[cfg(test)]
+mod mic_cli_tests {
+    use super::*;
+
+    #[test]
+    fn mic_defaults_to_computer_and_parses_phone_across_subcommands() {
+        for sub in ["run", "up", "serve", "mcp"] {
+            let cli = Cli::try_parse_from(["skyphone", sub]).unwrap();
+            match cli.command {
+                Command::Run(r) => assert_eq!(r.mic, MicSource::Computer),
+                Command::Up(u) => assert_eq!(u.mic, MicSource::Computer),
+                Command::Serve(s) => assert_eq!(s.mic, MicSource::Computer),
+                Command::Mcp(m) => assert_eq!(m.mic, MicSource::Computer),
+                _ => panic!("unexpected subcommand"),
+            }
+
+            let cli = Cli::try_parse_from(["skyphone", sub, "--mic", "phone"]).unwrap();
+            match cli.command {
+                Command::Run(r) => assert_eq!(r.mic, MicSource::Phone),
+                Command::Up(u) => assert_eq!(u.mic, MicSource::Phone),
+                Command::Serve(s) => assert_eq!(s.mic, MicSource::Phone),
+                Command::Mcp(m) => assert_eq!(m.mic, MicSource::Phone),
+                _ => panic!("unexpected subcommand"),
+            }
+
+            assert!(
+                Cli::try_parse_from(["skyphone", sub, "--mic", "usb"]).is_err(),
+                "expected invalid --mic on {sub} to fail"
+            );
+        }
+    }
+
+    #[test]
+    fn validates_ios_phone_mic_and_phone_audio_conflict() {
+        let cli = Cli::try_parse_from(["skyphone", "run", "--ios", "--mic", "phone"]).unwrap();
+        let Command::Run(args) = cli.command else {
+            panic!("expected run");
+        };
+        let err = validate_run_args(&args).unwrap_err();
+        assert!(err.contains("iOS 暂不支持采集手机麦克风，请使用 `--mic computer`"));
+
+        let cli = Cli::try_parse_from([
+            "skyphone",
+            "run",
+            "--voice",
+            "--mic",
+            "phone",
+            "--phone-audio",
+        ])
+        .unwrap();
+        let Command::Run(args) = cli.command else {
+            panic!("expected run");
+        };
+        let err = validate_run_args(&args).unwrap_err();
+        assert!(err.contains("cannot be used together"));
+
+        assert!(validate_audio_sources(MicSource::Computer, true).is_ok());
+        assert!(validate_audio_sources(MicSource::Computer, false).is_ok());
+        assert!(validate_audio_sources(MicSource::Phone, false).is_ok());
+        assert_eq!(MicSource::parse_opt(" phone "), Some(MicSource::Phone));
+        assert_eq!(MicSource::parse_opt("COMPUTER"), Some(MicSource::Computer));
+        assert_eq!(MicSource::parse_opt("headset"), None);
     }
 }

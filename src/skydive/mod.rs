@@ -17,8 +17,9 @@ use webrtc::rtp_transceiver::rtp_codec::RTPCodecType;
 
 use crate::adb::{active_display_id, Adb};
 use crate::auth::{ensure_valid_credentials, DEFAULT_TOKEN_URL};
+use crate::cli::MicSource;
 use crate::geometry::{compute_stream_size, GeometrySnapshot, GeometryTracker};
-use crate::media::audio::{MicrophoneCapture, OpusVoipEncoder};
+use crate::media::audio::{AudioUplinkMixer, MicrophoneCapture, OpusVoipEncoder};
 use crate::media::h264::{contains_idr, H264ConfigCache};
 use crate::media::hevc::{is_hevc_keyframe, HevcConfigCache};
 use crate::media::webrtc::{answer_supports_codec, create_peer_and_offer_with_codec, RtcpStats};
@@ -28,7 +29,9 @@ use crate::reconnect::{
 };
 use crate::scrcpy::control::{ActionExecutor, ControlHandle, WeakControlHandle};
 use crate::scrcpy::protocol::{read_video_packet, VideoPacket};
-use crate::scrcpy::{start_scrcpy, ScrcpyConfig, ScrcpyGuard, ScrcpySession, VideoCodec};
+use crate::scrcpy::{
+    start_scrcpy, AudioSource, ScrcpyConfig, ScrcpyGuard, ScrcpySession, VideoCodec,
+};
 
 use self::events::{
     build_command_results, build_input_text_append, is_executable_op, summarize_command,
@@ -154,6 +157,7 @@ pub struct SessionOptions {
     pub model: Option<String>,
     pub text: Option<String>,
     pub voice: bool,
+    pub mic: MicSource,
     pub interactive_stdin: bool,
     pub sd_url: String,
     pub auth_file: PathBuf,
@@ -194,6 +198,7 @@ impl SessionOptions {
             model: None,
             text: None,
             voice: false,
+            mic: MicSource::Computer,
             interactive_stdin: false,
             sd_url: sd_url.into(),
             auth_file,
@@ -233,6 +238,7 @@ impl std::fmt::Debug for SessionOptions {
             .field("model", &self.model)
             .field("text", &self.text)
             .field("voice", &self.voice)
+            .field("mic", &self.mic)
             .field("once", &self.once)
             .field("max_duration", &self.max_duration)
             .field("has_observer", &self.observer.is_some())
@@ -252,6 +258,7 @@ impl Clone for SessionOptions {
             model: self.model.clone(),
             text: self.text.clone(),
             voice: self.voice,
+            mic: self.mic,
             interactive_stdin: self.interactive_stdin,
             sd_url: self.sd_url.clone(),
             auth_file: self.auth_file.clone(),
@@ -582,6 +589,7 @@ struct DeviceStream {
     guard: ScrcpyGuard,
     control: ControlHandle,
     audio: Option<tokio::net::TcpStream>,
+    audio_source: Option<AudioSource>,
     display_id: Option<u32>,
 }
 
@@ -630,8 +638,12 @@ pub async fn dry_run_device(
         handshake,
         video,
         audio: _,
+        audio_source,
         control,
     } = session;
+    if let Some(source) = audio_source {
+        println!("Phone audio connected (audio_source={source}, Opus 48kHz).");
+    }
     guard.power_snapshot = power_snap;
     let screen = preflight_wake_and_lock(adb, serial, &control, &mut guard).await;
     let mut executor = ActionExecutor::new(control.clone(), Arc::clone(&geometry));
@@ -818,6 +830,7 @@ pub async fn run_nav_action(
         display_id,
         video_codec: VideoCodec::H264,
         phone_audio: false,
+        phone_mic: false,
     };
     let info = adb.device_info(serial, cfg.max_long_edge).await?;
     let (est_w, est_h) = info
@@ -833,6 +846,7 @@ pub async fn run_nav_action(
         handshake: _,
         video,
         audio: _,
+        audio_source: _,
         control,
     } = session;
     guard.power_snapshot = power_snap;
@@ -1067,6 +1081,7 @@ async fn open_stream_attached(
         handshake: _,
         video,
         audio,
+        audio_source,
         control,
     } = session;
     guard.power_snapshot = power_snap;
@@ -1079,6 +1094,7 @@ async fn open_stream_attached(
             guard,
             control,
             audio,
+            audio_source,
             display_id: cfg.display_id,
         },
         screen,
@@ -1252,6 +1268,24 @@ async fn run_session_supervisor(
     let mic_pcm_rx = Arc::new(Mutex::new(mic_pcm_rx));
     let voice_active = Arc::new(AtomicBool::new(false));
     let mut _mic = None;
+    let (phone_pcm_tx, phone_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
+    let phone_pcm_rx = Arc::new(Mutex::new(phone_pcm_rx));
+    let phone_audio_active = Arc::new(AtomicBool::new(false));
+    let mut phone_audio_task: Option<tokio::task::JoinHandle<()>> = None;
+    let reattach_phone_audio = |task: &mut Option<tokio::task::JoinHandle<()>>,
+                                active: &Arc<AtomicBool>,
+                                stream: &mut DeviceStream| {
+        if let Some(old) = task.take() {
+            old.abort();
+        }
+        if let Some(audio_stream) = stream.audio.take() {
+            active.store(true, Ordering::SeqCst);
+            *task = Some(spawn_phone_audio_task(audio_stream, phone_pcm_tx.clone()));
+        } else {
+            active.store(false, Ordering::SeqCst);
+        }
+    };
+    reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
     let mut current_phase = SessionPhase::Connecting;
     let mut last_telemetry_at = Instant::now();
     let mut last_telemetry_frames = 0u64;
@@ -1300,6 +1334,7 @@ async fn run_session_supervisor(
             .await
             {
                 screen = sc;
+                reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
             }
         }
 
@@ -1379,9 +1414,16 @@ async fn run_session_supervisor(
             }
         };
         let session_id = hs.session.id.clone();
-        tracing::info!("Skydive session created: {session_id}");
+        let mic_label = match opts.mic {
+            MicSource::Computer => "computer".to_owned(),
+            MicSource::Phone => format!(
+                "phone (audio_source={})",
+                stream.audio_source.unwrap_or(AudioSource::Mic)
+            ),
+        };
+        tracing::info!("Skydive session created: {session_id} (mic={mic_label})");
         println!(
-            "Connected to Skydive session {session_id} (model={}, reasoning={}, codec={}, {}kbps@{}fps)",
+            "Connected to Skydive session {session_id} (model={}, reasoning={}, codec={}, {}kbps@{}fps, mic={mic_label})",
             session_model,
             opts.reasoning,
             cfg.video_codec.as_str(),
@@ -1418,6 +1460,7 @@ async fn run_session_supervisor(
                 {
                     Ok(sc) => {
                         screen = sc;
+                        reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
                         tokio::time::sleep(Duration::from_millis(300)).await;
                         continue 'session;
                     }
@@ -1498,55 +1541,76 @@ async fn run_session_supervisor(
         });
 
         let want_voice = opts.voice || voice_rx.as_ref().is_some_and(|rx| *rx.borrow());
-        if want_voice && _mic.is_none() {
-            match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
-                Ok(mic) => {
-                    println!("Voice input active. Speak to control your phone (Ctrl+C to stop).");
-                    voice_active.store(true, Ordering::SeqCst);
-                    _mic = Some(mic);
+        match opts.mic {
+            MicSource::Computer => {
+                if want_voice && _mic.is_none() {
+                    match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
+                        Ok(mic) => {
+                            println!(
+                                "Voice input active (mic=computer). Speak to control your phone (Ctrl+C to stop)."
+                            );
+                            voice_active.store(true, Ordering::SeqCst);
+                            _mic = Some(mic);
+                        }
+                        Err(e) => {
+                            tracing::warn!("{e}");
+                            eprintln!("Warning: {e}");
+                            if opts.voice
+                                && opts.text.is_none()
+                                && !opts.interactive_stdin
+                                && !opts.phone_audio
+                                && instruction_rx.is_none()
+                                && voice_rx.is_none()
+                            {
+                                let _ = peer.pc.close().await;
+                                video_task.abort();
+                                return Err(e);
+                            }
+                        }
+                    }
+                } else if !want_voice {
+                    voice_active.store(false, Ordering::SeqCst);
                 }
-                Err(e) => {
-                    tracing::warn!("{e}");
-                    eprintln!("Warning: {e}");
-                    if opts.voice
-                        && opts.text.is_none()
-                        && !opts.interactive_stdin
-                        && !opts.phone_audio
-                        && instruction_rx.is_none()
-                        && voice_rx.is_none()
-                    {
-                        let _ = peer.pc.close().await;
-                        video_task.abort();
-                        return Err(e);
+                if opts.phone_audio && phone_audio_active.load(Ordering::SeqCst) {
+                    println!("Phone audio capture active (48kHz Opus -> WebRTC uplink).");
+                }
+            }
+            MicSource::Phone => {
+                if want_voice && phone_audio_active.load(Ordering::SeqCst) {
+                    voice_active.store(true, Ordering::SeqCst);
+                    println!(
+                        "Voice input active (mic={mic_label}). Speak into your phone to control it (Ctrl+C to stop)."
+                    );
+                } else {
+                    voice_active.store(false, Ordering::SeqCst);
+                    if want_voice {
+                        let err = anyhow::anyhow!(
+                            "phone microphone stream is not connected; check Android 11+ and USB debugging security settings, or use `--mic computer`"
+                        );
+                        if opts.voice
+                            && opts.text.is_none()
+                            && !opts.interactive_stdin
+                            && instruction_rx.is_none()
+                            && voice_rx.is_none()
+                        {
+                            let _ = peer.pc.close().await;
+                            video_task.abort();
+                            return Err(err);
+                        }
+                        tracing::warn!("{err}");
                     }
                 }
             }
         }
 
-        let (phone_pcm_tx, mut phone_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
-        let phone_audio_active = Arc::new(AtomicBool::new(false));
-        let mut phone_audio_task = stream.audio.take().map(|audio_stream| {
-            phone_audio_active.store(true, Ordering::SeqCst);
-            println!("Phone audio capture active (48kHz Opus -> WebRTC uplink).");
-            spawn_phone_audio_task(audio_stream, phone_pcm_tx.clone())
-        });
-        let phone_audio_for_task = Arc::clone(&phone_audio_active);
-        let reattach_phone_audio = |task: &mut Option<tokio::task::JoinHandle<()>>,
-                                    stream: &mut DeviceStream| {
-            if let Some(audio_stream) = stream.audio.take() {
-                if let Some(old) = task.take() {
-                    old.abort();
-                }
-                phone_audio_active.store(true, Ordering::SeqCst);
-                *task = Some(spawn_phone_audio_task(audio_stream, phone_pcm_tx.clone()));
-            }
-        };
-
         let audio_track = Arc::clone(&peer.audio_track);
         let voice_flag = Arc::clone(&voice_active);
         let mic_rx_for_task = Arc::clone(&mic_pcm_rx);
+        let phone_rx_for_task = Arc::clone(&phone_pcm_rx);
+        let phone_audio_for_task = Arc::clone(&phone_audio_active);
+        let mic_source = opts.mic;
+        let voice_mutable = voice_rx.is_some();
         let audio_task = tokio::spawn(async move {
-            use crate::media::audio::mix_pcm_i16;
             let mut encoder = match OpusVoipEncoder::new() {
                 Ok(e) => Some(e),
                 Err(e) => {
@@ -1554,14 +1618,17 @@ async fn run_session_supervisor(
                     None
                 }
             };
+            let mut mixer = AudioUplinkMixer::new(mic_source, voice_mutable);
             let mut tick = tokio::time::interval(Duration::from_millis(20));
-            let mut latest_phone: Option<Vec<i16>> = None;
             loop {
-                let voice_enabled = voice_flag.load(Ordering::SeqCst);
+                mixer.set_voice_enabled(voice_flag.load(Ordering::SeqCst));
+                mixer.set_phone_connected(phone_audio_for_task.load(Ordering::SeqCst));
+                let want_silence = mixer.wants_silence_tick();
+                let computer_voice =
+                    mic_source == MicSource::Computer && voice_flag.load(Ordering::SeqCst);
                 tokio::select! {
-                    Some(mic_frame) = async { mic_rx_for_task.lock().await.recv().await }, if voice_enabled => {
-                        if let Some(enc) = encoder.as_mut() {
-                            let pcm = mix_pcm_i16(Some(&mic_frame), latest_phone.as_deref());
+                    Some(mic_frame) = async { mic_rx_for_task.lock().await.recv().await }, if computer_voice => {
+                        if let (Some(enc), Some(pcm)) = (encoder.as_mut(), mixer.on_computer_mic_frame(&mic_frame)) {
                             if let Ok(pkt) = enc.encode_frame(&pcm) {
                                 let sample = Sample {
                                     data: pkt,
@@ -1574,28 +1641,23 @@ async fn run_session_supervisor(
                             }
                         }
                     }
-                    Some(phone_frame) = phone_pcm_rx.recv() => {
-                        latest_phone = Some(phone_frame);
-                        if !voice_enabled {
-                            if let Some(enc) = encoder.as_mut() {
-                                if let Some(ref pcm) = latest_phone {
-                                    if let Ok(pkt) = enc.encode_frame(pcm) {
-                                        let sample = Sample {
-                                            data: pkt,
-                                            duration: Duration::from_millis(20),
-                                            ..Default::default()
-                                        };
-                                        if let Err(e) = audio_track.write_sample(&sample).await {
-                                            tracing::debug!("phone audio write_sample: {e}");
-                                        }
-                                    }
+                    Some(phone_frame) = async { phone_rx_for_task.lock().await.recv().await } => {
+                        if let (Some(enc), Some(pcm)) = (encoder.as_mut(), mixer.on_phone_frame(phone_frame)) {
+                            if let Ok(pkt) = enc.encode_frame(&pcm) {
+                                let sample = Sample {
+                                    data: pkt,
+                                    duration: Duration::from_millis(20),
+                                    ..Default::default()
+                                };
+                                if let Err(e) = audio_track.write_sample(&sample).await {
+                                    tracing::debug!("phone audio write_sample: {e}");
                                 }
                             }
                         }
                     }
-                    _ = tick.tick(), if !voice_enabled && !phone_audio_for_task.load(Ordering::SeqCst) => {
+                    _ = tick.tick(), if want_silence => {
                         if let Some(enc) = encoder.as_mut() {
-                            if let Ok(pkt) = enc.encode_silence() {
+                            if let Ok(pkt) = enc.encode_frame(&mixer.silence_frame()) {
                                 let sample = Sample {
                                     data: pkt,
                                     duration: Duration::from_millis(20),
@@ -1704,21 +1766,47 @@ async fn run_session_supervisor(
                     }
                 } => {
                     let want = voice_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update());
-                    if want && _mic.is_none() {
-                        match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
-                            Ok(mic) => {
-                                voice_active.store(true, Ordering::SeqCst);
-                                _mic = Some(mic);
-                                tracing::info!("voice input enabled");
+                    match opts.mic {
+                        MicSource::Computer => {
+                            if want && _mic.is_none() {
+                                match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
+                                    Ok(mic) => {
+                                        voice_active.store(true, Ordering::SeqCst);
+                                        _mic = Some(mic);
+                                        tracing::info!("voice input enabled (mic=computer)");
+                                    }
+                                    Err(e) => tracing::warn!("failed to enable voice input: {e}"),
+                                }
+                            } else if !want && _mic.is_some() {
+                                _mic = None;
+                                voice_active.store(false, Ordering::SeqCst);
+                                let mut drained = mic_pcm_rx.lock().await;
+                                while drained.try_recv().is_ok() {}
+                                tracing::info!("voice input muted (mic=computer)");
                             }
-                            Err(e) => tracing::warn!("failed to enable voice input: {e}"),
                         }
-                    } else if !want && _mic.is_some() {
-                        _mic = None;
-                        voice_active.store(false, Ordering::SeqCst);
-                        let mut drained = mic_pcm_rx.lock().await;
-                        while drained.try_recv().is_ok() {}
-                        tracing::info!("voice input muted");
+                        MicSource::Phone => {
+                            if want && phone_audio_active.load(Ordering::SeqCst) {
+                                let mut drained = phone_pcm_rx.lock().await;
+                                while drained.try_recv().is_ok() {}
+                                drop(drained);
+                                voice_active.store(true, Ordering::SeqCst);
+                                tracing::info!(
+                                    "voice input enabled (mic=phone, audio_source={})",
+                                    stream.audio_source.unwrap_or(AudioSource::Mic)
+                                );
+                            } else {
+                                if want {
+                                    tracing::warn!(
+                                        "cannot enable voice input (mic=phone): phone microphone stream unavailable"
+                                    );
+                                }
+                                voice_active.store(false, Ordering::SeqCst);
+                                let mut drained = phone_pcm_rx.lock().await;
+                                while drained.try_recv().is_ok() {}
+                                tracing::info!("voice input muted (mic=phone)");
+                            }
+                        }
                     }
                 }
                 maybe_instruction = async {
@@ -2027,7 +2115,7 @@ async fn run_session_supervisor(
                                         cfg.video_codec = VideoCodec::H264;
                                         if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
                                             screen = sc;
-                                            reattach_phone_audio(&mut phone_audio_task, stream);
+                                            reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
                                         }
                                     }
                                 }
@@ -2043,7 +2131,7 @@ async fn run_session_supervisor(
                                 if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
                                     screen = sc;
                                     reconnect.on_connected();
-                                    reattach_phone_audio(&mut phone_audio_task, stream);
+                                    reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
                                     println!("scrcpy H.264 stream restarted (WebRTC session preserved).");
                                 }
                             }
@@ -2062,7 +2150,7 @@ async fn run_session_supervisor(
                                         if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
                                             screen = sc;
                                             reconnect.on_connected();
-                                            reattach_phone_audio(&mut phone_audio_task, stream);
+                                            reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
                                             println!("scrcpy stream reconnected (WebRTC session preserved).");
                                         }
                                     }
@@ -2085,7 +2173,7 @@ async fn run_session_supervisor(
                                         if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
                                             screen = sc;
                                             reconnect.on_connected();
-                                            reattach_phone_audio(&mut phone_audio_task, stream);
+                                            reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
                                         }
                                     }
                                 }
@@ -2110,7 +2198,7 @@ async fn run_session_supervisor(
                             if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
                                 screen = sc;
                                 reconnect.on_connected();
-                                reattach_phone_audio(&mut phone_audio_task, stream);
+                                reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
                             }
                         }
                     }
@@ -2140,7 +2228,7 @@ async fn run_session_supervisor(
                                 Ok(sc) => {
                                     screen = sc;
                                     reconnect.on_connected();
-                                    reattach_phone_audio(&mut phone_audio_task, stream);
+                                    reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
                                     println!("scrcpy stream reconnected (WebRTC session preserved).");
                                 }
                                 Err(e) => {
@@ -2160,9 +2248,6 @@ async fn run_session_supervisor(
 
         video_task.abort();
         audio_task.abort();
-        if let Some(t) = phone_audio_task {
-            t.abort();
-        }
         if let Some(t) = stdin_task {
             t.abort();
         }
@@ -2205,6 +2290,9 @@ async fn run_session_supervisor(
         }
     }
 
+    if let Some(t) = phone_audio_task {
+        t.abort();
+    }
     let final_frames = shared_video.feed.lock().await.frame_count;
     let snap = geometry.load();
     Ok(SessionSummary {

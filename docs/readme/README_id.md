@@ -125,6 +125,7 @@ skyphone run
 
 # Atau penyiapan & peluncuran satu perintah: auto-login, mulai adb, koneksi emulator otomatis, prefetch, pembersihan
 skyphone up --voice
+skyphone up --voice --mic phone   # bicara ke mikrofon ponsel Android 11+ alih-alih mikrofon komputer
 skyphone up --voice --speed ultrafast   # tingkat suara latensi terendah (hingga 10x kuota)
 
 # Jalankan satu instruksi berbatas waktu lalu keluar setelah selesai
@@ -273,6 +274,7 @@ Gabungkan dengan `--reasoning low|medium|high|xhigh` (default `low`) untuk menye
 | Adaptasi resolusi / rotasi / layar lipat | Ya (`--displays`, `--display`, ikuti otomatis) | Ya | Pemetaan poin UIKit @2x/@3x, potret & lanskap |
 | Sentuh, seret, gulir, gestur, cubit, fling | Ya (kontrol scrcpy multi-pointer 32B) | Ya | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | Input suara (`cpal` + Opus 48 kHz) | Ya (default di `run` interaktif) | Ya | Ya (`run --ios`) |
+| Input mikrofon ponsel (`--mic phone`, Android 11+) | Ya (scrcpy `audio_source=mic` Opus) | Ya | Tidak |
 | Uplink audio ponsel (`--phone-audio`, Android 11+) | Ya (soket Opus scrcpy, dicampur mikrofon) | Ya | Tidak |
 | Grounding hibrida UIAutomator (`--uiautomator`, `tap_text`) | Ya | Ya | Tidak |
 | Peluncuran aplikasi cepat (`skyphone open`, `launch_app`) | Ya (20+ alias CN/EN + deteksi kamera per merek) | Ya | Ya (`skyphone open settings --device <udid>`) |
@@ -327,7 +329,7 @@ Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`S
 ### Onboarding agen & sesi latar belakang
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Memeriksa biner, autentikasi, jaringan, `adb`, perangkat, `scrcpy_server`, status perangkat, dan mikrofon; mengembalikan `ok` / `warn` / `fail` beserta perintah `fix` yang dapat dieksekusi. `--prefetch` mengunduh `scrcpy-server`; `--fix` membersihkan `app_process` scrcpy yang menganggur dan entri `adb forward` usang.
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - Penyalaan satu perintah: cek login (mengimpor kredensial Codex otomatis dengan `--import-codex` atau stdin non-interaktif), `adb start-server`, koneksi emulator otomatis, prefetch scrcpy, pembersihan sisa, lalu `run`. `--daemon` berjalan terlepas di `~/.skyphone/run/<serial>.pid` dan `<serial>.log`.
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - Memeriksa dan menghentikan dengan baik (`SIGTERM`) sesi latar belakang `up --daemon`.
@@ -344,13 +346,13 @@ Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`S
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Menyuntikkan gestur sistem atau keyevent.
 
 ### Sesi waktu nyata & server
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Memulai satu atau beberapa sesi suara/teks waktu nyata bersamaan (default: USB `4 Mbps @ 24 fps`, nirkabel `2 Mbps @ 15 fps`). `--ios` menargetkan simulator/perangkat iOS melalui WebDriverAgent (`SKYPHONE_WDA_URL`, default `http://127.0.0.1:8100`).
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - Memulai satu atau beberapa sesi suara/teks waktu nyata bersamaan (default: USB `4 Mbps @ 24 fps`, nirkabel `2 Mbps @ 15 fps`). `--ios` menargetkan simulator/perangkat iOS melalui WebDriverAgent (`SKYPHONE_WDA_URL`, default `http://127.0.0.1:8100`).`--mic computer|phone` memilih mikrofon suara (default `computer`; `phone` menangkap mikrofon perangkat Android 11+ melalui scrcpy `audio_source=mic` dengan fallback ke `mic-voice-communication` / `mic-voice-recognition`, saling eksklusif dengan `--phone-audio`, dan belum didukung pada `--ios`).
   - **Codec & fallback:** Skydive (`/realtime/sd`) saat ini hanya menegosiasikan **H.264**; `--video-codec h265` untuk `--dry-run` atau endpoint yang jawaban SDP-nya menegosiasikan H.265. Jika H.264 macet, fallback otomatis beralih ke H.265 hanya jika SDP jarak jauh menegosiasikan H.265 (jika tidak, penangkapan H.264 dimulai ulang); `--no-codec-fallback` menonaktifkan fallback/mulai ulang otomatis ini.
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Menjalankan server MCP stdio JSON-RPC 2.0 untuk Claude Code, Codex, Cursor, dan klien MCP lainnya.
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - API HTTP lokal: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`), `POST /stop` (`{"serial": "..."}` atau `{}` untuk semua).
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Menjalankan server MCP stdio JSON-RPC 2.0 untuk Claude Code, Codex, Cursor, dan klien MCP lainnya.`start_session` menerima `"mic": "computer|phone"` (nilai tidak valid menghasilkan error).
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - API HTTP lokal: `GET /healthz`, `GET /v1/sessions`, `POST /v1/tasks` (`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`), `POST /stop` (`{"serial": "..."}` atau `{}` untuk semua).
 
 ---
 

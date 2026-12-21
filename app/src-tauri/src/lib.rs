@@ -80,8 +80,11 @@ fn select_device(device_id: Option<String>, ctrl: tauri::State<'_, Arc<AppContro
 }
 
 #[tauri::command]
-fn update_preferences(prefs: Preferences, ctrl: tauri::State<'_, Arc<AppController>>) {
-    ctrl.update_preferences(prefs);
+async fn update_preferences(
+    prefs: Preferences,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<(), String> {
+    Arc::clone(&ctrl).update_preferences(prefs).await
 }
 
 #[tauri::command]

@@ -125,6 +125,7 @@ skyphone run
 
 # ワンコマンドでセットアップ＆起動：自動ログイン・adb 起動・エミュレータ接続・事前取得・クリーンアップ
 skyphone up --voice
+skyphone up --voice --mic phone   # PC のマイクの代わりに Android 11+ 端末のマイクに話しかける
 skyphone up --voice --speed ultrafast   # 最小遅延の音声ティア（クォータ消費は最大 10 倍）
 
 # 単一の指示を時間制限付きで実行し、完了後に自動終了
@@ -273,6 +274,7 @@ flowchart LR
 | 解像度 / 回転 / 折りたたみ適応 | 対応（`--displays`、`--display`、アクティブ画面への自動追従） | はい | @2x/@3x UIKit ポイントマッピング、縦向き・横向き対応 |
 | タップ、ドラッグ、スクロール、ジェスチャー、ピンチ、フリック | 対応（32B マルチポインタ scrcpy 制御） | はい | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
 | 音声入力（`cpal` + Opus 48 kHz） | 対応（対話型 `run` でデフォルト有効） | はい | 対応（`run --ios`） |
+| 端末マイク音声入力（`--mic phone`、Android 11+） | 対応（scrcpy `audio_source=mic` Opus） | はい | いいえ |
 | 端末音声アップリンク（`--phone-audio`、Android 11+） | 対応（scrcpy Opus ソケット、マイクとミックス） | はい | いいえ |
 | UIAutomator ハイブリッドグラウンディング（`--uiautomator`、`tap_text`） | はい | はい | いいえ |
 | アプリのクイック起動（`skyphone open`、`launch_app`） | 対応（20 以上の中国語/英語エイリアス + メーカー別カメラ探索） | はい | 対応（`skyphone open settings --device <udid>`） |
@@ -327,7 +329,7 @@ cargo build --release --features ios
 ### エージェント導入とバックグラウンドセッション
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - バイナリ、認証、ネットワーク、`adb`、デバイス、`scrcpy_server` キャッシュ、端末状態、マイクをチェックし、`ok` / `warn` / `fail` と実行可能な `fix` コマンドを返します。`--prefetch` は `scrcpy-server` を事前ダウンロードし、`--fix` は孤立した scrcpy `app_process` と古い `adb forward` をクリーンアップします。
-- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
+- **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
   - ワンコマンド起動：ログインチェック（`--import-codex` または非対話 stdin で Codex 認証情報を自動インポート）、`adb start-server`、エミュレータ自動接続、scrcpy 事前取得、残骸クリーンアップを経て `run` を実行。`--daemon` は `~/.skyphone/run/<serial>.pid` と `<serial>.log` に分離してバックグラウンド化します。
 - **`skyphone status [--device <serial>] [--json]`** / **`skyphone stop [--device <serial> | --all]`**
   - バックグラウンドの `up --daemon` セッションを確認し、`SIGTERM` で正常停止します。
@@ -344,13 +346,13 @@ cargo build --release --features ios
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — システムジェスチャーまたはキーイベントを注入。
 
 ### リアルタイムセッションとサーバー
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - 1 つ以上のリアルタイム音声/テキストセッションを並行して開始します（デフォルト：USB `4 Mbps @ 24 fps`、ワイヤレス `2 Mbps @ 15 fps`）。`--ios` は WebDriverAgent 経由で iOS シミュレータ/実機を操作します（`SKYPHONE_WDA_URL`、デフォルト `http://127.0.0.1:8100`）。
+- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - 1 つ以上のリアルタイム音声/テキストセッションを並行して開始します（デフォルト：USB `4 Mbps @ 24 fps`、ワイヤレス `2 Mbps @ 15 fps`）。`--ios` は WebDriverAgent 経由で iOS シミュレータ/実機を操作します（`SKYPHONE_WDA_URL`、デフォルト `http://127.0.0.1:8100`）。`--mic computer|phone` で音声マイクを選択します（デフォルト `computer`。`phone` は scrcpy `audio_source=mic` で Android 11+ 端末のマイクを取得し、必要に応じて `mic-voice-communication` / `mic-voice-recognition` へフォールバック。`--phone-audio` と排他、`--ios` では未対応）。
   - **コーデックとフォールバック：** Skydive（`/realtime/sd`）は現在 **H.264 のみ**をネゴシエートします。`--video-codec h265` は `--dry-run` または SDP アンサーで H.265 をネゴシエートするエンドポイント向けです。H.264 が停滞した場合、自動フォールバックはリモート SDP が H.265 をネゴシエートした時のみ H.265 に切り替わります（それ以外は H.264 キャプチャを再起動）。`--no-codec-fallback` でこの自動フォールバック/再起動を無効にできます。
-- **`skyphone mcp [--uiautomator] [--phone-audio]`**
-  - Claude Code、Codex、Cursor などの MCP クライアント向けに stdio JSON-RPC 2.0 MCP サーバーを実行します。
-- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--secure-hint <true|false>] [--no-clipboard-restore]`**
-  - ローカル HTTP API：`GET /healthz`、`GET /v1/sessions`、`POST /v1/tasks`（`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>"}`）、`POST /stop`（`{"serial": "..."}` または全停止用の `{}`）。
+- **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
+  - Claude Code、Codex、Cursor などの MCP クライアント向けに stdio JSON-RPC 2.0 MCP サーバーを実行します。`start_session` は `"mic": "computer|phone"` を受け付けます（不正な値はエラーになります）。
+- **`skyphone serve [--addr 127.0.0.1:8787] [--device <serial>] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--uiautomator] [--phone-audio] [--mic computer|phone] [--secure-hint <true|false>] [--no-clipboard-restore]`**
+  - ローカル HTTP API：`GET /healthz`、`GET /v1/sessions`、`POST /v1/tasks`（`{"serial": "...", "text": "...", "wait_ms": 30000, "speed": "default|ultrafast", "model": "<slug>", "mic": "computer|phone"}`）、`POST /stop`（`{"serial": "..."}` または全停止用の `{}`）。
 
 ---
 
