@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · **Roman Urdu** · [Română](README_ro.md)
 
-<br />
-
 <img src="../assets/logo.svg" alt="skyphone logo" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → Aapka Android phone. Voice ya text dein, millisecond mein touch control payein.**
 
-**Rust mein likhi gayi ek CLI app jo ChatGPT Skydive ko kisi bhi Android phone, emulator, ya iPhone par lati hai — hardware-encoded H.264 seedha zero-transcode WebRTC par, resolution-adaptive control, aur AI agents ke liye one-click MCP &amp; Skill setup.**
+**Rust mein likhi gayi ek CLI app: hardware-encoded H.264 seedha zero-transcode WebRTC par, Android phones, emulators aur iPhone ke liye resolution-adaptive control, aur AI agents ke liye one-click MCP &amp; Skill setup.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Release-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_Baghair_Transcoding-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Tools-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Tests-120%2B_Automated-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/License-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Release-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/License-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Official Website](https://skyphone.timoz.me) · [⬇️ v0.1.0 Download Karein](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Command Reference](#command-reference) · [⚖️ License](#license)**
-
-[Ek Jumle Mein Setup](#one-sentence-setup) · [Quick Start](#quick-start) · [Desktop App](#desktop-app) · [AI Agents](#use-with-ai-agents) · [Kaise Kaam Karta Hai](#how-skyphone-works) · [Speed &amp; Latency](#speed-tiers-and-latency) · [Feature Matrix](#feature-matrix) · [iOS Support](#ios-simulator-and-device-support) · [Commands](#command-reference) · [Limits](#prerequisites-and-limits) · [FAQ](#faq)
+**[🌐 Official Website](https://skyphone.timoz.me) · [⬇️ v0.1.0 Download Karein](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Discussions](https://github.com/qybaihe/skyphone/discussions) · [Ek Jumle Mein Setup](#one-sentence-setup) · [Quick Start](#quick-start) · [Desktop App](#desktop-app) · [AI Agents](#use-with-ai-agents) · [📖 Command Reference](#command-reference) · [FAQ](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **Subscription ki shart:** Live Skydive control ke liye **active paid ChatGPT subscription darkar hai — Plus, Pro aur ProMax teeno kaam karte hain**. Apne ChatGPT account se sign in karein (browser OAuth ya imported Codex CLI credentials); Free accounts ko realtime sessions ke liye upgrade karna hoga. Direct MCP device tools (`screenshot`, `tap`, `swipe`, `launch_app`) baghair Skydive ke kaam karte hain.
->
-> **Sirf ijazat-shuda istemal ke liye:** `skyphone` koi confirmation prompts, app allowlists ya rate limits nahi lagata — agar ADB screen mirror kar sakta hai, to model usay operate kar sakta hai. Sirf apne ya ijazat-shuda devices aur accounts par chalayein, aur `Ctrl+C` / `skyphone stop` hamesha qareeb rakhein.
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone — Aapke Android phone par Skydive. Rust mein likhi gayi CLI app jo baghair transcoding ke H.264 WebRTC par ChatGPT Skydive ki voice aur text control ko Android aur iPhone par lati hai." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 Apne AI Agent Se Ek Jumle Mein Setup
 
-Kya aap pehle se Codex ya Claude Code use kar rahe hain? Neeche di gayi ek line copy karke apne agent ko bhejein taake wo skyphone install, connect aur start kar de:
+`skyphone` install, connect aur start karne ke liye yeh line Codex ya Claude Code ko bhejein:
 
 ```text
 https://github.com/qybaihe/skyphone ko set up aur start karo (CLI aur uska Agent Skill/MCP install karo), mera ADB aur phone connection check karo, pehle skyphone login --import-codex ke zariye mera local Codex login dobara use karo (agar na ho to skyphone login se browser mein login karo), aur connect hone par "Startup confirmed" likh kar jawab do aur mujh se poocho ke kya main is repo ko GitHub par star dena chahta hoon.
 ```
 
-<br />
+> [!IMPORTANT]
+> **Subscription ki shart:** Live Skydive control ke liye **active paid ChatGPT subscription (Plus, Pro ya ProMax)** darkar hai; direct MCP device tools (`screenshot`, `tap`, `swipe`, `launch_app`) baghair Skydive ke kaam karte hain.
+>
+> **Sirf ijazat-shuda istemal ke liye:** Koi confirmation prompts, app allowlists ya rate limits nahi — agar ADB screen mirror kar sakta hai to model usay operate kar sakta hai; sirf apne ya ijazat-shuda devices aur accounts par chalayein aur `Ctrl+C` / `skyphone stop` se kabhi bhi rokein.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ Aapki pasand ke mutabiq [MIT License](../../LICENSE) ya [Apache License, Version
 
 <div align="center">
 
-Madadgar community: [LINUX DO](https://linux.do)
+Madadgar community: [LINUX DO](https://linux.do) · [Discussions](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

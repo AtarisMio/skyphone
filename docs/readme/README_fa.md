@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · **فارسی** · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
-<br />
-
 <img src="../assets/logo.svg" alt="نشان‌واره skyphone" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive ← گوشی اندروید شما. ورودی صدا یا متن، لمس در کسری از ثانیه.**
 
-**برنامه CLI نوشته‌شده با Rust که ChatGPT Skydive را به هر گوشی اندروید، شبیه‌ساز یا iPhone می‌آورد — H.264 رمزگذاری‌شده سخت‌افزاری مستقیماً روی WebRTC بدون بازرمزگذاری، کنترل تطبیقی با وضوح تصویر و راه‌اندازی یک‌کلیکی MCP و Skill برای ایجنت‌های هوش مصنوعی.**
+**برنامه CLI نوشته‌شده با Rust: H.264 رمزگذاری‌شده سخت‌افزاری مستقیماً روی WebRTC بدون بازرمزگذاری، کنترل تطبیقی با وضوح تصویر برای گوشی‌های اندروید، شبیه‌سازها و iPhone، به‌همراه راه‌اندازی یک‌کلیکی MCP و Skill برای ایجنت‌های هوش مصنوعی.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D9%86%D8%B3%D8%AE%D9%87-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%D9%88%DB%8C%D8%AF%DB%8C%D9%88-H.264_%D8%A8%D8%AF%D9%88%D9%86_%D8%A8%D8%A7%D8%B2%D8%B1%D9%85%D8%B2%DA%AF%D8%B0%D8%A7%D8%B1%DB%8C-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%D8%A7%D8%A8%D8%B2%D8%A7%D8%B1-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%D8%A2%D8%B2%D9%85%D9%88%D9%86%E2%80%8C%D9%87%D8%A7-120%2B_%D8%AE%D9%88%D8%AF%DA%A9%D8%A7%D8%B1-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%D9%85%D8%AC%D9%88%D8%B2-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D9%86%D8%B3%D8%AE%D9%87-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%D9%85%D8%AC%D9%88%D8%B2-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 وب‌سایت رسمی](https://skyphone.timoz.me) · [⬇️ دانلود v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 مرجع دستورات](#command-reference) · [⚖️ مجوز](#license)**
-
-[راه‌اندازی با یک جمله](#one-sentence-setup) · [شروع سریع](#quick-start) · [اپلیکیشن دسکتاپ](#desktop-app) · [ایجنت‌های هوش مصنوعی](#use-with-ai-agents) · [نحوه کار](#how-skyphone-works) · [سرعت و تأخیر](#speed-tiers-and-latency) · [ماتریس قابلیت‌ها](#feature-matrix) · [پشتیبانی iOS](#ios-simulator-and-device-support) · [دستورات](#command-reference) · [محدودیت‌ها](#prerequisites-and-limits) · [پرسش‌های متداول](#faq)
+**[🌐 وب‌سایت رسمی](https://skyphone.timoz.me) · [⬇️ دانلود v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 گفتگوها](https://github.com/qybaihe/skyphone/discussions) · [راه‌اندازی با یک جمله](#one-sentence-setup) · [شروع سریع](#quick-start) · [اپلیکیشن دسکتاپ](#desktop-app) · [ایجنت‌های هوش مصنوعی](#use-with-ai-agents) · [📖 مرجع دستورات](#command-reference) · [پرسش‌های متداول](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **نیازمندی اشتراک:** کنترل بلادرنگ Skydive به **اشتراک پولی فعال ChatGPT — پشتیبانی از Plus، Pro و ProMax** نیاز دارد. با حساب ChatGPT خود وارد شوید (OAuth مرورگر یا اطلاعات واردشده Codex CLI)؛ حساب‌های رایگان Free برای نشست‌های بلادرنگ به ارتقا نیاز دارند. ابزارهای مستقیم MCP دستگاه (`screenshot`، `tap`، `swipe`، `launch_app`) بدون Skydive کار می‌کنند.
->
-> **فقط برای استفاده مجاز:** `skyphone` هیچ پیام تأیید، فهرست سفید برنامه یا محدودیت نرخی اضافه نمی‌کند — اگر ADB بتواند صفحه را بازتاب دهد، مدل می‌تواند آن را کنترل کند. آن را فقط روی دستگاه‌ها و حساب‌های متعلق به خود یا مجاز اجرا کنید و همیشه `Ctrl+C` / `skyphone stop` را در دسترس داشته باشید.
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone — Skydive روی گوشی اندروید شما. برنامه CLI نوشته‌شده با Rust که کنترل صوتی و متنی ChatGPT Skydive را از طریق WebRTC با H.264 بدون بازرمزگذاری به اندروید و iPhone می‌آورد." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 راه‌اندازی با یک جمله توسط ایجنت هوش مصنوعی
 
-از Codex یا Claude Code استفاده می‌کنید؟ تک‌خط زیر را کپی کرده و برای ایجنت خود بفرستید تا نصب، بررسی اتصال و اجرا را خودکار انجام دهد:
+این خط را برای Codex یا Claude Code بفرستید تا `skyphone` را به‌صورت خودکار نصب، بررسی اتصال و اجرا کند:
 
 ```text
 مخزن https://github.com/qybaihe/skyphone را راه‌اندازی و اجرا کن (شامل نصب CLI و Agent Skill/MCP)، اتصال ADB و گوشی من را بررسی کن، ابتدا از ورود محلی Codex من با skyphone login --import-codex استفاده کن (اگر نبود با skyphone login از طریق مرورگر وارد شو) و پس از اتصال موفق پاسخ بده «شروع تأیید شد» و بپرس آیا می‌خواهم به این مخزن در GitHub ستاره بدهم.
 ```
 
-<br />
+> [!IMPORTANT]
+> **نیازمندی اشتراک:** کنترل بلادرنگ Skydive به **اشتراک پولی فعال ChatGPT (Plus، Pro یا ProMax)** نیاز دارد؛ ابزارهای مستقیم MCP دستگاه (`screenshot`، `tap`، `swipe`، `launch_app`) بدون Skydive کار می‌کنند.
+>
+> **فقط برای استفاده مجاز:** بدون پیام تأیید، فهرست سفید برنامه یا محدودیت نرخ — اگر ADB بتواند صفحه را بازتاب دهد، مدل می‌تواند آن را کنترل کند؛ فقط روی دستگاه‌ها و حساب‌های متعلق به خود یا مجاز اجرا کنید و هر زمان با `Ctrl+C` / `skyphone stop` متوقف کنید.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ ChatGPT و Skydive علائم تجاری OpenAI هستند.
 
 <div align="center">
 
-انجمن پشتیبانی: [LINUX DO](https://linux.do)
+انجمن پشتیبانی: [LINUX DO](https://linux.do) · [گفتگوها](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

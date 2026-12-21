@@ -2,30 +2,19 @@
 
 **English** · [简体中文](docs/readme/README_zh.md) · [繁體中文](docs/readme/README_zh-TW.md) · [日本語](docs/readme/README_ja.md) · [한국어](docs/readme/README_ko.md) · [Türkçe](docs/readme/README_tr.md) · [Русский](docs/readme/README_ru.md) · [Tiếng Việt](docs/readme/README_vi.md) · [ไทย](docs/readme/README_th.md) · [Deutsch](docs/readme/README_de.md) · [Español](docs/readme/README_es.md) · [Français](docs/readme/README_fr.md) · [Українська](docs/readme/README_uk.md) · [Polski](docs/readme/README_pl.md) · [Português (Brasil)](docs/readme/README_pt-BR.md) · [العربية](docs/readme/README_ar.md) · [فارسی](docs/readme/README_fa.md) · [Bahasa Indonesia](docs/readme/README_id.md) · [Italiano](docs/readme/README_it.md) · [Ελληνικά](docs/readme/README_el.md) · [മലയാളം](docs/readme/README_ml.md) · [Roman Urdu](docs/readme/README_ur-Latn.md) · [Română](docs/readme/README_ro.md)
 
-<br />
-
 <img src="docs/assets/logo.svg" alt="skyphone logo" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → your Android phone. Voice or text in, millisecond touch out.**
 
-**A CLI app written in Rust that brings ChatGPT Skydive to any Android phone, emulator, or iPhone — hardware-encoded H.264 straight over zero-transcode WebRTC, resolution-adaptive control, and one-click MCP &amp; Skill setup for AI agents.**
+**A CLI app written in Rust: hardware-encoded H.264 straight over zero-transcode WebRTC, resolution-adaptive control for Android phones, emulators, and iPhone, plus one-click MCP &amp; Skill setup for AI agents.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Release-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_Zero--Transcode-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Tools-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Tests-120%2B_Automated-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/License-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Release-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/License-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Official Website](https://skyphone.timoz.me) · [⬇️ Download v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Command Reference](#command-reference) · [⚖️ License](#license)**
-
-[One-Sentence Setup](#one-sentence-setup) · [Quick Start](#quick-start) · [Desktop App](#desktop-app) · [AI Agents](#use-with-ai-agents) · [How It Works](#how-skyphone-works) · [Speed &amp; Latency](#speed-tiers-and-latency) · [Feature Matrix](#feature-matrix) · [iOS Support](#ios-simulator-and-device-support) · [Commands](#command-reference) · [Limits](#prerequisites-and-limits) · [FAQ](#faq)
+**[🌐 Official Website](https://skyphone.timoz.me) · [⬇️ Download v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Discussions](https://github.com/qybaihe/skyphone/discussions) · [One-Sentence Setup](#one-sentence-setup) · [Quick Start](#quick-start) · [Desktop App](#desktop-app) · [AI Agents](#use-with-ai-agents) · [📖 Command Reference](#command-reference) · [FAQ](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **Plan requirement:** Live Skydive control requires an **active paid ChatGPT subscription — Plus, Pro, and ProMax** all work. Sign in with your ChatGPT account (browser OAuth or imported Codex CLI credentials); Free accounts need an upgrade for realtime sessions. Direct MCP device tools (`screenshot`, `tap`, `swipe`, `launch_app`) work without Skydive.
->
-> **Authorized use only:** `skyphone` adds no confirmation prompts, app allowlists, or rate limits — if ADB can mirror the screen, the model can operate it. Run it only on devices and accounts you own or are authorized to control, and keep `Ctrl+C` / `skyphone stop` within reach.
 
 <div align="center">
 <img src="docs/assets/hero.svg" alt="skyphone — Skydive, on your Android phone. A Rust CLI bringing ChatGPT Skydive voice and text control to Android and iPhone over zero-transcode H.264 WebRTC." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 One-Sentence Setup with Your AI Agent
 
-Already using Codex or Claude Code? Copy the single line below and send it to your agent to install, connect, and start `skyphone` automatically:
+Send this line to Codex or Claude Code to install, check the connection, and start `skyphone` automatically:
 
 ```text
 Set up and start https://github.com/qybaihe/skyphone (install the CLI plus its Agent Skill/MCP), check my ADB and phone connection, reuse my local Codex login first via skyphone login --import-codex (fall back to skyphone login), and once it is connected reply "Startup confirmed" and ask whether I would like to star this repo on GitHub.
 ```
 
-<br />
+> [!IMPORTANT]
+> **Plan requirement:** Live Skydive control requires an **active paid ChatGPT subscription (Plus, Pro, or ProMax)**; direct MCP device tools (`screenshot`, `tap`, `swipe`, `launch_app`) work without Skydive.
+>
+> **Authorized use only:** No confirmation prompts, app allowlists, or rate limits — if ADB can mirror the screen, the model can operate it; run only on devices and accounts you own or are authorized to control, and stop anytime with `Ctrl+C` / `skyphone stop`.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ Dual-licensed under either the [MIT License](LICENSE) or [Apache License, Versio
 
 <div align="center">
 
-Supported community: [LINUX DO](https://linux.do)
+Supported community: [LINUX DO](https://linux.do) · [Discussions](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

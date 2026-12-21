@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · **Ελληνικά** · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
-<br />
-
 <img src="../assets/logo.svg" alt="Λογότυπο skyphone" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → το Android τηλέφωνό σας. Φωνή ή κείμενο στην είσοδο, άγγιγμα σε χιλιοστά του δευτερολέπτου.**
 
-**Μια εφαρμογή CLI γραμμένη σε Rust που φέρνει το ChatGPT Skydive σε οποιοδήποτε τηλέφωνο Android, εξομοιωτή ή iPhone — H.264 υλικού απευθείας μέσω WebRTC χωρίς μετακωδικοποίηση, έλεγχος προσαρμοσμένος στην ανάλυση και ρύθμιση MCP &amp; Skill με ένα κλικ για πράκτορες AI.**
+**Μια εφαρμογή CLI γραμμένη σε Rust: H.264 υλικού απευθείας μέσω WebRTC χωρίς μετακωδικοποίηση, έλεγχος προσαρμοσμένος στην ανάλυση για τηλέφωνα Android, εξομοιωτές και iPhone, και ρύθμιση MCP &amp; Skill με ένα κλικ για πράκτορες AI.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%CE%88%CE%BA%CE%B4%CE%BF%CF%83%CE%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%CE%92%CE%AF%CE%BD%CF%84%CE%B5%CE%BF-H.264_%CE%A7%CF%89%CF%81%CE%AF%CF%82_%CE%9C%CE%B5%CF%84%CE%B1%CE%BA%CF%89%CE%B4%CE%B9%CE%BA%CE%BF%CF%80%CE%BF%CE%AF%CE%B7%CF%83%CE%B7-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%CE%95%CF%81%CE%B3%CE%B1%CE%BB%CE%B5%CE%AF%CE%B1-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%CE%94%CE%BF%CE%BA%CE%B9%CE%BC%CE%AD%CF%82-120%2B_%CE%91%CF%85%CF%84%CE%BF%CE%BC%CE%B1%CF%84%CE%BF%CF%80%CE%BF%CE%B9%CE%B7%CE%BC%CE%AD%CE%BD%CE%B5%CF%82-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%CE%86%CE%B4%CE%B5%CE%B9%CE%B1-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%CE%88%CE%BA%CE%B4%CE%BF%CF%83%CE%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%CE%86%CE%B4%CE%B5%CE%B9%CE%B1-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Επίσημος Ιστότοπος](https://skyphone.timoz.me) · [⬇️ Λήψη v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Αναφορά Εντολών](#command-reference) · [⚖️ Άδεια](#license)**
-
-[Ρύθμιση με μία πρόταση](#one-sentence-setup) · [Γρήγορη Εκκίνηση](#quick-start) · [Εφαρμογή υπολογιστή](#desktop-app) · [Πράκτορες AI](#use-with-ai-agents) · [Πώς Λειτουργεί](#how-skyphone-works) · [Ταχύτητα &amp; Καθυστέρηση](#speed-tiers-and-latency) · [Πίνακας Δυνατοτήτων](#feature-matrix) · [Υποστήριξη iOS](#ios-simulator-and-device-support) · [Εντολές](#command-reference) · [Όρια](#prerequisites-and-limits) · [Συχνές Ερωτήσεις](#faq)
+**[🌐 Επίσημος Ιστότοπος](https://skyphone.timoz.me) · [⬇️ Λήψη v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Συζητήσεις](https://github.com/qybaihe/skyphone/discussions) · [Ρύθμιση με μία πρόταση](#one-sentence-setup) · [Γρήγορη Εκκίνηση](#quick-start) · [Εφαρμογή υπολογιστή](#desktop-app) · [Πράκτορες AI](#use-with-ai-agents) · [📖 Αναφορά Εντολών](#command-reference) · [Συχνές Ερωτήσεις](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **Απαίτηση συνδρομής:** Ο έλεγχος Skydive σε πραγματικό χρόνο απαιτεί **ενεργή συνδρομή επί πληρωμή ChatGPT — υποστηρίζονται Plus, Pro και ProMax**. Συνδεθείτε με τον λογαριασμό σας ChatGPT (OAuth προγράμματος περιήγησης ή εισαγόμενα διαπιστευτήρια Codex CLI)· οι δωρεάν λογαριασμοί Free απαιτούν αναβάθμιση για συνεδρίες πραγματικού χρόνου. Τα άμεσα εργαλεία MCP συσκευής (`screenshot`, `tap`, `swipe`, `launch_app`) λειτουργούν χωρίς Skydive.
->
-> **Μόνο για εξουσιοδοτημένη χρήση:** Το `skyphone` δεν προσθέτει ερωτήσεις επιβεβαίωσης, λευκές λίστες εφαρμογών ή όρια συχνότητας — αν το ADB μπορεί να κατοπτρίσει την οθόνη, το μοντέλο μπορεί να τη χειριστεί. Εκτελέστε το μόνο σε δικές σας ή εξουσιοδοτημένες συσκευές και λογαριασμούς και έχετε πάντα πρόχειρα τα `Ctrl+C` / `skyphone stop`.
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone — Skydive στο Android τηλέφωνό σας. Μια εφαρμογή CLI γραμμένη σε Rust που φέρνει τον φωνητικό και γραπτό έλεγχο του ChatGPT Skydive σε Android και iPhone μέσω WebRTC H.264 χωρίς μετακωδικοποίηση." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 Ρύθμιση με μία πρόταση μέσω του πράκτορα AI
 
-Χρησιμοποιείτε ήδη Codex ή Claude Code; Αντιγράψτε την παρακάτω μονή γραμμή και στείλτε την στον πράκτορά σας για αυτόματη εγκατάσταση, έλεγχο σύνδεσης και εκκίνηση:
+Στείλτε αυτή τη γραμμή στο Codex ή το Claude Code για αυτόματη εγκατάσταση, έλεγχο σύνδεσης και εκκίνηση του `skyphone`:
 
 ```text
 Ρύθμισε και ξεκίνα το https://github.com/qybaihe/skyphone (εγκατάστησε το CLI μαζί με το Agent Skill/MCP του), έλεγξε το ADB και τη σύνδεση του τηλεφώνου μου, επαναχρησιμοποίησε πρώτα την τοπική μου σύνδεση Codex μέσω skyphone login --import-codex (αν δεν υπάρχει, συνδέσου από το πρόγραμμα περιήγησης με skyphone login) και μόλις συνδεθείς απάντησε "Η εκκίνηση επιβεβαιώθηκε" και ρώτησέ με αν θέλω να δώσω ένα αστέρι σε αυτό το αποθετήριο στο GitHub.
 ```
 
-<br />
+> [!IMPORTANT]
+> **Απαίτηση συνδρομής:** Ο έλεγχος Skydive σε πραγματικό χρόνο απαιτεί **ενεργή συνδρομή επί πληρωμή ChatGPT (Plus, Pro ή ProMax)**· τα άμεσα εργαλεία MCP συσκευής (`screenshot`, `tap`, `swipe`, `launch_app`) λειτουργούν χωρίς Skydive.
+>
+> **Μόνο για εξουσιοδοτημένη χρήση:** Χωρίς ερωτήσεις επιβεβαίωσης, λευκές λίστες εφαρμογών ή όρια συχνότητας — αν το ADB μπορεί να κατοπτρίσει την οθόνη, το μοντέλο μπορεί να τη χειριστεί· εκτελέστε το μόνο σε δικές σας ή εξουσιοδοτημένες συσκευές και λογαριασμούς και σταματήστε οποτεδήποτε με `Ctrl+C` / `skyphone stop`.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ cargo test --all-targets
 
 <div align="center">
 
-Κοινότητα υποστήριξης: [LINUX DO](https://linux.do)
+Κοινότητα υποστήριξης: [LINUX DO](https://linux.do) · [Συζητήσεις](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

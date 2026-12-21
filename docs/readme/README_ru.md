@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · **Русский** · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
-<br />
-
 <img src="../assets/logo.svg" alt="Логотип skyphone" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → ваш Android-смартфон. Голос или текст на входе — касания за миллисекунды на выходе.**
 
-**CLI-приложение на Rust, которое переносит ChatGPT Skydive на любой Android-смартфон, эмулятор или iPhone — аппаратный H.264 напрямую по WebRTC без транскодирования, адаптация к любому разрешению и настройка MCP и Skill в один клик для AI-агентов.**
+**CLI-приложение на Rust: аппаратный H.264 напрямую по WebRTC без транскодирования, адаптация к разрешению Android-смартфонов, эмуляторов и iPhone, а также настройка MCP и Skill в один клик для AI-агентов.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%D0%92%D0%B8%D0%B4%D0%B5%D0%BE-H.264_%D0%91%D0%B5%D0%B7_%D0%A2%D1%80%D0%B0%D0%BD%D1%81%D0%BA%D0%BE%D0%B4%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%D0%98%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%D0%A2%D0%B5%D1%81%D1%82%D1%8B-120%2B_%D0%90%D0%B2%D1%82%D0%BE%D1%82%D0%B5%D1%81%D1%82%D0%BE%D0%B2-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Официальный сайт](https://skyphone.timoz.me) · [⬇️ Скачать v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Справочник команд](#command-reference) · [⚖️ Лицензия](#license)**
-
-[Настройка одной фразой](#one-sentence-setup) · [Быстрый старт](#quick-start) · [Приложение для ПК](#desktop-app) · [AI-агенты](#use-with-ai-agents) · [Как это работает](#how-skyphone-works) · [Скорость и задержка](#speed-tiers-and-latency) · [Таблица возможностей](#feature-matrix) · [Поддержка iOS](#ios-simulator-and-device-support) · [Команды](#command-reference) · [Ограничения](#prerequisites-and-limits) · [FAQ](#faq)
+**[🌐 Официальный сайт](https://skyphone.timoz.me) · [⬇️ Скачать v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Обсуждения](https://github.com/qybaihe/skyphone/discussions) · [Настройка одной фразой](#one-sentence-setup) · [Быстрый старт](#quick-start) · [Приложение для ПК](#desktop-app) · [AI-агенты](#use-with-ai-agents) · [📖 Справочник команд](#command-reference) · [FAQ](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **Требование к подписке:** Для управления Skydive в реальном времени нужна **активная платная подписка ChatGPT — подходят Plus, Pro и ProMax**. Войдите через свой аккаунт ChatGPT (OAuth в браузере или импорт учётных данных Codex CLI); для бесплатного тарифа Free потребуется обновление. Прямые MCP-инструменты устройства (`screenshot`, `tap`, `swipe`, `launch_app`) работают без Skydive.
->
-> **Только для авторизованного использования:** В `skyphone` нет диалогов подтверждения, белых списков приложений или ограничений частоты — если ADB может транслировать экран, модель может им управлять. Запускайте только на собственных или авторизованных устройствах и аккаунтах и держите `Ctrl+C` / `skyphone stop` под рукой.
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone — Skydive на вашем Android-смартфоне. CLI-приложение на Rust для голосового и текстового управления Android и iPhone через ChatGPT Skydive по WebRTC H.264 без транскодирования." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 Настройка одной фразой через AI-агента
 
-Уже используете Codex или Claude Code? Скопируйте строку ниже и отправьте своему агенту — он сам установит skyphone, проверит подключение и запустит сессию:
+Отправьте эту строку в Codex или Claude Code — агент сам установит `skyphone`, проверит подключение и запустит сессию:
 
 ```text
 Установи и запусти https://github.com/qybaihe/skyphone (включая CLI и Agent Skill/MCP), проверь мой ADB и подключение телефона, сначала используй мой локальный вход Codex через skyphone login --import-codex (если его нет — войди через браузер командой skyphone login), а после успешного подключения ответь «Запуск подтверждён» и спроси, хочу ли я поставить звезду этому репозиторию на GitHub.
 ```
 
-<br />
+> [!IMPORTANT]
+> **Требование к подписке:** Для управления Skydive в реальном времени нужна **активная платная подписка ChatGPT (Plus, Pro или ProMax)**, а прямые MCP-инструменты устройства (`screenshot`, `tap`, `swipe`, `launch_app`) работают без Skydive.
+>
+> **Только для авторизованного использования:** Нет диалогов подтверждения, белых списков приложений и ограничений частоты — если ADB может транслировать экран, модель может им управлять, поэтому запускайте только на своих или авторизованных устройствах и аккаунтах и останавливайте в любой момент через `Ctrl+C` / `skyphone stop`.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ ChatGPT и Skydive являются товарными знаками OpenAI.
 
 <div align="center">
 
-Сообщество поддержки: [LINUX DO](https://linux.do)
+Сообщество поддержки: [LINUX DO](https://linux.do) · [Обсуждения](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

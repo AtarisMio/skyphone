@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · **Polski** · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
-<br />
-
 <img src="../assets/logo.svg" alt="Logo skyphone" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → Twój telefon z Androidem. Głos lub tekst na wejściu, dotknięcia w milisekundach na wyjściu.**
 
-**Aplikacja CLI napisana w Rust, która przenosi ChatGPT Skydive na dowolny telefon z Androidem, emulator lub iPhone'a — sprzętowo kodowane H.264 bezpośrednio przez WebRTC bez transkodowania, sterowanie adaptacyjne do rozdzielczości i konfiguracja MCP &amp; Skill jednym kliknięciem dla agentów AI.**
+**Aplikacja CLI napisana w Rust: sprzętowo kodowane H.264 bezpośrednio przez WebRTC bez transkodowania, sterowanie adaptacyjne do rozdzielczości dla telefonów z Androidem, emulatorów i iPhone'a oraz konfiguracja MCP &amp; Skill jednym kliknięciem dla agentów AI.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Wydanie-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Wideo-H.264_Bez_Transkodowania-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Narz%C4%99dzi-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Testy-120%2B_Automatycznych-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Licencja-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Wydanie-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Licencja-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Oficjalna strona](https://skyphone.timoz.me) · [⬇️ Pobierz v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Dokumentacja poleceń](#command-reference) · [⚖️ Licencja](#license)**
-
-[Konfiguracja jednym zdaniem](#one-sentence-setup) · [Szybki start](#quick-start) · [Aplikacja desktopowa](#desktop-app) · [Agenci AI](#use-with-ai-agents) · [Jak to działa](#how-skyphone-works) · [Szybkość i opóźnienia](#speed-tiers-and-latency) · [Macierz funkcji](#feature-matrix) · [Obsługa iOS](#ios-simulator-and-device-support) · [Polecenia](#command-reference) · [Ograniczenia](#prerequisites-and-limits) · [FAQ](#faq)
+**[🌐 Oficjalna strona](https://skyphone.timoz.me) · [⬇️ Pobierz v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Dyskusje](https://github.com/qybaihe/skyphone/discussions) · [Konfiguracja jednym zdaniem](#one-sentence-setup) · [Szybki start](#quick-start) · [Aplikacja desktopowa](#desktop-app) · [Agenci AI](#use-with-ai-agents) · [📖 Dokumentacja poleceń](#command-reference) · [FAQ](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **Wymagana subskrypcja:** Sterowanie Skydive w czasie rzeczywistym wymaga **aktywnej płatnej subskrypcji ChatGPT — Plus, Pro i ProMax są obsługiwane**. Zaloguj się swoim kontem ChatGPT (OAuth w przeglądarce lub zaimportowane poświadczenia Codex CLI); bezpłatne konta Free wymagają uaktualnienia do sesji na żywo. Bezpośrednie narzędzia MCP urządzenia (`screenshot`, `tap`, `swipe`, `launch_app`) działają bez Skydive.
->
-> **Wyłącznie do autoryzowanego użytku:** `skyphone` nie dodaje monitów o potwierdzenie, białych list aplikacji ani limitów szybkości — jeśli ADB może odzwierciedlić ekran, model może nim sterować. Uruchamiaj wyłącznie na własnych lub autoryzowanych urządzeniach i kontach, mając zawsze pod ręką `Ctrl+C` / `skyphone stop`.
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone — Skydive na Twoim telefonie z Androidem. Aplikacja CLI napisana w Rust, która przenosi głosowe i tekstowe sterowanie ChatGPT Skydive na Androida i iPhone'a przez WebRTC H.264 bez transkodowania." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 Konfiguracja jednym zdaniem z agentem AI
 
-Korzystasz już z Codex lub Claude Code? Skopiuj poniższy wiersz i wyślij go swojemu agentowi, aby automatycznie zainstalować skyphone, sprawdzić połączenie i uruchomić sesję:
+Wyślij ten wiersz do Codex lub Claude Code, aby automatycznie zainstalować `skyphone`, sprawdzić połączenie i uruchomić sesję:
 
 ```text
 Skonfiguruj i uruchom https://github.com/qybaihe/skyphone (zainstaluj CLI oraz jego Agent Skill/MCP), sprawdź moje ADB i połączenie z telefonem, najpierw użyj mojego lokalnego logowania Codex przez skyphone login --import-codex (jeśli go nie ma, zaloguj przez przeglądarkę za pomocą skyphone login), a po połączeniu odpowiedz „Uruchomienie potwierdzone” i zapytaj, czy chcę przyznać gwiazdkę temu repozytorium na GitHub.
 ```
 
-<br />
+> [!IMPORTANT]
+> **Wymagana subskrypcja:** Sterowanie Skydive w czasie rzeczywistym wymaga **aktywnej płatnej subskrypcji ChatGPT (Plus, Pro lub ProMax)**; bezpośrednie narzędzia MCP urządzenia (`screenshot`, `tap`, `swipe`, `launch_app`) działają bez Skydive.
+>
+> **Wyłącznie do autoryzowanego użytku:** Brak monitów o potwierdzenie, białych list aplikacji i limitów szybkości — jeśli ADB może odzwierciedlić ekran, model może nim sterować, więc uruchamiaj tylko na własnych lub autoryzowanych urządzeniach i kontach i zatrzymuj w dowolnym momencie przez `Ctrl+C` / `skyphone stop`.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ Objęty podwójną licencją do wyboru: [Licencja MIT](../../LICENSE) lub [Licen
 
 <div align="center">
 
-Społeczność wsparcia: [LINUX DO](https://linux.do)
+Społeczność wsparcia: [LINUX DO](https://linux.do) · [Dyskusje](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

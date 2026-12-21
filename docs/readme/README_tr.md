@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · **Türkçe** · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
-<br />
-
 <img src="../assets/logo.svg" alt="skyphone logosu" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → Android telefonunuz. Ses veya metin girin, milisaniyeler içinde dokunuş çıksın.**
 
-**Rust ile yazılmış, ChatGPT Skydive'ı Android telefonlara, emülatörlere ve iPhone'a taşıyan bir CLI uygulaması — donanım kodlamalı H.264 doğrudan dönüştürmeden WebRTC üzerinden, çözünürlüğe uyarlanabilir kontrol ve yapay zeka ajanları için tek tıkla MCP &amp; Skill kurulumu.**
+**Rust ile yazılmış bir CLI uygulaması: donanım kodlamalı H.264 doğrudan dönüştürmeden WebRTC üzerinden, Android telefonlar, emülatörler ve iPhone için çözünürlüğe uyarlanabilir kontrol ve yapay zeka ajanları için tek tıkla MCP &amp; Skill kurulumu.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_D%C3%B6n%C3%BC%C5%9Ft%C3%BCrmeden_Aktar%C4%B1m-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Ara%C3%A7-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Testler-120%2B_Otomatik-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Lisans-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Lisans-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Resmi Web Sitesi](https://skyphone.timoz.me) · [⬇️ v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Komut Referansı](#command-reference) · [⚖️ Lisans](#license)**
-
-[Tek Cümleyle Kurulum](#one-sentence-setup) · [Hızlı Başlangıç](#quick-start) · [Masaüstü Uygulaması](#desktop-app) · [Yapay Zeka Ajanları](#use-with-ai-agents) · [Nasıl Çalışır](#how-skyphone-works) · [Hız ve Gecikme](#speed-tiers-and-latency) · [Özellik Matrisi](#feature-matrix) · [iOS Desteği](#ios-simulator-and-device-support) · [Komutlar](#command-reference) · [Sınırlar](#prerequisites-and-limits) · [SSS](#faq)
+**[🌐 Resmi Web Sitesi](https://skyphone.timoz.me) · [⬇️ v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Tartışmalar](https://github.com/qybaihe/skyphone/discussions) · [Tek Cümleyle Kurulum](#one-sentence-setup) · [Hızlı Başlangıç](#quick-start) · [Masaüstü Uygulaması](#desktop-app) · [Yapay Zeka Ajanları](#use-with-ai-agents) · [📖 Komut Referansı](#command-reference) · [SSS](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **Plan gereksinimi:** Canlı Skydive kontrolü için **etkin bir ücretli ChatGPT aboneliği (Plus, Pro ve ProMax desteklenir)** gereklidir. ChatGPT hesabınızla giriş yapın (tarayıcı OAuth veya içe aktarılan Codex CLI kimlik bilgileri); Free hesapların gerçek zamanlı oturumlar için yükseltme yapması gerekir. Doğrudan MCP cihaz araçları (`screenshot`, `tap`, `swipe`, `launch_app`) Skydive olmadan çalışır.
->
-> **Yalnızca yetkili kullanım:** `skyphone` onay istemleri, uygulama izin listeleri veya hız sınırları eklemez — ADB ekranı yansıtabiliyorsa model onu çalıştırabilir. Yalnızca sahip olduğunuz veya kontrol yetkiniz olan cihaz ve hesaplarda çalıştırın; `Ctrl+C` / `skyphone stop` her zaman elinizin altında olsun.
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone — Android telefonunuzda Skydive. Dönüştürmeden H.264 WebRTC üzerinden ChatGPT Skydive sesli ve metin kontrolünü Android ve iPhone'a taşıyan Rust ile yazılmış bir CLI uygulaması." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 Yapay Zeka Ajanınızla Tek Cümlede Kurulum
 
-Codex veya Claude Code mu kullanıyorsunuz? Kurulum, bağlantı kontrolü ve başlatmayı otomatik yapması için aşağıdaki tek satırı kopyalayıp ajanınıza gönderin:
+Kurulum, bağlantı kontrolü ve başlatmayı otomatik yapması için aşağıdaki satırı Codex veya Claude Code'a gönderin:
 
 ```text
 https://github.com/qybaihe/skyphone deposunu kur ve başlat (CLI ile Agent Skill/MCP kurulumu dahil), ADB ve telefon bağlantımı kontrol et, önce skyphone login --import-codex ile yerel Codex oturumumu kullan (yoksa skyphone login ile tarayıcıdan giriş yap) ve bağlantı kurulduğunda "Başlatma onaylandı" diye yanıt verip bu GitHub deposuna yıldız vermek isteyip istemediğimi sor.
 ```
 
-<br />
+> [!IMPORTANT]
+> **Plan gereksinimi:** Canlı Skydive kontrolü için **etkin bir ücretli ChatGPT aboneliği (Plus, Pro veya ProMax)** gereklidir; doğrudan MCP cihaz araçları (`screenshot`, `tap`, `swipe`, `launch_app`) Skydive olmadan çalışır.
+>
+> **Yalnızca yetkili kullanım:** Onay istemi, uygulama izin listesi veya hız sınırı yoktur — ADB ekranı yansıtabiliyorsa model onu kontrol edebilir; yalnızca sahip olduğunuz veya yetkili olduğunuz cihaz ve hesaplarda çalıştırın ve `Ctrl+C` / `skyphone stop` ile istediğiniz an durdurun.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ Tercihinize göre [MIT Lisansı](../../LICENSE) veya [Apache Lisansı, Sürüm 2
 
 <div align="center">
 
-Destek topluluğu: [LINUX DO](https://linux.do)
+Destek topluluğu: [LINUX DO](https://linux.do) · [Tartışmalar](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

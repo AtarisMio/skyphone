@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · **Bahasa Indonesia** · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
-<br />
-
 <img src="../assets/logo.svg" alt="Logo skyphone" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → ponsel Android Anda. Suara atau teks masuk, sentuhan keluar dalam hitungan milidetik.**
 
-**Aplikasi CLI yang ditulis dalam Rust untuk menghadirkan ChatGPT Skydive ke ponsel Android, emulator, atau iPhone mana pun — H.264 yang dikodekan perangkat keras langsung melalui WebRTC tanpa transcoding, kontrol adaptif resolusi, serta penyiapan MCP &amp; Skill sekali klik untuk agen AI.**
+**Aplikasi CLI yang ditulis dalam Rust: H.264 yang dikodekan perangkat keras langsung melalui WebRTC tanpa transcoding, kontrol adaptif resolusi untuk ponsel Android, emulator, dan iPhone, serta penyiapan MCP &amp; Skill sekali klik untuk agen AI.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Rilis-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_Tanpa_Transcoding-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Alat-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Pengujian-120%2B_Otomatis-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Lisensi-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Rilis-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Lisensi-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Situs Web Resmi](https://skyphone.timoz.me) · [⬇️ Unduh v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referensi Perintah](#command-reference) · [⚖️ Lisensi](#license)**
-
-[Penyiapan Satu Kalimat](#one-sentence-setup) · [Mulai Cepat](#quick-start) · [Aplikasi Desktop](#desktop-app) · [Agen AI](#use-with-ai-agents) · [Cara Kerja](#how-skyphone-works) · [Kecepatan &amp; Latensi](#speed-tiers-and-latency) · [Matriks Fitur](#feature-matrix) · [Dukungan iOS](#ios-simulator-and-device-support) · [Perintah](#command-reference) · [Batasan](#prerequisites-and-limits) · [FAQ](#faq)
+**[🌐 Situs Web Resmi](https://skyphone.timoz.me) · [⬇️ Unduh v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Diskusi](https://github.com/qybaihe/skyphone/discussions) · [Penyiapan Satu Kalimat](#one-sentence-setup) · [Mulai Cepat](#quick-start) · [Aplikasi Desktop](#desktop-app) · [Agen AI](#use-with-ai-agents) · [📖 Referensi Perintah](#command-reference) · [FAQ](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **Persyaratan langganan:** Kontrol Skydive waktu nyata memerlukan **langganan ChatGPT berbayar yang aktif — Plus, Pro, dan ProMax semuanya didukung**. Masuk dengan akun ChatGPT Anda (OAuth browser atau kredensial Codex CLI yang diimpor); akun Free perlu upgrade untuk sesi waktu nyata. Alat MCP perangkat langsung (`screenshot`, `tap`, `swipe`, `launch_app`) bekerja tanpa Skydive.
->
-> **Hanya untuk penggunaan resmi:** `skyphone` tidak menambahkan konfirmasi, daftar izin aplikasi, atau batas laju — jika ADB dapat mencerminkan layar, model dapat mengoperasikannya. Jalankan hanya pada perangkat dan akun milik Anda atau yang Anda berwenang kendalikan, dan selalu siapkan `Ctrl+C` / `skyphone stop`.
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone — Skydive di ponsel Android Anda. Aplikasi CLI yang ditulis dalam Rust untuk kontrol suara dan teks ChatGPT Skydive di Android dan iPhone melalui WebRTC H.264 tanpa transcoding." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 Penyiapan Satu Kalimat dengan Agen AI Anda
 
-Sudah memakai Codex atau Claude Code? Salin satu baris di bawah ini dan kirim ke agen Anda untuk menginstal, memeriksa koneksi, dan menjalankan skyphone secara otomatis:
+Kirim baris ini ke Codex atau Claude Code untuk menginstal, memeriksa koneksi, dan menjalankan `skyphone` secara otomatis:
 
 ```text
 Siapkan dan jalankan https://github.com/qybaihe/skyphone (instal CLI beserta Agent Skill/MCP-nya), periksa koneksi ADB dan ponsel saya, gunakan dulu login Codex lokal saya lewat skyphone login --import-codex (jika tidak ada, masuk lewat browser dengan skyphone login), lalu setelah terhubung balas "Startup terkonfirmasi" dan tanyakan apakah saya ingin memberi bintang pada repositori ini di GitHub.
 ```
 
-<br />
+> [!IMPORTANT]
+> **Persyaratan langganan:** Kontrol Skydive waktu nyata memerlukan **langganan ChatGPT berbayar yang aktif (Plus, Pro, atau ProMax)**; alat MCP perangkat langsung (`screenshot`, `tap`, `swipe`, `launch_app`) bekerja tanpa Skydive.
+>
+> **Hanya untuk penggunaan resmi:** Tanpa konfirmasi, daftar izin aplikasi, atau batas laju — jika ADB dapat mencerminkan layar, model dapat mengoperasikannya; jalankan hanya pada perangkat dan akun milik Anda atau yang berwenang Anda kendalikan, dan hentikan kapan saja dengan `Ctrl+C` / `skyphone stop`.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ Dilisensikan ganda di bawah [Lisensi MIT](../../LICENSE) atau [Lisensi Apache, V
 
 <div align="center">
 
-Komunitas pendukung: [LINUX DO](https://linux.do)
+Komunitas pendukung: [LINUX DO](https://linux.do) · [Diskusi](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

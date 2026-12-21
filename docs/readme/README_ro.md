@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · **Română**
 
-<br />
-
 <img src="../assets/logo.svg" alt="Logo-ul skyphone" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → telefonul tău Android. Voce sau text la intrare, atingeri în milisecunde.**
 
-**O aplicație CLI scrisă în Rust care aduce ChatGPT Skydive pe orice telefon Android, emulator sau iPhone — H.264 codat hardware direct prin WebRTC fără transcodare, control adaptiv la rezoluție și configurare MCP &amp; Skill dintr-un clic pentru agenții AI.**
+**O aplicație CLI scrisă în Rust: H.264 codat hardware direct prin WebRTC fără transcodare, control adaptiv la rezoluție pentru telefoane Android, emulatoare și iPhone, plus configurare MCP &amp; Skill dintr-un clic pentru agenții AI.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Versiune-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_F%C4%83r%C4%83_Transcodare-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Instrumente-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Teste-120%2B_Automate-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Licen%C8%9B%C4%83-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Versiune-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Licen%C8%9B%C4%83-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Site oficial](https://skyphone.timoz.me) · [⬇️ Descarcă v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referință comenzi](#command-reference) · [⚖️ Licență](#license)**
-
-[Configurare dintr-o singură frază](#one-sentence-setup) · [Pornire rapidă](#quick-start) · [Aplicație desktop](#desktop-app) · [Agenți AI](#use-with-ai-agents) · [Cum funcționează](#how-skyphone-works) · [Viteză și latență](#speed-tiers-and-latency) · [Matrice funcții](#feature-matrix) · [Suport iOS](#ios-simulator-and-device-support) · [Comenzi](#command-reference) · [Limite](#prerequisites-and-limits) · [FAQ](#faq)
+**[🌐 Site oficial](https://skyphone.timoz.me) · [⬇️ Descarcă v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Discuții](https://github.com/qybaihe/skyphone/discussions) · [Configurare dintr-o singură frază](#one-sentence-setup) · [Pornire rapidă](#quick-start) · [Aplicație desktop](#desktop-app) · [Agenți AI](#use-with-ai-agents) · [📖 Referință comenzi](#command-reference) · [FAQ](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **Cerință de abonament:** Controlul Skydive în timp real necesită un **abonament ChatGPT plătit activ — Plus, Pro și ProMax sunt toate acceptate**. Autentifică-te cu contul tău ChatGPT (OAuth în browser sau credențiale Codex CLI importate); conturile Free necesită upgrade pentru sesiunile în timp real. Instrumentele MCP directe (`screenshot`, `tap`, `swipe`, `launch_app`) funcționează fără Skydive.
->
-> **Doar pentru utilizare autorizată:** `skyphone` nu adaugă solicitări de confirmare, liste albe de aplicații sau limite de frecvență — dacă ADB poate oglindi ecranul, modelul îl poate controla. Rulați doar pe dispozitive și conturi proprii sau autorizate și păstrați `Ctrl+C` / `skyphone stop` la îndemână.
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone — Skydive pe telefonul tău Android. O aplicație CLI scrisă în Rust care aduce controlul vocal și textual ChatGPT Skydive pe Android și iPhone prin WebRTC H.264 fără transcodare." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 Configurare dintr-o singură frază cu agentul tău AI
 
-Folosești deja Codex sau Claude Code? Copiază rândul de mai jos și trimite-l agentului tău pentru a instala, verifica conexiunea și porni skyphone automat:
+Trimite acest rând către Codex sau Claude Code pentru a instala, verifica conexiunea și porni `skyphone` automat:
 
 ```text
 Configurează și pornește https://github.com/qybaihe/skyphone (instalează CLI-ul împreună cu Agent Skill/MCP), verifică conexiunea mea ADB și a telefonului, reutilizează mai întâi autentificarea mea locală Codex prin skyphone login --import-codex (dacă nu există, autentifică-te în browser cu skyphone login) și, după ce este conectat, răspunde „Pornire confirmată” și întreabă-mă dacă aș dori să dau o stea acestui depozit pe GitHub.
 ```
 
-<br />
+> [!IMPORTANT]
+> **Cerință de abonament:** Controlul Skydive în timp real necesită un **abonament ChatGPT plătit activ (Plus, Pro sau ProMax)**; instrumentele MCP directe (`screenshot`, `tap`, `swipe`, `launch_app`) funcționează fără Skydive.
+>
+> **Doar pentru utilizare autorizată:** Fără solicitări de confirmare, liste albe de aplicații sau limite de frecvență — dacă ADB poate oglindi ecranul, modelul îl poate controla; rulați doar pe dispozitive și conturi proprii sau autorizate și opriți oricând cu `Ctrl+C` / `skyphone stop`.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ Licențiat dual, la alegerea ta, sub [Licența MIT](../../LICENSE) sau [Licența
 
 <div align="center">
 
-Comunitatea de suport: [LINUX DO](https://linux.do)
+Comunitatea de suport: [LINUX DO](https://linux.do) · [Discuții](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

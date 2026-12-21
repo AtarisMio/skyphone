@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · **Tiếng Việt** · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
-<br />
-
 <img src="../assets/logo.svg" alt="Biểu tượng skyphone" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → điện thoại Android của bạn. Nói hoặc gõ văn bản vào, chạm ra trong vài mili giây.**
 
-**Ứng dụng CLI viết bằng Rust đưa ChatGPT Skydive lên mọi điện thoại Android, trình giả lập hoặc iPhone — H.264 mã hóa phần cứng truyền thẳng qua WebRTC không chuyển mã, điều khiển thích ứng mọi độ phân giải và thiết lập MCP &amp; Skill một chạm cho tác nhân AI.**
+**Ứng dụng CLI viết bằng Rust: H.264 mã hóa phần cứng truyền thẳng qua WebRTC không chuyển mã, điều khiển thích ứng độ phân giải cho điện thoại Android, trình giả lập và iPhone, cùng thiết lập MCP &amp; Skill một chạm cho tác nhân AI.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/B%E1%BA%A3n_ph%C3%A1t_h%C3%A0nh-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_Kh%C3%B4ng_Chuy%E1%BB%83n_M%C3%A3-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_C%C3%B4ng_c%E1%BB%A5-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-120%2B_T%E1%BB%B1_%C4%91%E1%BB%99ng-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Gi%E1%BA%A5y_ph%C3%A9p-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/B%E1%BA%A3n_ph%C3%A1t_h%C3%A0nh-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Gi%E1%BA%A5y_ph%C3%A9p-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Trang web chính thức](https://skyphone.timoz.me) · [⬇️ Tải v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Tham chiếu lệnh](#command-reference) · [⚖️ Giấy phép](#license)**
-
-[Cấu hình một câu](#one-sentence-setup) · [Bắt đầu nhanh](#quick-start) · [Ứng dụng máy tính](#desktop-app) · [Tác nhân AI](#use-with-ai-agents) · [Cách hoạt động](#how-skyphone-works) · [Tốc độ &amp; Độ trễ](#speed-tiers-and-latency) · [Ma trận tính năng](#feature-matrix) · [Hỗ trợ iOS](#ios-simulator-and-device-support) · [Lệnh](#command-reference) · [Giới hạn](#prerequisites-and-limits) · [Câu hỏi thường gặp](#faq)
+**[🌐 Trang web chính thức](https://skyphone.timoz.me) · [⬇️ Tải v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Thảo luận](https://github.com/qybaihe/skyphone/discussions) · [Cấu hình một câu](#one-sentence-setup) · [Bắt đầu nhanh](#quick-start) · [Ứng dụng máy tính](#desktop-app) · [Tác nhân AI](#use-with-ai-agents) · [📖 Tham chiếu lệnh](#command-reference) · [Câu hỏi thường gặp](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **Yêu cầu gói cước:** Điều khiển Skydive thời gian thực cần **đăng ký ChatGPT trả phí còn hiệu lực — Plus, Pro và ProMax đều dùng được**. Đăng nhập bằng tài khoản ChatGPT của bạn (OAuth trình duyệt hoặc thông tin Codex CLI đã nhập); tài khoản Free cần nâng cấp cho phiên thời gian thực. Các công cụ MCP trực tiếp (`screenshot`, `tap`, `swipe`, `launch_app`) hoạt động mà không cần Skydive.
->
-> **Chỉ dành cho mục đích được ủy quyền:** `skyphone` không thêm hộp thoại xác nhận, danh sách cho phép ứng dụng hay giới hạn tần suất — nếu ADB có thể phản chiếu màn hình, mô hình có thể thao tác trên đó. Chỉ chạy trên thiết bị và tài khoản bạn sở hữu hoặc được phép điều khiển, và luôn giữ `Ctrl+C` / `skyphone stop` trong tầm tay.
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone — Skydive trên điện thoại Android của bạn. Ứng dụng CLI viết bằng Rust đưa điều khiển giọng nói và văn bản ChatGPT Skydive lên Android và iPhone qua WebRTC H.264 không chuyển mã." width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 Cấu hình bằng một câu với tác nhân AI
 
-Bạn đang dùng Codex hoặc Claude Code? Chỉ cần sao chép một dòng dưới đây gửi cho tác nhân để tự động cài đặt, kiểm tra kết nối và khởi chạy:
+Gửi dòng dưới đây cho Codex hoặc Claude Code để tự động cài đặt, kiểm tra kết nối và khởi chạy `skyphone`:
 
 ```text
 Hãy cài đặt và khởi chạy https://github.com/qybaihe/skyphone (cài CLI cùng Agent Skill/MCP), kiểm tra ADB và kết nối điện thoại của tôi, ưu tiên dùng lại thông tin đăng nhập Codex trên máy qua skyphone login --import-codex trước (nếu không có thì dùng skyphone login để đăng nhập qua trình duyệt), khi kết nối thành công hãy trả lời "Đã xác nhận khởi động" và hỏi tôi có muốn tặng sao cho kho lưu trữ này trên GitHub không.
 ```
 
-<br />
+> [!IMPORTANT]
+> **Yêu cầu gói cước:** Điều khiển Skydive thởi gian thực cần **đăng ký ChatGPT trả phí còn hiệu lực (Plus, Pro hoặc ProMax)**; các công cụ MCP trực tiếp (`screenshot`, `tap`, `swipe`, `launch_app`) hoạt động mà không cần Skydive.
+>
+> **Chỉ dành cho mục đích được ủy quyền:** Không có xác nhận, danh sách cho phép ứng dụng hay giới hạn tần suất — nếu ADB phản chiếu được màn hình, mô hình có thể thao tác; chỉ chạy trên thiết bị và tài khoản bạn sở hữu hoặc được ủy quyền, và dừng bất cứ lúc nào bằng `Ctrl+C` / `skyphone stop`.
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ Phát hành theo giấy phép kép, tùy bạn lựa chọn [Giấy phép MIT](.
 
 <div align="center">
 
-Cộng đồng hỗ trợ: [LINUX DO](https://linux.do)
+Cộng đồng hỗ trợ: [LINUX DO](https://linux.do) · [Thảo luận](https://github.com/qybaihe/skyphone/discussions)
 
 </div>

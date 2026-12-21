@@ -2,30 +2,19 @@
 
 [English](../../README.md) · [简体中文](README_zh.md) · **繁體中文** · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
-<br />
-
 <img src="../assets/logo.svg" alt="skyphone 標誌" width="88" />
 
 # skyphone
 
 ### **ChatGPT Skydive → 你的 Android 手機。語音或文字一下達，毫秒級觸控即達。**
 
-**用 Rust 編寫的 CLI 應用程式，把 ChatGPT Skydive 帶到你的 Android 手機、模擬器與 iPhone —— 手機硬體編碼 H.264 經 WebRTC 零轉碼直通，全解析度自適應控制，並為 AI Agent 提供一鍵接入的 MCP 與 Skill。**
+**用 Rust 編寫的 CLI 應用程式：硬體編碼 H.264 經 WebRTC 零轉碼直通，全解析度自適應，支援 Android 手機、模擬器與 iPhone，並為 AI Agent 提供一鍵接入的 MCP 與 Skill。**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E7%99%BC%E4%BD%88-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%E5%BD%B1%E7%89%87-H.264_%E9%9B%B6%E8%BD%89%E7%A2%BC%E7%9B%B4%E9%80%9A-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%E9%A0%85%E5%B7%A5%E5%85%B7-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%E6%B8%AC%E8%A9%A6-120%2B_%E9%A0%85%E8%87%AA%E5%8B%95%E5%8C%96-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%E6%8E%88%E6%AC%8A%E6%A2%9D%E6%AC%BE-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E7%99%BC%E4%BD%88-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%E6%8E%88%E6%AC%8A%E6%A2%9D%E6%AC%BE-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 官方網站](https://skyphone.timoz.me) · [⬇️ 下載 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 指令參考](#command-reference) · [⚖️ 授權條款](#license)**
-
-[一句話設定](#one-sentence-setup) · [快速開始](#quick-start) · [桌面應用](#desktop-app) · [接入 AI Agent](#use-with-ai-agents) · [運作原理](#how-skyphone-works) · [速度檔位與延遲](#speed-tiers-and-latency) · [功能矩陣](#feature-matrix) · [iOS 支援](#ios-simulator-and-device-support) · [指令參考](#command-reference) · [限制說明](#prerequisites-and-limits) · [常見問題](#faq)
+**[🌐 官方網站](https://skyphone.timoz.me) · [⬇️ 下載 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 社群討論](https://github.com/qybaihe/skyphone/discussions) · [一句話設定](#one-sentence-setup) · [快速開始](#quick-start) · [桌面應用](#desktop-app) · [接入 AI Agent](#use-with-ai-agents) · [📖 指令參考](#command-reference) · [常見問題](#faq)**
 
 </div>
-
----
-
-> [!IMPORTANT]
-> **方案需求：** 即時 Skydive 控制需要**有效的 ChatGPT 付費訂閱（Plus / Pro / ProMax 皆可使用）**。使用你的 ChatGPT 帳號登入即可（瀏覽器 OAuth 或匯入 Codex CLI 憑證）；Free 免費帳號需升級後才能使用即時工作階段。直接呼叫 MCP 裝置工具（`screenshot`、`tap`、`swipe`、`launch_app`）無須經過 Skydive。
->
-> **僅限授權使用：** `skyphone` 不設二次確認視窗、應用程式白名單或頻率限制 —— 只要 ADB 能鏡像畫面，模型即可直接操作。請僅在你擁有或已獲授權的裝置與帳號上執行，並隨時準備按 `Ctrl+C` 或執行 `skyphone stop` 停止工作階段。
 
 <div align="center">
 <img src="../assets/hero.svg" alt="skyphone —— 在你的 Android 手機上執行 Skydive。用 Rust 編寫的 CLI 應用程式，透過 H.264 零轉碼 WebRTC 將 ChatGPT Skydive 的語音與文字操控帶到 Android 裝置與 iPhone。" width="1200" />
@@ -35,13 +24,16 @@
 
 ### 🤖 一句話交給 Agent 自動設定
 
-正在使用 Codex 或 Claude Code？複製下面這句話直接傳給你的 Agent，即可自動完成安裝、檢查連線並啟動：
+複製下面這句話傳給 Codex 或 Claude Code，即可自動安裝、檢查連線並啟動：
 
 ```text
 幫我安裝並啟動 https://github.com/qybaihe/skyphone（安裝 CLI 及 Agent Skill/MCP），檢查我的 ADB 和手機連線狀況，優先用 skyphone login --import-codex 重用我本機的 Codex 登入憑證（沒有則改用瀏覽器登入），啟動成功後回覆「確認啟動」，並問我要不要幫這個 GitHub 專案點個 Star。
 ```
 
-<br />
+> [!IMPORTANT]
+> **方案需求：** 即時 Skydive 控制需**有效的 ChatGPT 付費訂閱（Plus / Pro / ProMax 皆可使用）**，直接呼叫 MCP 裝置工具（`screenshot`、`tap`、`swipe`、`launch_app`）無須 Skydive。
+>
+> **僅限授權使用：** 不設二次確認、應用程式白名單或頻率限制，只要 ADB 能鏡像畫面，模型即可直接操作；請僅用於本人或已獲授權的裝置與帳號，隨時可用 `Ctrl+C` / `skyphone stop` 停止。
 
 <table>
 <tr>
@@ -460,6 +452,6 @@ ChatGPT 與 Skydive 為 OpenAI 的商標。
 
 <div align="center">
 
-支持社群：[LINUX DO](https://linux.do)
+支持社群：[LINUX DO](https://linux.do) · [社群討論](https://github.com/qybaihe/skyphone/discussions)
 
 </div>
