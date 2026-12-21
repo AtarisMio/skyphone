@@ -1,461 +1,145 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-labelledby="heroTitle heroDesc">
   <title id="heroTitle">skyphone — Skydive, on your Android phone</title>
-  <desc id="heroDesc">skyphone brand logo beside a real-time pipeline: ChatGPT Skydive voice and text flow into the skyphone Rust zero-transcode H.264 WebRTC bridge, and a glowing Skydive arc dives into an Android phone screen to tap and swipe in milliseconds.</desc>
+  <desc id="heroDesc">Real-time monochrome pipeline: ChatGPT Skydive voice and text flow into the skyphone Rust zero-transcode H.264 WebRTC bridge, then into an Android phone with atomic geometry mapping and ~2ms touch.</desc>
 
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#060b18" />
-      <stop offset="52%" stop-color="#0a142b" />
-      <stop offset="100%" stop-color="#0b1630" />
+    <linearGradient id="canvasGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fafafa" />
+      <stop offset="100%" stop-color="#f4f4f5" />
     </linearGradient>
-    <radialGradient id="glowBlue" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.26" />
-      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0" />
-    </radialGradient>
-    <radialGradient id="glowIndigo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.20" />
-      <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#67e8f9" />
-      <stop offset="52%" stop-color="#38bdf8" />
-      <stop offset="100%" stop-color="#818cf8" />
-    </linearGradient>
-    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#111e38" stop-opacity="0.94" />
-      <stop offset="100%" stop-color="#0a1326" stop-opacity="0.96" />
-    </linearGradient>
-    <linearGradient id="coreStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.9" />
-      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.8" />
+    <linearGradient id="bridgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#18181b" />
+      <stop offset="100%" stop-color="#09090b" />
     </linearGradient>
     <linearGradient id="phoneRim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#64748b" />
-      <stop offset="45%" stop-color="#1e293b" />
-      <stop offset="100%" stop-color="#3b4c6b" />
+      <stop offset="0%" stop-color="#71717a" />
+      <stop offset="45%" stop-color="#27272a" />
+      <stop offset="100%" stop-color="#52525b" />
     </linearGradient>
-    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#101d38" />
-      <stop offset="100%" stop-color="#081121" />
-    </linearGradient>
-    <linearGradient id="swipeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.15" />
-      <stop offset="100%" stop-color="#67e8f9" stop-opacity="0.95" />
-    </linearGradient>
-    <linearGradient id="diveGrad" x1="0%" y1="50%" x2="100%" y2="50%">
-      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.25" />
-      <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.9" />
-      <stop offset="100%" stop-color="#a5f3fc" stop-opacity="1" />
-    </linearGradient>
-    <!-- Pure-vector Skydive-family source &amp; dive glyph (no embedded bitmaps) -->
-    <radialGradient id="petalBase" cx="50%" cy="48%" r="52%">
-      <stop offset="0%" stop-color="#38a8f5" />
-      <stop offset="48%" stop-color="#52c2fa" />
-      <stop offset="74%" stop-color="#9be6fd" />
-      <stop offset="87%" stop-color="#e6ffff" />
-      <stop offset="95%" stop-color="#a9d7fc" />
-      <stop offset="100%" stop-color="#6f95d6" />
-    </radialGradient>
-    <linearGradient id="petalTint" x1="80%" y1="0%" x2="20%" y2="100%">
-      <stop offset="0%" stop-color="#5eead4" stop-opacity="0.35" />
-      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0" />
-      <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0.55" />
-    </linearGradient>
-    <linearGradient id="sdCursorGrad" x1="80%" y1="10%" x2="20%" y2="95%">
-      <stop offset="0%" stop-color="#00557a" />
-      <stop offset="45%" stop-color="#002b66" />
-      <stop offset="100%" stop-color="#070b38" />
-    </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#94a3b8" stroke-opacity="0.045" stroke-width="1" />
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#0a0a0a" fill-opacity="0.06" />
     </pattern>
-    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="4" result="blur" />
-      <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-    <filter id="petalGlow" x="-45%" y="-45%" width="190%" height="190%">
-      <feGaussianBlur stdDeviation="6" />
+    <filter id="cardShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.06" />
     </filter>
     <clipPath id="screenClip">
-      <rect x="1060" y="86" width="150" height="276" rx="18" />
+      <rect x="1056" y="72" width="158" height="296" rx="22" />
     </clipPath>
-
-    <!-- Official skyphone vector logo (docs/assets/logo.svg inlined for self-containment) -->
-    <defs>
-    <linearGradient id="logo_glassBase" x1="12%" y1="0%" x2="88%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="34%" stop-color="#f7fbff" />
-      <stop offset="70%" stop-color="#eaf2fd" />
-      <stop offset="100%" stop-color="#dce9fb" />
-    </linearGradient>
-    <linearGradient id="logo_outerRim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="42%" stop-color="#c9ddf7" />
-      <stop offset="100%" stop-color="#9fc0ec" />
-    </linearGradient>
-    <linearGradient id="logo_rimSpecular" x1="8%" y1="0%" x2="92%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="38%" stop-color="#ffffff" stop-opacity="0.96" />
-      <stop offset="72%" stop-color="#e0f2fe" stop-opacity="0.62" />
-      <stop offset="100%" stop-color="#bfdbfe" stop-opacity="0.38" />
-    </linearGradient>
-    <linearGradient id="logo_rimBevel" x1="92%" y1="100%" x2="8%" y2="0%">
-      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.5" />
-      <stop offset="48%" stop-color="#bae6fd" stop-opacity="0.16" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.75" />
-    </linearGradient>
-    <linearGradient id="logo_glassSheen" x1="15%" y1="0%" x2="65%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
-      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-    </linearGradient>
-    <radialGradient id="logo_ambientHalo" cx="50%" cy="47%" r="54%">
-      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.5" />
-      <stop offset="58%" stop-color="#93c5fd" stop-opacity="0.2" />
-      <stop offset="86%" stop-color="#c7d2fe" stop-opacity="0.06" />
-      <stop offset="100%" stop-color="#c7d2fe" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="logo_phoneAurora" x1="74%" y1="4%" x2="20%" y2="96%">
-      <stop offset="0%" stop-color="#cffafe" />
-      <stop offset="18%" stop-color="#67e8f9" />
-      <stop offset="40%" stop-color="#38bdf8" />
-      <stop offset="66%" stop-color="#2563eb" />
-      <stop offset="86%" stop-color="#4338ca" />
-      <stop offset="100%" stop-color="#312e81" />
-    </linearGradient>
-    <radialGradient id="logo_screenBloom" cx="34%" cy="24%" r="72%">
-      <stop offset="0%" stop-color="#f0fdff" stop-opacity="0.94" />
-      <stop offset="26%" stop-color="#a5f3fc" stop-opacity="0.62" />
-      <stop offset="56%" stop-color="#38bdf8" stop-opacity="0.24" />
-      <stop offset="82%" stop-color="#3b82f6" stop-opacity="0.05" />
-      <stop offset="100%" stop-color="#312e81" stop-opacity="0" />
-    </radialGradient>
-    <radialGradient id="logo_deepBloom" cx="56%" cy="68%" r="56%">
-      <stop offset="0%" stop-color="#0f2463" stop-opacity="0.34" />
-      <stop offset="55%" stop-color="#1e3a8a" stop-opacity="0.14" />
-      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="logo_frameEdge" x1="10%" y1="0%" x2="90%" y2="100%">
-      <stop offset="0%" stop-color="#f0fdff" />
-      <stop offset="34%" stop-color="#cffafe" />
-      <stop offset="70%" stop-color="#7dd3fc" />
-      <stop offset="100%" stop-color="#818cf8" />
-    </linearGradient>
-    <linearGradient id="logo_diveArcGrad" gradientUnits="userSpaceOnUse" x1="316" y1="164" x2="256" y2="262">
-      <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.78" />
-      <stop offset="45%" stop-color="#f0fdff" stop-opacity="0.96" />
-      <stop offset="100%" stop-color="#ffffff" />
-    </linearGradient>
-    <linearGradient id="logo_rippleOuter" x1="20%" y1="10%" x2="85%" y2="95%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
-      <stop offset="55%" stop-color="#e0f2fe" stop-opacity="0.48" />
-      <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0.28" />
-    </linearGradient>
-    <radialGradient id="logo_orbCore" cx="38%" cy="32%" r="72%">
-      <stop offset="0%" stop-color="#1e40af" />
-      <stop offset="55%" stop-color="#0f2463" />
-      <stop offset="100%" stop-color="#081438" />
-    </radialGradient>
-    <radialGradient id="logo_orbSpec" cx="40%" cy="38%" r="60%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
-      <stop offset="45%" stop-color="#67e8f9" stop-opacity="0.75" />
-      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
-    </radialGradient>
-    <clipPath id="logo_squircleClip">
-      <rect x="12" y="12" width="488" height="488" rx="114" />
-    </clipPath>
-    <filter id="logo_outerGlow" x="-40%" y="-30%" width="180%" height="160%">
-      <feGaussianBlur stdDeviation="14" />
-    </filter>
-    <filter id="logo_phoneShadow" x="-35%" y="-20%" width="170%" height="155%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="18" result="blurWide" />
-      <feOffset in="blurWide" dy="18" result="offWide" />
-      <feFlood flood-color="#1e3a8a" flood-opacity="0.16" result="colWide" />
-      <feComposite in="colWide" in2="offWide" operator="in" result="shWide" />
-      <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="blurTight" />
-      <feOffset in="blurTight" dy="7" result="offTight" />
-      <feFlood flood-color="#1d4ed8" flood-opacity="0.2" result="colTight" />
-      <feComposite in="colTight" in2="offTight" operator="in" result="shTight" />
-      <feMerge>
-        <feMergeNode in="shWide" />
-        <feMergeNode in="shTight" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-    <filter id="logo_arcGlow" x="-60%" y="-40%" width="220%" height="180%">
-      <feGaussianBlur stdDeviation="4" />
-    </filter>
-  
-    </defs>
-    <g id="skyphoneLogo">
-      <rect x="13" y="13" width="486" height="486" rx="113" fill="url(#logo_glassBase)" stroke="url(#logo_outerRim)" stroke-width="2" />
-        <g clip-path="url(#logo_squircleClip)">
-          <rect x="12" y="12" width="488" height="488" rx="114" fill="url(#logo_ambientHalo)" />
-          <path d="M 12 12 H 500 V 176 C 368 232, 188 218, 12 292 Z" fill="url(#logo_glassSheen)" opacity="0.65" />
-        </g>
-        <rect x="16.5" y="16.5" width="479" height="479" rx="109.5" fill="none" stroke="url(#logo_rimSpecular)" stroke-width="4" />
-        <rect x="20.5" y="20.5" width="471" height="471" rx="105.5" fill="none" stroke="url(#logo_rimBevel)" stroke-width="1.25" />
-      
-        
-        <rect x="144" y="66" width="224" height="380" rx="56" fill="#38bdf8" opacity="0.38" filter="url(#logo_outerGlow)" />
-      
-        
-        <g filter="url(#logo_phoneShadow)">
-          
-          <rect x="140" y="140" width="5" height="30" rx="2.5" fill="#bae6fd" fill-opacity="0.75" />
-          <rect x="140" y="178" width="5" height="30" rx="2.5" fill="#bae6fd" fill-opacity="0.75" />
-          <rect x="367" y="156" width="5" height="44" rx="2.5" fill="#bae6fd" fill-opacity="0.75" />
-      
-          <rect x="144" y="66" width="224" height="380" rx="56" fill="url(#logo_phoneAurora)" />
-          <rect x="144" y="66" width="224" height="380" rx="56" fill="url(#logo_screenBloom)" />
-          <rect x="144" y="66" width="224" height="380" rx="56" fill="url(#logo_deepBloom)" />
-          <rect x="145.25" y="67.25" width="221.5" height="377.5" rx="54.75" fill="none" stroke="url(#logo_frameEdge)" stroke-width="2.5" />
-          <rect x="155" y="77" width="202" height="358" rx="45" fill="none" stroke="#e0f2fe" stroke-opacity="0.44" stroke-width="2" />
-        </g>
-      
-        
-        <rect x="220" y="91" width="72" height="16" rx="8" fill="#0b1c4d" fill-opacity="0.52" />
-        <rect x="220.75" y="91.75" width="70.5" height="14.5" rx="7.25" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="1.25" />
-        <circle cx="275" cy="99" r="2.6" fill="#7dd3fc" fill-opacity="0.65" />
-      
-        
-        <path d="M 310.7 160.9 C 311.4 164.1 314.6 173.8 315.0 180.1 C 315.4 186.4 314.7 192.5 313.1 198.5 C 311.5 204.5 308.9 210.5 305.5 216.2 C 302.1 221.9 297.8 227.5 292.9 232.8 C 288.0 238.1 282.2 243.2 276.0 248.1 C 269.8 252.9 259.2 259.4 255.8 261.6 Q 255.6 262.2 256.2 262.4 L 277.4 249.9 C 280.4 247.5 290.1 240.6 295.5 235.4 C 300.8 230.2 305.7 224.7 309.6 218.8 C 313.5 213.0 316.8 206.8 318.9 200.3 C 321.0 193.8 322.4 186.9 322.3 179.9 C 322.2 172.9 319.2 161.7 318.5 158.1 Q 313.2 155.6 310.7 160.9 Z" fill="#7dd3fc" fill-opacity="0.7" filter="url(#logo_arcGlow)" />
-        <path d="M 310.7 160.9 C 311.4 164.1 314.6 173.8 315.0 180.1 C 315.4 186.4 314.7 192.5 313.1 198.5 C 311.5 204.5 308.9 210.5 305.5 216.2 C 302.1 221.9 297.8 227.5 292.9 232.8 C 288.0 238.1 282.2 243.2 276.0 248.1 C 269.8 252.9 259.2 259.4 255.8 261.6 Q 255.6 262.2 256.2 262.4 L 277.4 249.9 C 280.4 247.5 290.1 240.6 295.5 235.4 C 300.8 230.2 305.7 224.7 309.6 218.8 C 313.5 213.0 316.8 206.8 318.9 200.3 C 321.0 193.8 322.4 186.9 322.3 179.9 C 322.2 172.9 319.2 161.7 318.5 158.1 Q 313.2 155.6 310.7 160.9 Z" fill="url(#logo_diveArcGrad)" />
-        <path d="M 315.8 162.2 L 321.2 183 M 315.8 162.2 L 296.8 168" fill="none" stroke="#ffffff" stroke-opacity="0.96" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-      
-        
-        <circle cx="256" cy="262" r="57" fill="none" stroke="url(#logo_rippleOuter)" stroke-width="3.5" />
-        <circle cx="256" cy="262" r="40" fill="none" stroke="#ffffff" stroke-opacity="0.88" stroke-width="4" />
-        <circle cx="256" cy="262" r="33" fill="#e0f2fe" fill-opacity="0.22" />
-        <circle cx="256" cy="262" r="21" fill="url(#logo_orbCore)" stroke="#e0f2fe" stroke-opacity="0.88" stroke-width="1.75" />
-        <circle cx="249.5" cy="255.5" r="5.5" fill="url(#logo_orbSpec)" />
-      
-        
-        <rect x="222" y="411" width="68" height="6" rx="3" fill="#ffffff" fill-opacity="0.86" />
-    </g>
-
-    <path id="sdPetalPath" d="M 37.71 0.00 C 37.90 0.96, 38.36 1.89, 38.90 2.92 C 39.44 3.94, 40.25 5.02, 40.97 6.17 C 41.68 7.33, 42.57 8.59, 43.21 9.86 C 43.85 11.14, 44.51 12.52, 44.83 13.83 C 45.15 15.14, 45.32 16.51, 45.16 17.72 C 45.00 18.94, 44.55 20.13, 43.87 21.12 C 43.18 22.12, 42.16 22.99, 41.04 23.70 C 39.92 24.40, 38.52 24.91, 37.16 25.33 C 35.80 25.76, 34.27 25.98, 32.90 26.24 C 31.53 26.49, 30.13 26.60, 28.95 26.86 C 27.76 27.11, 26.68 27.34, 25.77 27.77 C 24.87 28.21, 24.15 28.74, 23.51 29.49 C 22.88 30.23, 22.44 31.17, 21.97 32.23 C 21.51 33.30, 21.17 34.59, 20.71 35.88 C 20.26 37.16, 19.83 38.63, 19.23 39.93 C 18.63 41.23, 17.96 42.60, 17.14 43.67 C 16.32 44.74, 15.35 45.72, 14.30 46.36 C 13.25 46.99, 12.04 47.38, 10.83 47.47 C 9.63 47.55, 8.31 47.30, 7.06 46.86 C 5.82 46.42, 4.54 45.64, 3.36 44.85 C 2.18 44.05, 1.05 42.99, 0.00 42.08 C -1.05 41.17, -2.01 40.14, -2.95 39.38 C -3.89 38.61, -4.74 37.90, -5.65 37.46 C -6.55 37.03, -7.42 36.80, -8.39 36.77 C -9.37 36.74, -10.37 36.98, -11.50 37.28 C -12.62 37.58, -13.85 38.12, -15.14 38.56 C -16.42 39.01, -17.84 39.59, -19.23 39.93 C -20.62 40.28, -22.11 40.60, -23.46 40.63 C -24.81 40.65, -26.18 40.51, -27.33 40.08 C -28.48 39.66, -29.54 38.96, -30.36 38.06 C -31.17 37.17, -31.80 35.99, -32.23 34.74 C -32.67 33.49, -32.86 32.01, -32.97 30.59 C -33.08 29.17, -32.96 27.63, -32.90 26.24 C -32.84 24.84, -32.64 23.46, -32.62 22.24 C -32.61 21.03, -32.59 19.92, -32.81 18.94 C -33.04 17.96, -33.40 17.15, -33.98 16.36 C -34.56 15.58, -35.38 14.94, -36.31 14.25 C -37.25 13.56, -38.44 12.94, -39.59 12.21 C -40.74 11.48, -42.08 10.73, -43.21 9.86 C -44.34 8.99, -45.53 8.03, -46.39 6.99 C -47.25 5.95, -47.99 4.79, -48.38 3.63 C -48.76 2.46, -48.87 1.19, -48.69 0.00 C -48.50 -1.19, -47.96 -2.42, -47.26 -3.54 C -46.56 -4.66, -45.51 -5.73, -44.47 -6.70 C -43.43 -7.67, -42.15 -8.54, -41.02 -9.36 C -39.90 -10.19, -38.69 -10.89, -37.73 -11.64 C -36.77 -12.39, -35.89 -13.05, -35.27 -13.84 C -34.64 -14.63, -34.23 -15.42, -33.98 -16.36 C -33.73 -17.31, -33.74 -18.34, -33.78 -19.50 C -33.82 -20.67, -34.08 -21.98, -34.23 -23.34 C -34.37 -24.69, -34.62 -26.21, -34.65 -27.63 C -34.68 -29.06, -34.67 -30.59, -34.39 -31.91 C -34.11 -33.23, -33.67 -34.54, -33.00 -35.56 C -32.32 -36.59, -31.41 -37.47, -30.36 -38.06 C -29.31 -38.66, -28.01 -39.01, -26.70 -39.16 C -25.38 -39.30, -23.89 -39.15, -22.49 -38.95 C -21.08 -38.74, -19.60 -38.28, -18.26 -37.91 C -16.91 -37.55, -15.61 -37.04, -14.43 -36.76 C -13.24 -36.47, -12.17 -36.20, -11.17 -36.20 C -10.16 -36.21, -9.28 -36.37, -8.39 -36.77 C -7.50 -37.16, -6.70 -37.82, -5.81 -38.57 C -4.93 -39.33, -4.06 -40.35, -3.10 -41.31 C -2.13 -42.27, -1.10 -43.41, -0.00 -44.32 C 1.10 -45.23, 2.30 -46.18, 3.51 -46.78 C 4.71 -47.39, 6.01 -47.86, 7.23 -47.97 C 8.45 -48.08, 9.71 -47.91, 10.83 -47.47 C 11.96 -47.02, 13.04 -46.22, 13.97 -45.29 C 14.90 -44.35, 15.72 -43.09, 16.43 -41.86 C 17.14 -40.63, 17.71 -39.19, 18.26 -37.91 C 18.81 -36.63, 19.23 -35.30, 19.74 -34.20 C 20.26 -33.09, 20.71 -32.09, 21.34 -31.30 C 21.97 -30.52, 22.65 -29.94, 23.51 -29.49 C 24.38 -29.03, 25.39 -28.81, 26.53 -28.60 C 27.68 -28.38, 29.02 -28.34, 30.37 -28.18 C 31.72 -28.02, 33.25 -27.93, 34.65 -27.63 C 36.05 -27.34, 37.54 -26.99, 38.76 -26.43 C 39.99 -25.86, 41.16 -25.14, 42.01 -24.26 C 42.86 -23.37, 43.51 -22.28, 43.87 -21.12 C 44.22 -19.97, 44.26 -18.63, 44.11 -17.31 C 43.97 -16.00, 43.49 -14.58, 42.97 -13.26 C 42.46 -11.93, 41.68 -10.59, 41.02 -9.36 C 40.37 -8.13, 39.58 -6.97, 39.04 -5.89 C 38.50 -4.80, 38.00 -3.81, 37.78 -2.83 C 37.56 -1.85, 37.53 -0.96, 37.71 0.00 Z" />
-    <g id="sdGlyph">
-      <use href="#sdPetalPath" fill="#38bdf8" opacity="0.55" filter="url(#petalGlow)" />
-      <use href="#sdPetalPath" fill="url(#petalBase)" stroke="#7dd3fc" stroke-width="1.2" />
-      <use href="#sdPetalPath" fill="url(#petalTint)" />
-      <path d="M -14.5 -17.5 C -11.5 -19.8, -7.5 -18.8, -3.5 -16.8 L 13.5 -7.2 C 18.2 -4.8, 19.5 0.2, 15.8 3.2 L 6.2 6.6 C 4.4 7.3, 3.6 8.4, 2.8 10.3 L -1.2 18.0 C -3.2 22.2, -9.2 21.6, -10.6 17.2 L -13.8 6.4 C -14.4 4.4, -15.6 3.2, -17.4 1.8 L -20.8 -5.8 C -23.0 -10.8, -19.0 -15.2, -14.5 -17.5 Z" fill="url(#sdCursorGrad)" transform="translate(1, 1) rotate(-10)" />
-    </g>
-
-    <style>
-      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-      .mono { font-family: "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace; }
-      .wave { transform-box: fill-box; transform-origin: center; animation: wavePulse 1.6s ease-in-out infinite; }
-      .ripple { transform-box: fill-box; transform-origin: center; animation: ripplePulse 2.4s ease-out infinite; }
-      .flow-dash { animation: dashMove 1.8s linear infinite; }
-      .dive-float { animation: diveBob 2.8s ease-in-out infinite; }
-      @keyframes wavePulse {
-        0%, 100% { opacity: 0.65; transform: scaleY(0.82); }
-        50% { opacity: 1; transform: scaleY(1.06); }
-      }
-      @keyframes ripplePulse {
-        0% { opacity: 0.9; transform: scale(0.7); }
-        100% { opacity: 0; transform: scale(1.45); }
-      }
-      @keyframes dashMove {
-        to { stroke-dashoffset: -24; }
-      }
-      @keyframes diveBob {
-        0%, 100% { transform: translate(0, 0); }
-        50% { transform: translate(3px, 3px); }
-      }
-    </style>
   </defs>
 
-  <!-- Canvas -->
-  <rect width="1280" height="440" rx="20" fill="url(#bgGrad)" />
-  <ellipse cx="830" cy="180" rx="380" ry="230" fill="url(#glowBlue)" />
-  <ellipse cx="1140" cy="250" rx="260" ry="210" fill="url(#glowIndigo)" />
-  <rect width="1280" height="440" rx="20" fill="url(#grid)" />
-  <rect x="0.75" y="0.75" width="1278.5" height="438.5" rx="19.25" fill="none" stroke="#1e293b" stroke-opacity="0.9" stroke-width="1.5" />
+  <!-- Porcelain canvas + engineering dot grid -->
+  <rect x="1" y="1" width="1278" height="438" rx="20" fill="url(#canvasGrad)" stroke="#e4e4e7" />
+  <rect x="1" y="1" width="1278" height="438" rx="20" fill="url(#dotGrid)" />
 
-  <!-- ==================== LEFT: BRAND & PROMPT ==================== -->
-  <g transform="translate(56, 46)">
-    <!-- Eyebrow badge -->
-    <rect x="0" y="0" width="292" height="26" rx="13" fill="#0d1b33" stroke="#243d66" stroke-width="1" />
-    <circle cx="16" cy="13" r="4" fill="#38bdf8" />
-    <text x="28" y="17.5" class="mono" font-size="11" font-weight="600" letter-spacing="0.6" fill="#93c5fd">SKYDIVE → ANDROID · ~12 MiB RUST CLI</text>
+  <!-- Diving arc from Skydive into Android -->
+  <path d="M 420 182 C 620 12, 940 14, 1046 118" fill="none" stroke="#a1a1aa" stroke-width="1.6" stroke-dasharray="5 6" />
+  <path d="M 1034 116 L 1048 121 L 1046 106" fill="none" stroke="#18181b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="694" y="32" width="210" height="26" rx="13" fill="#ffffff" stroke="#e4e4e7" />
+  <text x="799" y="49" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" fill="#18181b" letter-spacing="0.03em">SKYDIVE → ANDROID</text>
 
-    <!-- Wordmark with our own skyphone vector logo -->
-    <g transform="translate(0, 44)">
-      <use href="#skyphoneLogo" transform="translate(-2, -2) scale(0.10546875)" />
-      <text x="64" y="42" class="sans" font-size="46" font-weight="800" letter-spacing="-1.4" fill="#f8fafc">sky<tspan fill="url(#brandGrad)">phone</tspan></text>
-    </g>
+  <!-- Node 1: Skydive Voice & Text -->
+  <g filter="url(#cardShadow)">
+    <rect x="82" y="146" width="216" height="164" rx="18" fill="#ffffff" stroke="#e4e4e7" />
+  </g>
+  <text x="106" y="176" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700" fill="#71717a" letter-spacing="0.1em">SKYDIVE</text>
+  <!-- Voice bars -->
+  <g fill="#18181b">
+    <rect x="108" y="210" width="3.5" height="16" rx="1.75" />
+    <rect x="116" y="202" width="3.5" height="32" rx="1.75" />
+    <rect x="124" y="195" width="3.5" height="46" rx="1.75" />
+    <rect x="132" y="205" width="3.5" height="26" rx="1.75" />
+    <rect x="140" y="198" width="3.5" height="40" rx="1.75" />
+    <rect x="148" y="208" width="3.5" height="20" rx="1.75" />
+    <rect x="156" y="213" width="3.5" height="10" rx="1.75" />
+  </g>
+  <rect x="184" y="198" width="90" height="40" rx="8" fill="#f4f4f5" stroke="#e4e4e7" />
+  <text x="196" y="222" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#18181b">$ text_</text>
+  <text x="106" y="270" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15" font-weight="650" fill="#0a0a0a">Voice &amp; Text</text>
+  <text x="106" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#71717a">/realtime/sd · 48 kHz</text>
 
-    <!-- Tagline -->
-    <text x="0" y="132" class="sans" font-size="27" font-weight="700" letter-spacing="-0.4" fill="#f8fafc">Skydive, on your Android phone.</text>
-    <text x="0" y="163" class="sans" font-size="14.5" fill="#94a3b8">Voice &amp; text bridge for ChatGPT Skydive —</text>
-    <text x="0" y="185" class="sans" font-size="14.5" fill="#94a3b8">any phone, emulator, or foldable over zero-transcode WebRTC.</text>
+  <!-- Connector: WebRTC -->
+  <line x1="298" y1="228" x2="452" y2="228" stroke="#a1a1aa" stroke-width="1.5" stroke-dasharray="4 4" />
+  <path d="M 444 223 L 453 228 L 444 233" fill="none" stroke="#18181b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="344" y="199" width="64" height="20" rx="10" fill="#ffffff" stroke="#e4e4e7" />
+  <text x="376" y="213" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#52525b">WebRTC</text>
+  <circle cx="342" cy="228" r="3.5" fill="#0a0a0a" />
+  <circle cx="408" cy="228" r="3.5" fill="#0a0a0a" />
 
-    <!-- Terminal card -->
-    <g transform="translate(0, 212)">
-      <rect x="0" y="0" width="476" height="132" rx="12" fill="#070f1e" stroke="#1e2d47" stroke-width="1.2" />
-      <circle cx="18" cy="17" r="4" fill="#334155" />
-      <circle cx="32" cy="17" r="4" fill="#334155" />
-      <circle cx="46" cy="17" r="4" fill="#334155" />
-      <text x="238" y="20.5" text-anchor="middle" class="mono" font-size="10.5" fill="#64748b">~/skyphone — zsh</text>
-      <line x1="0" y1="32" x2="476" y2="32" stroke="#1e2d47" stroke-width="1" />
+  <!-- Node 2: skyphone Bridge (carbon black focal card) -->
+  <g filter="url(#cardShadow)">
+    <rect x="454" y="106" width="350" height="244" rx="20" fill="url(#bridgeGrad)" stroke="#27272a" />
+  </g>
+  <rect x="476" y="126" width="24" height="24" rx="6" fill="#fafafa" />
+  <rect x="483" y="130" width="10" height="16" rx="3" fill="none" stroke="#0a0a0a" stroke-width="1.6" />
+  <circle cx="488" cy="139" r="2.2" fill="none" stroke="#0a0a0a" stroke-width="1.2" />
+  <text x="510" y="142" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700" fill="#a1a1aa" letter-spacing="0.1em">SKYPHONE BRIDGE</text>
+  <circle cx="780" cy="138" r="3.5" fill="#71717a" />
+  <text x="476" y="176" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="19" font-weight="650" fill="#fafafa" letter-spacing="-0.02em">H.264 Passthrough</text>
+  <text x="476" y="197" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#a1a1aa">scrcpy v5.1 → RTP → Skydive</text>
 
-      <text x="18" y="58" class="mono" font-size="13.5" fill="#38bdf8">$ <tspan fill="#f8fafc">skyphone login &amp;&amp; skyphone run</tspan></text>
+  <rect x="474" y="214" width="148" height="30" rx="8" fill="#18181b" stroke="#2e2e32" />
+  <text x="548" y="233" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" fill="#fafafa">0x re-encode</text>
+  <rect x="632" y="214" width="152" height="30" rx="8" fill="#18181b" stroke="#2e2e32" />
+  <text x="708" y="233" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" fill="#fafafa">~2% CPU</text>
 
-      <!-- Voice instruction bubble -->
-      <rect x="18" y="72" width="440" height="26" rx="6" fill="#0d1b31" />
-      <path d="M30 80 v6 a3 3 0 0 0 6 0 v-6 a3 3 0 0 0 -6 0 z M28 85 a5 5 0 0 0 10 0 M33 90 v2" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round" />
-      <text x="46" y="89.5" class="mono" font-size="12" fill="#93c5fd">"Open WeChat and tell Alice I'm 5 minutes away"</text>
+  <text x="476" y="274" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#d4d4d8">skydive_v1</text>
+  <text x="770" y="274" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700" fill="#e4e4e7">LIVE ●</text>
+  <line x1="476" y1="290" x2="782" y2="290" stroke="#27272a" />
+  <text x="476" y="314" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="700" fill="#71717a" letter-spacing="0.1em">ATOMIC GEOMETRY</text>
+  <text x="476" y="332" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#e4e4e7">Wire → Video → Pixel</text>
+  <rect x="744" y="315" width="40" height="22" rx="6" fill="#27272a" stroke="#3f3f46" />
+  <text x="764" y="330" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700" fill="#fafafa">16px</text>
 
-      <!-- Metrics strip -->
-      <text x="18" y="117" class="mono" font-size="11" fill="#64748b">READY <tspan fill="#e2e8f0" font-weight="600">~1.8s</tspan>   STEP <tspan fill="#e2e8f0" font-weight="600">~0.93s</tspan>   CPU <tspan fill="#67e8f9" font-weight="600">~2%</tspan>   TOUCH <tspan fill="#a5b4fc" font-weight="600">~2ms</tspan></text>
-    </g>
+  <!-- Connector: H.264 out / Tap ~2ms in -->
+  <line x1="804" y1="192" x2="1044" y2="192" stroke="#18181b" stroke-width="1.6" stroke-dasharray="5 5" />
+  <path d="M 1035 187 L 1045 192 L 1035 197" fill="none" stroke="#18181b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="896" y="164" width="56" height="20" rx="10" fill="#0a0a0a" />
+  <text x="924" y="178" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#fafafa">H.264</text>
+
+  <line x1="1044" y1="264" x2="804" y2="264" stroke="#71717a" stroke-width="1.6" stroke-dasharray="5 5" />
+  <path d="M 813 259 L 803 264 L 813 269" fill="none" stroke="#18181b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="884" y="274" width="80" height="20" rx="10" fill="#ffffff" stroke="#e4e4e7" />
+  <text x="924" y="288" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#18181b">Tap ~2ms</text>
+
+  <!-- Node 3: Android Phone -->
+  <g filter="url(#cardShadow)">
+    <rect x="1048" y="64" width="174" height="312" rx="30" fill="url(#phoneRim)" />
+    <rect x="1056" y="72" width="158" height="296" rx="22" fill="#ffffff" />
+  </g>
+  <g clip-path="url(#screenClip)">
+    <rect x="1056" y="72" width="158" height="296" fill="#fafafa" />
+    <rect x="1107" y="80" width="56" height="12" rx="6" fill="#18181b" />
+    <text x="1068" y="90" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" font-weight="700" fill="#18181b">09:41</text>
+    <text x="1068" y="118" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11.5" font-weight="700" fill="#0a0a0a">WeChat</text>
+    <circle cx="1198" cy="114" r="2" fill="#71717a" />
+    <circle cx="1191" cy="114" r="2" fill="#71717a" />
+    <circle cx="1184" cy="114" r="2" fill="#71717a" />
+
+    <rect x="1066" y="132" width="138" height="48" rx="10" fill="#ffffff" stroke="#e4e4e7" />
+    <rect x="1074" y="142" width="24" height="24" rx="7" fill="#0a0a0a" />
+    <path d="M 1080 154 L 1084 158 L 1092 149" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="1105" y="151" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="9.5" font-weight="650" fill="#0a0a0a">Opening WeChat</text>
+    <text x="1105" y="166" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8" fill="#71717a">com.tencent.mm</text>
+
+    <rect x="1066" y="190" width="126" height="48" rx="10" fill="#f4f4f5" stroke="#e4e4e7" />
+    <text x="1075" y="209" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="9.5" font-weight="600" fill="#18181b">Alice: I'm 5 min away</text>
+    <text x="1075" y="225" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8" fill="#71717a">Delivered · just now</text>
+
+    <path d="M 1090 332 C 1116 320, 1148 300, 1176 262" fill="none" stroke="#71717a" stroke-width="1.6" stroke-dasharray="3 4" stroke-linecap="round" />
+    <path d="M 1167 264 L 1177 259 L 1176 271" fill="none" stroke="#18181b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+
+    <circle cx="1176" cy="262" r="26" fill="none" stroke="#0a0a0a" stroke-opacity="0.14" stroke-width="1.5" />
+    <circle cx="1176" cy="262" r="16" fill="none" stroke="#0a0a0a" stroke-opacity="0.35" stroke-width="1.5" />
+    <circle cx="1176" cy="262" r="7" fill="#0a0a0a" />
+    <rect x="1103" y="354" width="64" height="4" rx="2" fill="#18181b" />
   </g>
 
-  <!-- ==================== RIGHT: SKYDIVE → PHONE PIPELINE ==================== -->
-  <!-- Skydive dive trajectory (layered behind bridge card) -->
-  <g>
-    <path d="M 634 138 C 724 52, 928 40, 1036 132" fill="none" stroke="#1e3a5f" stroke-width="2.2" stroke-opacity="0.65" />
-    <path class="flow-dash" d="M 634 138 C 724 52, 928 40, 1036 132" fill="none" stroke="url(#diveGrad)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="6 8" />
-    <rect x="780" y="42" width="152" height="22" rx="11" fill="#0b1930" stroke="#243d66" stroke-width="1" />
-    <text x="856" y="56.5" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#bae6fd">Skydive diving into Android</text>
-  </g>
+  <!-- Floating phone badges -->
+  <rect x="1112" y="44" width="112" height="26" rx="13" fill="#0a0a0a" stroke="#27272a" />
+  <text x="1168" y="61" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#fafafa">17–24 FPS</text>
+  <rect x="996" y="356" width="162" height="26" rx="13" fill="#ffffff" stroke="#d4d4d8" />
+  <text x="1077" y="373" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#18181b">Auto-res · Foldable</text>
 
-  <!-- Stage 1: ChatGPT Skydive Source -->
-  <g transform="translate(576, 134)">
-    <rect x="0" y="0" width="116" height="152" rx="16" fill="url(#cardGrad)" stroke="#24354f" stroke-width="1.4" />
-    <text x="58" y="24" text-anchor="middle" class="mono" font-size="10" font-weight="700" letter-spacing="1" fill="#94a3b8">SKYDIVE</text>
-
-    <circle cx="58" cy="69" r="30" fill="#0c1c36" stroke="#1e3a5f" stroke-width="1" />
-    <use href="#sdGlyph" transform="translate(58, 69) scale(0.43)" />
-
-    <!-- Voice waveform bars flanking Skydive glyph -->
-    <g fill="#38bdf8">
-      <rect class="wave" x="9" y="67" width="2.4" height="6" rx="1.2" style="animation-delay: -0.1s" />
-      <rect class="wave" x="15" y="62" width="2.4" height="16" rx="1.2" style="animation-delay: -0.4s" />
-      <rect class="wave" x="21" y="57" width="2.4" height="26" rx="1.2" style="animation-delay: -0.7s" />
-      <rect class="wave" x="92" y="57" width="2.4" height="26" rx="1.2" style="animation-delay: -0.5s" />
-      <rect class="wave" x="98" y="62" width="2.4" height="16" rx="1.2" style="animation-delay: -0.2s" />
-      <rect class="wave" x="104" y="67" width="2.4" height="6" rx="1.2" style="animation-delay: -0.6s" />
-    </g>
-
-    <text x="58" y="122" text-anchor="middle" class="sans" font-size="13" font-weight="600" fill="#e2e8f0">Voice &amp; Text</text>
-    <text x="58" y="139" text-anchor="middle" class="mono" font-size="10.5" fill="#64748b">/realtime/sd</text>
-  </g>
-
-  <!-- Connector 1 -->
-  <g>
-    <line x1="700" y1="210" x2="758" y2="210" stroke="#1e3a5f" stroke-width="2" />
-    <line class="flow-dash" x1="700" y1="210" x2="758" y2="210" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 7" />
-    <path d="M752 205 L760 210 L752 215" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-    <text x="729" y="196" text-anchor="middle" class="mono" font-size="10" fill="#7dd3fc">WebRTC</text>
-  </g>
-
-  <!-- Stage 2: skyphone Rust Bridge -->
-  <g transform="translate(766, 100)">
-    <rect x="0" y="0" width="212" height="220" rx="18" fill="url(#cardGrad)" stroke="url(#coreStroke)" stroke-width="1.8" />
-    <use href="#skyphoneLogo" transform="translate(14, 14) scale(0.048828125)" />
-    <text x="46" y="30.5" class="mono" font-size="10" font-weight="700" letter-spacing="0.7" fill="#93c5fd">SKYPHONE BRIDGE</text>
-    <circle cx="190" cy="27" r="4" fill="#38bdf8" filter="url(#softGlow)" />
-
-    <text x="16" y="63" class="sans" font-size="16" font-weight="700" fill="#f8fafc">H.264 Passthrough</text>
-    <text x="16" y="82" class="mono" font-size="11" fill="#94a3b8">scrcpy v5.1 → RTP → Skydive</text>
-
-    <rect x="16" y="98" width="180" height="30" rx="8" fill="#0b192e" stroke="#1e2d47" stroke-width="1" />
-    <text x="28" y="117" class="mono" font-size="11" fill="#cbd5e1">0x re-encode</text>
-    <text x="184" y="117" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="#67e8f9">~2% CPU</text>
-
-    <rect x="16" y="134" width="180" height="30" rx="8" fill="#0b192e" stroke="#1e2d47" stroke-width="1" />
-    <text x="28" y="153" class="mono" font-size="11" fill="#cbd5e1">skydive_v1</text>
-    <text x="184" y="153" text-anchor="end" class="mono" font-size="10.5" font-weight="600" fill="#a5b4fc">LIVE ●</text>
-
-    <text x="16" y="184" class="mono" font-size="10" fill="#64748b">ATOMIC GEOMETRY</text>
-    <text x="16" y="203" class="mono" font-size="10.5" fill="#7dd3fc">Wire → Video → Pixel</text>
-    <rect x="150" y="191" width="46" height="17" rx="4" fill="#172554" />
-    <text x="173" y="202.5" text-anchor="middle" class="mono" font-size="9.5" font-weight="600" fill="#c7d2fe">16px</text>
-  </g>
-
-  <!-- Connector 2: bidirectional video + control -->
-  <g>
-    <line x1="986" y1="196" x2="1044" y2="196" stroke="#1e3a5f" stroke-width="2" />
-    <line class="flow-dash" x1="986" y1="196" x2="1044" y2="196" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 7" />
-    <path d="M1038 191 L1046 196 L1038 201" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-    <text x="1015" y="183" text-anchor="middle" class="mono" font-size="9.5" fill="#7dd3fc">H.264</text>
-
-    <line x1="1044" y1="228" x2="986" y2="228" stroke="#134e4a" stroke-width="2" />
-    <line class="flow-dash" x1="1044" y1="228" x2="986" y2="228" stroke="#818cf8" stroke-width="2" stroke-dasharray="5 7" />
-    <path d="M992 223 L984 228 L992 233" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-    <text x="1015" y="246" text-anchor="middle" class="mono" font-size="9.5" fill="#a5b4fc">Tap ~2ms</text>
-  </g>
-
-  <!-- Stage 3: Android Phone -->
-  <g>
-    <rect x="1052" y="78" width="166" height="292" rx="26" fill="#050a14" stroke="url(#phoneRim)" stroke-width="3" />
-    <rect x="1059" y="85" width="152" height="278" rx="19" fill="url(#screenGrad)" />
-
-    <!-- Screen UI clipped -->
-    <g clip-path="url(#screenClip)">
-      <circle cx="1140" cy="150" r="80" fill="url(#glowBlue)" />
-      <!-- Status bar -->
-      <text x="1072" y="105" class="mono" font-size="9" fill="#94a3b8">09:41</text>
-      <rect x="1127" y="96" width="16" height="5" rx="2.5" fill="#020617" />
-      <rect x="1178" y="99" width="8" height="5" rx="1" fill="#38bdf8" opacity="0.9" />
-      <rect x="1190" y="98" width="12" height="7" rx="1.5" fill="none" stroke="#94a3b8" stroke-width="1" />
-      <rect x="1192" y="100" width="8" height="3" fill="#38bdf8" />
-
-      <!-- App card: Skydive action on Android -->
-      <rect x="1070" y="120" width="130" height="48" rx="10" fill="#10203a" stroke="#243d66" stroke-width="1" />
-      <circle cx="1086" cy="138" r="7" fill="#2563eb" />
-      <path d="M1083 138 l2.2 2.2 l4 -4.2" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-      <text x="1099" y="137" class="sans" font-size="10" font-weight="600" fill="#e2e8f0">Opening WeChat</text>
-      <text x="1099" y="152" class="mono" font-size="8.5" fill="#7dd3fc">com.tencent.mm</text>
-
-      <!-- Chat preview -->
-      <rect x="1070" y="178" width="112" height="38" rx="10" fill="#111c3a" stroke="#6366f1" stroke-opacity="0.45" stroke-width="1" />
-      <text x="1081" y="194" class="sans" font-size="9.5" fill="#e0e7ff">Alice: I'm 5 min away</text>
-      <text x="1081" y="207" class="mono" font-size="8" fill="#a5b4fc">Delivered · just now</text>
-
-      <!-- Swipe trajectory -->
-      <path d="M1096 316 C 1126 306, 1156 292, 1178 262" fill="none" stroke="url(#swipeGrad)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="4 5" />
-      <path d="M1169 263 L1179 259 L1179 270" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      <circle cx="1096" cy="316" r="4" fill="#38bdf8" opacity="0.55" />
-
-      <!-- Tap target + ripples + dive arc echoing logo -->
-      <circle class="ripple" cx="1106" cy="250" r="22" fill="none" stroke="#38bdf8" stroke-width="1.5" />
-      <circle class="ripple" cx="1106" cy="250" r="15" fill="none" stroke="#818cf8" stroke-width="1.5" style="animation-delay: -1.2s" />
-      <circle cx="1106" cy="250" r="21" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="2 3" />
-      <circle cx="1106" cy="250" r="14" fill="#38bdf8" opacity="0.22" />
-      <circle cx="1106" cy="250" r="9" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2" filter="url(#softGlow)" />
-
-      <!-- Bottom nav pill -->
-      <rect x="1109" y="348" width="52" height="4" rx="2" fill="#64748b" opacity="0.7" />
-    </g>
-
-    <!-- Floating telemetry pills -->
-    <g transform="translate(1112, 62)">
-      <rect x="0" y="0" width="120" height="26" rx="13" fill="#0a172e" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.2" />
-      <circle cx="15" cy="13" r="3.5" fill="#67e8f9" />
-      <text x="26" y="16.5" class="mono" font-size="10.5" font-weight="700" fill="#bae6fd">17–24 FPS</text>
-    </g>
-
-    <g transform="translate(1004, 334)">
-      <rect x="0" y="0" width="174" height="26" rx="13" fill="#0b152b" stroke="#818cf8" stroke-opacity="0.6" stroke-width="1.2" />
-      <path d="M15 8 v10 M10 13 h10" stroke="#a5b4fc" stroke-width="1.5" stroke-linecap="round" />
-      <text x="28" y="16.5" class="mono" font-size="10" font-weight="600" fill="#e0e7ff">Auto-res · Foldable</text>
-    </g>
-  </g>
-
-  <!-- Skydive petal-cloud cursor diving across the bezel into the phone screen -->
-  <g transform="translate(1038, 136) rotate(166) scale(0.48)">
-    <g class="dive-float">
-      <use href="#sdGlyph" />
-    </g>
-  </g>
-
-  <!-- Bottom pipeline caption -->
-  <text x="896" y="408" text-anchor="middle" class="mono" font-size="10.5" fill="#8294b0">USB / Wireless ADB · iOS Simulator · MCP + Skill</text>
+  <!-- Footer caption inside schematic -->
+  <text x="640" y="414" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#71717a" letter-spacing="0.04em">USB / Wireless ADB · iOS Simulator · MCP + Skill · macOS &amp; Windows App</text>
 </svg>

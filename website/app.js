@@ -6,6 +6,15 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const t = (key, vars) => (window.skyphoneI18n ? window.skyphoneI18n.t(key, vars) : key);
 
+  // Sticky header elevation on scroll
+  const siteHeader = document.querySelector('.site-header');
+  function syncHeaderScroll() {
+    if (!siteHeader) return;
+    siteHeader.classList.toggle('is-scrolled', window.scrollY > 8);
+  }
+  syncHeaderScroll();
+  window.addEventListener('scroll', syncHeaderScroll, { passive: true });
+
   // Mobile navigation
   const navToggle = document.querySelector('.nav-toggle');
   const siteNav = document.getElementById('site-nav');
@@ -103,8 +112,39 @@
     return ok;
   }
 
+  // Reserve copy-label width across Copy/Copied to prevent layout shift in all locales
+  const copyButtons = Array.from(document.querySelectorAll('[data-copy]'));
+  function syncCopyLabelWidths() {
+    const copyText = t('ui.copy');
+    const copiedText = t('ui.copied');
+    copyButtons.forEach((button) => {
+      const label = button.querySelector('.copy-label');
+      if (!label) return;
+      const prev = label.textContent;
+      label.style.minWidth = '0px';
+      label.textContent = copyText;
+      const w1 = label.getBoundingClientRect().width;
+      label.textContent = copiedText;
+      const w2 = label.getBoundingClientRect().width;
+      label.textContent = prev;
+      label.style.setProperty('--copy-label-min', `${Math.ceil(Math.max(w1, w2))}px`);
+    });
+  }
+  syncCopyLabelWidths();
+
+  // Bento card cursor spotlight (21st.dev / fancy-ui pattern)
+  if (window.matchMedia('(hover: hover)').matches && !reducedMotion.matches) {
+    document.querySelectorAll('.feature-card').forEach((card) => {
+      card.addEventListener('pointermove', (event) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+        card.style.setProperty('--my', `${event.clientY - rect.top}px`);
+      });
+    });
+  }
+
   // Copy buttons
-  document.querySelectorAll('[data-copy]').forEach((button) => {
+  copyButtons.forEach((button) => {
     button.addEventListener('click', async () => {
       const text = button.getAttribute('data-copy') || '';
       let copied = false;
@@ -133,6 +173,42 @@
       }, 2000);
     });
   });
+
+  // Download cards: tactile progress sweep -> check badge (inspired by beUI Download Button, MIT)
+  document.querySelectorAll('.download-card').forEach((card) => {
+    let resetTimer = null;
+    card.addEventListener('click', () => {
+      if (reducedMotion.matches) return;
+      window.clearTimeout(resetTimer);
+      card.classList.remove('is-downloading', 'is-done');
+      void card.offsetWidth;
+      card.classList.add('is-downloading');
+      resetTimer = window.setTimeout(() => {
+        card.classList.remove('is-downloading');
+        card.classList.add('is-done');
+        resetTimer = window.setTimeout(() => {
+          card.classList.remove('is-done');
+        }, 1400);
+      }, 820);
+    });
+  });
+
+  // Giant footer wordmark: pointer proximity lift (inspired by 21st.dev Giant Wordmark Footer)
+  const wordmark = document.querySelector('.footer-wordmark');
+  if (wordmark && !reducedMotion.matches && window.matchMedia('(hover: hover)').matches) {
+    const letters = Array.from(wordmark.querySelectorAll('span'));
+    wordmark.addEventListener('pointermove', (event) => {
+      letters.forEach((letter) => {
+        const rect = letter.getBoundingClientRect();
+        const center = rect.left + rect.width / 2;
+        const near = Math.abs(event.clientX - center) < rect.width * 0.95;
+        letter.classList.toggle('is-near', near);
+      });
+    });
+    wordmark.addEventListener('pointerleave', () => {
+      letters.forEach((letter) => letter.classList.remove('is-near'));
+    });
+  }
 
   // Quick start OS tabs
   const osTabs = Array.from(document.querySelectorAll('.os-tab'));
@@ -300,6 +376,9 @@
   const demoMeta = document.getElementById('demo-chat-meta');
   const demoTap = document.getElementById('demo-tap');
   const demoTranscript = document.getElementById('demo-transcript');
+  const demoSourceMode = document.getElementById('demo-source-mode');
+  const modeGlider = document.querySelector('.mode-glider');
+  const modeGroup = document.querySelector('.demo-mode');
   const scenarioChips = Array.from(document.querySelectorAll('[data-scenario]'));
   const modeButtons = Array.from(document.querySelectorAll('[data-demo-mode]'));
 
@@ -307,11 +386,42 @@
   let currentMode = 'voice';
   let switchTimer = null;
 
+  function syncModeGlider() {
+    if (!modeGlider || !modeGroup) return;
+    const active = modeButtons.find((btn) => btn.classList.contains('is-active')) || modeButtons[0];
+    if (!active) return;
+    const groupRect = modeGroup.getBoundingClientRect();
+    const btnRect = active.getBoundingClientRect();
+    if (!btnRect.width) return;
+    modeGlider.style.width = `${btnRect.width}px`;
+    modeGlider.style.transform = `translateX(${btnRect.left - groupRect.left - 3}px)`;
+  }
+
   function renderTranscript() {
     if (!demoTranscript) return;
     const scenario = getScenario(currentScenario);
     if (!scenario) return;
-    demoTranscript.textContent = currentMode === 'voice' ? scenario.voice : scenario.text;
+    if (currentMode === 'voice') {
+      demoTranscript.textContent = scenario.voice;
+    } else {
+      const parts = scenario.text.split(/(--[a-zA-Z0-9-]+)/g);
+      const frag = document.createDocumentFragment();
+      parts.forEach((part) => {
+        if (/^--[a-zA-Z0-9-]+$/.test(part)) {
+          const span = document.createElement('span');
+          span.className = 'u-nowrap';
+          span.textContent = part;
+          frag.appendChild(span);
+        } else if (part) {
+          frag.appendChild(document.createTextNode(part));
+        }
+      });
+      demoTranscript.replaceChildren(frag);
+    }
+    if (demoSourceMode) {
+      demoSourceMode.textContent = currentMode === 'voice' ? '48 kHz Opus' : 'UTF-8 stdin';
+    }
+    syncModeGlider();
   }
 
   function applyScenario(scenario, animate = true) {
@@ -370,6 +480,15 @@
       renderTranscript();
     });
   });
+
+  renderTranscript();
+  window.addEventListener('resize', syncModeGlider, { passive: true });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      syncModeGlider();
+      syncCopyLabelWidths();
+    });
+  }
 
   // Hero metric count-up micro-animation
   function animateMetrics() {
@@ -549,6 +668,8 @@
     applyScenario(getScenario(currentScenario), false);
     renderAppStateCaption();
     renderReleaseBadge();
+    syncModeGlider();
+    syncCopyLabelWidths();
   });
 
   async function loadLatestRelease() {
