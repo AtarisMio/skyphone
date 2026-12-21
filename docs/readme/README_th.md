@@ -16,7 +16,7 @@
 
 **[🌐 เว็บไซต์ทางการ](https://skyphone.timoz.me) · [⬇️ ดาวน์โหลด v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 คู่มือคำสั่ง](#command-reference) · [⚖️ สัญญาอนุญาต](#license)**
 
-[ตั้งค่าด้วยประโยคเดียว](#one-sentence-setup) · [เริ่มต้นใช้งานด่วน](#quick-start) · [ใช้งานกับเอเจนต์ AI](#use-with-ai-agents) · [หลักการทำงาน](#how-skyphone-works) · [ระดับความเร็วและความหน่วง](#speed-tiers-and-latency) · [ตารางเปรียบเทียบฟีเจอร์](#feature-matrix) · [การรองรับ iOS](#ios-simulator-and-device-support) · [คำสั่ง](#command-reference) · [ข้อจำกัด](#prerequisites-and-limits) · [คำถามที่พบบ่อย](#faq)
+[ตั้งค่าด้วยประโยคเดียว](#one-sentence-setup) · [เริ่มต้นใช้งานด่วน](#quick-start) · [แอปเดสก์ท็อป](#desktop-app) · [ใช้งานกับเอเจนต์ AI](#use-with-ai-agents) · [หลักการทำงาน](#how-skyphone-works) · [ระดับความเร็วและความหน่วง](#speed-tiers-and-latency) · [ตารางเปรียบเทียบฟีเจอร์](#feature-matrix) · [การรองรับ iOS](#ios-simulator-and-device-support) · [คำสั่ง](#command-reference) · [ข้อจำกัด](#prerequisites-and-limits) · [คำถามที่พบบ่อย](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # ตรวจสอบอุปกรณ์ จอพับ และขนาดสตรีมที่เจรจาได้
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ แอปเดสก์ท็อป (macOS & Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="แอป skyphone แสดงหน้าจอมือถือแบบเรียลไทม์พร้อมการควบคุมด้วยเสียงและข้อความ" width="920" />
+
+ชอบดูหน้าจอมากกว่าพิมพ์ในเทอร์มินัล? แอปเนทีฟผสานไอคอนเมนูบาร์ / ถาดระบบเข้ากับหน้าจอพรีวิวมือถือแบบเรียลไทม์ —— ลงชื่อเข้าใช้ ChatGPT เชื่อมต่อผ่าน USB, ADB ไร้สาย หรือเอมูเลเตอร์ แล้วพูดหรือพิมพ์เพื่อดู Skydive ควบคุมหน้าจอมือถือของคุณได้ทันที **[ดาวน์โหลดแอปเดสก์ท็อป v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="หน้าลงชื่อเข้าใช้ผ่าน ChatGPT หรือนำเข้าข้อมูลจาก Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="หน้าสแกนหาอุปกรณ์ USB, ADB ไร้สาย และ iOS Simulator โดยอัตโนมัติ" width="440" />
+
+</div>
 
 ---
 

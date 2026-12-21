@@ -16,7 +16,7 @@
 
 **[🌐 공식 웹사이트](https://skyphone.timoz.me) · [⬇️ v0.1.0 다운로드](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 명령어 레퍼런스](#command-reference) · [⚖️ 라이선스](#license)**
 
-[한 문장 설정](#one-sentence-setup) · [빠른 시작](#quick-start) · [AI 에이전트 연동](#use-with-ai-agents) · [작동 원리](#how-skyphone-works) · [속도 티어와 지연 시간](#speed-tiers-and-latency) · [기능 매트릭스](#feature-matrix) · [iOS 지원](#ios-simulator-and-device-support) · [명령어](#command-reference) · [제한 사항](#prerequisites-and-limits) · [FAQ](#faq)
+[한 문장 설정](#one-sentence-setup) · [빠른 시작](#quick-start) · [데스크톱 앱](#desktop-app) · [AI 에이전트 연동](#use-with-ai-agents) · [작동 원리](#how-skyphone-works) · [속도 티어와 지연 시간](#speed-tiers-and-latency) · [기능 매트릭스](#feature-matrix) · [iOS 지원](#ios-simulator-and-device-support) · [명령어](#command-reference) · [제한 사항](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # 기기, 접이식 디스플레이, 협상된 스트림 해상도 확인
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ 데스크톱 앱 (macOS / Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="실시간 폰 화면 미리보기와 음성·텍스트 입력을 제공하는 skyphone 데스크톱 앱" width="920" />
+
+터미널 대신 화면으로 확인하고 싶다면 네이티브 데스크톱 앱을 사용해 보세요 —— 메뉴 막대 / 트레이 아이콘과 실시간 폰 미리보기를 함께 제공하며, ChatGPT 로그인 후 USB·무선 ADB·에뮬레이터로 연결해 말하거나 텍스트를 입력하면 Skydive의 조작을 실시간으로 볼 수 있습니다. **[데스크톱 앱 v0.1.0 다운로드](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="ChatGPT 로그인 및 Codex CLI 가져오기를 지원하는 로그인 화면" width="440" /> <img src="../assets/app-idle.png" alt="USB, 무선 ADB 및 iOS 시뮬레이터 기기를 자동으로 검색하는 대기 화면" width="440" />
+
+</div>
 
 ---
 

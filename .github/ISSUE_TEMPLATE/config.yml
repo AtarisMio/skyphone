@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Official Website & Documentation
+    url: https://skyphone.timoz.me
+    about: Installation guides, downloads, architecture, and FAQ.
+  - name: GitHub Discussions
+    url: https://github.com/qybaihe/skyphone/discussions
+    about: Ask questions, share setups, and discuss ideas with the community.
+  - name: LINUX DO Community
+    url: https://linux.do
+    about: Share real-device compatibility feedback and chat with the LINUX DO community.

@@ -16,7 +16,7 @@
 
 **[🌐 官方網站](https://skyphone.timoz.me) · [⬇️ 下載 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 指令參考](#command-reference) · [⚖️ 授權條款](#license)**
 
-[一句話設定](#one-sentence-setup) · [快速開始](#quick-start) · [接入 AI Agent](#use-with-ai-agents) · [運作原理](#how-skyphone-works) · [速度檔位與延遲](#speed-tiers-and-latency) · [功能矩陣](#feature-matrix) · [iOS 支援](#ios-simulator-and-device-support) · [指令參考](#command-reference) · [限制說明](#prerequisites-and-limits) · [常見問題](#faq)
+[一句話設定](#one-sentence-setup) · [快速開始](#quick-start) · [桌面應用](#desktop-app) · [接入 AI Agent](#use-with-ai-agents) · [運作原理](#how-skyphone-works) · [速度檔位與延遲](#speed-tiers-and-latency) · [功能矩陣](#feature-matrix) · [iOS 支援](#ios-simulator-and-device-support) · [指令參考](#command-reference) · [限制說明](#prerequisites-and-limits) · [常見問題](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks：127.0.0.1:5555
 # 檢視裝置、摺疊螢幕顯示器與協商後的串流解析度
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ 桌面應用（macOS / Windows）
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="skyphone 桌面應用已連線手機即時預覽介面，支援語音與文字輸入" width="920" />
+
+不想一直盯著終端機？原生桌面應用將選單列 / 系統匣與即時手機畫面預覽結合在一起 —— 登入 ChatGPT 後透過 USB、無線 ADB 或模擬器一鍵連線，直接說話或輸入文字即可觀看 Skydive 即時操控手機畫面。 **[下載桌面應用 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="skyphone 桌面應用登入介面，支援 ChatGPT 授權登入與匯入 Codex CLI 憑證" width="440" /> <img src="../assets/app-idle.png" alt="skyphone 桌面應用自動掃描 USB、無線 ADB 與 iOS 模擬器裝置" width="440" />
+
+</div>
 
 ---
 

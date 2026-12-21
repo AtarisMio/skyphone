@@ -16,7 +16,7 @@
 
 **[🌐 Site oficial](https://skyphone.timoz.me) · [⬇️ Descarcă v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referință comenzi](#command-reference) · [⚖️ Licență](#license)**
 
-[Configurare dintr-o singură frază](#one-sentence-setup) · [Pornire rapidă](#quick-start) · [Agenți AI](#use-with-ai-agents) · [Cum funcționează](#how-skyphone-works) · [Viteză și latență](#speed-tiers-and-latency) · [Matrice funcții](#feature-matrix) · [Suport iOS](#ios-simulator-and-device-support) · [Comenzi](#command-reference) · [Limite](#prerequisites-and-limits) · [FAQ](#faq)
+[Configurare dintr-o singură frază](#one-sentence-setup) · [Pornire rapidă](#quick-start) · [Aplicație desktop](#desktop-app) · [Agenți AI](#use-with-ai-agents) · [Cum funcționează](#how-skyphone-works) · [Viteză și latență](#speed-tiers-and-latency) · [Matrice funcții](#feature-matrix) · [Suport iOS](#ios-simulator-and-device-support) · [Comenzi](#command-reference) · [Limite](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Inspectează dispozitivele, ecranele pliabile și dimensiunile negociate ale fluxului
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Aplicație desktop (macOS & Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Aplicația skyphone cu previzualizare live a telefonului conectat și comenzi vocale și text" width="920" />
+
+Preferi o fereastră vizuală în locul terminalului? Aplicația nativă combină o pictogramă în bara de meniu / tava de sistem cu o previzualizare a telefonului în timp real —— autentifică-te cu ChatGPT, conectează prin USB, ADB wireless sau emulator și vorbește sau scrie pentru a vedea cum Skydive îți controlează ecranul. **[Descarcă aplicația desktop v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Ecran de autentificare prin ChatGPT OAuth și import din Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Detectare automată a dispozitivelor USB, ADB wireless și iOS Simulator" width="440" />
+
+</div>
 
 ---
 

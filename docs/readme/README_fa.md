@@ -16,7 +16,7 @@
 
 **[🌐 وب‌سایت رسمی](https://skyphone.timoz.me) · [⬇️ دانلود v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 مرجع دستورات](#command-reference) · [⚖️ مجوز](#license)**
 
-[راه‌اندازی با یک جمله](#one-sentence-setup) · [شروع سریع](#quick-start) · [ایجنت‌های هوش مصنوعی](#use-with-ai-agents) · [نحوه کار](#how-skyphone-works) · [سرعت و تأخیر](#speed-tiers-and-latency) · [ماتریس قابلیت‌ها](#feature-matrix) · [پشتیبانی iOS](#ios-simulator-and-device-support) · [دستورات](#command-reference) · [محدودیت‌ها](#prerequisites-and-limits) · [پرسش‌های متداول](#faq)
+[راه‌اندازی با یک جمله](#one-sentence-setup) · [شروع سریع](#quick-start) · [اپلیکیشن دسکتاپ](#desktop-app) · [ایجنت‌های هوش مصنوعی](#use-with-ai-agents) · [نحوه کار](#how-skyphone-works) · [سرعت و تأخیر](#speed-tiers-and-latency) · [ماتریس قابلیت‌ها](#feature-matrix) · [پشتیبانی iOS](#ios-simulator-and-device-support) · [دستورات](#command-reference) · [محدودیت‌ها](#prerequisites-and-limits) · [پرسش‌های متداول](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # بررسی دستگاه‌ها، نمایشگرهای تاشو و اندازه‌های جریان توافق‌شده
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ اپلیکیشن دسکتاپ (macOS و Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="اپلیکیشن skyphone با پیش‌نمایش زنده گوشی متصل و کنترل صوتی و متنی" width="920" />
+
+پنجره تصویری را به ترمینال ترجیح می‌دهید؟ اپلیکیشن بومی آیکون نوار منو / سینی سیستم را با پیش‌نمایش زنده صفحه گوشی ترکیب می‌کند —— با ChatGPT وارد شوید، از طریق USB، ADB بی‌سیم یا شبیه‌ساز متصل شوید و با صدا یا متن ببینید چگونه Skydive صفحه گوشی شما را کنترل می‌کند. **[دانلود اپلیکیشن دسکتاپ v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="صفحه ورود با ChatGPT یا وارد کردن اطلاعات احراز هویت از Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="جستجوی خودکار دستگاه‌های USB، ADB بی‌سیم و iOS Simulator" width="440" />
+
+</div>
 
 ---
 

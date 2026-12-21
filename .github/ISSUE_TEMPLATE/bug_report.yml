@@ -1,0 +1,115 @@
+name: Bug Report / Phone Compatibility
+description: Report a bug or a real-device / emulator compatibility issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve `skyphone` — real-device compatibility reports are especially valuable!
+        **Security issues:** please use [GitHub Security Advisories](https://github.com/qybaihe/skyphone/security/advisories/new) instead of a public issue.
+
+  - type: input
+    id: version
+    attributes:
+      label: skyphone version
+      description: Output of `skyphone --version` (e.g. `v0.1.0`) or the git commit SHA you built from.
+      placeholder: "skyphone 0.1.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / App
+      description: Which skyphone client are you using?
+      options:
+        - CLI
+        - macOS App
+        - Windows App
+    validations:
+      required: true
+
+  - type: input
+    id: host_os
+    attributes:
+      label: Computer OS
+      description: The OS running skyphone (e.g. macOS 15.4 Apple Silicon, Windows 11 x64, Ubuntu 24.04).
+      placeholder: "macOS 15.4 (Apple Silicon)"
+    validations:
+      required: true
+
+  - type: input
+    id: device_model
+    attributes:
+      label: Phone brand & model
+      description: Exact phone or emulator model (e.g. Xiaomi 14, Redmi K70, OPPO Find X7, OnePlus 12, vivo X100, Pixel 8 Pro, Galaxy Z Fold6, MuMu Player 12, iPhone 17 Simulator).
+      placeholder: "Xiaomi 14"
+    validations:
+      required: true
+
+  - type: input
+    id: os_version
+    attributes:
+      label: Phone OS / ROM & version
+      description: Android / iOS version and OEM ROM if applicable (Android, ColorOS, MIUI, HyperOS, OriginOS, One UI, iOS, emulator Android version).
+      placeholder: "Android 15 / HyperOS 2.0 (or ColorOS 14 / MIUI 14 / OriginOS 4 / iOS 27.2)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection method
+      description: How is the phone connected to skyphone?
+      options:
+        - USB
+        - Wireless (Wireless ADB / Wi-Fi pairing)
+        - Emulator (MuMu / LDPlayer / Nox / BlueStacks / other)
+        - iOS Simulator / WebDriverAgent
+    validations:
+      required: true
+
+  - type: dropdown
+    id: plan
+    attributes:
+      label: ChatGPT plan
+      description: Live Skydive sessions require an active paid ChatGPT subscription; direct MCP tools work without sign-in.
+      options:
+        - Plus
+        - Pro
+        - ProMax
+        - Free (not using Skydive / MCP tools only)
+        - Not signed in / --dry-run
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: What command or app action did you run, what did you expect, and what actually happened?
+      placeholder: |
+        1. Connect phone via ...
+        2. Run `skyphone run ...` (or click Connect in the app)
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs & diagnostics
+      description: Paste relevant terminal output and `skyphone doctor --json`. **Redact personal info and NEVER paste access/refresh tokens or `auth.json` contents.**
+      render: text
+      placeholder: "$ skyphone doctor --json ..."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-flight checks
+      options:
+        - label: I searched existing issues and confirmed my credentials/tokens are NOT included above.
+          required: true

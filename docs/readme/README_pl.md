@@ -16,7 +16,7 @@
 
 **[🌐 Oficjalna strona](https://skyphone.timoz.me) · [⬇️ Pobierz v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Dokumentacja poleceń](#command-reference) · [⚖️ Licencja](#license)**
 
-[Konfiguracja jednym zdaniem](#one-sentence-setup) · [Szybki start](#quick-start) · [Agenci AI](#use-with-ai-agents) · [Jak to działa](#how-skyphone-works) · [Szybkość i opóźnienia](#speed-tiers-and-latency) · [Macierz funkcji](#feature-matrix) · [Obsługa iOS](#ios-simulator-and-device-support) · [Polecenia](#command-reference) · [Ograniczenia](#prerequisites-and-limits) · [FAQ](#faq)
+[Konfiguracja jednym zdaniem](#one-sentence-setup) · [Szybki start](#quick-start) · [Aplikacja desktopowa](#desktop-app) · [Agenci AI](#use-with-ai-agents) · [Jak to działa](#how-skyphone-works) · [Szybkość i opóźnienia](#speed-tiers-and-latency) · [Macierz funkcji](#feature-matrix) · [Obsługa iOS](#ios-simulator-and-device-support) · [Polecenia](#command-reference) · [Ograniczenia](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Sprawdza urządzenia, ekrany składane i wynegocjowane rozmiary strumienia
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Aplikacja desktopowa (macOS i Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Aplikacja skyphone z podglądem telefonu na żywo oraz sterowaniem głosem i tekstem" width="920" />
+
+Wolisz okno z podglądem zamiast terminala? Natywna aplikacja łączy ikonę na pasku menu / w zasobniku systemowym z podglądem ekranu telefonu na żywo —— zaloguj się przez ChatGPT, połącz przez USB, bezprzewodowy ADB lub emulator i mów lub pisz, obserwując, jak Skydive steruje ekranem. **[Pobierz aplikację desktopową v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Ekran logowania przez ChatGPT OAuth lub import z Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Automatyczne wyszukiwanie urządzeń USB, bezprzewodowego ADB i iOS Simulator" width="440" />
+
+</div>
 
 ---
 

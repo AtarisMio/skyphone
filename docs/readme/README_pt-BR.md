@@ -16,7 +16,7 @@
 
 **[🌐 Site oficial](https://skyphone.timoz.me) · [⬇️ Baixar v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referência de comandos](#command-reference) · [⚖️ Licença](#license)**
 
-[Configuração em uma frase](#one-sentence-setup) · [Início rápido](#quick-start) · [Agentes de IA](#use-with-ai-agents) · [Como funciona](#how-skyphone-works) · [Velocidade e latência](#speed-tiers-and-latency) · [Matriz de recursos](#feature-matrix) · [Suporte a iOS](#ios-simulator-and-device-support) · [Comandos](#command-reference) · [Limites](#prerequisites-and-limits) · [FAQ](#faq)
+[Configuração em uma frase](#one-sentence-setup) · [Início rápido](#quick-start) · [Aplicativo desktop](#desktop-app) · [Agentes de IA](#use-with-ai-agents) · [Como funciona](#how-skyphone-works) · [Velocidade e latência](#speed-tiers-and-latency) · [Matriz de recursos](#feature-matrix) · [Suporte a iOS](#ios-simulator-and-device-support) · [Comandos](#command-reference) · [Limites](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Inspeciona dispositivos, telas dobráveis e tamanhos de stream negociados
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Aplicativo desktop (macOS e Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Aplicativo skyphone mostrando a prévia ao vivo do celular com controles de voz e texto" width="920" />
+
+Prefere uma janela visual ao terminal? O aplicativo nativo combina um ícone na barra de menus / bandeja do sistema com uma prévia do celular em tempo real —— entre com sua conta ChatGPT, conecte via USB, ADB sem fio ou emulador, e fale ou digite para ver o Skydive controlar sua tela. **[Baixar aplicativo desktop v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Tela de login com ChatGPT OAuth e importação do Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Busca automática de dispositivos USB, ADB sem fio e iOS Simulator" width="440" />
+
+</div>
 
 ---
 

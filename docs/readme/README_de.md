@@ -16,7 +16,7 @@
 
 **[🌐 Offizielle Website](https://skyphone.timoz.me) · [⬇️ v0.1.0 herunterladen](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Befehlsreferenz](#command-reference) · [⚖️ Lizenz](#license)**
 
-[Ein-Satz-Setup](#one-sentence-setup) · [Schnellstart](#quick-start) · [KI-Agenten](#use-with-ai-agents) · [Funktionsweise](#how-skyphone-works) · [Geschwindigkeit &amp; Latenz](#speed-tiers-and-latency) · [Funktionsmatrix](#feature-matrix) · [iOS-Unterstützung](#ios-simulator-and-device-support) · [Befehle](#command-reference) · [Grenzen](#prerequisites-and-limits) · [FAQ](#faq)
+[Ein-Satz-Setup](#one-sentence-setup) · [Schnellstart](#quick-start) · [Desktop-App](#desktop-app) · [KI-Agenten](#use-with-ai-agents) · [Funktionsweise](#how-skyphone-works) · [Geschwindigkeit &amp; Latenz](#speed-tiers-and-latency) · [Funktionsmatrix](#feature-matrix) · [iOS-Unterstützung](#ios-simulator-and-device-support) · [Befehle](#command-reference) · [Grenzen](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Geräte, Foldable-Displays und ausgehandelte Streamgrößen anzeigen
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Desktop-App (macOS & Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="skyphone Desktop-App mit Live-Telefonvorschau sowie Sprach- und Texteingabe" width="920" />
+
+Lieber ein Fenster statt Terminal? Die native Desktop-App verbindet Menüleisten- / Tray-Symbol mit einer Live-Vorschau deines Telefons —— mit ChatGPT anmelden, per USB, kabellosem ADB oder Emulator verbinden und per Sprache oder Text zusehen, wie Skydive deinen Bildschirm steuert. **[Desktop-App v0.1.0 herunterladen](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Anmeldebildschirm mit ChatGPT OAuth und Codex CLI Import" width="440" /> <img src="../assets/app-idle.png" alt="Automatische Suche nach USB-, Wireless-ADB- und iOS-Simulator-Geräten" width="440" />
+
+</div>
 
 ---
 

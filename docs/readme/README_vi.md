@@ -16,7 +16,7 @@
 
 **[🌐 Trang web chính thức](https://skyphone.timoz.me) · [⬇️ Tải v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Tham chiếu lệnh](#command-reference) · [⚖️ Giấy phép](#license)**
 
-[Cấu hình một câu](#one-sentence-setup) · [Bắt đầu nhanh](#quick-start) · [Tác nhân AI](#use-with-ai-agents) · [Cách hoạt động](#how-skyphone-works) · [Tốc độ &amp; Độ trễ](#speed-tiers-and-latency) · [Ma trận tính năng](#feature-matrix) · [Hỗ trợ iOS](#ios-simulator-and-device-support) · [Lệnh](#command-reference) · [Giới hạn](#prerequisites-and-limits) · [Câu hỏi thường gặp](#faq)
+[Cấu hình một câu](#one-sentence-setup) · [Bắt đầu nhanh](#quick-start) · [Ứng dụng máy tính](#desktop-app) · [Tác nhân AI](#use-with-ai-agents) · [Cách hoạt động](#how-skyphone-works) · [Tốc độ &amp; Độ trễ](#speed-tiers-and-latency) · [Ma trận tính năng](#feature-matrix) · [Hỗ trợ iOS](#ios-simulator-and-device-support) · [Lệnh](#command-reference) · [Giới hạn](#prerequisites-and-limits) · [Câu hỏi thường gặp](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Kiểm tra thiết bị, màn hình gập và kích thước luồng đã thương lượng
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Ứng dụng máy tính (macOS & Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Ứng dụng skyphone hiển thị màn hình điện thoại trực tiếp cùng điều khiển bằng giọng nói và văn bản" width="920" />
+
+Thích cửa sổ trực quan hơn dòng lệnh? Ứng dụng gốc kết hợp biểu tượng thanh menu / khay hệ thống với màn hình xem trước điện thoại theo thời gian thực —— đăng nhập ChatGPT, kết nối qua USB, ADB không dây hoặc trình giả lập, rồi nói hoặc nhập văn bản để xem Skydive điều khiển màn hình. **[Tải ứng dụng máy tính v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Màn hình đăng nhập với ChatGPT OAuth hoặc nhập thông tin từ Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Ứng dụng tự động quét thiết bị USB, ADB không dây và iOS Simulator" width="440" />
+
+</div>
 
 ---
 

@@ -1,0 +1,44 @@
+name: Feature Request / Device Adaptation
+description: Suggest a new feature, workflow improvement, or phone/ROM adaptation
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Device/ROM adaptations (HyperOS, MIUI, ColorOS, OriginOS, foldables, emulators, iOS) and agent/MCP workflow improvements are very welcome.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the limitation or use case you ran into.
+      placeholder: "When using skyphone on ..., I can't ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should skyphone do? Include example CLI flags, MCP tool arguments, or UI behavior if relevant.
+      placeholder: "Add ... so that ..."
+    validations:
+      required: true
+
+  - type: input
+    id: devices
+    attributes:
+      label: Target devices / platforms (if applicable)
+      description: For compatibility or adaptation requests, list phone brand & model, OS/ROM version, and platform (CLI / macOS App / Windows App).
+      placeholder: "OPPO Find X7 · ColorOS 14 · macOS App"
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds considered
+      description: Any manual steps, `adb` commands, or workarounds that work today?
+    validations:
+      required: false

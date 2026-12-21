@@ -16,7 +16,7 @@
 
 **[🌐 ഔദ്യോഗിക വെബ്‌സൈറ്റ്](https://skyphone.timoz.me) · [⬇️ v0.1.0 ഡൗൺലോഡ് ചെയ്യുക](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 കമാൻഡ് റഫറൻസ്](#command-reference) · [⚖️ ലൈസൻസ്](#license)**
 
-[ഒറ്റ വാചകത്തിൽ സജ്ജീകരണം](#one-sentence-setup) · [വേഗത്തിൽ തുടങ്ങാം](#quick-start) · [AI ഏജന്റുകൾ](#use-with-ai-agents) · [പ്രവർത്തന രീതി](#how-skyphone-works) · [വേഗതയും ലേറ്റൻസിയും](#speed-tiers-and-latency) · [ഫീച്ചർ മാട്രിക്സ്](#feature-matrix) · [iOS പിന്തുണ](#ios-simulator-and-device-support) · [കമാൻഡുകൾ](#command-reference) · [പരിധികൾ](#prerequisites-and-limits) · [ചോദ്യോത്തരങ്ങൾ](#faq)
+[ഒറ്റ വാചകത്തിൽ സജ്ജീകരണം](#one-sentence-setup) · [വേഗത്തിൽ തുടങ്ങാം](#quick-start) · [ഡെസ്‌ക്‌ടോപ്പ് ആപ്പ്](#desktop-app) · [AI ഏജന്റുകൾ](#use-with-ai-agents) · [പ്രവർത്തന രീതി](#how-skyphone-works) · [വേഗതയും ലേറ്റൻസിയും](#speed-tiers-and-latency) · [ഫീച്ചർ മാട്രിക്സ്](#feature-matrix) · [iOS പിന്തുണ](#ios-simulator-and-device-support) · [കമാൻഡുകൾ](#command-reference) · [പരിധികൾ](#prerequisites-and-limits) · [ചോദ്യോത്തരങ്ങൾ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # ഡിവൈസുകൾ, ഫോൾഡബിൾ ഡിസ്‌പ്ലേകൾ, തീരുമാനിച്ച സ്ട്രീം വലുപ്പങ്ങൾ എന്നിവ പരിശോധിക്കുക
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ ഡെസ്‌ക്‌ടോപ്പ് ആപ്പ് (macOS & Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="തത്സമയ ഫോൺ പ്രിവ്യൂയും ശബ്ദ-ടെക്സ്റ്റ് നിയന്ത്രണങ്ങളും ഉള്ള skyphone ആപ്പ്" width="920" />
+
+ടെർമിനലിനുപകരം ഒരു വിഷ്വൽ വിൻഡോ ആണോ ഇഷ്ടം? നേറ്റീവ് ആപ്പ് മെനു ബാർ / സിസ്റ്റം ട്രേ ഐക്കണും ഫോണിന്റെ തത്സമയ പ്രിവ്യൂവും ഒരുമിപ്പിക്കുന്നു —— ChatGPT ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യുക, USB, വയർലെസ് ADB അല്ലെങ്കിൽ എമുലേറ്റർ വഴി കണക്റ്റ് ചെയ്യുക, സംസാരിച്ചോ ടൈപ്പ് ചെയ്തോ Skydive സ്ക്രീൻ നിയന്ത്രിക്കുന്നത് നേരിട്ട് കാണുക. **[ഡെസ്‌ക്‌ടോപ്പ് ആപ്പ് v0.1.0 ഡൗൺലോഡ് ചെയ്യുക](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="ChatGPT ലോഗിൻ, Codex CLI ഇംപോർട്ട് എന്നിവയുള്ള സ്ക്രീൻ" width="440" /> <img src="../assets/app-idle.png" alt="USB, വയർലെസ് ADB, iOS Simulator ഉപകരണങ്ങൾ യാന്ത്രികമായി തിരയുന്ന സ്ക്രീൻ" width="440" />
+
+</div>
 
 ---
 

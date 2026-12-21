@@ -16,7 +16,7 @@
 
 **[🌐 Официальный сайт](https://skyphone.timoz.me) · [⬇️ Скачать v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Справочник команд](#command-reference) · [⚖️ Лицензия](#license)**
 
-[Настройка одной фразой](#one-sentence-setup) · [Быстрый старт](#quick-start) · [AI-агенты](#use-with-ai-agents) · [Как это работает](#how-skyphone-works) · [Скорость и задержка](#speed-tiers-and-latency) · [Таблица возможностей](#feature-matrix) · [Поддержка iOS](#ios-simulator-and-device-support) · [Команды](#command-reference) · [Ограничения](#prerequisites-and-limits) · [FAQ](#faq)
+[Настройка одной фразой](#one-sentence-setup) · [Быстрый старт](#quick-start) · [Приложение для ПК](#desktop-app) · [AI-агенты](#use-with-ai-agents) · [Как это работает](#how-skyphone-works) · [Скорость и задержка](#speed-tiers-and-latency) · [Таблица возможностей](#feature-matrix) · [Поддержка iOS](#ios-simulator-and-device-support) · [Команды](#command-reference) · [Ограничения](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Просмотр устройств, складных дисплеев и согласованных размеров потока
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Приложение для macOS и Windows
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Приложение skyphone с живым превью подключённого телефона, голосовым и текстовым вводом" width="920" />
+
+Удобнее окно, чем терминал? Нативное приложение объединяет значок в строке меню / системном трее с живым превью экрана телефона —— войдите через ChatGPT, подключите устройство по USB, беспроводному ADB или в эмуляторе и управляйте экраном голосом или текстом, наблюдая за действиями Skydive. **[Скачать приложение v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Экран входа через ChatGPT или импорт учётных данных Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Автоматический поиск устройств по USB, беспроводному ADB и в iOS Simulator" width="440" />
+
+</div>
 
 ---
 
