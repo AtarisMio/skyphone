@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Official Website & Documentation
-    url: https://skyphone.timoz.me
+    url: https://skyphone.dev
     about: Installation guides, downloads, architecture, and FAQ.
   - name: GitHub Discussions
     url: https://github.com/qybaihe/skyphone/discussions

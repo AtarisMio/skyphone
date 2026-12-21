@@ -120,12 +120,15 @@
 
       const label = button.querySelector('.copy-label');
       const originalLabel = label ? label.textContent : '';
+      const cmdPanel = button.closest('.hero-cmd');
       button.classList.add('is-copied');
+      if (cmdPanel) cmdPanel.classList.add('is-copied');
       if (label) label.textContent = 'Copied';
       showToast('Copied to clipboard');
 
       window.setTimeout(() => {
         button.classList.remove('is-copied');
+        if (cmdPanel) cmdPanel.classList.remove('is-copied');
         if (label) label.textContent = originalLabel;
       }, 2000);
     });
@@ -148,44 +151,154 @@
     });
   }
 
-  osTabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => activateOsTab(tab));
-    tab.addEventListener('keydown', (event) => {
-      let nextIndex = null;
-      if (event.key === 'ArrowRight') nextIndex = (index + 1) % osTabs.length;
-      if (event.key === 'ArrowLeft') nextIndex = (index - 1 + osTabs.length) % osTabs.length;
-      if (event.key === 'Home') nextIndex = 0;
-      if (event.key === 'End') nextIndex = osTabs.length - 1;
-      if (nextIndex === null) return;
-      event.preventDefault();
-      osTabs[nextIndex].focus();
-      activateOsTab(osTabs[nextIndex]);
+  function bindTabKeys(tabs, activate) {
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => activate(tab));
+      tab.addEventListener('keydown', (event) => {
+        let nextIndex = null;
+        if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+        if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+        if (event.key === 'Home') nextIndex = 0;
+        if (event.key === 'End') nextIndex = tabs.length - 1;
+        if (nextIndex === null) return;
+        event.preventDefault();
+        tabs[nextIndex].focus();
+        activate(tabs[nextIndex]);
+      });
     });
-  });
+  }
+
+  bindTabKeys(osTabs, activateOsTab);
+
+  // Desktop app interactive 3-state showcase
+  const appTabs = Array.from(document.querySelectorAll('[data-app-tab]'));
+  const appPanels = Array.from(document.querySelectorAll('[data-app-panel]'));
+  const appDots = Array.from(document.querySelectorAll('[data-app-dot]'));
+  const appCaptionTitle = document.getElementById('app-caption-title');
+  const appCaptionDesc = document.getElementById('app-caption-desc');
+  const appWindowTitle = document.getElementById('app-window-title');
+
+  const appStates = {
+    connected: {
+      windowTitle: 'skyphone — Live device preview',
+      title: 'Real-time screen, voice & text in one window',
+      desc: 'Watch ChatGPT Skydive tap, swipe, and type with live FPS and bitrate telemetry — speak naturally or type an instruction anytime.',
+    },
+    signin: {
+      windowTitle: 'skyphone — Sign in with ChatGPT',
+      title: 'Browser OAuth or Codex CLI import',
+      desc: 'Sign in with your ChatGPT account in one click, or reuse existing Codex CLI credentials — stored locally with auto-refresh.',
+    },
+    idle: {
+      windowTitle: 'skyphone — Automatic device discovery',
+      title: 'Plug in, pair wirelessly, or boot an emulator',
+      desc: 'Detects USB, wireless ADB, popular Android emulators, and booted iOS Simulators — your phone screen appears as soon as it connects.',
+    },
+  };
+
+  function activateAppTab(tab) {
+    const key = tab.getAttribute('data-app-tab');
+    const state = appStates[key];
+    if (!state) return;
+    appTabs.forEach((item) => {
+      const active = item === tab;
+      item.classList.toggle('is-active', active);
+      item.setAttribute('aria-selected', String(active));
+      item.tabIndex = active ? 0 : -1;
+    });
+    appPanels.forEach((panel) => {
+      panel.hidden = panel.getAttribute('data-app-panel') !== key;
+    });
+    appDots.forEach((dot) => {
+      dot.classList.toggle('is-active', dot.getAttribute('data-app-dot') === key);
+    });
+    if (appCaptionTitle) appCaptionTitle.textContent = state.title;
+    if (appCaptionDesc) appCaptionDesc.textContent = state.desc;
+    if (appWindowTitle) appWindowTitle.textContent = state.windowTitle;
+  }
+
+  if (appTabs.length > 0) bindTabKeys(appTabs, activateAppTab);
+
+  // Lightweight shell syntax highlighting (text-node only, preserves existing spans)
+  const SHELL_TOKEN = /("[^"\n]*")|(https?:\/\/[^\s]+)|(&&)|(--[a-zA-Z0-9-]+)|(\b(?:skyphone|brew|git|cargo|sudo|apt-get)(?=\s|$))|(\b\d+(?:\.\d+)*(?::\d+)?\b)/g;
+  const TOKEN_CLASSES = ['tok-str', 'tok-url', 'tok-op', 'tok-flag', 'tok-cmd', 'tok-num'];
+
+  function highlightShellBlock(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        const parent = node.parentElement;
+        if (!parent || parent.closest('.c-muted, .c-prompt, .c-accent, .tok-cmd, .tok-flag, .tok-str, .tok-url, .tok-num, .tok-op')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+
+    const textNodes = [];
+    let current = walker.nextNode();
+    while (current) {
+      textNodes.push(current);
+      current = walker.nextNode();
+    }
+
+    textNodes.forEach((node) => {
+      const text = node.nodeValue;
+      SHELL_TOKEN.lastIndex = 0;
+      let lastIndex = 0;
+      let match = null;
+      const frag = document.createDocumentFragment();
+      let matchedAny = false;
+
+      while ((match = SHELL_TOKEN.exec(text)) !== null) {
+        matchedAny = true;
+        if (match.index > lastIndex) {
+          frag.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+        }
+        const groupIndex = match.slice(1).findIndex((g) => g !== undefined);
+        const span = document.createElement('span');
+        span.className = TOKEN_CLASSES[groupIndex] || '';
+        span.textContent = match[0];
+        frag.appendChild(span);
+        lastIndex = match.index + match[0].length;
+      }
+
+      if (!matchedAny) return;
+      if (lastIndex < text.length) {
+        frag.appendChild(document.createTextNode(text.slice(lastIndex)));
+      }
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+
+  document.querySelectorAll('.code-window pre code, .agent-code, .tool-line code').forEach(highlightShellBlock);
 
   // Interactive live phone demo
   const scenarios = {
     wechat: {
+      appName: 'WeChat',
       title: 'Opening WeChat',
       pkg: 'com.tencent.mm',
       chat: "Alice: I'm 5 min away",
       meta: 'Delivered · just now',
       voice: '“Open WeChat and tell Alice I\'m 5 minutes away”',
       text: '$ skyphone run --text "Message Alice on WeChat: 5 min away" --once',
-      tapX: '42%',
-      tapY: '56%',
+      tapX: '83%',
+      tapY: '64%',
     },
     battery: {
+      appName: 'Settings',
       title: 'Settings → Battery',
       pkg: 'com.android.settings',
       chat: 'Battery 84% · Screen 3h 12m',
       meta: 'Camera 18% · WeChat 11%',
       voice: '“Open Settings and check my battery usage”',
       text: '$ skyphone run --text "Open Settings and check battery usage" --once',
-      tapX: '64%',
-      tapY: '48%',
+      tapX: '50%',
+      tapY: '78%',
     },
     camera: {
+      appName: 'Camera',
       title: 'Opening Camera',
       pkg: 'com.android.camera2',
       chat: 'Switched to rear lens · 1×',
@@ -193,11 +306,12 @@
       voice: '“Open the camera and switch to the rear lens”',
       text: '$ skyphone open camera && skyphone run --once',
       tapX: '50%',
-      tapY: '70%',
+      tapY: '78%',
     },
   };
 
   const demoStage = document.querySelector('.demo-stage');
+  const demoAppbar = document.getElementById('demo-appbar-name');
   const demoTitle = document.getElementById('demo-app-title');
   const demoPkg = document.getElementById('demo-app-pkg');
   const demoChat = document.getElementById('demo-chat-text');
@@ -209,11 +323,35 @@
 
   let currentScenario = 'wechat';
   let currentMode = 'voice';
+  let switchTimer = null;
 
   function renderTranscript() {
     if (!demoTranscript) return;
     const scenario = scenarios[currentScenario];
     demoTranscript.textContent = currentMode === 'voice' ? scenario.voice : scenario.text;
+  }
+
+  function applyScenario(scenario) {
+    if (demoAppbar) demoAppbar.textContent = scenario.appName;
+    if (demoTitle) demoTitle.textContent = scenario.title;
+    if (demoPkg) demoPkg.textContent = scenario.pkg;
+    if (demoChat) demoChat.textContent = scenario.chat;
+    if (demoMeta) demoMeta.textContent = scenario.meta;
+    if (demoTap) {
+      demoTap.style.left = scenario.tapX;
+      demoTap.style.top = scenario.tapY;
+      if (!reducedMotion.matches) {
+        demoTap.animate(
+          [
+            { transform: 'translate(-50%, -50%) scale(0.75)', opacity: 0.4 },
+            { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1 },
+            { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+          ],
+          { duration: 420, easing: 'ease-out' }
+        );
+      }
+    }
+    renderTranscript();
   }
 
   scenarioChips.forEach((chip) => {
@@ -222,27 +360,18 @@
       const scenario = scenarios[key];
       if (!scenario) return;
       currentScenario = key;
-
       scenarioChips.forEach((item) => item.classList.toggle('is-active', item === chip));
-      if (demoTitle) demoTitle.textContent = scenario.title;
-      if (demoPkg) demoPkg.textContent = scenario.pkg;
-      if (demoChat) demoChat.textContent = scenario.chat;
-      if (demoMeta) demoMeta.textContent = scenario.meta;
-      if (demoTap) {
-        demoTap.style.left = scenario.tapX;
-        demoTap.style.top = scenario.tapY;
-        if (!reducedMotion.matches) {
-          demoTap.animate(
-            [
-              { transform: 'translate(-50%, -50%) scale(0.75)', opacity: 0.4 },
-              { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1 },
-              { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
-            ],
-            { duration: 420, easing: 'ease-out' }
-          );
-        }
+
+      window.clearTimeout(switchTimer);
+      if (demoStage && !reducedMotion.matches) {
+        demoStage.classList.add('is-switching');
+        switchTimer = window.setTimeout(() => {
+          applyScenario(scenario);
+          demoStage.classList.remove('is-switching');
+        }, 150);
+      } else {
+        applyScenario(scenario);
       }
-      renderTranscript();
     });
   });
 
@@ -258,6 +387,106 @@
       renderTranscript();
     });
   });
+
+  // Hero metric count-up micro-animation
+  function animateMetrics() {
+    if (reducedMotion.matches) return;
+    document.querySelectorAll('.metrics-strip .metric dd').forEach((dd) => {
+      const unitSpan = dd.querySelector('.metric-unit');
+      if (unitSpan) return;
+      const original = dd.textContent.trim();
+      const match = original.match(/^(~?)(\d+(?:\.\d+)?)([a-z%]+)$/i);
+      if (!match) return;
+      const [, prefix, numStr, suffix] = match;
+      const target = parseFloat(numStr);
+      const decimals = numStr.includes('.') ? numStr.split('.')[1].length : 0;
+      const duration = 850;
+      const start = performance.now();
+
+      function tick(now) {
+        if (reducedMotion.matches) {
+          dd.textContent = original;
+          return;
+        }
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        dd.textContent = `${prefix}${(target * eased).toFixed(decimals)}${suffix}`;
+        if (t < 1) window.requestAnimationFrame(tick);
+        else dd.textContent = original;
+      }
+
+      window.requestAnimationFrame(tick);
+    });
+  }
+
+  animateMetrics();
+
+  // Restrained IntersectionObserver scroll reveal (skips hero so first paint is instant)
+  const revealTargets = Array.from(
+    document.querySelectorAll(
+      'main > section:not(.hero) .section-head, main > section:not(.hero) .feature-card, main > section:not(.hero) .pipeline-showcase, main > section:not(.hero) .step-card, main > section:not(.hero) .wireless-bar, main > section:not(.hero) .app-tour, main > section:not(.hero) .app-showcase-cta, main > section:not(.hero) .agent-setup, main > section:not(.hero) .codex-window, main > section:not(.hero) .speed-card, main > section:not(.hero) .table-wrap, main > section:not(.hero) .reasoning-note, main > section:not(.hero) .compat-card, main > section:not(.hero) .limit-callout, main > section:not(.hero) .download-card, main > section:not(.hero) .source-install, main > section:not(.hero) .faq-item'
+    )
+  );
+
+  if ('IntersectionObserver' in window && !reducedMotion.matches && revealTargets.length > 0) {
+    document.documentElement.classList.add('js-reveal');
+    revealTargets.forEach((el) => {
+      el.setAttribute('data-reveal', '');
+      const parent = el.parentElement;
+      const siblings = parent ? Array.from(parent.children).filter((c) => revealTargets.includes(c)) : [el];
+      const idx = Math.max(0, siblings.indexOf(el));
+      el.style.setProperty('--reveal-delay', `${Math.min(idx * 40, 120)}ms`);
+    });
+
+    const revealObserver = new IntersectionObserver(
+      (entries, observer) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting && entry.boundingClientRect.top >= 0) return;
+          entry.target.classList.add('is-revealed');
+          observer.unobserve(entry.target);
+        });
+      },
+      { rootMargin: '0px 0px -6% 0px', threshold: 0.05 }
+    );
+
+    revealTargets.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.96) {
+        el.classList.add('is-revealed');
+      } else {
+        revealObserver.observe(el);
+      }
+    });
+
+    let scrollCheckPending = false;
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (scrollCheckPending) return;
+        scrollCheckPending = true;
+        window.requestAnimationFrame(() => {
+          scrollCheckPending = false;
+          revealTargets.forEach((el) => {
+            if (el.classList.contains('is-revealed')) return;
+            if (el.getBoundingClientRect().bottom < 0) {
+              el.classList.add('is-revealed');
+              revealObserver.unobserve(el);
+            }
+          });
+        });
+      },
+      { passive: true }
+    );
+
+    const onMotionChange = () => {
+      if (!reducedMotion.matches) return;
+      revealTargets.forEach((el) => el.classList.add('is-revealed'));
+      revealObserver.disconnect();
+    };
+    if (typeof reducedMotion.addEventListener === 'function') {
+      reducedMotion.addEventListener('change', onMotionChange, { once: true });
+    }
+  }
 
   // GitHub Releases API with graceful fallback
   function detectPreferredCli(assets) {

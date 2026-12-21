@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D0%A0%D0%B5%D0%BB%D1%96%D0%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%D0%9B%D1%96%D1%86%D0%B5%D0%BD%D0%B7%D1%96%D1%8F-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Офіційний сайт](https://skyphone.timoz.me) · [⬇️ Завантажити v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Обговорення](https://github.com/qybaihe/skyphone/discussions) · [Налаштування однією фразою](#one-sentence-setup) · [Швидкий старт](#quick-start) · [Застосунок для ПК](#desktop-app) · [AI-агенти](#use-with-ai-agents) · [📖 Довідник команд](#command-reference) · [FAQ](#faq)**
+**[🌐 Офіційний сайт](https://skyphone.dev) · [⬇️ Завантажити v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Обговорення](https://github.com/qybaihe/skyphone/discussions) · [Налаштування однією фразою](#one-sentence-setup) · [Швидкий старт](#quick-start) · [Застосунок для ПК](#desktop-app) · [AI-агенти](#use-with-ai-agents) · [📖 Довідник команд](#command-reference) · [FAQ](#faq)**
 
 </div>
 

@@ -7,25 +7,25 @@
   <meta name="description" content="A CLI app written in Rust that brings ChatGPT Skydive to any Android phone, emulator, or iPhone — hardware-encoded H.264 straight over zero-transcode WebRTC, resolution-adaptive control, and one-click MCP & Skill setup for AI agents." />
   <meta name="theme-color" content="#060b18" />
   <meta name="color-scheme" content="dark" />
-  <link rel="canonical" href="https://skyphone.timoz.me/" />
+  <link rel="canonical" href="https://skyphone.dev/" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="skyphone" />
-  <meta property="og:url" content="https://skyphone.timoz.me/" />
+  <meta property="og:url" content="https://skyphone.dev/" />
   <meta property="og:title" content="skyphone — Skydive, on your Android phone." />
   <meta property="og:description" content="ChatGPT Skydive → your Android phone. Voice or text in, millisecond touch out. Zero-transcode H.264 WebRTC at ~2% CPU, built in Rust." />
-  <meta property="og:image" content="https://skyphone.timoz.me/assets/og.png" />
+  <meta property="og:image" content="https://skyphone.dev/assets/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="skyphone — ChatGPT Skydive voice and text flowing through the zero-transcode Rust WebRTC bridge into an Android phone." />
 
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:url" content="https://skyphone.timoz.me/" />
+  <meta name="twitter:url" content="https://skyphone.dev/" />
   <meta name="twitter:title" content="skyphone — Skydive, on your Android phone." />
   <meta name="twitter:description" content="A CLI app written in Rust bringing ChatGPT Skydive to Android and iPhone over zero-transcode H.264 WebRTC. Voice or text in, millisecond touch out." />
-  <meta name="twitter:image" content="https://skyphone.timoz.me/assets/og.png" />
+  <meta name="twitter:image" content="https://skyphone.dev/assets/og.png" />
 
   <!-- Icons -->
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
@@ -34,7 +34,7 @@
 
   <link rel="stylesheet" href="styles.css" />
   <script src="app.js" defer></script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"skyphone","url":"https://skyphone.timoz.me/","description":"A CLI app written in Rust that brings ChatGPT Skydive voice and text control to any Android phone, emulator, or iPhone over zero-transcode H.264 WebRTC.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/qybaihe/skyphone","downloadUrl":"https://github.com/qybaihe/skyphone/releases","programmingLanguage":"Rust","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"skyphone","url":"https://skyphone.dev/","description":"A CLI app written in Rust that brings ChatGPT Skydive voice and text control to any Android phone, emulator, or iPhone over zero-transcode H.264 WebRTC.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/qybaihe/skyphone","downloadUrl":"https://github.com/qybaihe/skyphone/releases","programmingLanguage":"Rust","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -148,14 +148,14 @@
         <div class="hero-copy">
           <div class="eyebrow-pill">
             <span class="pulse-dot" aria-hidden="true"></span>
-            <span>SKYDIVE → ANDROID · RUST CLI</span>
+            <span>SKYDIVE → ANDROID · RUST CLI &amp; DESKTOP APP</span>
           </div>
 
           <h1 class="hero-title">Skydive, on your <span class="text-gradient">Android phone.</span></h1>
 
           <p class="hero-lead">
-            ChatGPT Skydive → your Android phone. <strong>Voice or text in, millisecond touch out.</strong>
-            A CLI app written in Rust that brings ChatGPT Skydive to any Android phone, emulator, or iPhone — hardware-encoded H.264 straight over zero-transcode WebRTC, resolution-adaptive control, and one-click setup for AI agents.
+            <strong>Voice or text in, millisecond touch out.</strong>
+            A Rust CLI and desktop app that brings ChatGPT Skydive to any Android phone, emulator, or iPhone — hardware-encoded H.264 over zero-transcode WebRTC, resolution-adaptive control, and one-click setup for AI agents.
           </p>
 
           <div class="hero-cta">
@@ -208,7 +208,7 @@
 
         <!-- Interactive live-session phone visual -->
         <div class="hero-visual" aria-label="Interactive Skydive to Android live session preview">
-          <div class="demo-stage glass-panel">
+          <div class="demo-stage glass-panel" data-mode="voice">
             <div class="demo-topbar">
               <div class="demo-live">
                 <span class="live-dot" aria-hidden="true"></span>
@@ -217,6 +217,7 @@
                 <span class="mono">sd-fast</span>
               </div>
               <div class="demo-mode" role="group" aria-label="Input mode preview">
+                <span class="mode-glider" aria-hidden="true"></span>
                 <button type="button" class="mode-btn is-active" data-demo-mode="voice" aria-pressed="true">Voice</button>
                 <button type="button" class="mode-btn" data-demo-mode="text" aria-pressed="false">Text</button>
               </div>
@@ -236,6 +237,17 @@
                   <div class="stream-track"><i></i></div>
                   <span class="stream-label stream-label--indigo">~2ms tap</span>
                 </div>
+                <div class="bridge-telemetry" aria-hidden="true">
+                  <span>STAP-A / FU-A</span>
+                  <span class="telemetry-ok">LIVE ●</span>
+                </div>
+              </div>
+
+              <div class="demo-connector" aria-hidden="true">
+                <span class="connector-tag">H.264</span>
+                <div class="connector-line connector-line--out"><i></i></div>
+                <div class="connector-line connector-line--in"><i></i></div>
+                <span class="connector-tag connector-tag--in">~2ms</span>
               </div>
 
               <div class="phone-frame" id="demo-phone">
@@ -243,7 +255,17 @@
                 <div class="phone-screen">
                   <div class="phone-status">
                     <span>09:41</span>
-                    <span class="phone-status-icons">5G ▰</span>
+                    <span class="phone-status-icons" aria-hidden="true">
+                      <svg viewBox="0 0 16 12" width="13" height="10"><rect x="0" y="7" width="2.6" height="5" rx="0.8" fill="currentColor"/><rect x="4.2" y="5" width="2.6" height="7" rx="0.8" fill="currentColor"/><rect x="8.4" y="2.5" width="2.6" height="9.5" rx="0.8" fill="currentColor"/><rect x="12.6" y="0" width="2.6" height="12" rx="0.8" fill="currentColor" opacity="0.45"/></svg>
+                      <svg viewBox="0 0 16 12" width="13" height="10"><path d="M1.5 4.2a10 10 0 0 1 13 0M4 7a6.2 6.2 0 0 1 8 0M6.5 9.6a2.4 2.4 0 0 1 3 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11" r="1" fill="currentColor"/></svg>
+                      <svg viewBox="0 0 22 11" width="18" height="10"><rect x="0.6" y="0.6" width="18" height="9.8" rx="2.4" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.1"/><rect x="2.4" y="2.4" width="13" height="6.2" rx="1.2" fill="#67e8f9"/><path d="M20.2 3.6v3.8" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    </span>
+                  </div>
+
+                  <div class="phone-appbar" aria-hidden="true">
+                    <span class="phone-appbar-dot"></span>
+                    <span id="demo-appbar-name">WeChat</span>
+                    <span class="phone-appbar-menu">···</span>
                   </div>
 
                   <div class="phone-app-card" id="demo-app-card">
@@ -261,8 +283,12 @@
                     <span id="demo-chat-meta">Delivered · just now</span>
                   </div>
 
+                  <div class="phone-input-skeleton" aria-hidden="true">
+                    <span></span><i>➤</i>
+                  </div>
+
                   <svg class="phone-swipe" viewBox="0 0 180 200" aria-hidden="true">
-                    <path d="M40 160 C80 150, 115 125, 140 85" fill="none" stroke="url(#iconAurora)" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/>
+                    <path class="phone-swipe-path" d="M40 160 C80 150, 115 125, 140 85" fill="none" stroke="url(#iconAurora)" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/>
                     <path d="M131 87 141 82 141 94" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
 
@@ -304,7 +330,7 @@
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">BUILT FOR REAL-TIME CONTROL</span>
-          <h2>Zero-transcode speed.<br /><span class="text-gradient">Pixel-perfect anywhere.</span></h2>
+          <h2>Zero-transcode speed. <br /><span class="text-gradient">Pixel-perfect anywhere.</span></h2>
           <p>Most bridges decode video on your laptop, re-encode it, and guess screen coordinates. skyphone lets the phone's hardware encoder do the work once — and keeps coordinates exact across every display.</p>
         </div>
 
@@ -489,33 +515,52 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
           <p>A native menu-bar / tray app built with Tauri and Rust. Sign in once, plug in any Android phone, emulator, or iOS Simulator, and watch ChatGPT Skydive tap, swipe, and type in a live preview.</p>
         </div>
 
-        <figure class="app-showcase-main glass-panel">
-          <div class="panel-titlebar">
-            <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-            <span>skyphone — Live device preview</span>
-            <span class="badge badge--cyan">ZERO-TRANSCODE H.264</span>
+        <div class="app-tour glass-panel" data-reveal>
+          <div class="app-tour-top">
+            <div class="window-dots app-tour-dots-win" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="app-tour-tabs" role="tablist" aria-label="Desktop app states">
+              <button type="button" role="tab" class="app-tab is-active" id="app-tab-connected" aria-selected="true" aria-controls="app-panel-connected" data-app-tab="connected">
+                <span class="app-tab-step">01</span>
+                <span>Live control</span>
+              </button>
+              <button type="button" role="tab" class="app-tab" id="app-tab-signin" aria-selected="false" aria-controls="app-panel-signin" data-app-tab="signin" tabindex="-1">
+                <span class="app-tab-step">02</span>
+                <span>One-click sign in</span>
+              </button>
+              <button type="button" role="tab" class="app-tab" id="app-tab-idle" aria-selected="false" aria-controls="app-panel-idle" data-app-tab="idle" tabindex="-1">
+                <span class="app-tab-step">03</span>
+                <span>Device discovery</span>
+              </button>
+            </div>
+            <span class="app-tour-title mono" id="app-window-title">skyphone — Live device preview</span>
+            <span class="badge badge--cyan app-tour-badge">ZERO-TRANSCODE H.264</span>
           </div>
-          <img src="assets/app-connected.png" alt="skyphone desktop app connected to a phone with a live screen preview, frame rate and bitrate telemetry, and voice or text input controls" width="1200" height="923" loading="lazy" decoding="async" />
-        </figure>
 
-        <div class="app-showcase-grid">
-          <figure class="app-showcase-card glass-panel">
-            <img src="assets/app-signin.png" alt="skyphone desktop app sign-in screen with Sign in with ChatGPT and Import from Codex CLI options" width="1200" height="923" loading="lazy" decoding="async" />
-            <figcaption>
-              <span class="badge badge--cyan">01 · SIGN IN</span>
-              <h3>Browser OAuth or Codex CLI import</h3>
-              <p>Sign in with your ChatGPT account in one click, or reuse existing Codex CLI credentials — stored locally with auto-refresh.</p>
-            </figcaption>
+          <figure class="app-showcase-main">
+            <div class="app-panels">
+              <div class="app-panel is-active" id="app-panel-connected" role="tabpanel" aria-labelledby="app-tab-connected" data-app-panel="connected">
+                <img src="assets/app-connected.png" alt="skyphone desktop app connected to a phone with a live screen preview, frame rate and bitrate telemetry, and voice or text input controls" width="1200" height="923" loading="lazy" decoding="async" />
+              </div>
+              <div class="app-panel" id="app-panel-signin" role="tabpanel" aria-labelledby="app-tab-signin" data-app-panel="signin" hidden>
+                <img src="assets/app-signin.png" alt="skyphone desktop app sign-in screen with Sign in with ChatGPT and Import from Codex CLI options" width="1200" height="923" decoding="async" />
+              </div>
+              <div class="app-panel" id="app-panel-idle" role="tabpanel" aria-labelledby="app-tab-idle" data-app-panel="idle" hidden>
+                <img src="assets/app-idle.png" alt="skyphone desktop app scanning for Android phones over USB or wireless ADB and iOS Simulator devices" width="1200" height="923" decoding="async" />
+              </div>
+            </div>
           </figure>
 
-          <figure class="app-showcase-card glass-panel">
-            <img src="assets/app-idle.png" alt="skyphone desktop app scanning for Android phones over USB or wireless ADB and iOS Simulator devices" width="1200" height="923" loading="lazy" decoding="async" />
-            <figcaption>
-              <span class="badge badge--indigo">02 · CONNECT</span>
-              <h3>Automatic device discovery</h3>
-              <p>Detects USB, wireless ADB, popular Android emulators, and booted iOS Simulators — your phone screen appears as soon as it connects.</p>
-            </figcaption>
-          </figure>
+          <div class="app-tour-caption" aria-live="polite">
+            <div class="app-tour-copy">
+              <h3 id="app-caption-title">Real-time screen, voice &amp; text in one window</h3>
+              <p id="app-caption-desc">Watch ChatGPT Skydive tap, swipe, and type with live FPS and bitrate telemetry — speak naturally or type an instruction anytime.</p>
+            </div>
+            <div class="app-tour-dots" aria-hidden="true">
+              <span class="is-active" data-app-dot="connected"></span>
+              <span data-app-dot="signin"></span>
+              <span data-app-dot="idle"></span>
+            </div>
+          </div>
         </div>
 
         <div class="app-showcase-cta glass-panel">
@@ -542,7 +587,7 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">AGENT-NATIVE BY DEFAULT</span>
-          <h2>Give Codex, Claude Code &amp; Cursor <span class="text-gradient">a pair of hands.</span></h2>
+          <h2>Give Codex, Claude Code &amp; Cursor <br /><span class="text-gradient">a pair of hands.</span></h2>
           <p>Register the bundled Skill and stdio MCP server once. Your coding agent self-diagnoses setup issues, drives your phone with 10 MCP tools, or keeps a resident session running in the background.</p>
         </div>
 
@@ -999,7 +1044,7 @@ cd skyphone &amp;&amp; cargo install --path .</code></pre>
 
       <div class="footer-bottom">
         <span>Dual-licensed under <strong>MIT OR Apache-2.0</strong> · Copyright skyphone contributors</span>
-        <span>Built in Rust · Zero-transcode WebRTC</span>
+        <span><a href="https://skyphone.dev">skyphone.dev</a> · Built in Rust · Zero-transcode WebRTC</span>
       </div>
     </div>
   </footer>
