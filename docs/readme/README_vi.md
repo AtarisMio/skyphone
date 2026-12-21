@@ -40,18 +40,21 @@ Hãy cài đặt và khởi chạy https://github.com/qybaihe/skyphone (cài CLI
 <td width="33%" valign="top">
 
 ### ⚡ WebRTC Không Chuyển Mã
+
 `scrcpy-server` v5.1 (tự động tải xuống kèm kiểm tra SHA-256) mã hóa H.264 một lần duy nhất bằng MediaCodec phần cứng của điện thoại. `skyphone` đóng gói Annex-B trực tiếp thành RTP (`STAP-A` / `FU-A` / `AP`) với mức **~2% CPU** và **17–24 fps** đo được, có dự phòng H.265 đã xác minh qua SDP.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🎯 Hình Học Nguyên Tử Cho Mọi Màn Hình
+
 Không cố định độ phân giải trong mã. Luồng video co giãn từ `wm size` sang khung hình căn chỉnh 16px (`--max-long-edge 1056`) qua ảnh chụp nguyên tử 3 lớp (**Logic → Video → Pixel**). Chuyển nóng giữa dọc, ngang và màn hình gập, hoặc điều khiển nhiều điện thoại đồng thời trên các `scid` và cổng độc lập.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🤖 Sinh Ra Là Dành Cho Tác Nhân
+
 `skyphone skill install` và `skyphone mcp install` kết nối Codex, Claude Code và Cursor trong một bước. Tác nhân tự chẩn đoán qua `skyphone doctor --json` (lệnh `fix` có thể thực thi), chạy tác vụ giới hạn thời gian bằng `run --once` hoặc chạy nền thường trú với `up --daemon`.
 
 </td>
@@ -62,7 +65,7 @@ Không cố định độ phân giải trong mã. Luồng video co giãn từ `w
 
 <a id="quick-start"></a>
 
-## Bắt đầu nhanh
+## 🚀 Bắt đầu nhanh
 
 **Điều kiện tiên quyết:** `adb`, `libopus` + `pkg-config` (khi biên dịch từ mã nguồn; Rust **1.85+**), một thiết bị hoặc trình giả lập Android đã bật gỡ lỗi USB, và **đăng ký ChatGPT trả phí còn hiệu lực (Plus, Pro hoặc ProMax)**.
 
@@ -89,7 +92,7 @@ brew install opus pkg-config android-platform-tools
 # Thư viện hệ thống trên Ubuntu / Debian
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# Biên dịch & cài đặt CLI một tệp (thêm `--features ios` để hỗ trợ trình mô phỏng iOS)
+# Biên dịch & cài đặt CLI một tệp (thêm --features ios để hỗ trợ trình mô phỏng iOS)
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -98,13 +101,23 @@ cargo install --path .
 ### 2. Đăng nhập
 
 ```bash
-skyphone login                   # Khuyên dùng: mở trình duyệt + trang gọi lại trên localhost
-skyphone login --import-codex    # Hoặc tái sử dụng đăng nhập Codex CLI (~/.codex/auth.json, hoặc truyền đường dẫn)
-skyphone login --manual          # SSH / không giao diện: mở URL ở bất kỳ đâu, dán lại URL gọi lại đã chuyển hướng
+# Khuyên dùng: mở trình duyệt + trang gọi lại trên localhost
+skyphone login
 
-skyphone login --status          # Kiểm tra gói cước, hạn dùng và đường dẫn thông tin xác thực (không bao giờ in token)
-skyphone login --force           # Chuyển tài khoản / xác thực lại
-skyphone logout                  # Xóa ~/.skyphone/auth.json (không bao giờ xóa đường dẫn --auth-file bên ngoài)
+# Hoặc tái sử dụng đăng nhập Codex CLI (~/.codex/auth.json, hoặc truyền đường dẫn)
+skyphone login --import-codex
+
+# SSH / không giao diện: mở URL ở bất kỳ đâu, dán lại URL gọi lại đã chuyển hướng
+skyphone login --manual
+
+# Kiểm tra gói cước, hạn dùng và đường dẫn thông tin xác thực (không bao giờ in token)
+skyphone login --status
+
+# Chuyển tài khoản / xác thực lại
+skyphone login --force
+
+# Xóa ~/.skyphone/auth.json (không bao giờ xóa đường dẫn --auth-file bên ngoài)
+skyphone logout
 ```
 
 Thông tin xác thực được lưu tại `~/.skyphone/auth.json` (`0600`, tự động làm mới). Ghi đè bằng `--auth-file <path>` hoặc `SKYPHONE_AUTH_FILE`.
@@ -117,8 +130,12 @@ skyphone run
 
 # Hoặc thiết lập & chạy bằng một lệnh: tự động đăng nhập, khởi động adb, tự kết nối giả lập, tải trước, dọn dẹp
 skyphone up --voice
-skyphone up --voice --mic phone   # nói trực tiếp vào mic điện thoại Android 11+ thay vì mic máy tính
-skyphone up --voice --speed ultrafast   # mức giọng nói độ trễ thấp nhất (tối đa 10x hạn ngạch)
+
+# nói trực tiếp vào mic điện thoại Android 11+ thay vì mic máy tính
+skyphone up --voice --mic phone
+
+# mức giọng nói độ trễ thấp nhất (tối đa 10x hạn ngạch)
+skyphone up --voice --speed ultrafast
 
 # Chạy một chỉ dẫn giới hạn thời gian duy nhất rồi tự thoát khi hoàn tất
 skyphone run --once --max-duration 60 --text "Mở Cài đặt và kiểm tra mức sử dụng pin"
@@ -134,10 +151,14 @@ skyphone run --dry-run --phone-audio
 skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 
 # Cấu hình sẵn một chạm cho trình giả lập
-skyphone connect mumu         # MuMu Player: 127.0.0.1:16384 / 5555
-skyphone connect ldplayer     # LDPlayer: 127.0.0.1:5555 / 5557
-skyphone connect nox          # Nox: 127.0.0.1:62001 / 62025
-skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
+# MuMu Player: 127.0.0.1:16384 / 5555
+skyphone connect mumu
+# LDPlayer: 127.0.0.1:5555 / 5557
+skyphone connect ldplayer
+# Nox: 127.0.0.1:62001 / 62025
+skyphone connect nox
+# BlueStacks: 127.0.0.1:5555
+skyphone connect bluestacks
 
 # Kiểm tra thiết bị, màn hình gập và kích thước luồng đã thương lượng
 skyphone devices --displays --json
@@ -149,21 +170,41 @@ skyphone devices --displays --json
 
 ## 🖥️ Ứng dụng máy tính (macOS & Windows)
 
+Thích cửa sổ trực quan hơn dòng lệnh? Ứng dụng gốc kết hợp biểu tượng thanh menu / khay hệ thống với màn hình xem trước điện thoại theo thời gian thực — đăng nhập ChatGPT, kết nối qua USB, ADB không dây hoặc trình giả lập, rồi nói hoặc nhập văn bản để xem Skydive điều khiển màn hình. **[Tải ứng dụng máy tính v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
 <div align="center">
+<table>
+<tr>
+<td width="33%" align="center">
 
-<img src="../assets/app-connected.png" alt="Ứng dụng skyphone hiển thị màn hình điện thoại trực tiếp cùng điều khiển bằng giọng nói và văn bản" width="920" />
+<img src="../assets/app-signin.png" alt="Màn hình đăng nhập với ChatGPT OAuth hoặc nhập thông tin từ Codex CLI" width="280" />
 
-Thích cửa sổ trực quan hơn dòng lệnh? Ứng dụng gốc kết hợp biểu tượng thanh menu / khay hệ thống với màn hình xem trước điện thoại theo thời gian thực —— đăng nhập ChatGPT, kết nối qua USB, ADB không dây hoặc trình giả lập, rồi nói hoặc nhập văn bản để xem Skydive điều khiển màn hình. **[Tải ứng dụng máy tính v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+<sub><b>1. Đăng nhập</b><br />ChatGPT OAuth hoặc nhập từ Codex CLI</sub>
 
-<img src="../assets/app-signin.png" alt="Màn hình đăng nhập với ChatGPT OAuth hoặc nhập thông tin từ Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Ứng dụng tự động quét thiết bị USB, ADB không dây và iOS Simulator" width="440" />
+</td>
+<td width="33%" align="center">
 
+<img src="../assets/app-idle.png" alt="Ứng dụng tự động quét thiết bị USB, ADB không dây và iOS Simulator" width="280" />
+
+<sub><b>2. Kết nối</b><br />Tự động nhận diện USB, ADB không dây &amp; iOS</sub>
+
+</td>
+<td width="33%" align="center">
+
+<img src="../assets/app-connected.png" alt="Ứng dụng skyphone hiển thị màn hình điện thoại trực tiếp cùng điều khiển bằng giọng nói và văn bản" width="280" />
+
+<sub><b>3. Điều khiển trực tiếp</b><br />Ra lệnh bằng giọng nói hoặc văn bản</sub>
+
+</td>
+</tr>
+</table>
 </div>
 
 ---
 
 <a id="use-with-ai-agents"></a>
 
-## Sử dụng với tác nhân AI
+## 🤖 Sử dụng với tác nhân AI
 
 Đăng ký một lần [kỹ năng `skyphone`](../../skills/skyphone/SKILL.md) đi kèm và máy chủ MCP stdio, sau đó để tác nhân lập trình của bạn tự chẩn đoán và điều khiển điện thoại:
 
@@ -173,11 +214,16 @@ skyphone skill install
 # Tùy chọn: --agent codex|claude|agents|all · --dir <đường_dẫn> · --print · --force
 
 # 2. Đăng ký máy chủ MCP skyphone (sao lưu cấu hình hiện có thành .bak)
-skyphone mcp install --agent codex      # ghi ~/.codex/config.toml
-skyphone mcp install --agent claude     # hợp nhất ./.mcp.json
-skyphone mcp install --agent cursor     # hợp nhất ./.mcp.json
+# ghi ~/.codex/config.toml
+skyphone mcp install --agent codex
 
-# 3. Chạy kiểm tra sức khỏe thân thiện với tác nhân (JSON checks[] kèm lệnh `fix` thực thi được)
+# hợp nhất ./.mcp.json
+skyphone mcp install --agent claude
+
+# hợp nhất ./.mcp.json
+skyphone mcp install --agent cursor
+
+# 3. Chạy kiểm tra sức khỏe thân thiện với tác nhân (JSON checks[] kèm lệnh fix thực thi được)
 skyphone doctor --json
 ```
 
@@ -205,7 +251,7 @@ Sau đó hãy ra lệnh tự nhiên — ví dụ: *"Kết nối với điện th
 
 <a id="how-skyphone-works"></a>
 
-## Cách skyphone hoạt động
+## ⚙️ Cách skyphone hoạt động
 
 ```mermaid
 flowchart LR
@@ -245,7 +291,7 @@ flowchart LR
 
 <a id="speed-tiers-and-latency"></a>
 
-## Mức tốc độ và độ trễ
+## ⚡ Mức tốc độ và độ trễ
 
 Chọn `--speed` trên `run` / `up` / `serve` (hoặc `speed` trong `start_session` của MCP) để cân bằng giữa độ trễ và hạn ngạch:
 
@@ -267,13 +313,13 @@ Kết hợp với `--reasoning low|medium|high|xhigh` (mặc định `low`) đ�
 | **Tiêm điều khiển Android** | **~2 ms** | Ghi vào socket điều khiển scrcpy cục bộ |
 | **Mức luồng USB / không dây** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | Tốc độ bit thích ứng theo mất gói RTCP & RTT (`--no-adaptive-bitrate` để tắt) |
 | **Đường ống trình mô phỏng iOS** | **~19.7 fps · ~49 ms capture+encode** | Trình mô phỏng iPhone 17 (`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264; RTT HTTP chạm W3C ~0,58 giây |
-| **Xác minh tự động** | **120+ bài kiểm thử · CI Ubuntu + macOS** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([quy trình](../../.github/workflows/ci.yml)) |
+| **Xác minh tự động** | **Kiểm thử đơn vị, tích hợp & thiết bị giả lập · Ubuntu + macOS CI** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([quy trình](../../.github/workflows/ci.yml)) |
 
 ---
 
 <a id="feature-matrix"></a>
 
-## Ma trận tính năng
+## 📊 Ma trận tính năng
 
 | Khả năng | Android (USB / Không dây) | Trình giả lập (MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
@@ -294,7 +340,7 @@ Kết hợp với `--reasoning low|medium|high|xhigh` (mặc định `low`) đ�
 
 <a id="ios-simulator-and-device-support"></a>
 
-## Hỗ trợ trình mô phỏng và thiết bị iOS
+## 📱 Hỗ trợ trình mô phỏng và thiết bị iOS
 
 Biên dịch với `--features ios` (hoặc tải CLI macOS v0.1.0 đã tích hợp sẵn; dùng `--release` khi biên dịch để giải mã MJPEG và mã hóa OpenH264 mượt mà) và chạy WebDriverAgent trên trình mô phỏng đã khởi động (`CODE_SIGNING_ALLOWED=NO`, không cần Apple ID):
 
@@ -324,17 +370,19 @@ cargo build --release --features ios
 
 <a id="command-reference"></a>
 
-## Tham chiếu lệnh
+## 📖 Tham chiếu lệnh
 
 Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`), `--adb <path>` (`SKYPHONE_ADB_OVERRIDE`; lần lượt tìm trong `PATH`, `SKYPHONE_ADB`, rồi `adb` đi kèm MuMu).
 
 ### Xác thực
+
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
   - Mặc định dùng OAuth 2.0 PKCE trên trình duyệt với ChatGPT (URL có thể nhấp, trang gọi lại cục bộ tại `localhost:1455/auth/callback` và thông báo nếu dùng gói Free hoặc chưa đăng ký trả phí). `--manual` dán URL gọi lại trên máy chủ SSH/không giao diện; `--force` đăng nhập lại kể cả khi thông tin xác thực còn hạn; `--status` in gói/hạn/đường dẫn và thoát với mã khác không nếu chưa đăng nhập.
 - **`skyphone logout`**
   - Xóa thông tin xác thực đã lưu trong `~/.skyphone/`; từ chối xóa các đường dẫn `--auth-file` bên ngoài.
 
 ### Tích hợp tác nhân & phiên chạy nền
+
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Kiểm tra tệp nhị phân, xác thực, mạng, `adb`, thiết bị, `scrcpy_server`, trạng thái thiết bị và micrô; trả về `ok` / `warn` / `fail` kèm lệnh `fix` thực thi được. `--prefetch` tải `scrcpy-server`; `--fix` dọn tiến trình scrcpy `app_process` sót lại và các mục `adb forward` cũ.
 - **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
@@ -347,6 +395,7 @@ Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--aut
   - Ghi hoặc hợp nhất cấu hình máy khách MCP (sao lưu tệp hiện có thành `.bak`, bỏ qua nếu đã cấu hình).
 
 ### Thiết bị, ứng dụng & điều hướng
+
 - **`skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`** — Ghép nối gỡ lỗi không dây Android 11+ (hỗ trợ biến môi trường `SKYPHONE_PAIR_CODE`).
 - **`skyphone connect <ip:port|preset>`** — Kết nối ADB không dây; cấu hình sẵn: `mumu`, `ldplayer`, `nox`, `bluestacks`.
 - **`skyphone devices [--platform all|android|ios] [--max-long-edge 1056] [--displays] [--json]`** — Liệt kê thiết bị Android và/hoặc iOS, DPI/điểm, kích thước luồng và màn hình (`--platform ios` yêu cầu `--features ios`).
@@ -354,6 +403,7 @@ Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--aut
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Tiêm cử chỉ hệ thống hoặc sự kiện phím.
 
 ### Phiên thời gian thực & máy chủ
+
 - **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
   - Khởi chạy một hoặc nhiều phiên giọng nói/văn bản thời gian thực đồng thời (mặc định: USB `4 Mbps @ 24 fps`, không dây `2 Mbps @ 15 fps`). `--ios` nhắm tới trình mô phỏng/thiết bị iOS qua WebDriverAgent (`SKYPHONE_WDA_URL`, mặc định `http://127.0.0.1:8100`).`--mic computer|phone` chọn nguồn micrô giọng nói (mặc định `computer`; `phone` thu mic thiết bị Android 11+ qua scrcpy `audio_source=mic`, tự chuyển dự phòng sang `mic-voice-communication` / `mic-voice-recognition`, loại trừ với `--phone-audio` và chưa hỗ trợ trên `--ios`).
   - **Bộ mã hóa & dự phòng:** Skydive (`/realtime/sd`) hiện chỉ thương lượng **H.264**; `--video-codec h265` dành cho `--dry-run` hoặc điểm cuối có phản hồi SDP thương lượng H.265. Nếu H.264 bị treo, dự phòng tự động chỉ chuyển sang H.265 khi SDP từ xa đã thương lượng H.265 (nếu không sẽ khởi động lại thu H.264); `--no-codec-fallback` tắt cơ chế dự phòng/khởi động lại tự động này.
@@ -366,7 +416,7 @@ Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--aut
 
 <a id="prerequisites-and-limits"></a>
 
-## Điều kiện tiên quyết và giới hạn
+## ⚠️ Điều kiện tiên quyết và giới hạn
 
 - **scrcpy-server v5.1:** Tự động tải về `~/.skyphone/bin/scrcpy-server-v5.1` ở lần dùng đầu tiên với kiểm tra SHA-256 (`SKYPHONE_SCRCPY_SERVER` để ghi đè, hoặc `skyphone doctor --prefetch`).
 - **Gói ChatGPT:** **ChatGPT Plus, Pro và ProMax** đều được hỗ trợ cho các phiên `/realtime/sd`; cần đăng ký ChatGPT trả phí còn hiệu lực (tài khoản Free không hỗ trợ điều khiển Skydive thời gian thực).
@@ -384,37 +434,41 @@ Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--aut
 
 <a id="faq"></a>
 
-## Câu hỏi thường gặp
+## ❓ Câu hỏi thường gặp
 
 <details>
 <summary><strong>Tôi có thể dùng skyphone với ChatGPT Plus hoặc khóa API không?</strong></summary>
 
 Có — **ChatGPT Plus, Pro và ProMax** đều hoạt động với đăng ký ChatGPT trả phí còn hiệu lực. Điều khiển thời gian thực gọi điểm cuối `/realtime/sd` của ChatGPT bằng thông tin đăng nhập ChatGPT của bạn (OAuth trình duyệt hoặc thông tin Codex CLI đã nhập), không phải khóa API nền tảng. Tài khoản Free cần đăng ký trả phí cho phiên Skydive. Các công cụ MCP trực tiếp (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) không dùng Skydive và hoạt động mà không cần gói cước.
+
 </details>
 
 <details>
 <summary><strong>Làm sao để đăng nhập trên máy chủ từ xa hoặc trong Codex CLI?</strong></summary>
 
 Trong Codex (hoặc bất kỳ máy nào có `~/.codex/auth.json`), chạy `skyphone login --import-codex` — hoặc `skyphone up`, lệnh này tự động nhập thông tin Codex khi stdin không tương tác. Trên máy chủ SSH/không giao diện, chạy `skyphone login --manual`, mở URL được in ra trong trình duyệt bất kỳ rồi dán địa chỉ chuyển hướng `http://localhost:1455/auth/callback?code=...&state=...` trở lại terminal (việc trang trên trình duyệt không tải được là bình thường).
+
 </details>
 
 <details>
 <summary><strong>Tại sao màn hình bị đen trên trang thanh toán hoặc nhập mật khẩu?</strong></summary>
 
 Các ứng dụng đó đánh dấu cửa sổ bằng `FLAG_SECURE` của Android, vốn cấm chụp màn hình ở cấp hệ điều hành — `scrcpy` nhận được khung hình đen. Hoàn tất bước bảo mật thủ công trên điện thoại; `skyphone` giữ phiên WebRTC mở và tiếp tục ngay khi khung hình bình thường trở lại.
+
 </details>
 
 <details>
 <summary><strong>skyphone có xin xác nhận trước khi gửi tin nhắn hay mua hàng không?</strong></summary>
 
 Không. `skyphone` cố ý thiết kế không chặn: bất kỳ màn hình nào ADB phản chiếu được đều có thể do mô hình thao tác. Hãy dùng lợi nhắc có phạm vi rõ ràng, thử trước trên thiết bị phụ hoặc trình giả lập, và dừng phiên ngay lập tức bằng `Ctrl+C`, `skyphone stop --all`, HTTP `POST /stop` hoặc MCP `stop_session`.
+
 </details>
 
 ---
 
 <a id="contributing"></a>
 
-## Đóng góp
+## 🤝 Đóng góp
 
 Mọi đóng góp đều được hoan nghênh — đặc biệt là báo cáo tương thích thiết bị thật, các trường hợp biên về cử chỉ/độ phân giải và cải tiến công cụ MCP. Hãy chạy các bước kiểm tra giống [CI](../../.github/workflows/ci.yml) trước khi mở pull request:
 
@@ -434,13 +488,13 @@ Tài nguyên thương hiệu nằm tại [`docs/assets/logo.svg`](../../docs/ass
 
 <a id="license"></a>
 
-## Giấy phép
+## ⚖️ Giấy phép
 
 ChatGPT và Skydive là nhãn hiệu của OpenAI.
 
 Phát hành theo giấy phép kép, tùy bạn lựa chọn [Giấy phép MIT](../../LICENSE) hoặc [Giấy phép Apache, Phiên bản 2.0](../../LICENSE). Bản quyền thuộc về những người đóng góp cho skyphone.
 
-## Lịch sử sao
+## ⭐ Lịch sử sao
 
 <a href="https://www.star-history.com/?repos=qybaihe%2Fskyphone&type=date&legend=top-left">
  <picture>

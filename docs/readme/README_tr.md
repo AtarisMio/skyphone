@@ -40,18 +40,21 @@ https://github.com/qybaihe/skyphone deposunu kur ve başlat (CLI ile Agent Skill
 <td width="33%" valign="top">
 
 ### ⚡ Dönüştürmeden WebRTC
+
 `scrcpy-server` v5.1 (SHA-256 doğrulamalı otomatik indirme) H.264'ü telefonun donanımsal MediaCodec biriminde yalnızca bir kez kodlar. `skyphone`, Annex-B'yi doğrudan RTP'ye (`STAP-A` / `FU-A` / `AP`) paketleyerek ölçülen **~%2 CPU** ve **17–24 fps** ile çalışır; SDP doğrulamalı H.265 yedeklemesi içerir.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🎯 Atomik Geometri, Her Ekranda
+
 Sabit kodlanmış çözünürlük yoktur. Akışlar `wm size` değerinden 16 piksel hizalı karelere (`--max-long-edge 1056`) atomik 3 katmanlı bir anlık görüntü (**Mantıksal → Video → Piksel**) üzerinden ölçeklenir. Dikey, yatay ve katlanabilir ekranlar arasında anında geçiş yapın veya yalıtılmış `scid` ve portlarla birden fazla telefonu aynı anda yönetin.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🤖 Tasarımı Gereği Ajan Dostu
+
 `skyphone skill install` ve `skyphone mcp install`, Codex, Claude Code ve Cursor'u tek adımda bağlar. Ajanlar `skyphone doctor --json` (çalıştırılabilir `fix` komutları) ile kendi kendini teşhis eder, `run --once` ile sınırlı görevler yürütür veya `up --daemon` ile arka planda çalışmaya devam eder.
 
 </td>
@@ -62,7 +65,7 @@ Sabit kodlanmış çözünürlük yoktur. Akışlar `wm size` değerinden 16 pik
 
 <a id="quick-start"></a>
 
-## Hızlı Başlangıç
+## 🚀 Hızlı Başlangıç
 
 **Ön koşullar:** `adb`, `libopus` + `pkg-config` (kaynak koddan derlerken; Rust **1.85+**), USB hata ayıklaması açık bir Android cihaz veya emülatör ve **etkin bir ücretli ChatGPT aboneliği (Plus, Pro veya ProMax)**.
 
@@ -89,7 +92,7 @@ brew install opus pkg-config android-platform-tools
 # Ubuntu / Debian sistem bağımlılıkları
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# Tek dosyalık CLI'ı derle ve kur (iOS Simulator desteği için `--features ios` ekleyin)
+# Tek dosyalık CLI'ı derle ve kur (iOS Simulator desteği için --features ios ekleyin)
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -98,13 +101,23 @@ cargo install --path .
 ### 2. Oturum açın
 
 ```bash
-skyphone login                   # Önerilen: tarayıcınızı + localhost geri çağrı sayfasını açar
-skyphone login --import-codex    # Veya Codex CLI oturumunu yeniden kullanır (~/.codex/auth.json veya bir yol belirtin)
-skyphone login --manual          # SSH / başsız ortam: URL'yi herhangi bir tarayıcıda açın, yönlendirilen geri çağrı URL'sini yapıştırın
+# Önerilen: tarayıcınızı + localhost geri çağrı sayfasını açar
+skyphone login
 
-skyphone login --status          # Planı, sona erme tarihini ve kimlik bilgisi yolunu kontrol edin (asla belirteçleri yazdırmaz)
-skyphone login --force           # Hesap değiştir / yeniden kimlik doğrula
-skyphone logout                  # ~/.skyphone/auth.json dosyasını kaldırır (harici --auth-file yollarını asla silmez)
+# Veya Codex CLI oturumunu yeniden kullanır (~/.codex/auth.json veya bir yol belirtin)
+skyphone login --import-codex
+
+# SSH / başsız ortam: URL'yi herhangi bir tarayıcıda açın, yönlendirilen geri çağrı URL'sini yapıştırın
+skyphone login --manual
+
+# Planı, sona erme tarihini ve kimlik bilgisi yolunu kontrol edin (asla belirteçleri yazdırmaz)
+skyphone login --status
+
+# Hesap değiştir / yeniden kimlik doğrula
+skyphone login --force
+
+# ~/.skyphone/auth.json dosyasını kaldırır (harici --auth-file yollarını asla silmez)
+skyphone logout
 ```
 
 Kimlik bilgileri `~/.skyphone/auth.json` dosyasına kaydedilir (`0600`, otomatik yenilenir). `--auth-file <path>` veya `SKYPHONE_AUTH_FILE` ile değiştirilebilir.
@@ -117,8 +130,12 @@ skyphone run
 
 # Veya tek komutla kurulum ve başlatma: otomatik giriş, adb başlatma, emülatör otomatik bağlanma, ön indirme, temizlik
 skyphone up --voice
-skyphone up --voice --mic phone   # bilgisayar yerine Android 11+ telefonun mikrofonuna konuşun
-skyphone up --voice --speed ultrafast   # en düşük gecikmeli ses katmanı (10 kata kadar kota kullanımı)
+
+# bilgisayar yerine Android 11+ telefonun mikrofonuna konuşun
+skyphone up --voice --mic phone
+
+# en düşük gecikmeli ses katmanı (10 kata kadar kota kullanımı)
+skyphone up --voice --speed ultrafast
 
 # Süre sınırlı tek bir talimat çalıştırır ve tamamlanınca çıkar
 skyphone run --once --max-duration 60 --text "Ayarları aç ve pil kullanımını kontrol et"
@@ -134,10 +151,14 @@ skyphone run --dry-run --phone-audio
 skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 
 # Tek tıkla emülatör hazır ayarları
-skyphone connect mumu         # MuMu Player: 127.0.0.1:16384 / 5555
-skyphone connect ldplayer     # LDPlayer: 127.0.0.1:5555 / 5557
-skyphone connect nox          # Nox: 127.0.0.1:62001 / 62025
-skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
+# MuMu Player: 127.0.0.1:16384 / 5555
+skyphone connect mumu
+# LDPlayer: 127.0.0.1:5555 / 5557
+skyphone connect ldplayer
+# Nox: 127.0.0.1:62001 / 62025
+skyphone connect nox
+# BlueStacks: 127.0.0.1:5555
+skyphone connect bluestacks
 
 # Cihazları, katlanabilir ekranları ve anlaşılan akış boyutlarını inceleyin
 skyphone devices --displays --json
@@ -149,21 +170,41 @@ skyphone devices --displays --json
 
 ## 🖥️ Masaüstü Uygulaması (macOS & Windows)
 
+Terminal yerine görsel bir pencere mi tercih edersiniz? Yerel masaüstü uygulaması, menü çubuğu / sistem tepsisi simgesini gerçek zamanlı telefon önizlemesiyle birleştirir — ChatGPT ile giriş yapın, USB, kablosuz ADB veya emülatörle bağlanın ve konuşarak ya da yazarak Skydive'ın ekranınızı kontrol etmesini izleyin. **[Masaüstü Uygulaması v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
 <div align="center">
+<table>
+<tr>
+<td width="33%" align="center">
 
-<img src="../assets/app-connected.png" alt="Canlı telefon önizlemesi ve sesli/yazılı kontrollerle skyphone masaüstü uygulaması" width="920" />
+<img src="../assets/app-signin.png" alt="ChatGPT OAuth ve Codex CLI içe aktarma seçenekleriyle giriş ekranı" width="280" />
 
-Terminal yerine görsel bir pencere mi tercih edersiniz? Yerel masaüstü uygulaması, menü çubuğu / sistem tepsisi simgesini gerçek zamanlı telefon önizlemesiyle birleştirir —— ChatGPT ile giriş yapın, USB, kablosuz ADB veya emülatörle bağlanın ve konuşarak ya da yazarak Skydive'ın ekranınızı kontrol etmesini izleyin. **[Masaüstü Uygulaması v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+<sub><b>1. Giriş yapın</b><br />ChatGPT OAuth veya Codex CLI içe aktarma</sub>
 
-<img src="../assets/app-signin.png" alt="ChatGPT OAuth ve Codex CLI içe aktarma seçenekleriyle giriş ekranı" width="440" /> <img src="../assets/app-idle.png" alt="USB, kablosuz ADB ve iOS Simulator aygıtlarını tarayan bağlantı ekranı" width="440" />
+</td>
+<td width="33%" align="center">
 
+<img src="../assets/app-idle.png" alt="USB, kablosuz ADB ve iOS Simulator aygıtlarını tarayan bağlantı ekranı" width="280" />
+
+<sub><b>2. Bağlanın</b><br />USB, kablosuz ADB ve iOS otomatik algılama</sub>
+
+</td>
+<td width="33%" align="center">
+
+<img src="../assets/app-connected.png" alt="Canlı telefon önizlemesi ve sesli/yazılı kontrollerle skyphone masaüstü uygulaması" width="280" />
+
+<sub><b>3. Canlı kontrol</b><br />Gerçek zamanlı önizlemeyle sesli veya yazılı kontrol</sub>
+
+</td>
+</tr>
+</table>
 </div>
 
 ---
 
 <a id="use-with-ai-agents"></a>
 
-## Yapay Zeka Ajanlarıyla Kullanım
+## 🤖 Yapay Zeka Ajanlarıyla Kullanım
 
 Birlikte gelen [`skyphone` becerisini](../../skills/skyphone/SKILL.md) ve stdio MCP sunucusunu bir kez kaydedin; kodlama ajanınız telefonunuzu kendi kendine teşhis edip yönetsin:
 
@@ -173,11 +214,16 @@ skyphone skill install
 # Seçenekler: --agent codex|claude|agents|all · --dir <yol> · --print · --force
 
 # 2. skyphone MCP sunucusunu kaydeder (mevcut yapılandırmayı .bak olarak yedekler)
-skyphone mcp install --agent codex      # ~/.codex/config.toml yazar
-skyphone mcp install --agent claude     # ./.mcp.json ile birleştirir
-skyphone mcp install --agent cursor     # ./.mcp.json ile birleştirir
+# ~/.codex/config.toml yazar
+skyphone mcp install --agent codex
 
-# 3. Ajan dostu sağlık kontrolü çalıştırır (çalıştırılabilir `fix` komutları içeren JSON checks[])
+# ./.mcp.json ile birleştirir
+skyphone mcp install --agent claude
+
+# ./.mcp.json ile birleştirir
+skyphone mcp install --agent cursor
+
+# 3. Ajan dostu sağlık kontrolü çalıştırır (çalıştırılabilir fix komutları içeren JSON checks[])
 skyphone doctor --json
 ```
 
@@ -205,7 +251,7 @@ Ardından ajanınıza doğal bir dille talimat verin — örneğin *"Telefonuma 
 
 <a id="how-skyphone-works"></a>
 
-## skyphone Nasıl Çalışır
+## ⚙️ skyphone Nasıl Çalışır
 
 ```mermaid
 flowchart LR
@@ -245,7 +291,7 @@ flowchart LR
 
 <a id="speed-tiers-and-latency"></a>
 
-## Hız katmanları ve gecikme
+## ⚡ Hız Katmanları ve Gecikme
 
 Gecikme ile kota arasında denge kurmak için `run` / `up` / `serve` üzerinde `--speed` (veya MCP `start_session` içinde `speed`) seçin:
 
@@ -267,13 +313,13 @@ Adım başına düşünme derinliğini ayarlamak için `--reasoning low|medium|h
 | **Android kontrol enjeksiyonu** | **~2 ms** | Yerel scrcpy kontrol soketine yazma |
 | **USB / kablosuz akış katmanları** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | RTCP kaybı ve RTT tabanlı uyarlanabilir bit hızı (`--no-adaptive-bitrate` ile kapatılır) |
 | **iOS Simulator hattı** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 Simulator (`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264; W3C dokunma HTTP RTT ~0,58 sn |
-| **Otomatik doğrulama** | **120+ test · Ubuntu + macOS CI** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([iş akışı](../../.github/workflows/ci.yml)) |
+| **Otomatik doğrulama** | **Birim, entegrasyon ve sahte cihaz testleri · Ubuntu + macOS CI** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([iş akışı](../../.github/workflows/ci.yml)) |
 
 ---
 
 <a id="feature-matrix"></a>
 
-## Özellik Matrisi
+## 📊 Özellik Matrisi
 
 | Yetenek | Android (USB / Kablosuz) | Emülatörler (MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
@@ -294,7 +340,7 @@ Adım başına düşünme derinliğini ayarlamak için `--reasoning low|medium|h
 
 <a id="ios-simulator-and-device-support"></a>
 
-## iOS Simulator ve Cihaz Desteği
+## 📱 iOS Simulator ve Cihaz Desteği
 
 `--features ios` ile derleyin (veya bunu içeren macOS v0.1.0 CLI'ı indirin; akıcı MJPEG kod çözme ve OpenH264 kodlama için derlerken `--release` kullanın) ve açık bir simülatörde WebDriverAgent çalıştırın (`CODE_SIGNING_ALLOWED=NO`, Apple ID gerekmez):
 
@@ -324,17 +370,19 @@ cargo build --release --features ios
 
 <a id="command-reference"></a>
 
-## Komut Referansı
+## 📖 Komut Referansı
 
 Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`), `--adb <path>` (`SKYPHONE_ADB_OVERRIDE`; sırasıyla `PATH`, `SKYPHONE_ADB` ve MuMu'nun paketindeki `adb`'ye başvurur).
 
 ### Kimlik Doğrulama
+
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
   - Varsayılan olarak tarayıcı üzerinden ChatGPT'ye karşı OAuth 2.0 PKCE (tıklanabilir URL, `localhost:1455/auth/callback` üzerinde yerel geri çağrı sayfası ve Free veya aboneliği olmayan hesaplarda ücretli abonelik uyarısı). `--manual`, SSH/başsız ortamlarda geri çağrı URL'sini yapıştırır; `--force`, geçerli kimlik bilgileri olsa bile yeniden giriş yapar; `--status` planı/sona ermeyi/yolu yazdırır ve oturum kapalıysa sıfırdan farklı kodla çıkar.
 - **`skyphone logout`**
   - `~/.skyphone/` içindeki kayıtlı kimlik bilgilerini kaldırır; harici `--auth-file` yollarını silmeyi reddeder.
 
 ### Ajan kurulumu ve arka plan oturumları
+
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - İkili dosyayı, kimlik doğrulamayı, ağı, `adb`'yi, cihazları, `scrcpy_server`'ı, cihaz durumunu ve mikrofonu kontrol eder; `ok` / `warn` / `fail` ile birlikte çalıştırılabilir `fix` komutları döndürür. `--prefetch` `scrcpy-server`'ı indirir; `--fix` sahipsiz scrcpy `app_process` süreçlerini ve eski `adb forward` kayıtlarını temizler.
 - **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
@@ -347,6 +395,7 @@ Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path
   - MCP istemci yapılandırmasını yazar veya birleştirir (mevcut dosyaları `.bak` olarak yedekler, zaten yapılandırılmışsa atlar).
 
 ### Cihazlar, uygulamalar ve gezinme
+
 - **`skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`** — Android 11+ kablosuz hata ayıklama eşleştirmesi (`SKYPHONE_PAIR_CODE` ortam değişkeni desteklenir).
 - **`skyphone connect <ip:port|preset>`** — Kablosuz ADB bağlantısı; hazır ayarlar: `mumu`, `ldplayer`, `nox`, `bluestacks`.
 - **`skyphone devices [--platform all|android|ios] [--max-long-edge 1056] [--displays] [--json]`** — Android ve/veya iOS cihazları, DPI/noktaları, akış boyutunu ve ekranları listeler (`--platform ios`, `--features ios` gerektirir).
@@ -354,6 +403,7 @@ Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Sistem hareketleri veya tuş olayları enjekte eder.
 
 ### Gerçek zamanlı oturumlar ve sunucular
+
 - **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
   - Bir veya daha fazla eşzamanlı gerçek zamanlı sesli/metin oturumu başlatır (varsayılanlar: USB `4 Mbps @ 24 fps`, kablosuz `2 Mbps @ 15 fps`). `--ios`, WebDriverAgent aracılığıyla bir iOS simülatörünü/cihazını hedefler (`SKYPHONE_WDA_URL`, varsayılan `http://127.0.0.1:8100`).`--mic computer|phone` ses mikrofonunu seçer (varsayılan `computer`; `phone`, Android 11+ cihaz mikrofonunu scrcpy `audio_source=mic` ile alır, gerekirse `mic-voice-communication` / `mic-voice-recognition` kaynaklarına geri düşer; `--phone-audio` ile birlikte kullanılamaz ve `--ios` desteklemez).
   - **Kodek ve yedekleme:** Skydive (`/realtime/sd`) şu anda yalnızca **H.264** anlaşması yapmaktadır; `--video-codec h265`, `--dry-run` veya SDP yanıtı H.265 anlaşması yapan uç noktalar içindir. H.264 takılırsa, otomatik yedekleme yalnızca uzak SDP H.265 anlaşması yaptığında H.265'e geçer (aksi takdirde H.264 yakalama yeniden başlatılır); `--no-codec-fallback` bu otomatik yedekleme/yeniden başlatmayı devre dışı bırakır.
@@ -366,7 +416,7 @@ Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path
 
 <a id="prerequisites-and-limits"></a>
 
-## Ön Koşullar ve Sınırlar
+## ⚠️ Ön Koşullar ve Sınırlar
 
 - **scrcpy-server v5.1:** İlk kullanımda `~/.skyphone/bin/scrcpy-server-v5.1` konumuna SHA-256 doğrulamasıyla otomatik indirilir (`SKYPHONE_SCRCPY_SERVER` ile değiştirilebilir veya `skyphone doctor --prefetch` kullanılabilir).
 - **ChatGPT planı:** `/realtime/sd` model güdümlü oturumlar **ChatGPT Plus, Pro ve ProMax** ile çalışır; etkin bir ücretli ChatGPT aboneliği gereklidir (Free hesaplar gerçek zamanlı Skydive kontrolünü desteklemez).
@@ -384,37 +434,41 @@ Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path
 
 <a id="faq"></a>
 
-## Sıkça Sorulan Sorular
+## ❓ Sıkça Sorulan Sorular
 
 <details>
 <summary><strong>skyphone'u ChatGPT Plus veya bir API anahtarıyla kullanabilir miyim?</strong></summary>
 
 Evet — **ChatGPT Plus, Pro ve ProMax** etkin bir ücretli abonelikle çalışır. Gerçek zamanlı kontrol, platform API anahtarı yerine ChatGPT oturumunuzu (tarayıcı OAuth veya içe aktarılan Codex CLI kimlik bilgileri) kullanarak `/realtime/sd` uç noktasını çağırır. Free hesaplar Skydive oturumları için ücretli aboneliğe ihtiyaç duyar. Doğrudan MCP cihaz araçları (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) Skydive kullanmaz ve abonelik olmadan çalışır.
+
 </details>
 
 <details>
 <summary><strong>Uzak bir sunucuda veya Codex CLI içinde nasıl oturum açarım?</strong></summary>
 
 Codex içinde (veya `~/.codex/auth.json` bulunan herhangi bir makinede) `skyphone login --import-codex` çalıştırın — veya stdin etkileşimli olmadığında Codex kimlik bilgilerini otomatik içe aktaran `skyphone up` komutunu çalıştırın. SSH/başsız ortamlarda `skyphone login --manual` çalıştırın, yazdırılan URL'yi herhangi bir tarayıcıda açın ve yönlendirilen `http://localhost:1455/auth/callback?code=...&state=...` adresini terminale geri yapıştırın (tarayıcı sayfasının yüklenememesi beklenen bir durumdur).
+
 </details>
 
 <details>
 <summary><strong>Ödeme veya parola sayfalarında ekran neden kararıyor?</strong></summary>
 
 Bu uygulamalar pencerelerini Android'in `FLAG_SECURE` bayrağıyla işaretler; bu bayrak işletim sistemi düzeyinde ekran görüntüsü almayı engellediği için `scrcpy` siyah kareler alır. Güvenli adımı telefonda elle tamamlayın; `skyphone` WebRTC oturumunu açık tutar ve normal kareler döner dönmez devam eder.
+
 </details>
 
 <details>
 <summary><strong>skyphone mesaj göndermeden veya satın alma yapmadan önce onay ister mi?</strong></summary>
 
 Hayır. `skyphone` kasıtlı olarak engellemeyen bir yapıdadır: ADB'nin yansıtabildiği her ekran model tarafından çalıştırılabilir. Sınırları belli istemler kullanın, önce ikincil cihazlarda veya emülatörlerde test edin ve oturumları gerektiğinde `Ctrl+C`, `skyphone stop --all`, HTTP `POST /stop` veya MCP `stop_session` ile hemen durdurun.
+
 </details>
 
 ---
 
 <a id="contributing"></a>
 
-## Katkıda Bulunma
+## 🤝 Katkıda Bulunma
 
 Katkılar memnuniyetle karşılanır — özellikle gerçek cihaz uyumluluk raporları, hareket/çözünürlük uç durumları ve MCP araç iyileştirmeleri. Bir pull request açmadan önce [CI](../../.github/workflows/ci.yml) ile aynı kontrolleri çalıştırın:
 
@@ -434,13 +488,13 @@ Marka varlıkları [`docs/assets/logo.svg`](../../docs/assets/logo.svg) (buzlu c
 
 <a id="license"></a>
 
-## Lisans
+## ⚖️ Lisans
 
 ChatGPT ve Skydive, OpenAI'ın ticari markalarıdır.
 
 Tercihinize göre [MIT Lisansı](../../LICENSE) veya [Apache Lisansı, Sürüm 2.0](../../LICENSE) altında çift lisanslıdır. Telif hakkı skyphone katkıcılarına aittir.
 
-## Yıldız Geçmişi
+## ⭐ Yıldız Geçmişi
 
 <a href="https://www.star-history.com/?repos=qybaihe%2Fskyphone&type=date&legend=top-left">
  <picture>

@@ -40,18 +40,21 @@ Configura e avvia https://github.com/qybaihe/skyphone (installa la CLI insieme a
 <td width="33%" valign="top">
 
 ### ⚡ WebRTC senza transcodifica
+
 `scrcpy-server` v5.1 (download automatico verificato con SHA-256) codifica H.264 una sola volta nel MediaCodec hardware del telefono. `skyphone` pacchettizza Annex-B direttamente in RTP (`STAP-A` / `FU-A` / `AP`) con **~2% di CPU** e **17–24 fps** misurati, con fallback H.265 verificato via SDP.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🎯 Geometria atomica per qualsiasi schermo
+
 Nessuna risoluzione cablata nel codice. I flussi scalano da `wm size` a frame allineati a 16 px (`--max-long-edge 1056`) tramite uno snapshot atomico a 3 livelli (**Logico → Video → Pixel**). Passa a caldo tra verticale, orizzontale e display pieghevoli, oppure controlla più telefoni contemporaneamente con `scid` e porte isolate.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🤖 Progettato per gli agent fin dall'inizio
+
 `skyphone skill install` e `skyphone mcp install` collegano Codex, Claude Code e Cursor in un solo passaggio. Gli agent si autodiagnosticano tramite `skyphone doctor --json` (comandi `fix` eseguibili), eseguono attività delimitate con `run --once` o restano residenti con `up --daemon`.
 
 </td>
@@ -62,7 +65,7 @@ Nessuna risoluzione cablata nel codice. I flussi scalano da `wm size` a frame al
 
 <a id="quick-start"></a>
 
-## Avvio rapido
+## 🚀 Avvio rapido
 
 **Prerequisiti:** `adb`, `libopus` + `pkg-config` (per compilare dai sorgenti; Rust **1.85+**), un dispositivo o emulatore Android con debug USB attivo e un **abbonamento ChatGPT a pagamento attivo (Plus, Pro o ProMax)**.
 
@@ -89,7 +92,7 @@ brew install opus pkg-config android-platform-tools
 # Dipendenze di sistema su Ubuntu / Debian
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# Compila e installa la CLI a file singolo (aggiungi `--features ios` per il supporto al simulatore iOS)
+# Compila e installa la CLI a file singolo (aggiungi --features ios per il supporto al simulatore iOS)
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -98,13 +101,23 @@ cargo install --path .
 ### 2. Accesso
 
 ```bash
-skyphone login                   # Consigliato: apre il browser + pagina di callback su localhost
-skyphone login --import-codex    # Oppure riutilizza l'accesso di Codex CLI (~/.codex/auth.json, oppure passa un percorso)
-skyphone login --manual          # SSH / headless: apri l'URL ovunque e incolla l'URL di callback reindirizzato
+# Consigliato: apre il browser + pagina di callback su localhost
+skyphone login
 
-skyphone login --status          # Controlla piano, scadenza e percorso delle credenziali (non stampa mai i token)
-skyphone login --force           # Cambia account / ripeti l'autenticazione
-skyphone logout                  # Rimuove ~/.skyphone/auth.json (non elimina mai percorsi esterni di --auth-file)
+# Oppure riutilizza l'accesso di Codex CLI (~/.codex/auth.json, oppure passa un percorso)
+skyphone login --import-codex
+
+# SSH / headless: apri l'URL ovunque e incolla l'URL di callback reindirizzato
+skyphone login --manual
+
+# Controlla piano, scadenza e percorso delle credenziali (non stampa mai i token)
+skyphone login --status
+
+# Cambia account / ripeti l'autenticazione
+skyphone login --force
+
+# Rimuove ~/.skyphone/auth.json (non elimina mai percorsi esterni di --auth-file)
+skyphone logout
 ```
 
 Le credenziali vengono salvate in `~/.skyphone/auth.json` (`0600`, rinnovate automaticamente). Puoi sovrascrivere il percorso con `--auth-file <path>` o `SKYPHONE_AUTH_FILE`.
@@ -117,8 +130,12 @@ skyphone run
 
 # Oppure configurazione e avvio con un comando: auto-login, avvio adb, autoconnessione emulatore, prefetch e pulizia
 skyphone up --voice
-skyphone up --voice --mic phone   # parla nel microfono del telefono Android 11+ invece che in quello del computer
-skyphone up --voice --speed ultrafast   # livello vocale a latenza minima (fino a 10x di quota)
+
+# parla nel microfono del telefono Android 11+ invece che in quello del computer
+skyphone up --voice --mic phone
+
+# livello vocale a latenza minima (fino a 10x di quota)
+skyphone up --voice --speed ultrafast
 
 # Esegue una singola istruzione delimitata ed esce al completamento
 skyphone run --once --max-duration 60 --text "Apri Impostazioni e controlla l'utilizzo della batteria"
@@ -134,10 +151,14 @@ skyphone run --dry-run --phone-audio
 skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 
 # Preset per emulatori in un clic
-skyphone connect mumu         # MuMu Player: 127.0.0.1:16384 / 5555
-skyphone connect ldplayer     # LDPlayer: 127.0.0.1:5555 / 5557
-skyphone connect nox          # Nox: 127.0.0.1:62001 / 62025
-skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
+# MuMu Player: 127.0.0.1:16384 / 5555
+skyphone connect mumu
+# LDPlayer: 127.0.0.1:5555 / 5557
+skyphone connect ldplayer
+# Nox: 127.0.0.1:62001 / 62025
+skyphone connect nox
+# BlueStacks: 127.0.0.1:5555
+skyphone connect bluestacks
 
 # Ispeziona dispositivi, display pieghevoli e dimensioni dello stream negoziate
 skyphone devices --displays --json
@@ -149,21 +170,41 @@ skyphone devices --displays --json
 
 ## 🖥️ App desktop (macOS e Windows)
 
+Preferisci una finestra visiva al terminale? L'app nativa unisce un'icona nella barra dei menu / vassoio di sistema all'anteprima del telefono in tempo reale — accedi con ChatGPT, collega via USB, ADB wireless o emulatore, poi parla o scrivi per vedere Skydive controllare il tuo schermo. **[Scarica l'app desktop v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
 <div align="center">
+<table>
+<tr>
+<td width="33%" align="center">
 
-<img src="../assets/app-connected.png" alt="App skyphone con anteprima live del telefono connesso e controlli vocali e testuali" width="920" />
+<img src="../assets/app-signin.png" alt="Schermata di accesso con ChatGPT OAuth e importazione da Codex CLI" width="280" />
 
-Preferisci una finestra visiva al terminale? L'app nativa unisce un'icona nella barra dei menu / vassoio di sistema all'anteprima del telefono in tempo reale —— accedi con ChatGPT, collega via USB, ADB wireless o emulatore, poi parla o scrivi per vedere Skydive controllare il tuo schermo. **[Scarica l'app desktop v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+<sub><b>1. Accedi</b><br />ChatGPT OAuth o importazione da Codex CLI</sub>
 
-<img src="../assets/app-signin.png" alt="Schermata di accesso con ChatGPT OAuth e importazione da Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Ricerca automatica di dispositivi USB, ADB wireless e iOS Simulator" width="440" />
+</td>
+<td width="33%" align="center">
 
+<img src="../assets/app-idle.png" alt="Ricerca automatica di dispositivi USB, ADB wireless e iOS Simulator" width="280" />
+
+<sub><b>2. Collega</b><br />Rilevamento automatico di USB, ADB wireless e iOS</sub>
+
+</td>
+<td width="33%" align="center">
+
+<img src="../assets/app-connected.png" alt="App skyphone con anteprima live del telefono connesso e controlli vocali e testuali" width="280" />
+
+<sub><b>3. Controllo live</b><br />Voce o testo con anteprima in tempo reale</sub>
+
+</td>
+</tr>
+</table>
 </div>
 
 ---
 
 <a id="use-with-ai-agents"></a>
 
-## Uso con agent IA
+## 🤖 Uso con agent IA
 
 Registra una sola volta lo [skill `skyphone`](../../skills/skyphone/SKILL.md) incluso e il server MCP stdio, poi lascia che il tuo coding agent diagnostichi e controlli il telefono in autonomia:
 
@@ -173,11 +214,16 @@ skyphone skill install
 # Opzioni: --agent codex|claude|agents|all · --dir <percorso> · --print · --force
 
 # 2. Registra il server MCP skyphone (esegue il backup della configurazione esistente in .bak)
-skyphone mcp install --agent codex      # scrive ~/.codex/config.toml
-skyphone mcp install --agent claude     # unisce ./.mcp.json
-skyphone mcp install --agent cursor     # unisce ./.mcp.json
+# scrive ~/.codex/config.toml
+skyphone mcp install --agent codex
 
-# 3. Esegue un controllo di integrità adatto agli agent (checks[] JSON con comandi `fix` eseguibili)
+# unisce ./.mcp.json
+skyphone mcp install --agent claude
+
+# unisce ./.mcp.json
+skyphone mcp install --agent cursor
+
+# 3. Esegue un controllo di integrità adatto agli agent (checks[] JSON con comandi fix eseguibili)
 skyphone doctor --json
 ```
 
@@ -205,7 +251,7 @@ Poi chiedi in modo naturale — ad esempio *"Connettiti al mio telefono e apri I
 
 <a id="how-skyphone-works"></a>
 
-## Come funziona skyphone
+## ⚙️ Come funziona skyphone
 
 ```mermaid
 flowchart LR
@@ -245,7 +291,7 @@ flowchart LR
 
 <a id="speed-tiers-and-latency"></a>
 
-## Livelli di velocità e latenza
+## ⚡ Livelli di velocità e latenza
 
 Scegli `--speed` su `run` / `up` / `serve` (oppure `speed` in `start_session` di MCP) per bilanciare latenza e quota:
 
@@ -267,13 +313,13 @@ Da combinare con `--reasoning low|medium|high|xhigh` (predefinito `low`) per reg
 | **Iniezione controlli Android** | **~2 ms** | Scrittura sul socket di controllo locale di scrcpy |
 | **Livelli di stream USB / wireless** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | Bitrate adattivo basato su perdita RTCP e RTT (`--no-adaptive-bitrate` per disattivarlo) |
 | **Pipeline del simulatore iOS** | **~19.7 fps · ~49 ms capture+encode** | Simulatore iPhone 17 (`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264; RTT HTTP del tocco W3C ~0,58 s |
-| **Verifica automatizzata** | **120+ test · CI Ubuntu + macOS** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([workflow](../../.github/workflows/ci.yml)) |
+| **Verifica automatizzata** | **Test unitari, di integrazione e dispositivi simulati · CI Ubuntu + macOS** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([workflow](../../.github/workflows/ci.yml)) |
 
 ---
 
 <a id="feature-matrix"></a>
 
-## Matrice delle funzionalità
+## 📊 Matrice delle funzionalità
 
 | Funzionalità | Android (USB / Wireless) | Emulatori (MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
@@ -294,7 +340,7 @@ Da combinare con `--reasoning low|medium|high|xhigh` (predefinito `low`) per reg
 
 <a id="ios-simulator-and-device-support"></a>
 
-## Supporto per simulatore e dispositivi iOS
+## 📱 Supporto per simulatore e dispositivi iOS
 
 Compila con `--features ios` (oppure scarica la CLI v0.1.0 per macOS che lo include già; usa `--release` in compilazione per una decodifica MJPEG e una codifica OpenH264 fluide) ed esegui WebDriverAgent su un simulatore avviato (`CODE_SIGNING_ALLOWED=NO`, nessun Apple ID richiesto):
 
@@ -324,17 +370,19 @@ cargo build --release --features ios
 
 <a id="command-reference"></a>
 
-## Riferimento comandi
+## 📖 Riferimento comandi
 
 Flag globali (prima o dopo qualsiasi sottocomando): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`), `--adb <path>` (`SKYPHONE_ADB_OVERRIDE`; ripiega su `PATH`, `SKYPHONE_ADB`, quindi sull'`adb` incluso in MuMu).
 
 ### Autenticazione
+
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
   - OAuth 2.0 PKCE nel browser verso ChatGPT per impostazione predefinita (URL cliccabile, pagina di callback locale su `localhost:1455/auth/callback` e avviso se l'account è Free o senza abbonamento attivo). `--manual` incolla l'URL di callback su host SSH/headless; `--force` ripete l'accesso anche con credenziali valide; `--status` stampa piano/scadenza/percorso ed esce con codice non zero se disconnesso.
 - **`skyphone logout`**
   - Rimuove le credenziali salvate in `~/.skyphone/`; rifiuta di eliminare percorsi esterni `--auth-file`.
 
 ### Onboarding degli agent e sessioni in background
+
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Controlla binario, autenticazione, rete, `adb`, dispositivi, `scrcpy_server`, stato del dispositivo e microfono; restituisce `ok` / `warn` / `fail` più comandi `fix` eseguibili. `--prefetch` scarica `scrcpy-server`; `--fix` pulisce i processi `app_process` scrcpy orfani e le voci `adb forward` obsolete.
 - **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
@@ -347,6 +395,7 @@ Flag globali (prima o dopo qualsiasi sottocomando): `--auth-file <path>` (`SKYPH
   - Scrive o unisce la configurazione del client MCP (salva i file esistenti in `.bak`, salta se già configurato).
 
 ### Dispositivi, app e navigazione
+
 - **`skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`** — Pairing debug wireless Android 11+ (supporta la variabile `SKYPHONE_PAIR_CODE`).
 - **`skyphone connect <ip:port|preset>`** — Connessione ADB wireless; preset: `mumu`, `ldplayer`, `nox`, `bluestacks`.
 - **`skyphone devices [--platform all|android|ios] [--max-long-edge 1056] [--displays] [--json]`** — Elenca dispositivi Android e/o iOS, DPI/punti, dimensione stream e display (`--platform ios` richiede `--features ios`).
@@ -354,6 +403,7 @@ Flag globali (prima o dopo qualsiasi sottocomando): `--auth-file <path>` (`SKYPH
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Inietta gesti di sistema o eventi tasto.
 
 ### Sessioni in tempo reale e server
+
 - **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
   - Avvia una o più sessioni vocali/testuali in tempo reale concorrenti (predefiniti: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`). `--ios` punta a un simulatore/dispositivo iOS tramite WebDriverAgent (`SKYPHONE_WDA_URL`, predefinito `http://127.0.0.1:8100`).`--mic computer|phone` seleziona il microfono vocale (predefinito `computer`; `phone` cattura il microfono del dispositivo Android 11+ tramite scrcpy `audio_source=mic` con fallback su `mic-voice-communication` / `mic-voice-recognition`, è mutuamente esclusivo con `--phone-audio` e non supportato su `--ios`).
   - **Codec e fallback:** Skydive (`/realtime/sd`) attualmente negozia **solo H.264**; `--video-codec h265` è pensato per `--dry-run` o endpoint la cui risposta SDP negozia H.265. Se H.264 si blocca, il fallback automatico passa a H.265 solo se il SDP remoto ha negoziato H.265 (altrimenti riavvia la cattura H.264); `--no-codec-fallback` disabilita questo fallback/riavvio automatico.
@@ -366,7 +416,7 @@ Flag globali (prima o dopo qualsiasi sottocomando): `--auth-file <path>` (`SKYPH
 
 <a id="prerequisites-and-limits"></a>
 
-## Prerequisiti e limiti
+## ⚠️ Prerequisiti e limiti
 
 - **scrcpy-server v5.1:** Scaricato automaticamente al primo utilizzo in `~/.skyphone/bin/scrcpy-server-v5.1` con verifica SHA-256 (`SKYPHONE_SCRCPY_SERVER` per cambiarlo, oppure `skyphone doctor --prefetch`).
 - **Piano ChatGPT:** **ChatGPT Plus, Pro e ProMax** sono tutti supportati per le sessioni `/realtime/sd`; è richiesto un abbonamento ChatGPT a pagamento attivo (gli account Free non supportano il controllo Skydive in tempo reale).
@@ -384,37 +434,41 @@ Flag globali (prima o dopo qualsiasi sottocomando): `--auth-file <path>` (`SKYPH
 
 <a id="faq"></a>
 
-## FAQ
+## ❓ FAQ
 
 <details>
 <summary><strong>Posso usare skyphone con ChatGPT Plus o una chiave API?</strong></summary>
 
 Sì — **ChatGPT Plus, Pro e ProMax** funzionano tutti con un abbonamento ChatGPT a pagamento attivo. Il controllo in tempo reale chiama l'endpoint `/realtime/sd` di ChatGPT usando il tuo accesso ChatGPT (OAuth nel browser o credenziali Codex CLI importate), non una chiave API della piattaforma. Gli account Free necessitano di un abbonamento a pagamento per le sessioni Skydive. Gli strumenti MCP diretti (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) non usano Skydive e funzionano senza abbonamento.
+
 </details>
 
 <details>
 <summary><strong>Come accedo su un server remoto o dentro Codex CLI?</strong></summary>
 
 Dentro Codex (o su qualsiasi macchina con `~/.codex/auth.json`), esegui `skyphone login --import-codex` — oppure `skyphone up`, che importa automaticamente le credenziali Codex quando stdin non è interattivo. Su host SSH/headless, esegui `skyphone login --manual`, apri l'URL stampato in un qualsiasi browser e incolla nel terminale l'indirizzo reindirizzato `http://localhost:1455/auth/callback?code=...&state=...` (è normale che la pagina nel browser non si carichi).
+
 </details>
 
 <details>
 <summary><strong>Perché lo schermo diventa nero sulle pagine di pagamento o password?</strong></summary>
 
 Quelle app contrassegnano le finestre con `FLAG_SECURE` di Android, che vieta la cattura dello schermo a livello di sistema operativo — `scrcpy` riceve quindi frame neri. Completa manualmente il passaggio protetto sul telefono; `skyphone` mantiene aperta la sessione WebRTC e riprende appena tornano i frame normali.
+
 </details>
 
 <details>
 <summary><strong>skyphone chiede conferma prima di inviare messaggi o effettuare acquisti?</strong></summary>
 
 No. `skyphone` è volutamente non bloccante: qualsiasi schermo che ADB può specchiare può essere controllato dal modello. Usa istruzioni ben delimitate, prova prima su dispositivi secondari o emulatori e interrompi subito le sessioni con `Ctrl+C`, `skyphone stop --all`, HTTP `POST /stop` o MCP `stop_session`.
+
 </details>
 
 ---
 
 <a id="contributing"></a>
 
-## Contribuire
+## 🤝 Contribuire
 
 I contributi sono benvenuti — in particolare report di compatibilità su dispositivi reali, casi limite di gesti/risoluzioni e miglioramenti agli strumenti MCP. Esegui gli stessi controlli della [CI](../../.github/workflows/ci.yml) prima di aprire una pull request:
 
@@ -434,13 +488,13 @@ Le risorse del brand si trovano in [`docs/assets/logo.svg`](../../docs/assets/lo
 
 <a id="license"></a>
 
-## Licenza
+## ⚖️ Licenza
 
 ChatGPT e Skydive sono marchi di OpenAI.
 
 Rilasciato con doppia licenza a tua scelta: [Licenza MIT](../../LICENSE) oppure [Licenza Apache, Versione 2.0](../../LICENSE). Copyright skyphone contributors.
 
-## Cronologia delle stelle
+## ⭐ Cronologia delle stelle
 
 <a href="https://www.star-history.com/?repos=qybaihe%2Fskyphone&type=date&legend=top-left">
  <picture>

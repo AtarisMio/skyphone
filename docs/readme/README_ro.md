@@ -40,18 +40,21 @@ Configurează și pornește https://github.com/qybaihe/skyphone (instalează CLI
 <td width="33%" valign="top">
 
 ### ⚡ WebRTC fără transcodare
+
 `scrcpy-server` v5.1 (descărcare automată verificată SHA-256) codifică H.264 o singură dată în MediaCodec-ul hardware al telefonului. `skyphone` împachetează Annex-B direct în RTP (`STAP-A` / `FU-A` / `AP`) la **~2% CPU** și **17–24 fps** măsurate, cu fallback H.265 verificat prin SDP.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🎯 Geometrie atomică pe orice ecran
+
 Fără rezoluții hardcodate. Fluxurile scalează de la `wm size` la cadre aliniate la 16 px (`--max-long-edge 1056`) printr-un instantaneu atomic cu 3 straturi (**Logic → Video → Pixel**). Comută instant între portret, peisaj și ecrane pliabile sau controlează mai multe telefoane simultan pe `scid`-uri și porturi izolate.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🤖 Conceput pentru agenți din start
+
 `skyphone skill install` și `skyphone mcp install` conectează Codex, Claude Code și Cursor într-un singur pas. Agenții se autodiagnostichează prin `skyphone doctor --json` (comenzi `fix` executabile), rulează sarcini delimitate cu `run --once` sau rămân rezidenți cu `up --daemon`.
 
 </td>
@@ -62,7 +65,7 @@ Fără rezoluții hardcodate. Fluxurile scalează de la `wm size` la cadre alini
 
 <a id="quick-start"></a>
 
-## Pornire rapidă
+## 🚀 Pornire rapidă
 
 **Cerințe preliminare:** `adb`, `libopus` + `pkg-config` (la compilarea din sursă; Rust **1.85+**), un dispozitiv sau emulator Android cu depanare USB activată și un **abonament ChatGPT plătit activ (Plus, Pro sau ProMax)**.
 
@@ -89,7 +92,7 @@ brew install opus pkg-config android-platform-tools
 # Dependințe de sistem pe Ubuntu / Debian
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# Compilează și instalează CLI-ul dintr-un singur fișier (adaugă `--features ios` pentru suport simulator iOS)
+# Compilează și instalează CLI-ul dintr-un singur fișier (adaugă --features ios pentru suport simulator iOS)
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -98,13 +101,23 @@ cargo install --path .
 ### 2. Autentificare
 
 ```bash
-skyphone login                   # Recomandat: deschide browserul + pagina de callback pe localhost
-skyphone login --import-codex    # Sau reutilizează autentificarea Codex CLI (~/.codex/auth.json sau specifică o cale)
-skyphone login --manual          # SSH / headless: deschide URL-ul oriunde și lipește URL-ul de callback redirecționat
+# Recomandat: deschide browserul + pagina de callback pe localhost
+skyphone login
 
-skyphone login --status          # Verifică abonamentul, expirarea și calea credențialelor (nu afișează niciodată tokenuri)
-skyphone login --force           # Schimbă contul / reautentifică-te
-skyphone logout                  # Șterge ~/.skyphone/auth.json (nu șterge niciodată căi externe --auth-file)
+# Sau reutilizează autentificarea Codex CLI (~/.codex/auth.json sau specifică o cale)
+skyphone login --import-codex
+
+# SSH / headless: deschide URL-ul oriunde și lipește URL-ul de callback redirecționat
+skyphone login --manual
+
+# Verifică abonamentul, expirarea și calea credențialelor (nu afișează niciodată tokenuri)
+skyphone login --status
+
+# Schimbă contul / reautentifică-te
+skyphone login --force
+
+# Șterge ~/.skyphone/auth.json (nu șterge niciodată căi externe --auth-file)
+skyphone logout
 ```
 
 Credențialele sunt salvate în `~/.skyphone/auth.json` (`0600`, reînnoite automat). Suprascrie cu `--auth-file <path>` sau `SKYPHONE_AUTH_FILE`.
@@ -117,8 +130,12 @@ skyphone run
 
 # Sau configurare și pornire într-o comandă: auto-login, pornire adb, autoconectare emulator, prefetch, curățare
 skyphone up --voice
-skyphone up --voice --mic phone   # vorbiți la microfonul telefonului cu Android 11+ în locul microfonului computerului
-skyphone up --voice --speed ultrafast   # nivel vocal cu latență minimă (până la 10x cotă)
+
+# vorbiți la microfonul telefonului cu Android 11+ în locul microfonului computerului
+skyphone up --voice --mic phone
+
+# nivel vocal cu latență minimă (până la 10x cotă)
+skyphone up --voice --speed ultrafast
 
 # Rulează o singură instrucțiune delimitată și iese la finalizare
 skyphone run --once --max-duration 60 --text "Deschide Setările și verifică consumul bateriei"
@@ -134,10 +151,14 @@ skyphone run --dry-run --phone-audio
 skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 
 # Presetări de emulator dintr-un clic
-skyphone connect mumu         # MuMu Player: 127.0.0.1:16384 / 5555
-skyphone connect ldplayer     # LDPlayer: 127.0.0.1:5555 / 5557
-skyphone connect nox          # Nox: 127.0.0.1:62001 / 62025
-skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
+# MuMu Player: 127.0.0.1:16384 / 5555
+skyphone connect mumu
+# LDPlayer: 127.0.0.1:5555 / 5557
+skyphone connect ldplayer
+# Nox: 127.0.0.1:62001 / 62025
+skyphone connect nox
+# BlueStacks: 127.0.0.1:5555
+skyphone connect bluestacks
 
 # Inspectează dispozitivele, ecranele pliabile și dimensiunile negociate ale fluxului
 skyphone devices --displays --json
@@ -149,21 +170,41 @@ skyphone devices --displays --json
 
 ## 🖥️ Aplicație desktop (macOS & Windows)
 
+Preferi o fereastră vizuală în locul terminalului? Aplicația nativă combină o pictogramă în bara de meniu / tava de sistem cu o previzualizare a telefonului în timp real — autentifică-te cu ChatGPT, conectează prin USB, ADB wireless sau emulator și vorbește sau scrie pentru a vedea cum Skydive îți controlează ecranul. **[Descarcă aplicația desktop v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
 <div align="center">
+<table>
+<tr>
+<td width="33%" align="center">
 
-<img src="../assets/app-connected.png" alt="Aplicația skyphone cu previzualizare live a telefonului conectat și comenzi vocale și text" width="920" />
+<img src="../assets/app-signin.png" alt="Ecran de autentificare prin ChatGPT OAuth și import din Codex CLI" width="280" />
 
-Preferi o fereastră vizuală în locul terminalului? Aplicația nativă combină o pictogramă în bara de meniu / tava de sistem cu o previzualizare a telefonului în timp real —— autentifică-te cu ChatGPT, conectează prin USB, ADB wireless sau emulator și vorbește sau scrie pentru a vedea cum Skydive îți controlează ecranul. **[Descarcă aplicația desktop v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+<sub><b>1. Autentificare</b><br />ChatGPT OAuth sau import din Codex CLI</sub>
 
-<img src="../assets/app-signin.png" alt="Ecran de autentificare prin ChatGPT OAuth și import din Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Detectare automată a dispozitivelor USB, ADB wireless și iOS Simulator" width="440" />
+</td>
+<td width="33%" align="center">
 
+<img src="../assets/app-idle.png" alt="Detectare automată a dispozitivelor USB, ADB wireless și iOS Simulator" width="280" />
+
+<sub><b>2. Conectare</b><br />Detectare automată USB, ADB wireless și iOS</sub>
+
+</td>
+<td width="33%" align="center">
+
+<img src="../assets/app-connected.png" alt="Aplicația skyphone cu previzualizare live a telefonului conectat și comenzi vocale și text" width="280" />
+
+<sub><b>3. Control live</b><br />Voce sau text cu previzualizare în timp real</sub>
+
+</td>
+</tr>
+</table>
 </div>
 
 ---
 
 <a id="use-with-ai-agents"></a>
 
-## Utilizare cu agenți AI
+## 🤖 Utilizare cu agenți AI
 
 Înregistrează o singură dată [skill-ul `skyphone`](../../skills/skyphone/SKILL.md) inclus și serverul MCP stdio, apoi lasă agentul tău de programare să diagnosticheze și să controleze telefonul autonom:
 
@@ -173,11 +214,16 @@ skyphone skill install
 # Opțiuni: --agent codex|claude|agents|all · --dir <cale> · --print · --force
 
 # 2. Înregistrează serverul MCP skyphone (salvează configurația existentă în .bak)
-skyphone mcp install --agent codex      # scrie ~/.codex/config.toml
-skyphone mcp install --agent claude     # îmbină ./.mcp.json
-skyphone mcp install --agent cursor     # îmbină ./.mcp.json
+# scrie ~/.codex/config.toml
+skyphone mcp install --agent codex
 
-# 3. Rulează o verificare de stare adaptată agenților (checks[] JSON cu comenzi `fix` executabile)
+# îmbină ./.mcp.json
+skyphone mcp install --agent claude
+
+# îmbină ./.mcp.json
+skyphone mcp install --agent cursor
+
+# 3. Rulează o verificare de stare adaptată agenților (checks[] JSON cu comenzi fix executabile)
 skyphone doctor --json
 ```
 
@@ -205,7 +251,7 @@ Apoi adresează-i o cerere naturală — de ex. *„Conectează-te la telefonul 
 
 <a id="how-skyphone-works"></a>
 
-## Cum funcționează skyphone
+## ⚙️ Cum funcționează skyphone
 
 ```mermaid
 flowchart LR
@@ -245,7 +291,7 @@ flowchart LR
 
 <a id="speed-tiers-and-latency"></a>
 
-## Niveluri de viteză și latență
+## ⚡ Niveluri de viteză și latență
 
 Alege `--speed` pe `run` / `up` / `serve` (sau `speed` în `start_session` MCP) pentru a echilibra latența și cota:
 
@@ -267,13 +313,13 @@ Combină cu `--reasoning low|medium|high|xhigh` (implicit `low`) pentru a regla 
 | **Injecție comenzi Android** | **~2 ms** | Scriere în socketul local de control scrcpy |
 | **Niveluri flux USB / wireless** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | Rată de biți adaptivă după pierderile RTCP și RTT (`--no-adaptive-bitrate` pentru dezactivare) |
 | **Pipeline simulator iOS** | **~19.7 fps · ~49 ms capture+encode** | Simulator iPhone 17 (`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264; RTT HTTP atingere W3C ~0,58 s |
-| **Verificare automată** | **120+ teste · CI Ubuntu + macOS** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([workflow](../../.github/workflows/ci.yml)) |
+| **Verificare automată** | **Teste unitare, de integrare și dispozitive simulate · CI Ubuntu + macOS** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([workflow](../../.github/workflows/ci.yml)) |
 
 ---
 
 <a id="feature-matrix"></a>
 
-## Matrice de funcții
+## 📊 Matrice de funcții
 
 | Capabilitate | Android (USB / Wireless) | Emulatoare (MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
@@ -294,7 +340,7 @@ Combină cu `--reasoning low|medium|high|xhigh` (implicit `low`) pentru a regla 
 
 <a id="ios-simulator-and-device-support"></a>
 
-## Suport pentru simulator și dispozitive iOS
+## 📱 Suport pentru simulator și dispozitive iOS
 
 Compilează cu `--features ios` (sau descarcă CLI-ul v0.1.0 pentru macOS, care îl include; folosește `--release` la compilare pentru decodare MJPEG și codare OpenH264 fluide) și rulează WebDriverAgent pe un simulator pornit (`CODE_SIGNING_ALLOWED=NO`, fără Apple ID):
 
@@ -324,17 +370,19 @@ cargo build --release --features ios
 
 <a id="command-reference"></a>
 
-## Referință comenzi
+## 📖 Referință comenzi
 
 Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`), `--adb <path>` (`SKYPHONE_ADB_OVERRIDE`; caută în `PATH`, `SKYPHONE_ADB`, apoi în `adb`-ul inclus în MuMu).
 
 ### Autentificare
+
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
   - Implicit OAuth 2.0 PKCE în browser către ChatGPT (URL clicabil, pagină locală de callback pe `localhost:1455/auth/callback` și notificare pentru conturile Free sau fără abonament activ). `--manual` lipește URL-ul de callback pe gazde SSH/headless; `--force` se autentifică din nou chiar dacă există credențiale valide; `--status` afișează abonamentul/expirarea/calea și iese cu cod diferit de zero dacă nu ești autentificat.
 - **`skyphone logout`**
   - Șterge credențialele salvate în `~/.skyphone/`; refuză ștergerea căilor externe `--auth-file`.
 
 ### Integrarea agenților și sesiuni în fundal
+
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Verifică binarul, autentificarea, rețeaua, `adb`, dispozitivele, `scrcpy_server`, starea dispozitivului și microfonul; returnează `ok` / `warn` / `fail` plus comenzi `fix` executabile. `--prefetch` descarcă `scrcpy-server`; `--fix` curăță procesele `app_process` scrcpy rămase și intrările învechite `adb forward`.
 - **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
@@ -347,6 +395,7 @@ Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` 
   - Scrie sau îmbină configurația clientului MCP (salvează fișierele existente în `.bak`, sare peste dacă este deja configurat).
 
 ### Dispozitive, aplicații și navigare
+
 - **`skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`** — Asociere prin depanare wireless Android 11+ (suportă variabila `SKYPHONE_PAIR_CODE`).
 - **`skyphone connect <ip:port|preset>`** — Conectare ADB wireless; presetări: `mumu`, `ldplayer`, `nox`, `bluestacks`.
 - **`skyphone devices [--platform all|android|ios] [--max-long-edge 1056] [--displays] [--json]`** — Listează dispozitive Android și/sau iOS, DPI/puncte, dimensiunea fluxului și ecranele (`--platform ios` necesită `--features ios`).
@@ -354,6 +403,7 @@ Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` 
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Injectează gesturi de sistem sau evenimente de taste.
 
 ### Sesiuni în timp real și servere
+
 - **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
   - Pornește una sau mai multe sesiuni concurente de voce/text în timp real (implicite: USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`). `--ios` țintește un simulator/dispozitiv iOS prin WebDriverAgent (`SKYPHONE_WDA_URL`, implicit `http://127.0.0.1:8100`).`--mic computer|phone` selectează microfonul vocal (implicit `computer`; `phone` capturează microfonul dispozitivului Android 11+ prin scrcpy `audio_source=mic` cu rezervă la `mic-voice-communication` / `mic-voice-recognition`, se exclude cu `--phone-audio` și nu este acceptat pe `--ios`).
   - **Codec și fallback:** Skydive (`/realtime/sd`) negociază în prezent **doar H.264**; `--video-codec h265` este pentru `--dry-run` sau puncte finale al căror răspuns SDP negociază H.265. Dacă H.264 se blochează, fallback-ul automat comută la H.265 doar când SDP-ul de la distanță a negociat H.265 (altfel repornește captura H.264); `--no-codec-fallback` dezactivează acest fallback/repornire automată.
@@ -366,7 +416,7 @@ Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` 
 
 <a id="prerequisites-and-limits"></a>
 
-## Cerințe preliminare și limite
+## ⚠️ Cerințe preliminare și limite
 
 - **scrcpy-server v5.1:** Descărcat automat la prima utilizare în `~/.skyphone/bin/scrcpy-server-v5.1` cu verificare SHA-256 (`SKYPHONE_SCRCPY_SERVER` pentru suprascriere sau `skyphone doctor --prefetch`).
 - **Abonament ChatGPT:** **ChatGPT Plus, Pro și ProMax** sunt toate acceptate pentru sesiunile `/realtime/sd`; este necesar un abonament ChatGPT plătit activ (conturile Free nu acceptă controlul Skydive în timp real).
@@ -384,37 +434,41 @@ Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` 
 
 <a id="faq"></a>
 
-## Întrebări frecvente
+## ❓ Întrebări frecvente
 
 <details>
 <summary><strong>Pot folosi skyphone cu ChatGPT Plus sau o cheie API?</strong></summary>
 
 Da — **ChatGPT Plus, Pro și ProMax** funcționează toate cu un abonament ChatGPT plătit activ. Controlul în timp real apelează punctul final `/realtime/sd` din ChatGPT folosind autentificarea ta ChatGPT (OAuth în browser sau credențiale Codex CLI importate), nu o cheie API de platformă. Conturile Free au nevoie de un abonament plătit pentru sesiunile Skydive. Instrumentele MCP directe (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) nu folosesc Skydive și funcționează fără abonament.
+
 </details>
 
 <details>
 <summary><strong>Cum mă autentific pe un server la distanță sau în Codex CLI?</strong></summary>
 
 În Codex (sau pe orice mașină cu `~/.codex/auth.json`), rulează `skyphone login --import-codex` — sau `skyphone up`, care importă automat credențialele Codex când stdin este neinteractiv. Pe gazde SSH/headless, rulează `skyphone login --manual`, deschide URL-ul afișat în orice browser și lipește înapoi în terminal adresa redirecționată `http://localhost:1455/auth/callback?code=...&state=...` (este normal ca pagina din browser să nu se încarce).
+
 </details>
 
 <details>
 <summary><strong>De ce devine ecranul negru pe paginile de plată sau de parolă?</strong></summary>
 
 Aceste aplicații își marchează ferestrele cu `FLAG_SECURE` din Android, ceea ce interzice captura ecranului la nivel de sistem — `scrcpy` primește cadre negre. Finalizează manual pasul securizat pe telefon; `skyphone` menține sesiunea WebRTC deschisă și reia imediat ce revin cadrele normale.
+
 </details>
 
 <details>
 <summary><strong>Cere skyphone confirmare înainte de a trimite mesaje sau de a face cumpărături?</strong></summary>
 
 Nu. `skyphone` este intenționat neblocant: orice ecran pe care ADB îl poate oglindi poate fi operat de model. Folosește instrucțiuni bine delimitate, testează mai întâi pe dispozitive secundare sau emulatoare și oprește imediat sesiunile cu `Ctrl+C`, `skyphone stop --all`, HTTP `POST /stop` sau MCP `stop_session`.
+
 </details>
 
 ---
 
 <a id="contributing"></a>
 
-## Contribuții
+## 🤝 Contribuții
 
 Contribuțiile sunt binevenite — în special rapoarte de compatibilitate pe dispozitive reale, cazuri limită de gesturi/rezoluții și îmbunătățiri ale instrumentelor MCP. Rulează aceleași verificări ca în [CI](../../.github/workflows/ci.yml) înainte de a deschide un pull request:
 
@@ -434,13 +488,13 @@ Resursele mărcii se găsesc în [`docs/assets/logo.svg`](../../docs/assets/logo
 
 <a id="license"></a>
 
-## Licență
+## ⚖️ Licență
 
 ChatGPT și Skydive sunt mărci comerciale ale OpenAI.
 
 Licențiat dual, la alegerea ta, sub [Licența MIT](../../LICENSE) sau [Licența Apache, Versiunea 2.0](../../LICENSE). Drepturi de autor aparțin contribuitorilor skyphone.
 
-## Istoricul stelelor
+## ⭐ Istoricul stelelor
 
 <a href="https://www.star-history.com/?repos=qybaihe%2Fskyphone&type=date&legend=top-left">
  <picture>
