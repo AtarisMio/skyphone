@@ -18,12 +18,16 @@ pub enum AppPhase {
     Connecting,
     Streaming,
     Controlling,
+    Reconnecting,
     Error,
 }
 
 impl AppPhase {
     pub fn is_session_active(self) -> bool {
-        matches!(self, Self::Connecting | Self::Streaming | Self::Controlling)
+        matches!(
+            self,
+            Self::Connecting | Self::Streaming | Self::Controlling | Self::Reconnecting
+        )
     }
 }
 
@@ -40,6 +44,10 @@ pub struct AuthSnapshot {
     pub oauth_waiting: bool,
 }
 
+fn default_device_status() -> String {
+    "online".to_owned()
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DeviceSummary {
     pub id: String,
@@ -49,7 +57,29 @@ pub struct DeviceSummary {
     pub is_simulator: bool,
     pub width: u32,
     pub height: u32,
+    #[serde(default = "default_device_status")]
+    pub status: String,
+    #[serde(default)]
+    pub connection: String,
 }
+
+impl DeviceSummary {
+    pub fn is_online(&self) -> bool {
+        self.status.is_empty() || self.status == "online"
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct ActionEvent {
+    pub id: String,
+    pub kind: String,
+    pub raw_type: String,
+    pub status: String,
+    pub timestamp_ms: f64,
+}
+
+pub const MAX_ACTION_EVENTS: usize = 60;
+pub const MAX_ACTIVITY_LOGS: usize = 100;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct TelemetrySnapshot {
@@ -99,7 +129,17 @@ pub struct AppSnapshot {
     pub mic_source: String,
     pub mic_label: String,
     pub last_action: Option<String>,
+    #[serde(default)]
+    pub actions: Vec<ActionEvent>,
+    #[serde(default)]
+    pub activity_log: Vec<String>,
+    #[serde(default)]
+    pub current_instruction: Option<String>,
     pub error: Option<String>,
+    #[serde(default)]
+    pub error_kind: Option<String>,
+    #[serde(default)]
+    pub refreshing: bool,
     pub status_line: String,
     pub tray_title: String,
 }
@@ -211,7 +251,30 @@ impl AppCore {
         self.snapshot.telemetry = TelemetrySnapshot::default();
         self.snapshot.phase = AppPhase::SignedOut;
         self.snapshot.error = None;
+        self.snapshot.error_kind = None;
+        self.snapshot.current_instruction = None;
+        self.snapshot.actions.clear();
+        self.snapshot.activity_log.clear();
         self.refresh_auth();
+    }
+
+    pub fn set_refreshing(&mut self, refreshing: bool) {
+        self.snapshot.refreshing = refreshing;
+    }
+
+    pub fn set_instruction(&mut self, text: Option<String>) {
+        if let Some(t) = &text {
+            self.push_log(format!("instruction · {t}"));
+        }
+        self.snapshot.current_instruction = text;
+    }
+
+    pub fn push_log(&mut self, line: String) {
+        if self.snapshot.activity_log.len() >= MAX_ACTIVITY_LOGS {
+            let drop = self.snapshot.activity_log.len() - MAX_ACTIVITY_LOGS + 1;
+            self.snapshot.activity_log.drain(..drop);
+        }
+        self.snapshot.activity_log.push(line);
     }
 
     /// Applies a fresh device poll. Returns a device to auto-connect when signed in and exactly
@@ -219,17 +282,24 @@ impl AppCore {
     pub fn apply_devices(&mut self, devices: Vec<DeviceSummary>) -> Option<DeviceSummary> {
         if let Some(prev) = &self.snapshot.active_device {
             self.suppressed_autoconnect = None;
-            if !devices.iter().any(|d| d.id == prev.id) {
+            if !devices.iter().any(|d| d.id == prev.id && d.is_online()) {
                 self.suppressed_autoconnect = Some(prev.id.clone());
             }
         }
         self.snapshot.devices = devices;
+        let first_online = self
+            .snapshot
+            .devices
+            .iter()
+            .find(|d| d.is_online())
+            .or_else(|| self.snapshot.devices.first())
+            .map(|d| d.id.clone());
         if let Some(sel) = &self.snapshot.selected_device {
             if !self.snapshot.devices.iter().any(|d| &d.id == sel) {
-                self.snapshot.selected_device = self.snapshot.devices.first().map(|d| d.id.clone());
+                self.snapshot.selected_device = first_online;
             }
         } else {
-            self.snapshot.selected_device = self.snapshot.devices.first().map(|d| d.id.clone());
+            self.snapshot.selected_device = first_online;
         }
 
         let mut auto_target = None;
@@ -241,13 +311,16 @@ impl AppCore {
                 self.suppressed_autoconnect = None;
             } else {
                 self.snapshot.phase = AppPhase::DeviceFound;
+                let mut online = self.snapshot.devices.iter().filter(|d| d.is_online());
+                let only = online.next();
                 if self.snapshot.preferences.auto_connect
-                    && self.snapshot.devices.len() == 1
+                    && online.next().is_none()
                     && !matches!(self.snapshot.phase, AppPhase::Error)
                 {
-                    let only = &self.snapshot.devices[0];
-                    if self.suppressed_autoconnect.as_deref() != Some(only.id.as_str()) {
-                        auto_target = Some(only.clone());
+                    if let Some(only) = only {
+                        if self.suppressed_autoconnect.as_deref() != Some(only.id.as_str()) {
+                            auto_target = Some(only.clone());
+                        }
                     }
                 }
             }
@@ -263,14 +336,40 @@ impl AppCore {
             self.sync_labels();
             return Err("Sign in with ChatGPT first.".to_owned());
         }
+        if !device.is_online() {
+            let (kind, msg) = if device.status == "unauthorized" {
+                (
+                    "unauthorized",
+                    "Allow USB debugging on your phone, then try again.",
+                )
+            } else {
+                (
+                    "device_disconnected",
+                    "This device is offline. Reconnect it and refresh.",
+                )
+            };
+            self.snapshot.error_kind = Some(kind.to_owned());
+            self.snapshot.error = Some(msg.to_owned());
+            self.snapshot.phase = AppPhase::Error;
+            self.sync_labels();
+            return Err(msg.to_owned());
+        }
         self.suppressed_autoconnect = None;
         self.snapshot.selected_device = Some(device.id.clone());
         self.snapshot.active_device = Some(device.clone());
         self.normalize_mic_for_target();
         self.snapshot.telemetry = TelemetrySnapshot::default();
         self.snapshot.last_action = None;
+        self.snapshot.actions.clear();
+        self.snapshot.activity_log.clear();
+        self.snapshot.current_instruction = None;
         self.snapshot.error = None;
+        self.snapshot.error_kind = None;
         self.snapshot.phase = AppPhase::Connecting;
+        self.push_log(format!(
+            "Connecting to {} ({})…",
+            device.name, device.detail
+        ));
         self.sync_labels();
         Ok(())
     }
@@ -279,9 +378,25 @@ impl AppCore {
         if self.snapshot.active_device.is_none() {
             return;
         }
+        let prev = self.snapshot.phase;
         self.snapshot.phase = match phase {
-            SessionPhase::Connecting | SessionPhase::Reconnecting => AppPhase::Connecting,
-            SessionPhase::Streaming => AppPhase::Streaming,
+            SessionPhase::Connecting => AppPhase::Connecting,
+            SessionPhase::Reconnecting => {
+                if prev != AppPhase::Reconnecting {
+                    self.push_log("Stream interrupted · reconnecting…".to_owned());
+                }
+                AppPhase::Reconnecting
+            }
+            SessionPhase::Streaming => {
+                if prev == AppPhase::Connecting || prev == AppPhase::Reconnecting {
+                    self.push_log(if prev == AppPhase::Reconnecting {
+                        "Stream restored".to_owned()
+                    } else {
+                        "Live stream connected".to_owned()
+                    });
+                }
+                AppPhase::Streaming
+            }
             SessionPhase::Controlling => AppPhase::Controlling,
         };
         self.sync_labels();
@@ -310,11 +425,20 @@ impl AppCore {
     }
 
     pub fn on_action(&mut self, action: &ActionLogEntry) {
-        let label = action
-            .command_type
-            .strip_prefix("computer.")
-            .unwrap_or(&action.command_type);
-        self.snapshot.last_action = Some(format!("{label} · {}", action.status));
+        let kind = normalize_action_kind(&action.command_type);
+        self.snapshot.last_action = Some(format!("{kind} · {}", action.status));
+        self.push_log(format!("{kind} · {}", action.status));
+        if self.snapshot.actions.len() >= MAX_ACTION_EVENTS {
+            let drop = self.snapshot.actions.len() - MAX_ACTION_EVENTS + 1;
+            self.snapshot.actions.drain(..drop);
+        }
+        self.snapshot.actions.push(ActionEvent {
+            id: action.command_id.clone(),
+            kind: kind.to_owned(),
+            raw_type: action.command_type.clone(),
+            status: action.status.clone(),
+            timestamp_ms: action.timestamp_ms,
+        });
         self.sync_labels();
     }
 
@@ -322,13 +446,16 @@ impl AppCore {
         self.snapshot.active_device = None;
         self.snapshot.voice_enabled = false;
         self.snapshot.telemetry = TelemetrySnapshot::default();
+        self.snapshot.current_instruction = None;
         match error {
             Some(msg) if !msg.trim().is_empty() => {
+                self.snapshot.error_kind = Some(classify_error_kind(&msg).to_owned());
                 self.snapshot.error = Some(msg);
                 self.snapshot.phase = AppPhase::Error;
             }
             _ => {
                 self.snapshot.error = None;
+                self.snapshot.error_kind = None;
                 self.snapshot.phase = if !self.snapshot.auth.signed_in {
                     AppPhase::SignedOut
                 } else if self.snapshot.devices.is_empty() {
@@ -453,6 +580,10 @@ pub fn compute_labels(
                 .unwrap_or_else(|| "device".to_owned());
             (format!("Connecting · {name}…"), format!("… {name}"))
         }
+        AppPhase::Reconnecting => (
+            format!("Reconnecting · {dev_name}…"),
+            format!("… {dev_name}"),
+        ),
         AppPhase::Streaming => {
             let fps = telemetry.fps.round().max(0.0) as u32;
             let rate = if let Some(rtt) = telemetry.rtt_ms.filter(|v| *v > 0.0) {
@@ -481,6 +612,65 @@ pub fn compute_labels(
     }
 }
 
+pub fn normalize_action_kind(raw: &str) -> &str {
+    let stripped = raw.strip_prefix("computer.").unwrap_or(raw);
+    match stripped {
+        "Click" | "click" => "click",
+        "TapText" | "tap_text" => "tap_text",
+        "Text" | "text" | "type" => "text",
+        "Swipe" | "swipe" | "Fling" | "fling" => "swipe",
+        "Scroll" | "scroll" => "scroll",
+        "Drag" | "drag" => "drag",
+        "LongPress" | "long_press" => "long_press",
+        "Pinch" | "pinch" => "pinch",
+        "Press" | "press" | "KeyEvent" | "key_event" => "press",
+        "Wait" | "wait" | "Sleep" | "sleep" => "wait",
+        "LaunchApp" | "launch_app" => "launch_app",
+        "Stop" | "stop" => "stop",
+        "Back" | "back" => "back",
+        "Home" | "home" => "home",
+        "Screenshot" | "screenshot" => "screenshot",
+        "Move" | "move" => "move",
+        "Release" | "release" => "release",
+        "Gesture" | "gesture" => "gesture",
+        other => other,
+    }
+}
+
+pub fn classify_error_kind(raw: &str) -> &'static str {
+    let lower = raw.to_ascii_lowercase();
+    if lower.contains("403")
+        || lower.contains("forbidden")
+        || lower.contains("paid chatgpt subscription")
+        || lower.contains("quota")
+    {
+        "plan_required"
+    } else if lower.contains("401")
+        || lower.contains("session expired")
+        || lower.contains("sign in again")
+        || lower.contains("not signed in")
+        || (lower.contains("credentials") && lower.contains("expired"))
+    {
+        "auth_expired"
+    } else if lower.contains("unauthorized") {
+        "unauthorized"
+    } else if lower.contains("adb not found") || lower.contains("platform-tools") {
+        "adb_missing"
+    } else if lower.contains("webdriveragent") || lower.contains("wda") || lower.contains("8100") {
+        "wda_unreachable"
+    } else if lower.contains("disconnected")
+        || lower.contains("offline")
+        || lower.contains("went offline")
+        || lower.contains("no longer online")
+    {
+        "device_disconnected"
+    } else if lower.contains("already in use") || lower.contains("port ") {
+        "port_in_use"
+    } else {
+        "generic"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -494,6 +684,8 @@ mod tests {
             is_simulator: false,
             width: 480,
             height: 1056,
+            status: "online".to_owned(),
+            connection: "usb".to_owned(),
         }
     }
 
@@ -684,6 +876,8 @@ mod tests {
             is_simulator: true,
             width: 393,
             height: 852,
+            status: "online".to_owned(),
+            connection: "simulator".to_owned(),
         };
         core.apply_devices(vec![android, ios.clone()]);
         core.select_device(Some(ios.id.clone()));
@@ -697,5 +891,52 @@ mod tests {
             .unwrap_err();
         assert!(err.contains("iOS 暂不支持采集手机麦克风"));
         assert_eq!(core.snapshot().preferences.mic, "computer");
+    }
+
+    #[test]
+    fn reconnecting_preserves_active_device_and_records_actions() {
+        let mut core = signed_in_core();
+        let dev = sample_device("usb-1", "PHY110");
+        core.apply_devices(vec![dev.clone()]);
+        core.begin_connect(&dev).unwrap();
+        core.on_session_phase(SessionPhase::Streaming);
+        core.set_instruction(Some("Open WeChat".to_owned()));
+        for i in 0..(MAX_ACTION_EVENTS + 5) {
+            core.on_action(&ActionLogEntry {
+                command_id: format!("cmd-{i}"),
+                command_type: "computer.tap_text".to_owned(),
+                status: "succeeded".to_owned(),
+                timestamp_ms: i as f64,
+            });
+        }
+        let snap = core.snapshot();
+        assert_eq!(snap.actions.len(), MAX_ACTION_EVENTS);
+        assert_eq!(snap.actions.last().unwrap().kind, "tap_text");
+        assert_eq!(snap.current_instruction.as_deref(), Some("Open WeChat"));
+
+        core.on_session_phase(SessionPhase::Reconnecting);
+        assert_eq!(core.snapshot().phase, AppPhase::Reconnecting);
+        assert!(core.snapshot().active_device.is_some());
+        assert!(core
+            .snapshot()
+            .status_line
+            .starts_with("Reconnecting · PHY110"));
+
+        core.on_session_ended(Some("handshake failed: HTTP 403".to_owned()));
+        assert_eq!(core.snapshot().error_kind.as_deref(), Some("plan_required"));
+        assert!(core.snapshot().current_instruction.is_none());
+    }
+
+    #[test]
+    fn unauthorized_device_never_autoconnects_and_gives_actionable_error() {
+        let mut core = signed_in_core();
+        let mut unauth = sample_device("usb-unauth", "Pixel 9");
+        unauth.status = "unauthorized".to_owned();
+        assert_eq!(core.apply_devices(vec![unauth.clone()]), None);
+        assert_eq!(core.snapshot().phase, AppPhase::DeviceFound);
+
+        let err = core.begin_connect(&unauth).unwrap_err();
+        assert!(err.contains("USB debugging"));
+        assert_eq!(core.snapshot().error_kind.as_deref(), Some("unauthorized"));
     }
 }

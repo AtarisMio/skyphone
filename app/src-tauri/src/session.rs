@@ -86,6 +86,12 @@ impl AppController {
         *self.frame_channel.lock().unwrap_or_else(|e| e.into_inner()) = Some(channel);
     }
 
+    pub async fn refresh_devices_manual(self: &Arc<Self>) {
+        self.update(|core| core.set_refreshing(true));
+        self.poll_devices_now().await;
+        self.update(|core| core.set_refreshing(false));
+    }
+
     pub async fn poll_devices_now(self: &Arc<Self>) {
         let devices = {
             let mut poller = self.poller.lock().await;
@@ -103,8 +109,8 @@ impl AppController {
         let active_missing = {
             let snap = self.snapshot();
             match &snap.active_device {
-                Some(active) if !devices.iter().any(|d| d.id == active.id) => {
-                    Some(active.id.clone())
+                Some(active) if !devices.iter().any(|d| d.id == active.id && d.is_online()) => {
+                    Some(active.name.clone())
                 }
                 _ => None,
             }
@@ -233,12 +239,14 @@ impl AppController {
             }
         };
         self.stop_session_internal(None).await;
-        self.update(|core| {
-            let _ = core.begin_connect(&device);
-        });
-        if !self.snapshot().phase.is_session_active() {
-            return Err("Sign in with ChatGPT before connecting.".to_owned());
-        }
+        let begin_result = {
+            let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
+            let res = core.begin_connect(&device);
+            let snap = core.snapshot();
+            (res, snap)
+        };
+        self.publish(&begin_result.1);
+        begin_result.0?;
 
         let (stop_tx, stop_rx) = watch::channel(false);
         let (instruction_tx, instruction_rx) = mpsc::unbounded_channel();
@@ -395,7 +403,10 @@ impl AppController {
         handle
             .instruction_tx
             .send(trimmed.to_owned())
-            .map_err(|_| "Session is closing.".to_owned())
+            .map_err(|_| "Session is closing.".to_owned())?;
+        drop(guard);
+        self.update(|core| core.set_instruction(Some(trimmed.to_owned())));
+        Ok(())
     }
 
     pub async fn set_voice(&self, enabled: bool) -> Result<(), String> {
@@ -513,27 +524,33 @@ pub fn resolve_device_mic(
 }
 
 pub fn clean_error_message(raw: &str) -> String {
-    let lower = raw.to_ascii_lowercase();
-    if lower.contains("403") || lower.contains("forbidden") {
-        "Live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax) (received HTTP 403)."
-            .to_owned()
-    } else if lower.contains("not signed in")
-        || lower.contains("credentials") && lower.contains("expired")
-    {
-        "Your ChatGPT session expired. Please sign in again.".to_owned()
-    } else if lower.contains("adb not found") {
-        "Android platform-tools (adb) not found. Install adb or start a supported emulator."
-            .to_owned()
-    } else if lower.contains("webdriveragent") || lower.contains("wda") {
-        "WebDriverAgent is not reachable on this iOS device. Start WDA on port 8100 and retry."
-            .to_owned()
-    } else {
-        raw.lines()
+    match crate::state::classify_error_kind(raw) {
+        "plan_required" => {
+            "Live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax) (received HTTP 403)."
+                .to_owned()
+        }
+        "auth_expired" => "Your ChatGPT session expired. Please sign in again.".to_owned(),
+        "unauthorized" => {
+            "USB debugging is not authorized on this phone. Unlock it and tap Allow.".to_owned()
+        }
+        "adb_missing" => {
+            "Android platform-tools (adb) not found. Install adb or start a supported emulator."
+                .to_owned()
+        }
+        "wda_unreachable" => {
+            "WebDriverAgent is not reachable on this iOS device. Start WDA on port 8100 and retry."
+                .to_owned()
+        }
+        "port_in_use" => {
+            "A local bridge port is already in use. Close the conflicting app and retry.".to_owned()
+        }
+        _ => raw
+            .lines()
             .next()
             .unwrap_or(raw)
             .chars()
             .take(160)
-            .collect()
+            .collect(),
     }
 }
 
@@ -547,6 +564,8 @@ mod tests {
             .contains("paid ChatGPT subscription (Plus, Pro, or ProMax)"));
         assert!(clean_error_message("adb not found in PATH").contains("platform-tools"));
         assert!(clean_error_message("WebDriverAgent at 127.0.0.1 failed").contains("8100"));
+        assert!(clean_error_message("HTTP 401 unauthorized").contains("sign in again"));
+        assert!(clean_error_message("Address already in use (os error 48)").contains("port"));
         assert_eq!(clean_error_message("first line\nsecond"), "first line");
     }
 

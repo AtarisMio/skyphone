@@ -89,7 +89,7 @@ async fn update_preferences(
 
 #[tauri::command]
 async fn refresh_devices(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), String> {
-    Arc::clone(&ctrl).poll_devices_now().await;
+    Arc::clone(&ctrl).refresh_devices_manual().await;
     Ok(())
 }
 
