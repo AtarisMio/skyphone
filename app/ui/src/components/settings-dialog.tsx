@@ -251,7 +251,7 @@ export function SettingsDialog({
             className="h-3.5 w-3.5 shrink-0 rounded-[3px] object-contain"
           />
           <span className="truncate">
-            {translate(i18n, "app.about", { version: "0.1.0" })}
+            {translate(i18n, "app.about", { version: __SKYPHONE_VERSION__ })}
           </span>
         </div>
       </DialogContent>

@@ -10,9 +10,9 @@
 
 **用 Rust 编写的 CLI 应用：硬件编码 H.264 经 WebRTC 零转码直通，全分辨率自适应，支持安卓真机、模拟器与 iPhone，并为 AI Agent 提供一键接入的 MCP 与 Skill。**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E5%8F%91%E5%B8%83-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E5%8F%91%E5%B8%83-v0.2.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) [![License](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 官方网站](https://skyphone.dev) · [⬇️ 下载 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 社区讨论](https://github.com/qybaihe/skyphone/discussions) · [一句话配置](#one-sentence-setup) · [快速上手](#quick-start) · [桌面应用](#desktop-app) · [接入 AI Agent](#use-with-ai-agents) · [📖 命令参考](#command-reference) · [常见问题](#faq)**
+**[🌐 官方网站](https://skyphone.dev) · [⬇️ 下载 v0.2.0](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) · [💬 社区讨论](https://github.com/qybaihe/skyphone/discussions) · [一句话配置](#one-sentence-setup) · [快速上手](#quick-start) · [桌面应用](#desktop-app) · [接入 AI Agent](#use-with-ai-agents) · [📖 命令参考](#command-reference) · [常见问题](#faq)**
 
 </div>
 
@@ -74,17 +74,17 @@
 
 ### 1. 安装
 
-**方式 A —— 下载预编译 v0.1.0 安装包**（查看[全部发布产物与 `SHA256SUMS.txt` 校验文件](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)）：
+**方式 A —— 下载预编译 v0.2.0 安装包**（查看[全部发布产物与 `SHA256SUMS.txt` 校验文件](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)）：
 
 | 平台 | 桌面应用（菜单栏 / 系统托盘 + 实时画面预览） | 单文件 CLI |
 | :--- | :--- | :--- |
-| **macOS (Apple Silicon)** | [`skyphone_0.1.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.app.tar.gz) | [`skyphone-v0.1.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-aarch64-apple-darwin.tar.gz) *（含 iOS 模拟器支持）* |
-| **macOS (Intel)** | [`skyphone_0.1.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.app.tar.gz) | [`skyphone-v0.1.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-apple-darwin.tar.gz) *（含 iOS 模拟器支持）* |
-| **Windows (x64)** | [`skyphone_0.1.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64_en-US.msi) · [`skyphone_0.1.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64-setup.exe) | [`skyphone-v0.1.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-pc-windows-msvc.zip) |
-| **Linux (x64)** | — | [`skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz) |
+| **macOS (Apple Silicon)** | [`skyphone_0.2.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.app.tar.gz) | [`skyphone-v0.2.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-aarch64-apple-darwin.tar.gz) *（含 iOS 模拟器支持）* |
+| **macOS (Intel)** | [`skyphone_0.2.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.app.tar.gz) | [`skyphone-v0.2.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-apple-darwin.tar.gz) *（含 iOS 模拟器支持）* |
+| **Windows (x64)** | [`skyphone_0.2.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64_en-US.msi) · [`skyphone_0.2.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64-setup.exe) | [`skyphone-v0.2.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-pc-windows-msvc.zip) |
+| **Linux (x64)** | — | [`skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz) |
 
 > [!NOTE]
-> v0.1.0 构建产物暂未进行代码签名与公证。macOS 首次启动请右键点击 `skyphone.app` 选择**“打开”**（或执行 `xattr -dr com.apple.quarantine /Applications/skyphone.app`）；Windows 若弹出 SmartScreen 提示，请点击**“更多信息” → “仍要运行”**。安卓控制需在 `PATH` 中安装 `adb`（[Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)）。
+> v0.2.0 构建产物暂未进行代码签名与公证。macOS 首次启动请右键点击 `skyphone.app` 选择**“打开”**（或执行 `xattr -dr com.apple.quarantine /Applications/skyphone.app`）；Windows 若弹出 SmartScreen 提示，请点击**“更多信息” → “仍要运行”**。安卓控制需在 `PATH` 中安装 `adb`（[Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)）。
 
 **方式 B —— 从源码编译**（需 Rust **1.85+**）：
 
@@ -173,7 +173,7 @@ skyphone devices --displays --json
 
 ## 🖥️ 桌面应用（macOS / Windows）
 
-不想一直盯着终端？原生桌面应用将菜单栏 / 系统托盘与实时手机画面预览结合在一起 —— 登录 ChatGPT 后通过 USB、无线 ADB 或模拟器一键连接，直接说话或输入文字即可观看 Skydive 实时操控手机屏幕。 **[下载桌面应用 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+不想一直盯着终端？原生桌面应用将菜单栏 / 系统托盘与实时手机画面预览结合在一起 —— 登录 ChatGPT 后通过 USB、无线 ADB 或模拟器一键连接，直接说话或输入文字即可观看 Skydive 实时操控手机屏幕。 **[下载桌面应用 v0.2.0](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)**
 
 <div align="center">
 <table>
@@ -345,7 +345,7 @@ flowchart LR
 
 ## 📱 iOS 模拟器与真机支持
 
-使用 `--features ios` 编译（或直接下载已内置该特性的 macOS v0.1.0 CLI；自行编译时建议加 `--release` 以获得流畅的 MJPEG 解码与 OpenH264 编码性能），并在已启动的模拟器上运行 WebDriverAgent（设置 `CODE_SIGNING_ALLOWED=NO` 即可，无需 Apple ID）：
+使用 `--features ios` 编译（或直接下载已内置该特性的 macOS v0.2.0 CLI；自行编译时建议加 `--release` 以获得流畅的 MJPEG 解码与 OpenH264 编码性能），并在已启动的模拟器上运行 WebDriverAgent（设置 `CODE_SIGNING_ALLOWED=NO` 即可，无需 Apple ID）：
 
 ```bash
 # 在 macOS 上设置 SDKROOT，确保 OpenH264 的 C++ 源码能找到系统头文件

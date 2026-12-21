@@ -10,9 +10,9 @@
 
 **CLI-приложение на Rust: аппаратный H.264 напрямую по WebRTC без транскодирования, адаптация к разрешению Android-смартфонов, эмуляторов и iPhone, а также настройка MCP и Skill в один клик для AI-агентов.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7-v0.2.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) [![License](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Официальный сайт](https://skyphone.dev) · [⬇️ Скачать v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Обсуждения](https://github.com/qybaihe/skyphone/discussions) · [Настройка одной фразой](#one-sentence-setup) · [Быстрый старт](#quick-start) · [Приложение для ПК](#desktop-app) · [AI-агенты](#use-with-ai-agents) · [📖 Справочник команд](#command-reference) · [FAQ](#faq)**
+**[🌐 Официальный сайт](https://skyphone.dev) · [⬇️ Скачать v0.2.0](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) · [💬 Обсуждения](https://github.com/qybaihe/skyphone/discussions) · [Настройка одной фразой](#one-sentence-setup) · [Быстрый старт](#quick-start) · [Приложение для ПК](#desktop-app) · [AI-агенты](#use-with-ai-agents) · [📖 Справочник команд](#command-reference) · [FAQ](#faq)**
 
 </div>
 
@@ -74,17 +74,17 @@
 
 ### 1. Установка
 
-**Вариант А — Скачать готовые бинарники v0.1.0** ([все релизы и `SHA256SUMS.txt`](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)):
+**Вариант А — Скачать готовые бинарники v0.2.0** ([все релизы и `SHA256SUMS.txt`](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)):
 
 | Платформа | Десктопное приложение (строка меню / трей + живой предпросмотр) | Однофайловый CLI |
 | :--- | :--- | :--- |
-| **macOS (Apple Silicon)** | [`skyphone_0.1.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.app.tar.gz) | [`skyphone-v0.1.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-aarch64-apple-darwin.tar.gz) *(включает поддержку iOS)* |
-| **macOS (Intel)** | [`skyphone_0.1.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.app.tar.gz) | [`skyphone-v0.1.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-apple-darwin.tar.gz) *(включает поддержку iOS)* |
-| **Windows (x64)** | [`skyphone_0.1.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64_en-US.msi) · [`skyphone_0.1.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64-setup.exe) | [`skyphone-v0.1.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-pc-windows-msvc.zip) |
-| **Linux (x64)** | — | [`skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz) |
+| **macOS (Apple Silicon)** | [`skyphone_0.2.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.app.tar.gz) | [`skyphone-v0.2.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-aarch64-apple-darwin.tar.gz) *(включает поддержку iOS)* |
+| **macOS (Intel)** | [`skyphone_0.2.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.app.tar.gz) | [`skyphone-v0.2.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-apple-darwin.tar.gz) *(включает поддержку iOS)* |
+| **Windows (x64)** | [`skyphone_0.2.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64_en-US.msi) · [`skyphone_0.2.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64-setup.exe) | [`skyphone-v0.2.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-pc-windows-msvc.zip) |
+| **Linux (x64)** | — | [`skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz) |
 
 > [!NOTE]
-> Сборки v0.1.0 пока не имеют цифровой подписи и нотаризации. В macOS при первом запуске нажмите правой кнопкой на `skyphone.app` → **Открыть** (или выполните `xattr -dr com.apple.quarantine /Applications/skyphone.app`). В Windows при появлении SmartScreen нажмите **Подробнее → Выполнить в любом случае**. Для управления Android требуется `adb` ([Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)) в `PATH`.
+> Сборки v0.2.0 пока не имеют цифровой подписи и нотаризации. В macOS при первом запуске нажмите правой кнопкой на `skyphone.app` → **Открыть** (или выполните `xattr -dr com.apple.quarantine /Applications/skyphone.app`). В Windows при появлении SmartScreen нажмите **Подробнее → Выполнить в любом случае**. Для управления Android требуется `adb` ([Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)) в `PATH`.
 
 **Вариант Б — Сборка из исходного кода** (Rust **1.85+**):
 
@@ -173,7 +173,7 @@ skyphone devices --displays --json
 
 ## 🖥️ Приложение для macOS и Windows
 
-Удобнее окно, чем терминал? Нативное приложение объединяет значок в строке меню / системном трее с живым превью экрана телефона — войдите через ChatGPT, подключите устройство по USB, беспроводному ADB или в эмуляторе и управляйте экраном голосом или текстом, наблюдая за действиями Skydive. **[Скачать приложение v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+Удобнее окно, чем терминал? Нативное приложение объединяет значок в строке меню / системном трее с живым превью экрана телефона — войдите через ChatGPT, подключите устройство по USB, беспроводному ADB или в эмуляторе и управляйте экраном голосом или текстом, наблюдая за действиями Skydive. **[Скачать приложение v0.2.0](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)**
 
 <div align="center">
 <table>
@@ -345,7 +345,7 @@ flowchart LR
 
 ## 📱 Поддержка симулятора и устройств iOS
 
-Соберите с `--features ios` (или скачайте CLI v0.1.0 для macOS, где это уже включено; при компиляции используйте `--release` для плавного декодирования MJPEG и кодирования OpenH264) и запустите WebDriverAgent на загруженном симуляторе (`CODE_SIGNING_ALLOWED=NO`, Apple ID не требуется):
+Соберите с `--features ios` (или скачайте CLI v0.2.0 для macOS, где это уже включено; при компиляции используйте `--release` для плавного декодирования MJPEG и кодирования OpenH264) и запустите WebDriverAgent на загруженном симуляторе (`CODE_SIGNING_ALLOWED=NO`, Apple ID не требуется):
 
 ```bash
 # В macOS задайте SDKROOT, чтобы исходники OpenH264 на C++ нашли системные заголовки

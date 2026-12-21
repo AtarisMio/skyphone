@@ -10,9 +10,9 @@
 
 **Eine in Rust geschriebene CLI-App: hardwarecodiertes H.264 direkt über WebRTC ohne Transcodierung, auflösungsadaptive Steuerung für Android-Smartphones, Emulatoren und iPhone sowie Ein-Klick-Setup von MCP &amp; Skill für KI-Agenten.**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Release-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Lizenz-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Release-v0.2.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) [![License](https://img.shields.io/badge/Lizenz-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Offizielle Website](https://skyphone.dev) · [⬇️ v0.1.0 herunterladen](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Diskussionen](https://github.com/qybaihe/skyphone/discussions) · [Ein-Satz-Setup](#one-sentence-setup) · [Schnellstart](#quick-start) · [Desktop-App](#desktop-app) · [KI-Agenten](#use-with-ai-agents) · [📖 Befehlsreferenz](#command-reference) · [FAQ](#faq)**
+**[🌐 Offizielle Website](https://skyphone.dev) · [⬇️ v0.2.0 herunterladen](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) · [💬 Diskussionen](https://github.com/qybaihe/skyphone/discussions) · [Ein-Satz-Setup](#one-sentence-setup) · [Schnellstart](#quick-start) · [Desktop-App](#desktop-app) · [KI-Agenten](#use-with-ai-agents) · [📖 Befehlsreferenz](#command-reference) · [FAQ](#faq)**
 
 </div>
 
@@ -74,17 +74,17 @@ Keine hartcodierten Auflösungen. Streams skalieren von `wm size` auf 16px-ausge
 
 ### 1. Installation
 
-**Option A — Vorgefertigte v0.1.0-Binärdateien herunterladen** ([alle Releases &amp; `SHA256SUMS.txt`](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)):
+**Option A — Vorgefertigte v0.2.0-Binärdateien herunterladen** ([alle Releases &amp; `SHA256SUMS.txt`](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)):
 
 | Plattform | Desktop-App (Menüleiste / Tray + Live-Vorschau) | Einzeldatei-CLI |
 | :--- | :--- | :--- |
-| **macOS (Apple Silicon)** | [`skyphone_0.1.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.app.tar.gz) | [`skyphone-v0.1.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-aarch64-apple-darwin.tar.gz) *(inkl. iOS-Unterstützung)* |
-| **macOS (Intel)** | [`skyphone_0.1.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.app.tar.gz) | [`skyphone-v0.1.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-apple-darwin.tar.gz) *(inkl. iOS-Unterstützung)* |
-| **Windows (x64)** | [`skyphone_0.1.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64_en-US.msi) · [`skyphone_0.1.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64-setup.exe) | [`skyphone-v0.1.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-pc-windows-msvc.zip) |
-| **Linux (x64)** | — | [`skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz) |
+| **macOS (Apple Silicon)** | [`skyphone_0.2.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.app.tar.gz) | [`skyphone-v0.2.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-aarch64-apple-darwin.tar.gz) *(inkl. iOS-Unterstützung)* |
+| **macOS (Intel)** | [`skyphone_0.2.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.app.tar.gz) | [`skyphone-v0.2.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-apple-darwin.tar.gz) *(inkl. iOS-Unterstützung)* |
+| **Windows (x64)** | [`skyphone_0.2.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64_en-US.msi) · [`skyphone_0.2.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64-setup.exe) | [`skyphone-v0.2.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-pc-windows-msvc.zip) |
+| **Linux (x64)** | — | [`skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz) |
 
 > [!NOTE]
-> v0.1.0-Builds sind noch nicht codesigniert oder notarisiert. Klicken Sie unter macOS beim ersten Start mit der rechten Maustaste auf `skyphone.app` → **Öffnen** (oder führen Sie `xattr -dr com.apple.quarantine /Applications/skyphone.app` aus). Klicken Sie unter Windows bei SmartScreen auf **Weitere Informationen → Trotzdem ausführen**. Für die Android-Steuerung muss `adb` ([Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)) im `PATH` liegen.
+> v0.2.0-Builds sind noch nicht codesigniert oder notarisiert. Klicken Sie unter macOS beim ersten Start mit der rechten Maustaste auf `skyphone.app` → **Öffnen** (oder führen Sie `xattr -dr com.apple.quarantine /Applications/skyphone.app` aus). Klicken Sie unter Windows bei SmartScreen auf **Weitere Informationen → Trotzdem ausführen**. Für die Android-Steuerung muss `adb` ([Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)) im `PATH` liegen.
 
 **Option B — Aus dem Quellcode bauen** (Rust **1.85+**):
 
@@ -173,7 +173,7 @@ skyphone devices --displays --json
 
 ## 🖥️ Desktop-App (macOS & Windows)
 
-Lieber ein Fenster statt Terminal? Die native Desktop-App verbindet Menüleisten- / Tray-Symbol mit einer Live-Vorschau deines Telefons — mit ChatGPT anmelden, per USB, kabellosem ADB oder Emulator verbinden und per Sprache oder Text zusehen, wie Skydive deinen Bildschirm steuert. **[Desktop-App v0.1.0 herunterladen](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+Lieber ein Fenster statt Terminal? Die native Desktop-App verbindet Menüleisten- / Tray-Symbol mit einer Live-Vorschau deines Telefons — mit ChatGPT anmelden, per USB, kabellosem ADB oder Emulator verbinden und per Sprache oder Text zusehen, wie Skydive deinen Bildschirm steuert. **[Desktop-App v0.2.0 herunterladen](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)**
 
 <div align="center">
 <table>
@@ -345,7 +345,7 @@ Kombinierbar mit `--reasoning low|medium|high|xhigh` (Standard `low`), um die Re
 
 ## 📱 iOS-Simulator- und Geräteunterstützung
 
-Bauen Sie mit `--features ios` (oder laden Sie das macOS-v0.1.0-CLI herunter, das dies bereits enthält; nutzen Sie beim Kompilieren `--release` für flüssiges MJPEG-Decoding und OpenH264-Encoding) und führen Sie WebDriverAgent auf einem gestarteten Simulator aus (`CODE_SIGNING_ALLOWED=NO`, keine Apple-ID erforderlich):
+Bauen Sie mit `--features ios` (oder laden Sie das macOS-v0.2.0-CLI herunter, das dies bereits enthält; nutzen Sie beim Kompilieren `--release` für flüssiges MJPEG-Decoding und OpenH264-Encoding) und führen Sie WebDriverAgent auf einem gestarteten Simulator aus (`CODE_SIGNING_ALLOWED=NO`, keine Apple-ID erforderlich):
 
 ```bash
 # Unter macOS SDKROOT setzen, damit OpenH264-C++-Quellen Systemheader finden

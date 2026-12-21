@@ -10,9 +10,9 @@
 
 **Rust で書かれた CLI アプリ：ハードウェアエンコードの H.264 を無トランスコード WebRTC で直通し、Android スマホ・エミュレータ・iPhone に解像度適応で対応し、AI エージェント向けのワンクリック MCP・Skill セットアップを提供します。**
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E3%83%AA%E3%83%AA%E3%83%BC%E3%82%B9-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E3%83%AA%E3%83%AA%E3%83%BC%E3%82%B9-v0.2.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) [![License](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 公式サイト](https://skyphone.dev) · [⬇️ v0.1.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 ディスカッション](https://github.com/qybaihe/skyphone/discussions) · [一言セットアップ](#one-sentence-setup) · [クイックスタート](#quick-start) · [デスクトップアプリ](#desktop-app) · [AI エージェント連携](#use-with-ai-agents) · [📖 コマンドリファレンス](#command-reference) · [FAQ](#faq)**
+**[🌐 公式サイト](https://skyphone.dev) · [⬇️ v0.2.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) · [💬 ディスカッション](https://github.com/qybaihe/skyphone/discussions) · [一言セットアップ](#one-sentence-setup) · [クイックスタート](#quick-start) · [デスクトップアプリ](#desktop-app) · [AI エージェント連携](#use-with-ai-agents) · [📖 コマンドリファレンス](#command-reference) · [FAQ](#faq)**
 
 </div>
 
@@ -74,17 +74,17 @@ https://github.com/qybaihe/skyphone をセットアップして起動して（CL
 
 ### 1. インストール
 
-**方法 A — ビルド済み v0.1.0 バイナリをダウンロード**（[全リリースと `SHA256SUMS.txt`](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)）：
+**方法 A — ビルド済み v0.2.0 バイナリをダウンロード**（[全リリースと `SHA256SUMS.txt`](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)）：
 
 | プラットフォーム | デスクトップアプリ（メニューバー / トレイ + ライブプレビュー） | 単一ファイル CLI |
 | :--- | :--- | :--- |
-| **macOS (Apple Silicon)** | [`skyphone_0.1.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.app.tar.gz) | [`skyphone-v0.1.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-aarch64-apple-darwin.tar.gz) *（iOS サポート同梱）* |
-| **macOS (Intel)** | [`skyphone_0.1.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.app.tar.gz) | [`skyphone-v0.1.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-apple-darwin.tar.gz) *（iOS サポート同梱）* |
-| **Windows (x64)** | [`skyphone_0.1.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64_en-US.msi) · [`skyphone_0.1.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64-setup.exe) | [`skyphone-v0.1.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-pc-windows-msvc.zip) |
-| **Linux (x64)** | — | [`skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz) |
+| **macOS (Apple Silicon)** | [`skyphone_0.2.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.app.tar.gz) | [`skyphone-v0.2.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-aarch64-apple-darwin.tar.gz) *（iOS サポート同梱）* |
+| **macOS (Intel)** | [`skyphone_0.2.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.app.tar.gz) | [`skyphone-v0.2.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-apple-darwin.tar.gz) *（iOS サポート同梱）* |
+| **Windows (x64)** | [`skyphone_0.2.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64_en-US.msi) · [`skyphone_0.2.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64-setup.exe) | [`skyphone-v0.2.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-pc-windows-msvc.zip) |
+| **Linux (x64)** | — | [`skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz) |
 
 > [!NOTE]
-> v0.1.0 のビルドは現時点でコード署名・公証（notarization）が行われていません。macOS では初回起動時に `skyphone.app` を右クリックして**「開く」**を選択するか、`xattr -dr com.apple.quarantine /Applications/skyphone.app` を実行してください。Windows で SmartScreen が表示された場合は**「詳細情報」→「実行」**をクリックしてください。Android の操作には `PATH` 上の `adb`（[Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)）が必要です。
+> v0.2.0 のビルドは現時点でコード署名・公証（notarization）が行われていません。macOS では初回起動時に `skyphone.app` を右クリックして**「開く」**を選択するか、`xattr -dr com.apple.quarantine /Applications/skyphone.app` を実行してください。Windows で SmartScreen が表示された場合は**「詳細情報」→「実行」**をクリックしてください。Android の操作には `PATH` 上の `adb`（[Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)）が必要です。
 
 **方法 B — ソースからビルド**（Rust **1.85+**）：
 
@@ -173,7 +173,7 @@ skyphone devices --displays --json
 
 ## 🖥️ デスクトップアプリ（macOS / Windows）
 
-ターミナルより画面で確認したい方へ。ネイティブデスクトップアプリはメニューバー / システムトレイとリアルタイムのスマホプレビューを一体化 — ChatGPT にログインし、USB・ワイヤレス ADB・エミュレーターで接続すれば、話しかけるか文字を入力するだけで Skydive の操作をライブで見守れます。 **[デスクトップアプリ v0.1.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+ターミナルより画面で確認したい方へ。ネイティブデスクトップアプリはメニューバー / システムトレイとリアルタイムのスマホプレビューを一体化 — ChatGPT にログインし、USB・ワイヤレス ADB・エミュレーターで接続すれば、話しかけるか文字を入力するだけで Skydive の操作をライブで見守れます。 **[デスクトップアプリ v0.2.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)**
 
 <div align="center">
 <table>
@@ -345,7 +345,7 @@ flowchart LR
 
 ## 📱 iOS シミュレータと実機サポート
 
-`--features ios` を付けてビルドするか（この機能を含む macOS 版 v0.1.0 CLI をダウンロードすることも可能。MJPEG デコードと OpenH264 エンコードを快適に行うには `--release` を推奨）、起動済みシミュレータ上で WebDriverAgent を実行します（`CODE_SIGNING_ALLOWED=NO`、Apple ID 不要）：
+`--features ios` を付けてビルドするか（この機能を含む macOS 版 v0.2.0 CLI をダウンロードすることも可能。MJPEG デコードと OpenH264 エンコードを快適に行うには `--release` を推奨）、起動済みシミュレータ上で WebDriverAgent を実行します（`CODE_SIGNING_ALLOWED=NO`、Apple ID 不要）：
 
 ```bash
 # macOS では OpenH264 の C++ ソースがシステムヘッダーを見つけられるよう SDKROOT を設定
