@@ -16,22 +16,9 @@
 /404.html
   Cache-Control: public, max-age=0, must-revalidate
 
-# Brand & social assets: revalidate hourly alongside versioned URLs
-/assets/og.png
-  Cache-Control: public, max-age=3600, must-revalidate
-
-/assets/logo.svg
-  Cache-Control: public, max-age=3600, must-revalidate
-
-/assets/hero.svg
-  Cache-Control: public, max-age=3600, must-revalidate
-
-/assets/apple-touch-icon.png
-  Cache-Control: public, max-age=3600, must-revalidate
-
-# Static assets (app screenshots, template mark): long-lived immutable cache
+# Static assets: hourly revalidation so brand, OG, and app screenshot updates propagate promptly
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=3600, must-revalidate
 
 # Styles & scripts
 /styles.css
