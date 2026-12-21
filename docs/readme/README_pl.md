@@ -439,3 +439,9 @@ Objęty podwójną licencją do wyboru: [Licencja MIT](../../LICENSE) lub [Licen
    <img alt="Star history chart for the qybaihe/skyphone GitHub repository" src="https://api.star-history.com/chart?repos=qybaihe/skyphone&type=date&legend=top-left" />
  </picture>
 </a>
+
+<div align="center">
+
+Społeczność wsparcia: [LINUX DO](https://linux.do)
+
+</div>

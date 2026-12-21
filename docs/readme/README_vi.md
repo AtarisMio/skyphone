@@ -439,3 +439,9 @@ Phát hành theo giấy phép kép, tùy bạn lựa chọn [Giấy phép MIT](.
    <img alt="Star history chart for the qybaihe/skyphone GitHub repository" src="https://api.star-history.com/chart?repos=qybaihe/skyphone&type=date&legend=top-left" />
  </picture>
 </a>
+
+<div align="center">
+
+Cộng đồng hỗ trợ: [LINUX DO](https://linux.do)
+
+</div>

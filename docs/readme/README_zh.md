@@ -439,3 +439,9 @@ ChatGPT 与 Skydive 是 OpenAI 的商标。
    <img alt="Star history chart for the qybaihe/skyphone GitHub repository" src="https://api.star-history.com/chart?repos=qybaihe/skyphone&type=date&legend=top-left" />
  </picture>
 </a>
+
+<div align="center">
+
+支持社区：[LINUX DO](https://linux.do)
+
+</div>

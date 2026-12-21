@@ -439,3 +439,9 @@ Duallizenziert wahlweise unter der [MIT-Lizenz](../../LICENSE) oder der [Apache-
    <img alt="Star history chart for the qybaihe/skyphone GitHub repository" src="https://api.star-history.com/chart?repos=qybaihe/skyphone&type=date&legend=top-left" />
  </picture>
 </a>
+
+<div align="center">
+
+Unterstützende Community: [LINUX DO](https://linux.do)
+
+</div>
