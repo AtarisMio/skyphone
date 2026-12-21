@@ -119,6 +119,7 @@
       <nav class="nav-links" id="site-nav" aria-label="Primary navigation">
         <a href="#features">Features</a>
         <a href="#quickstart">Quick start</a>
+        <a href="#desktop-app">Desktop App</a>
         <a href="#agents">Agents</a>
         <a href="#speed">Speed</a>
         <a href="#download">Download</a>
@@ -474,6 +475,63 @@ cd skyphone; cargo install --path .</code></pre>
             </button>
             <pre><code>skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or ldplayer · nox · bluestacks</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Desktop App Showcase -->
+    <section class="section-pad" id="desktop-app">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">DESKTOP APP · MACOS &amp; WINDOWS</span>
+          <h2>Talk to your phone. <br /><span class="text-gradient">Watch it happen.</span></h2>
+          <p>A native menu-bar / tray app built with Tauri and Rust. Sign in once, plug in any Android phone, emulator, or iOS Simulator, and watch ChatGPT Skydive tap, swipe, and type in a live preview.</p>
+        </div>
+
+        <figure class="app-showcase-main glass-panel">
+          <div class="panel-titlebar">
+            <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <span>skyphone — Live device preview</span>
+            <span class="badge badge--cyan">ZERO-TRANSCODE H.264</span>
+          </div>
+          <img src="assets/app-connected.png" alt="skyphone desktop app connected to a phone with a live screen preview, frame rate and bitrate telemetry, and voice or text input controls" width="1200" height="923" loading="lazy" decoding="async" />
+        </figure>
+
+        <div class="app-showcase-grid">
+          <figure class="app-showcase-card glass-panel">
+            <img src="assets/app-signin.png" alt="skyphone desktop app sign-in screen with Sign in with ChatGPT and Import from Codex CLI options" width="1200" height="923" loading="lazy" decoding="async" />
+            <figcaption>
+              <span class="badge badge--cyan">01 · SIGN IN</span>
+              <h3>Browser OAuth or Codex CLI import</h3>
+              <p>Sign in with your ChatGPT account in one click, or reuse existing Codex CLI credentials — stored locally with auto-refresh.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="app-showcase-card glass-panel">
+            <img src="assets/app-idle.png" alt="skyphone desktop app scanning for Android phones over USB or wireless ADB and iOS Simulator devices" width="1200" height="923" loading="lazy" decoding="async" />
+            <figcaption>
+              <span class="badge badge--indigo">02 · CONNECT</span>
+              <h3>Automatic device discovery</h3>
+              <p>Detects USB, wireless ADB, popular Android emulators, and booted iOS Simulators — your phone screen appears as soon as it connects.</p>
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="app-showcase-cta glass-panel">
+          <div>
+            <strong>Ready for macOS &amp; Windows</strong>
+            <span>Apple Silicon &amp; Intel <code>.dmg</code> · Windows x64 <code>.msi</code> / <code>.exe</code> · Works with ChatGPT Plus, Pro &amp; ProMax</span>
+          </div>
+          <div class="app-showcase-actions">
+            <a class="btn btn--primary" href="https://github.com/qybaihe/skyphone/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              <span>Download Desktop App v0.1.0</span>
+            </a>
+            <a class="btn btn--glass" href="#download">
+              <span>All installers</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+            </a>
           </div>
         </div>
       </div>

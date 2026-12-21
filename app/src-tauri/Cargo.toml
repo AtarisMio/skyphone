@@ -2,6 +2,7 @@
 name = "skyphone-app"
 version = "0.1.0"
 description = "skyphone desktop app — Talk to your phone"
+homepage = "https://skyphone.timoz.me"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"

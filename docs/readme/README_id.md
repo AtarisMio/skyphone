@@ -16,7 +16,7 @@
 
 **[🌐 Situs Web Resmi](https://skyphone.timoz.me) · [⬇️ Unduh v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referensi Perintah](#command-reference) · [⚖️ Lisensi](#license)**
 
-[Penyiapan Satu Kalimat](#one-sentence-setup) · [Mulai Cepat](#quick-start) · [Agen AI](#use-with-ai-agents) · [Cara Kerja](#how-skyphone-works) · [Kecepatan &amp; Latensi](#speed-tiers-and-latency) · [Matriks Fitur](#feature-matrix) · [Dukungan iOS](#ios-simulator-and-device-support) · [Perintah](#command-reference) · [Batasan](#prerequisites-and-limits) · [FAQ](#faq)
+[Penyiapan Satu Kalimat](#one-sentence-setup) · [Mulai Cepat](#quick-start) · [Aplikasi Desktop](#desktop-app) · [Agen AI](#use-with-ai-agents) · [Cara Kerja](#how-skyphone-works) · [Kecepatan &amp; Latensi](#speed-tiers-and-latency) · [Matriks Fitur](#feature-matrix) · [Dukungan iOS](#ios-simulator-and-device-support) · [Perintah](#command-reference) · [Batasan](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Periksa perangkat, layar lipat, dan ukuran aliran yang dinegosiasikan
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Aplikasi Desktop (macOS & Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Aplikasi skyphone menampilkan pratinjau ponsel langsung dengan kontrol suara dan teks" width="920" />
+
+Lebih suka jendela visual daripada terminal? Aplikasi desktop native memadukan ikon menu bar / baki sistem dengan pratinjau layar ponsel secara real-time —— masuk dengan ChatGPT, hubungkan lewat USB, ADB nirkabel, atau emulator, lalu bicara atau ketik untuk melihat Skydive mengontrol layar Anda. **[Unduh Aplikasi Desktop v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Layar masuk dengan ChatGPT OAuth dan impor dari Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Pemindaian otomatis perangkat USB, ADB nirkabel, dan iOS Simulator" width="440" />
+
+</div>
 
 ---
 

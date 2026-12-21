@@ -16,7 +16,7 @@
 
 **[🌐 Resmi Web Sitesi](https://skyphone.timoz.me) · [⬇️ v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Komut Referansı](#command-reference) · [⚖️ Lisans](#license)**
 
-[Tek Cümleyle Kurulum](#one-sentence-setup) · [Hızlı Başlangıç](#quick-start) · [Yapay Zeka Ajanları](#use-with-ai-agents) · [Nasıl Çalışır](#how-skyphone-works) · [Hız ve Gecikme](#speed-tiers-and-latency) · [Özellik Matrisi](#feature-matrix) · [iOS Desteği](#ios-simulator-and-device-support) · [Komutlar](#command-reference) · [Sınırlar](#prerequisites-and-limits) · [SSS](#faq)
+[Tek Cümleyle Kurulum](#one-sentence-setup) · [Hızlı Başlangıç](#quick-start) · [Masaüstü Uygulaması](#desktop-app) · [Yapay Zeka Ajanları](#use-with-ai-agents) · [Nasıl Çalışır](#how-skyphone-works) · [Hız ve Gecikme](#speed-tiers-and-latency) · [Özellik Matrisi](#feature-matrix) · [iOS Desteği](#ios-simulator-and-device-support) · [Komutlar](#command-reference) · [Sınırlar](#prerequisites-and-limits) · [SSS](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Cihazları, katlanabilir ekranları ve anlaşılan akış boyutlarını inceleyin
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Masaüstü Uygulaması (macOS & Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Canlı telefon önizlemesi ve sesli/yazılı kontrollerle skyphone masaüstü uygulaması" width="920" />
+
+Terminal yerine görsel bir pencere mi tercih edersiniz? Yerel masaüstü uygulaması, menü çubuğu / sistem tepsisi simgesini gerçek zamanlı telefon önizlemesiyle birleştirir —— ChatGPT ile giriş yapın, USB, kablosuz ADB veya emülatörle bağlanın ve konuşarak ya da yazarak Skydive'ın ekranınızı kontrol etmesini izleyin. **[Masaüstü Uygulaması v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="ChatGPT OAuth ve Codex CLI içe aktarma seçenekleriyle giriş ekranı" width="440" /> <img src="../assets/app-idle.png" alt="USB, kablosuz ADB ve iOS Simulator aygıtlarını tarayan bağlantı ekranı" width="440" />
+
+</div>
 
 ---
 

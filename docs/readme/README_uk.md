@@ -16,7 +16,7 @@
 
 **[🌐 Офіційний сайт](https://skyphone.timoz.me) · [⬇️ Завантажити v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Довідник команд](#command-reference) · [⚖️ Ліцензія](#license)**
 
-[Налаштування однією фразою](#one-sentence-setup) · [Швидкий старт](#quick-start) · [AI-агенти](#use-with-ai-agents) · [Як це працює](#how-skyphone-works) · [Швидкість і затримка](#speed-tiers-and-latency) · [Таблиця можливостей](#feature-matrix) · [Підтримка iOS](#ios-simulator-and-device-support) · [Команди](#command-reference) · [Обмеження](#prerequisites-and-limits) · [FAQ](#faq)
+[Налаштування однією фразою](#one-sentence-setup) · [Швидкий старт](#quick-start) · [Застосунок для ПК](#desktop-app) · [AI-агенти](#use-with-ai-agents) · [Як це працює](#how-skyphone-works) · [Швидкість і затримка](#speed-tiers-and-latency) · [Таблиця можливостей](#feature-matrix) · [Підтримка iOS](#ios-simulator-and-device-support) · [Команди](#command-reference) · [Обмеження](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Перегляд пристроїв, складаних дисплеїв і узгоджених розмірів потоку
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Застосунок для macOS і Windows
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Застосунок skyphone із живим переглядом підключеного телефона та голосовим і текстовим керуванням" width="920" />
+
+Зручніше вікно замість термінала? Нативний застосунок поєднує іконку в рядку меню / системному треї з живим попереднім переглядом екрана телефона —— увійдіть через ChatGPT, підключіться через USB, бездротовий ADB або емулятор і керуйте екраном голосом чи текстом, спостерігаючи за діями Skydive. **[Завантажити застосунок v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Екран входу через ChatGPT або імпорт облікових даних Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Автоматичний пошук пристроїв через USB, бездротовий ADB та iOS Simulator" width="440" />
+
+</div>
 
 ---
 

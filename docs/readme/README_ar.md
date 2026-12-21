@@ -16,7 +16,7 @@
 
 **[🌐 الموقع الرسمي](https://skyphone.timoz.me) · [⬇️ تنزيل v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 مرجع الأوامر](#command-reference) · [⚖️ الترخيص](#license)**
 
-[الإعداد بجملة واحدة](#one-sentence-setup) · [البدء السريع](#quick-start) · [وكلاء الذكاء الاصطناعي](#use-with-ai-agents) · [آلية العمل](#how-skyphone-works) · [السرعة وزمن الاستجابة](#speed-tiers-and-latency) · [مصفوفة الميزات](#feature-matrix) · [دعم iOS](#ios-simulator-and-device-support) · [الأوامر](#command-reference) · [القيود](#prerequisites-and-limits) · [الأسئلة الشائعة](#faq)
+[الإعداد بجملة واحدة](#one-sentence-setup) · [البدء السريع](#quick-start) · [تطبيق سطح المكتب](#desktop-app) · [وكلاء الذكاء الاصطناعي](#use-with-ai-agents) · [آلية العمل](#how-skyphone-works) · [السرعة وزمن الاستجابة](#speed-tiers-and-latency) · [مصفوفة الميزات](#feature-matrix) · [دعم iOS](#ios-simulator-and-device-support) · [الأوامر](#command-reference) · [القيود](#prerequisites-and-limits) · [الأسئلة الشائعة](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # فحص الأجهزة والشاشات القابلة للطي وأحجام البث المتفاوض عليها
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ تطبيق سطح المكتب (macOS و Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="تطبيق skyphone يعرض معاينة حية للهاتف المتصل مع التحكم بالصوت والنص" width="920" />
+
+تفضّل نافذة مرئية بدلاً من الطرفية؟ يجمع التطبيق الأصلي بين أيقونة شريط القوائم / علبة النظام ومعاينة حية لشاشة هاتفك —— سجّل الدخول بحساب ChatGPT، واتصل عبر USB أو ADB اللاسلكي أو المحاكي، ثم تحدث أو اكتب لمشاهدة Skydive يتحكم في شاشتك مباشرة. **[تحميل تطبيق سطح المكتب v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="شاشة تسجيل الدخول عبر ChatGPT أو استيراد بيانات Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="البحث التلقائي عن أجهزة USB وADB اللاسلكي وiOS Simulator" width="440" />
+
+</div>
 
 ---
 

@@ -16,7 +16,7 @@
 
 **[🌐 Official Website](https://skyphone.timoz.me) · [⬇️ Download v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Command Reference](#command-reference) · [⚖️ License](#license)**
 
-[One-Sentence Setup](#one-sentence-setup) · [Quick Start](#quick-start) · [AI Agents](#use-with-ai-agents) · [How It Works](#how-skyphone-works) · [Speed &amp; Latency](#speed-tiers-and-latency) · [Feature Matrix](#feature-matrix) · [iOS Support](#ios-simulator-and-device-support) · [Commands](#command-reference) · [Limits](#prerequisites-and-limits) · [FAQ](#faq)
+[One-Sentence Setup](#one-sentence-setup) · [Quick Start](#quick-start) · [Desktop App](#desktop-app) · [AI Agents](#use-with-ai-agents) · [How It Works](#how-skyphone-works) · [Speed &amp; Latency](#speed-tiers-and-latency) · [Feature Matrix](#feature-matrix) · [iOS Support](#ios-simulator-and-device-support) · [Commands](#command-reference) · [Limits](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Inspect devices, foldable displays, and negotiated stream sizes
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Desktop App (macOS & Windows)
+
+<div align="center">
+
+<img src="docs/assets/app-connected.png" alt="skyphone desktop app showing a live connected phone preview with voice and text controls" width="920" />
+
+Prefer a visual window over the terminal? The native desktop app pairs a menu-bar / tray icon with a real-time phone preview — sign in with ChatGPT, connect over USB, wireless ADB, or an emulator, and talk or type to watch Skydive control your screen. **[Download Desktop App v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="docs/assets/app-signin.png" alt="skyphone desktop app sign-in screen with ChatGPT OAuth and Codex CLI import" width="440" /> <img src="docs/assets/app-idle.png" alt="skyphone desktop app scanning for USB, wireless ADB, and iOS Simulator devices" width="440" />
+
+</div>
 
 ---
 

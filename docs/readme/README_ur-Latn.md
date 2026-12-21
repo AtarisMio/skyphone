@@ -16,7 +16,7 @@
 
 **[🌐 Official Website](https://skyphone.timoz.me) · [⬇️ v0.1.0 Download Karein](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Command Reference](#command-reference) · [⚖️ License](#license)**
 
-[Ek Jumle Mein Setup](#one-sentence-setup) · [Quick Start](#quick-start) · [AI Agents](#use-with-ai-agents) · [Kaise Kaam Karta Hai](#how-skyphone-works) · [Speed &amp; Latency](#speed-tiers-and-latency) · [Feature Matrix](#feature-matrix) · [iOS Support](#ios-simulator-and-device-support) · [Commands](#command-reference) · [Limits](#prerequisites-and-limits) · [FAQ](#faq)
+[Ek Jumle Mein Setup](#one-sentence-setup) · [Quick Start](#quick-start) · [Desktop App](#desktop-app) · [AI Agents](#use-with-ai-agents) · [Kaise Kaam Karta Hai](#how-skyphone-works) · [Speed &amp; Latency](#speed-tiers-and-latency) · [Feature Matrix](#feature-matrix) · [iOS Support](#ios-simulator-and-device-support) · [Commands](#command-reference) · [Limits](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Devices, foldable displays, aur negotiated stream sizes dekhein
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Desktop App (macOS aur Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Live phone preview aur voice/text controls ke sath skyphone desktop app" width="920" />
+
+Terminal ke bajaye visual window pasand hai? Native desktop app menu bar / tray icon ke sath real-time phone preview deti hai —— ChatGPT se sign in karein, USB, wireless ADB ya emulator se connect karein, aur bol kar ya type kar ke Skydive ko apni screen control karte dekhein. **[Desktop App v0.1.0 Download Karein](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="ChatGPT sign-in aur Codex CLI import wali screen" width="440" /> <img src="../assets/app-idle.png" alt="USB, wireless ADB aur iOS Simulator devices khud-ba-khud dhoondhti screen" width="440" />
+
+</div>
 
 ---
 

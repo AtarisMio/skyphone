@@ -16,7 +16,7 @@
 
 **[🌐 Sitio web oficial](https://skyphone.timoz.me) · [⬇️ Descargar v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referencia de comandos](#command-reference) · [⚖️ Licencia](#license)**
 
-[Configuración en una frase](#one-sentence-setup) · [Inicio rápido](#quick-start) · [Agentes de IA](#use-with-ai-agents) · [Cómo funciona](#how-skyphone-works) · [Velocidad y latencia](#speed-tiers-and-latency) · [Matriz de funciones](#feature-matrix) · [Soporte de iOS](#ios-simulator-and-device-support) · [Comandos](#command-reference) · [Límites](#prerequisites-and-limits) · [FAQ](#faq)
+[Configuración en una frase](#one-sentence-setup) · [Inicio rápido](#quick-start) · [Aplicación de escritorio](#desktop-app) · [Agentes de IA](#use-with-ai-agents) · [Cómo funciona](#how-skyphone-works) · [Velocidad y latencia](#speed-tiers-and-latency) · [Matriz de funciones](#feature-matrix) · [Soporte de iOS](#ios-simulator-and-device-support) · [Comandos](#command-reference) · [Límites](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Inspecciona dispositivos, pantallas plegables y tamaños de flujo negociados
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Aplicación de escritorio (macOS y Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Aplicación skyphone con vista previa del teléfono en vivo y controles de voz y texto" width="920" />
+
+¿Prefieres una ventana visual al terminal? La aplicación nativa combina un icono en la barra de menús / bandeja del sistema con una vista previa del teléfono en tiempo real —— inicia sesión con ChatGPT, conecta por USB, ADB inalámbrico o emulador, y habla o escribe para ver cómo Skydive controla tu pantalla. **[Descargar aplicación de escritorio v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Pantalla de inicio de sesión con ChatGPT OAuth e importación desde Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Búsqueda automática de dispositivos USB, ADB inalámbrico e iOS Simulator" width="440" />
+
+</div>
 
 ---
 

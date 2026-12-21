@@ -16,7 +16,7 @@
 
 **[🌐 公式サイト](https://skyphone.timoz.me) · [⬇️ v0.1.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 コマンドリファレンス](#command-reference) · [⚖️ ライセンス](#license)**
 
-[一言セットアップ](#one-sentence-setup) · [クイックスタート](#quick-start) · [AI エージェント連携](#use-with-ai-agents) · [仕組み](#how-skyphone-works) · [速度ティアと遅延](#speed-tiers-and-latency) · [機能マトリクス](#feature-matrix) · [iOS サポート](#ios-simulator-and-device-support) · [コマンド](#command-reference) · [制限事項](#prerequisites-and-limits) · [FAQ](#faq)
+[一言セットアップ](#one-sentence-setup) · [クイックスタート](#quick-start) · [デスクトップアプリ](#desktop-app) · [AI エージェント連携](#use-with-ai-agents) · [仕組み](#how-skyphone-works) · [速度ティアと遅延](#speed-tiers-and-latency) · [機能マトリクス](#feature-matrix) · [iOS サポート](#ios-simulator-and-device-support) · [コマンド](#command-reference) · [制限事項](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks：127.0.0.1:5555
 # デバイス・折りたたみディスプレイ・ネゴシエート済みの配信解像度を確認
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ デスクトップアプリ（macOS / Windows）
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="スマホのライブプレビューと音声・テキスト入力を備えた skyphone デスクトップアプリ" width="920" />
+
+ターミナルより画面で確認したい方へ。ネイティブデスクトップアプリはメニューバー / システムトレイとリアルタイムのスマホプレビューを一体化 —— ChatGPT にログインし、USB・ワイヤレス ADB・エミュレーターで接続すれば、話しかけるか文字を入力するだけで Skydive の操作をライブで見守れます。 **[デスクトップアプリ v0.1.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="ChatGPT ログインと Codex CLI 認証情報のインポートに対応したサインイン画面" width="440" /> <img src="../assets/app-idle.png" alt="USB・ワイヤレス ADB・iOS シミュレーターを自動スキャンする待機画面" width="440" />
+
+</div>
 
 ---
 

@@ -16,7 +16,7 @@
 
 **[🌐 Επίσημος Ιστότοπος](https://skyphone.timoz.me) · [⬇️ Λήψη v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Αναφορά Εντολών](#command-reference) · [⚖️ Άδεια](#license)**
 
-[Ρύθμιση με μία πρόταση](#one-sentence-setup) · [Γρήγορη Εκκίνηση](#quick-start) · [Πράκτορες AI](#use-with-ai-agents) · [Πώς Λειτουργεί](#how-skyphone-works) · [Ταχύτητα &amp; Καθυστέρηση](#speed-tiers-and-latency) · [Πίνακας Δυνατοτήτων](#feature-matrix) · [Υποστήριξη iOS](#ios-simulator-and-device-support) · [Εντολές](#command-reference) · [Όρια](#prerequisites-and-limits) · [Συχνές Ερωτήσεις](#faq)
+[Ρύθμιση με μία πρόταση](#one-sentence-setup) · [Γρήγορη Εκκίνηση](#quick-start) · [Εφαρμογή υπολογιστή](#desktop-app) · [Πράκτορες AI](#use-with-ai-agents) · [Πώς Λειτουργεί](#how-skyphone-works) · [Ταχύτητα &amp; Καθυστέρηση](#speed-tiers-and-latency) · [Πίνακας Δυνατοτήτων](#feature-matrix) · [Υποστήριξη iOS](#ios-simulator-and-device-support) · [Εντολές](#command-reference) · [Όρια](#prerequisites-and-limits) · [Συχνές Ερωτήσεις](#faq)
 
 </div>
 
@@ -150,6 +150,22 @@ skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 # Επιθεώρηση συσκευών, αναδιπλούμενων οθονών και διαπραγματευμένων μεγεθών ροής
 skyphone devices --displays --json
 ```
+
+---
+
+<a id="desktop-app"></a>
+
+## 🖥️ Εφαρμογή υπολογιστή (macOS & Windows)
+
+<div align="center">
+
+<img src="../assets/app-connected.png" alt="Εφαρμογή skyphone με ζωντανή προεπισκόπηση συνδεδεμένου τηλεφώνου και χειρισμό με φωνή ή κείμενο" width="920" />
+
+Προτιμάτε οπτικό παράθυρο αντί για τερματικό; Η εγγενής εφαρμογή συνδυάζει εικονίδιο στη γραμμή μενού / στο δίσκο συστήματος με ζωντανή προεπισκόπηση του τηλεφώνου —— συνδεθείτε με ChatGPT, συνδέστε μέσω USB, ασύρματου ADB ή εξομοιωτή και μιλήστε ή πληκτρολογήστε για να δείτε το Skydive να ελέγχει την οθόνη σας. **[Λήψη εφαρμογής v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
+<img src="../assets/app-signin.png" alt="Οθόνη σύνδεσης μέσω ChatGPT ή εισαγωγής διαπιστευτηρίων Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Αυτόματη αναζήτηση συσκευών USB, ασύρματου ADB και iOS Simulator" width="440" />
+
+</div>
 
 ---
 
