@@ -40,18 +40,21 @@ Siapkan dan jalankan https://github.com/qybaihe/skyphone (instal CLI beserta Age
 <td width="33%" valign="top">
 
 ### ⚡ WebRTC Tanpa Transcoding
+
 `scrcpy-server` v5.1 (unduhan otomatis terverifikasi SHA-256) mengodekan H.264 satu kali di MediaCodec perangkat keras ponsel. `skyphone` mengemas Annex-B langsung ke RTP (`STAP-A` / `FU-A` / `AP`) pada **~2% CPU** dan **17–24 fps** terukur, dengan fallback H.265 terverifikasi SDP.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🎯 Geometri Atomik di Layar Apa Pun
+
 Tanpa resolusi hardcode. Aliran diskalakan dari `wm size` ke bingkai selaras 16px (`--max-long-edge 1056`) melalui snapshot atomik 3 lapis (**Logis → Video → Piksel**). Beralih mulus antara potret, lanskap, dan layar lipat, atau kendalikan beberapa ponsel secara bersamaan pada `scid` dan port terisolasi.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🤖 Ramah Agen Sejak Awal
+
 `skyphone skill install` dan `skyphone mcp install` menghubungkan Codex, Claude Code, dan Cursor dalam satu langkah. Agen mendiagnosis dirinya lewat `skyphone doctor --json` (perintah `fix` yang dapat dieksekusi), menjalankan tugas terbatas dengan `run --once`, atau tetap berjalan di latar belakang dengan `up --daemon`.
 
 </td>
@@ -62,7 +65,7 @@ Tanpa resolusi hardcode. Aliran diskalakan dari `wm size` ke bingkai selaras 16p
 
 <a id="quick-start"></a>
 
-## Mulai cepat
+## 🚀 Mulai cepat
 
 **Prasyarat:** `adb`, `libopus` + `pkg-config` (saat membangun dari sumber; Rust **1.85+**), perangkat atau emulator Android dengan USB debugging aktif, dan **langganan ChatGPT berbayar yang aktif (Plus, Pro, atau ProMax)**.
 
@@ -89,7 +92,7 @@ brew install opus pkg-config android-platform-tools
 # Dependensi sistem Ubuntu / Debian
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# Bangun & instal CLI satu berkas (tambahkan `--features ios` untuk dukungan Simulator iOS)
+# Bangun & instal CLI satu berkas (tambahkan --features ios untuk dukungan Simulator iOS)
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -98,13 +101,23 @@ cargo install --path .
 ### 2. Masuk
 
 ```bash
-skyphone login                   # Disarankan: membuka browser + halaman callback localhost
-skyphone login --import-codex    # Atau gunakan kembali login Codex CLI (~/.codex/auth.json, atau berikan path)
-skyphone login --manual          # SSH / headless: buka URL di mana saja, tempel kembali URL callback yang dialihkan
+# Disarankan: membuka browser + halaman callback localhost
+skyphone login
 
-skyphone login --status          # Periksa paket, kedaluwarsa, dan path kredensial (tidak pernah mencetak token)
-skyphone login --force           # Ganti akun / autentikasi ulang
-skyphone logout                  # Hapus ~/.skyphone/auth.json (tidak pernah menghapus path --auth-file eksternal)
+# Atau gunakan kembali login Codex CLI (~/.codex/auth.json, atau berikan path)
+skyphone login --import-codex
+
+# SSH / headless: buka URL di mana saja, tempel kembali URL callback yang dialihkan
+skyphone login --manual
+
+# Periksa paket, kedaluwarsa, dan path kredensial (tidak pernah mencetak token)
+skyphone login --status
+
+# Ganti akun / autentikasi ulang
+skyphone login --force
+
+# Hapus ~/.skyphone/auth.json (tidak pernah menghapus path --auth-file eksternal)
+skyphone logout
 ```
 
 Kredensial disimpan di `~/.skyphone/auth.json` (`0600`, diperbarui otomatis). Ganti dengan `--auth-file <path>` atau `SKYPHONE_AUTH_FILE`.
@@ -117,8 +130,12 @@ skyphone run
 
 # Atau penyiapan & peluncuran satu perintah: auto-login, mulai adb, koneksi emulator otomatis, prefetch, pembersihan
 skyphone up --voice
-skyphone up --voice --mic phone   # bicara ke mikrofon ponsel Android 11+ alih-alih mikrofon komputer
-skyphone up --voice --speed ultrafast   # tingkat suara latensi terendah (hingga 10x kuota)
+
+# bicara ke mikrofon ponsel Android 11+ alih-alih mikrofon komputer
+skyphone up --voice --mic phone
+
+# tingkat suara latensi terendah (hingga 10x kuota)
+skyphone up --voice --speed ultrafast
 
 # Jalankan satu instruksi berbatas waktu lalu keluar setelah selesai
 skyphone run --once --max-duration 60 --text "Buka Pengaturan dan periksa penggunaan baterai"
@@ -134,10 +151,14 @@ skyphone run --dry-run --phone-audio
 skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 
 # Preset emulator sekali klik
-skyphone connect mumu         # MuMu Player: 127.0.0.1:16384 / 5555
-skyphone connect ldplayer     # LDPlayer: 127.0.0.1:5555 / 5557
-skyphone connect nox          # Nox: 127.0.0.1:62001 / 62025
-skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
+# MuMu Player: 127.0.0.1:16384 / 5555
+skyphone connect mumu
+# LDPlayer: 127.0.0.1:5555 / 5557
+skyphone connect ldplayer
+# Nox: 127.0.0.1:62001 / 62025
+skyphone connect nox
+# BlueStacks: 127.0.0.1:5555
+skyphone connect bluestacks
 
 # Periksa perangkat, layar lipat, dan ukuran aliran yang dinegosiasikan
 skyphone devices --displays --json
@@ -149,21 +170,41 @@ skyphone devices --displays --json
 
 ## 🖥️ Aplikasi Desktop (macOS & Windows)
 
+Lebih suka jendela visual daripada terminal? Aplikasi desktop native memadukan ikon menu bar / baki sistem dengan pratinjau layar ponsel secara real-time — masuk dengan ChatGPT, hubungkan lewat USB, ADB nirkabel, atau emulator, lalu bicara atau ketik untuk melihat Skydive mengontrol layar Anda. **[Unduh Aplikasi Desktop v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
 <div align="center">
+<table>
+<tr>
+<td width="33%" align="center">
 
-<img src="../assets/app-connected.png" alt="Aplikasi skyphone menampilkan pratinjau ponsel langsung dengan kontrol suara dan teks" width="920" />
+<img src="../assets/app-signin.png" alt="Layar masuk dengan ChatGPT OAuth dan impor dari Codex CLI" width="280" />
 
-Lebih suka jendela visual daripada terminal? Aplikasi desktop native memadukan ikon menu bar / baki sistem dengan pratinjau layar ponsel secara real-time —— masuk dengan ChatGPT, hubungkan lewat USB, ADB nirkabel, atau emulator, lalu bicara atau ketik untuk melihat Skydive mengontrol layar Anda. **[Unduh Aplikasi Desktop v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+<sub><b>1. Masuk</b><br />ChatGPT OAuth atau impor dari Codex CLI</sub>
 
-<img src="../assets/app-signin.png" alt="Layar masuk dengan ChatGPT OAuth dan impor dari Codex CLI" width="440" /> <img src="../assets/app-idle.png" alt="Pemindaian otomatis perangkat USB, ADB nirkabel, dan iOS Simulator" width="440" />
+</td>
+<td width="33%" align="center">
 
+<img src="../assets/app-idle.png" alt="Pemindaian otomatis perangkat USB, ADB nirkabel, dan iOS Simulator" width="280" />
+
+<sub><b>2. Hubungkan</b><br />Deteksi otomatis USB, ADB nirkabel &amp; iOS</sub>
+
+</td>
+<td width="33%" align="center">
+
+<img src="../assets/app-connected.png" alt="Aplikasi skyphone menampilkan pratinjau ponsel langsung dengan kontrol suara dan teks" width="280" />
+
+<sub><b>3. Kontrol langsung</b><br />Suara atau teks dengan pratinjau real-time</sub>
+
+</td>
+</tr>
+</table>
 </div>
 
 ---
 
 <a id="use-with-ai-agents"></a>
 
-## Penggunaan dengan agen AI
+## 🤖 Penggunaan dengan agen AI
 
 Daftarkan [skill `skyphone`](../../skills/skyphone/SKILL.md) bawaan dan server MCP stdio satu kali, lalu biarkan agen pemrograman Anda mendiagnosis dan mengendalikan ponsel secara mandiri:
 
@@ -173,11 +214,16 @@ skyphone skill install
 # Opsi: --agent codex|claude|agents|all · --dir <path> · --print · --force
 
 # 2. Daftarkan server MCP skyphone (mencadangkan konfigurasi lama ke .bak)
-skyphone mcp install --agent codex      # menulis ~/.codex/config.toml
-skyphone mcp install --agent claude     # menggabungkan ./.mcp.json
-skyphone mcp install --agent cursor     # menggabungkan ./.mcp.json
+# menulis ~/.codex/config.toml
+skyphone mcp install --agent codex
 
-# 3. Jalankan pemeriksaan kesehatan ramah agen (JSON checks[] dengan perintah `fix` yang bisa dijalankan)
+# menggabungkan ./.mcp.json
+skyphone mcp install --agent claude
+
+# menggabungkan ./.mcp.json
+skyphone mcp install --agent cursor
+
+# 3. Jalankan pemeriksaan kesehatan ramah agen (JSON checks[] dengan perintah fix yang bisa dijalankan)
 skyphone doctor --json
 ```
 
@@ -205,7 +251,7 @@ Kemudian beri instruksi secara alami — misalnya *"Hubungkan ke ponselku dan bu
 
 <a id="how-skyphone-works"></a>
 
-## Cara kerja skyphone
+## ⚙️ Cara kerja skyphone
 
 ```mermaid
 flowchart LR
@@ -245,7 +291,7 @@ flowchart LR
 
 <a id="speed-tiers-and-latency"></a>
 
-## Tingkat kecepatan dan latensi
+## ⚡ Tingkat kecepatan dan latensi
 
 Pilih `--speed` pada `run` / `up` / `serve` (atau `speed` di MCP `start_session`) untuk menukar latensi dengan kuota:
 
@@ -267,13 +313,13 @@ Gabungkan dengan `--reasoning low|medium|high|xhigh` (default `low`) untuk menye
 | **Injeksi kontrol Android** | **~2 ms** | Penulisan soket kontrol scrcpy lokal |
 | **Tingkat aliran USB / nirkabel** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | Bitrate adaptif berdasarkan kehilangan RTCP & RTT (`--no-adaptive-bitrate` untuk menonaktifkan) |
 | **Pipeline Simulator iOS** | **~19.7 fps · ~49 ms capture+encode** | Simulator iPhone 17 (`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264; RTT HTTP ketukan W3C ~0,58 dtk |
-| **Verifikasi otomatis** | **120+ pengujian · CI Ubuntu + macOS** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([alur kerja](../../.github/workflows/ci.yml)) |
+| **Verifikasi otomatis** | **Pengujian unit, integrasi & perangkat tiruan · CI Ubuntu + macOS** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([alur kerja](../../.github/workflows/ci.yml)) |
 
 ---
 
 <a id="feature-matrix"></a>
 
-## Matriks fitur
+## 📊 Matriks fitur
 
 | Kemampuan | Android (USB / Nirkabel) | Emulator (MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
@@ -294,7 +340,7 @@ Gabungkan dengan `--reasoning low|medium|high|xhigh` (default `low`) untuk menye
 
 <a id="ios-simulator-and-device-support"></a>
 
-## Dukungan Simulator dan perangkat iOS
+## 📱 Dukungan Simulator dan perangkat iOS
 
 Bangun dengan `--features ios` (atau unduh CLI macOS v0.1.0 yang sudah menyertakannya; gunakan `--release` saat mengompilasi agar decoding MJPEG dan encoding OpenH264 lancar) dan jalankan WebDriverAgent pada simulator yang sudah boot (`CODE_SIGNING_ALLOWED=NO`, tanpa Apple ID):
 
@@ -324,17 +370,19 @@ cargo build --release --features ios
 
 <a id="command-reference"></a>
 
-## Referensi perintah
+## 📖 Referensi perintah
 
 Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`), `--adb <path>` (`SKYPHONE_ADB_OVERRIDE`; mencari di `PATH`, `SKYPHONE_ADB`, lalu `adb` bawaan MuMu).
 
 ### Autentikasi
+
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
   - Secara default OAuth 2.0 PKCE browser terhadap ChatGPT (URL yang bisa diklik, halaman callback lokal di `localhost:1455/auth/callback`, dan pemberitahuan langganan jika akun Free atau belum berlangganan berbayar). `--manual` menempel URL callback di host SSH/headless; `--force` masuk lagi meski kredensial masih valid; `--status` mencetak paket/kedaluwarsa/path dan keluar dengan kode non-nol jika belum masuk.
 - **`skyphone logout`**
   - Menghapus kredensial tersimpan di dalam `~/.skyphone/`; menolak menghapus path `--auth-file` eksternal.
 
 ### Onboarding agen & sesi latar belakang
+
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - Memeriksa biner, autentikasi, jaringan, `adb`, perangkat, `scrcpy_server`, status perangkat, dan mikrofon; mengembalikan `ok` / `warn` / `fail` beserta perintah `fix` yang dapat dieksekusi. `--prefetch` mengunduh `scrcpy-server`; `--fix` membersihkan `app_process` scrcpy yang menganggur dan entri `adb forward` usang.
 - **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
@@ -347,6 +395,7 @@ Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`S
   - Menulis atau menggabungkan konfigurasi klien MCP (mencadangkan berkas lama ke `.bak`, melewati jika sudah dikonfigurasi).
 
 ### Perangkat, aplikasi & navigasi
+
 - **`skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`** — Pairing wireless debugging Android 11+ (mendukung env `SKYPHONE_PAIR_CODE`).
 - **`skyphone connect <ip:port|preset>`** — Koneksi ADB nirkabel; preset: `mumu`, `ldplayer`, `nox`, `bluestacks`.
 - **`skyphone devices [--platform all|android|ios] [--max-long-edge 1056] [--displays] [--json]`** — Menampilkan perangkat Android dan/atau iOS, DPI/poin, ukuran aliran, dan layar (`--platform ios` memerlukan `--features ios`).
@@ -354,6 +403,7 @@ Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`S
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Menyuntikkan gestur sistem atau keyevent.
 
 ### Sesi waktu nyata & server
+
 - **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
   - Memulai satu atau beberapa sesi suara/teks waktu nyata bersamaan (default: USB `4 Mbps @ 24 fps`, nirkabel `2 Mbps @ 15 fps`). `--ios` menargetkan simulator/perangkat iOS melalui WebDriverAgent (`SKYPHONE_WDA_URL`, default `http://127.0.0.1:8100`).`--mic computer|phone` memilih mikrofon suara (default `computer`; `phone` menangkap mikrofon perangkat Android 11+ melalui scrcpy `audio_source=mic` dengan fallback ke `mic-voice-communication` / `mic-voice-recognition`, saling eksklusif dengan `--phone-audio`, dan belum didukung pada `--ios`).
   - **Codec & fallback:** Skydive (`/realtime/sd`) saat ini hanya menegosiasikan **H.264**; `--video-codec h265` untuk `--dry-run` atau endpoint yang jawaban SDP-nya menegosiasikan H.265. Jika H.264 macet, fallback otomatis beralih ke H.265 hanya jika SDP jarak jauh menegosiasikan H.265 (jika tidak, penangkapan H.264 dimulai ulang); `--no-codec-fallback` menonaktifkan fallback/mulai ulang otomatis ini.
@@ -366,7 +416,7 @@ Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`S
 
 <a id="prerequisites-and-limits"></a>
 
-## Prasyarat dan batasan
+## ⚠️ Prasyarat dan batasan
 
 - **scrcpy-server v5.1:** Diunduh otomatis saat pertama kali digunakan ke `~/.skyphone/bin/scrcpy-server-v5.1` dengan verifikasi SHA-256 (`SKYPHONE_SCRCPY_SERVER` untuk menimpa, atau `skyphone doctor --prefetch`).
 - **Paket ChatGPT:** **ChatGPT Plus, Pro, dan ProMax** semuanya didukung untuk sesi `/realtime/sd`; diperlukan langganan ChatGPT berbayar yang aktif (akun Free tidak mendukung kontrol Skydive waktu nyata).
@@ -384,37 +434,41 @@ Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`S
 
 <a id="faq"></a>
 
-## Tanya Jawab (FAQ)
+## ❓ Tanya Jawab (FAQ)
 
 <details>
 <summary><strong>Bisakah saya menggunakan skyphone dengan ChatGPT Plus atau kunci API?</strong></summary>
 
 Ya — **ChatGPT Plus, Pro, dan ProMax** semuanya bekerja dengan langganan ChatGPT berbayar yang aktif. Kontrol waktu nyata memanggil endpoint `/realtime/sd` ChatGPT menggunakan login ChatGPT Anda (OAuth browser atau kredensial Codex CLI yang diimpor), bukan kunci API platform. Akun Free memerlukan langganan berbayar untuk sesi Skydive. Alat MCP perangkat langsung (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) tidak menggunakan Skydive dan bekerja tanpa paket.
+
 </details>
 
 <details>
 <summary><strong>Bagaimana cara masuk di server jarak jauh atau di dalam Codex CLI?</strong></summary>
 
 Di dalam Codex (atau mesin apa pun dengan `~/.codex/auth.json`), jalankan `skyphone login --import-codex` — atau `skyphone up`, yang otomatis mengimpor kredensial Codex saat stdin non-interaktif. Di host SSH/headless, jalankan `skyphone login --manual`, buka URL yang dicetak di browser mana pun, dan tempel kembali alamat `http://localhost:1455/auth/callback?code=...&state=...` yang dialihkan ke terminal (halaman browser gagal dimuat adalah hal yang wajar).
+
 </details>
 
 <details>
 <summary><strong>Mengapa layar menjadi hitam di halaman pembayaran atau kata sandi?</strong></summary>
 
 Aplikasi tersebut menandai jendelanya dengan `FLAG_SECURE` Android, yang melarang tangkapan layar di tingkat OS — `scrcpy` menerima bingkai hitam. Selesaikan langkah aman secara manual di ponsel; `skyphone` menjaga sesi WebRTC tetap terbuka dan melanjutkan segera setelah bingkai normal kembali.
+
 </details>
 
 <details>
 <summary><strong>Apakah skyphone meminta konfirmasi sebelum mengirim pesan atau melakukan pembelian?</strong></summary>
 
 Tidak. `skyphone` sengaja dirancang non-blokir: layar apa pun yang dapat dicerminkan ADB dapat dioperasikan oleh model. Gunakan instruksi yang terbatas jelas, uji terlebih dahulu di perangkat cadangan atau emulator, dan hentikan sesi segera dengan `Ctrl+C`, `skyphone stop --all`, HTTP `POST /stop`, atau MCP `stop_session`.
+
 </details>
 
 ---
 
 <a id="contributing"></a>
 
-## Berkontribusi
+## 🤝 Berkontribusi
 
 Kontribusi sangat diterima — terutama laporan kompatibilitas perangkat nyata, kasus tepi gestur/resolusi, dan peningkatan alat MCP. Jalankan pemeriksaan yang sama dengan [CI](../../.github/workflows/ci.yml) sebelum membuka pull request:
 
@@ -434,13 +488,13 @@ Aset merek tersedia di [`docs/assets/logo.svg`](../../docs/assets/logo.svg) (iko
 
 <a id="license"></a>
 
-## Lisensi
+## ⚖️ Lisensi
 
 ChatGPT dan Skydive adalah merek dagang OpenAI.
 
 Dilisensikan ganda di bawah [Lisensi MIT](../../LICENSE) atau [Lisensi Apache, Versi 2.0](../../LICENSE), sesuai pilihan Anda. Hak cipta para kontributor skyphone.
 
-## Riwayat bintang
+## ⭐ Riwayat bintang
 
 <a href="https://www.star-history.com/?repos=qybaihe%2Fskyphone&type=date&legend=top-left">
  <picture>

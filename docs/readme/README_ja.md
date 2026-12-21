@@ -40,18 +40,21 @@ https://github.com/qybaihe/skyphone をセットアップして起動して（CL
 <td width="33%" valign="top">
 
 ### ⚡ 無トランスコード WebRTC
+
 `scrcpy-server` v5.1（SHA-256 検証付き自動ダウンロード）がスマホのハードウェア MediaCodec で一度だけ H.264 をエンコードします。`skyphone` は Annex-B ストリームをそのまま RTP（`STAP-A` / `FU-A` / `AP`）へパケット化し、実測 **CPU 約 2%・17–24 fps** で動作。SDP 検証済みの H.265 フォールバックにも対応します。
 
 </td>
 <td width="33%" valign="top">
 
 ### 🎯 アトミック座標変換であらゆる画面に対応
+
 解像度のハードコードは一切ありません。`wm size` から 16px アラインのフレーム（`--max-long-edge 1056`）へスケーリングし、アトミックな 3 層スナップショット（**論理座標 → 映像 → 物理ピクセル**）でマッピングします。縦横回転や折りたたみ画面の切り替えに即座に追従し、独立した `scid` とポートで複数台の同時操作も可能です。
 
 </td>
 <td width="33%" valign="top">
 
 ### 🤖 エージェントファースト設計
+
 `skyphone skill install` と `skyphone mcp install` で Codex・Claude Code・Cursor をワンステップで接続。エージェントは `skyphone doctor --json`（実行可能な `fix` コマンド付き）で自己診断し、`run --once` で単発タスクを実行、または `up --daemon` で常駐できます。
 
 </td>
@@ -62,7 +65,7 @@ https://github.com/qybaihe/skyphone をセットアップして起動して（CL
 
 <a id="quick-start"></a>
 
-## クイックスタート
+## 🚀 クイックスタート
 
 **前提条件：** `adb`、`libopus` + `pkg-config`（ソースからビルドする場合、および Rust **1.85+**）、USB デバッグを有効にした Android 実機またはエミュレータ、および**有効な ChatGPT 有料サブスクリプション（Plus / Pro / ProMax）**。
 
@@ -89,7 +92,7 @@ brew install opus pkg-config android-platform-tools
 # Ubuntu / Debian のシステム依存パッケージ
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# 単一ファイル CLI をビルド＆インストール（iOS シミュレータ対応には `--features ios` を追加）
+# 単一ファイル CLI をビルド＆インストール（iOS シミュレータ対応には --features ios を追加）
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -98,13 +101,23 @@ cargo install --path .
 ### 2. ログイン
 
 ```bash
-skyphone login                   # 推奨：ブラウザとローカルホストのコールバックページを自動で開く
-skyphone login --import-codex    # または Codex CLI のログイン情報を再利用（~/.codex/auth.json、またはパスを指定）
-skyphone login --manual          # SSH / ヘッドレス環境：URL を任意のブラウザで開き、リダイレクト先のコールバック URL を貼り付け
+# 推奨：ブラウザとローカルホストのコールバックページを自動で開く
+skyphone login
 
-skyphone login --status          # プラン・有効期限・認証情報のパスを確認（トークンは表示されません）
-skyphone login --force           # アカウント切り替え / 再認証
-skyphone logout                  # ~/.skyphone/auth.json を削除（外部の --auth-file パスは削除しません）
+# または Codex CLI のログイン情報を再利用（~/.codex/auth.json、またはパスを指定）
+skyphone login --import-codex
+
+# SSH / ヘッドレス環境：URL を任意のブラウザで開き、リダイレクト先のコールバック URL を貼り付け
+skyphone login --manual
+
+# プラン・有効期限・認証情報のパスを確認（トークンは表示されません）
+skyphone login --status
+
+# アカウント切り替え / 再認証
+skyphone login --force
+
+# ~/.skyphone/auth.json を削除（外部の --auth-file パスは削除しません）
+skyphone logout
 ```
 
 認証情報は `~/.skyphone/auth.json` に保存されます（権限 `0600`、自動更新）。`--auth-file <path>` または環境変数 `SKYPHONE_AUTH_FILE` で変更できます。
@@ -117,8 +130,12 @@ skyphone run
 
 # ワンコマンドでセットアップ＆起動：自動ログイン・adb 起動・エミュレータ接続・事前取得・クリーンアップ
 skyphone up --voice
-skyphone up --voice --mic phone   # PC のマイクの代わりに Android 11+ 端末のマイクに話しかける
-skyphone up --voice --speed ultrafast   # 最小遅延の音声ティア（クォータ消費は最大 10 倍）
+
+# PC のマイクの代わりに Android 11+ 端末のマイクに話しかける
+skyphone up --voice --mic phone
+
+# 最小遅延の音声ティア（クォータ消費は最大 10 倍）
+skyphone up --voice --speed ultrafast
 
 # 単一の指示を時間制限付きで実行し、完了後に自動終了
 skyphone run --once --max-duration 60 --text "設定を開いてバッテリー使用状況を確認して"
@@ -134,10 +151,14 @@ skyphone run --dry-run --phone-audio
 skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 
 # エミュレータ用ワンクリックプリセット
-skyphone connect mumu         # MuMu Player：127.0.0.1:16384 / 5555
-skyphone connect ldplayer     # LDPlayer：127.0.0.1:5555 / 5557
-skyphone connect nox          # Nox：127.0.0.1:62001 / 62025
-skyphone connect bluestacks   # BlueStacks：127.0.0.1:5555
+# MuMu Player：127.0.0.1:16384 / 5555
+skyphone connect mumu
+# LDPlayer：127.0.0.1:5555 / 5557
+skyphone connect ldplayer
+# Nox：127.0.0.1:62001 / 62025
+skyphone connect nox
+# BlueStacks：127.0.0.1:5555
+skyphone connect bluestacks
 
 # デバイス・折りたたみディスプレイ・ネゴシエート済みの配信解像度を確認
 skyphone devices --displays --json
@@ -149,21 +170,41 @@ skyphone devices --displays --json
 
 ## 🖥️ デスクトップアプリ（macOS / Windows）
 
+ターミナルより画面で確認したい方へ。ネイティブデスクトップアプリはメニューバー / システムトレイとリアルタイムのスマホプレビューを一体化 — ChatGPT にログインし、USB・ワイヤレス ADB・エミュレーターで接続すれば、話しかけるか文字を入力するだけで Skydive の操作をライブで見守れます。 **[デスクトップアプリ v0.1.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
 <div align="center">
+<table>
+<tr>
+<td width="33%" align="center">
 
-<img src="../assets/app-connected.png" alt="スマホのライブプレビューと音声・テキスト入力を備えた skyphone デスクトップアプリ" width="920" />
+<img src="../assets/app-signin.png" alt="ChatGPT ログインと Codex CLI 認証情報のインポートに対応したサインイン画面" width="280" />
 
-ターミナルより画面で確認したい方へ。ネイティブデスクトップアプリはメニューバー / システムトレイとリアルタイムのスマホプレビューを一体化 —— ChatGPT にログインし、USB・ワイヤレス ADB・エミュレーターで接続すれば、話しかけるか文字を入力するだけで Skydive の操作をライブで見守れます。 **[デスクトップアプリ v0.1.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+<sub><b>1. ログイン</b><br />ChatGPT OAuth または Codex CLI 連携</sub>
 
-<img src="../assets/app-signin.png" alt="ChatGPT ログインと Codex CLI 認証情報のインポートに対応したサインイン画面" width="440" /> <img src="../assets/app-idle.png" alt="USB・ワイヤレス ADB・iOS シミュレーターを自動スキャンする待機画面" width="440" />
+</td>
+<td width="33%" align="center">
 
+<img src="../assets/app-idle.png" alt="USB・ワイヤレス ADB・iOS シミュレーターを自動スキャンする待機画面" width="280" />
+
+<sub><b>2. デバイス接続</b><br />USB・ワイヤレス ADB・iOS を自動検出</sub>
+
+</td>
+<td width="33%" align="center">
+
+<img src="../assets/app-connected.png" alt="スマホのライブプレビューと音声・テキスト入力を備えた skyphone デスクトップアプリ" width="280" />
+
+<sub><b>3. ライブ操作</b><br />音声・テキスト入力とリアルタイムプレビュー</sub>
+
+</td>
+</tr>
+</table>
 </div>
 
 ---
 
 <a id="use-with-ai-agents"></a>
 
-## AI エージェントとの連携
+## 🤖 AI エージェントとの連携
 
 同梱の [`skyphone` スキル](../../skills/skyphone/SKILL.md) と stdio MCP サーバーを一度登録すれば、コーディングエージェントが自律的に環境を診断しスマホを操作できます：
 
@@ -173,11 +214,16 @@ skyphone skill install
 # オプション：--agent codex|claude|agents|all · --dir <パス> · --print · --force
 
 # 2. skyphone MCP サーバーを登録（既存設定は .bak にバックアップ）
-skyphone mcp install --agent codex      # ~/.codex/config.toml に書き込み
-skyphone mcp install --agent claude     # ./.mcp.json にマージ
-skyphone mcp install --agent cursor     # ./.mcp.json にマージ
+# ~/.codex/config.toml に書き込み
+skyphone mcp install --agent codex
 
-# 3. エージェント向けヘルスチェックを実行（実行可能な `fix` コマンドを含む JSON checks[] を出力）
+# ./.mcp.json にマージ
+skyphone mcp install --agent claude
+
+# ./.mcp.json にマージ
+skyphone mcp install --agent cursor
+
+# 3. エージェント向けヘルスチェックを実行（実行可能な fix コマンドを含む JSON checks[] を出力）
 skyphone doctor --json
 ```
 
@@ -205,7 +251,7 @@ skyphone doctor --json
 
 <a id="how-skyphone-works"></a>
 
-## skyphone の仕組み
+## ⚙️ skyphone の仕組み
 
 ```mermaid
 flowchart LR
@@ -245,7 +291,7 @@ flowchart LR
 
 <a id="speed-tiers-and-latency"></a>
 
-## 速度ティアと遅延
+## ⚡ 速度ティアと遅延
 
 `run` / `up` / `serve` の `--speed`（または MCP `start_session` の `speed`）で、遅延とクォータ消費のバランスを選択できます：
 
@@ -267,13 +313,13 @@ flowchart LR
 | **Android 操作インジェクション** | **~2 ms** | ローカル scrcpy 制御ソケットへの書き込み |
 | **USB / ワイヤレス配信ティア** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | RTCP 損失率と RTT に基づく適応ビットレート（`--no-adaptive-bitrate` で無効化） |
 | **iOS シミュレータパイプライン** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 シミュレータ（`480×1056 @ 2 Mbps`、`--release`）、WDA MJPEG → OpenH264；W3C タップ HTTP RTT 約 0.58 s |
-| **自動検証** | **120+ テスト · Ubuntu + macOS CI** | `cargo fmt`、`cargo clippy -D warnings`、`cargo test`（[ワークフロー](../../.github/workflows/ci.yml)） |
+| **自動検証** | **ユニット・統合・モックデバイステスト · Ubuntu + macOS CI** | `cargo fmt`、`cargo clippy -D warnings`、`cargo test`（[ワークフロー](../../.github/workflows/ci.yml)） |
 
 ---
 
 <a id="feature-matrix"></a>
 
-## 機能マトリクス
+## 📊 機能マトリクス
 
 | 機能 | Android（USB / ワイヤレス） | エミュレータ（MuMu / LDPlayer / Nox / BlueStacks） | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
@@ -294,7 +340,7 @@ flowchart LR
 
 <a id="ios-simulator-and-device-support"></a>
 
-## iOS シミュレータと実機サポート
+## 📱 iOS シミュレータと実機サポート
 
 `--features ios` を付けてビルドするか（この機能を含む macOS 版 v0.1.0 CLI をダウンロードすることも可能。MJPEG デコードと OpenH264 エンコードを快適に行うには `--release` を推奨）、起動済みシミュレータ上で WebDriverAgent を実行します（`CODE_SIGNING_ALLOWED=NO`、Apple ID 不要）：
 
@@ -317,24 +363,26 @@ cargo build --release --features ios
 ./target/release/skyphone open settings --device <simulator-udid>
 ```
 
-- **iOS シミュレータ（検証済み）：** **iPhone 17 シミュレータ（iOS 27.2）** でエンドツーエンドテスト済み —— WDA MJPEG キャプチャ → OpenH264 Baseline Annex-B → WebRTC、3 層座標マッピング（`IosCoordMapper`：モデルフレーム → エンコードピクセル → UIKit ポイント）、および `com.apple.Preferences` 内での WDA W3C Actions によるタップ・スクロール。CI では決定論的な mock-WDA + mock-Skydive WebRTC テスト（`tests/ios_simulator.rs`）を実行しています。
+- **iOS シミュレータ（検証済み）：** **iPhone 17 シミュレータ（iOS 27.2）** でエンドツーエンドテスト済み — WDA MJPEG キャプチャ → OpenH264 Baseline Annex-B → WebRTC、3 層座標マッピング（`IosCoordMapper`：モデルフレーム → エンコードピクセル → UIKit ポイント）、および `com.apple.Preferences` 内での WDA W3C Actions によるタップ・スクロール。CI では決定論的な mock-WDA + mock-Skydive WebRTC テスト（`tests/ios_simulator.rs`）を実行しています。
 - **物理 iPhone（実機未検証）：** 信頼・ペアリング済みでデベロッパモードが有効な端末、署名済み WebDriverAgent ビルドが必要です。iOS 17 以降ではさらに CoreDevice トンネル（`pymobiledevice3 remote start-tunnel` または `go-ios tunnel start`）で `8100`/`9100` ポートを転送する必要があります。ソフトウェア OpenH264 エンコードと WDA HTTP アクションは、Android の無トランスコード scrcpy チャネルより遅延が大きくなります。
 
 ---
 
 <a id="command-reference"></a>
 
-## コマンドリファレンス
+## 📖 コマンドリファレンス
 
 グローバルフラグ（サブコマンドの前後どちらでも指定可）：`--auth-file <path>`（`SKYPHONE_AUTH_FILE`）、`--adb <path>`（`SKYPHONE_ADB_OVERRIDE`。未指定時は `PATH`、`SKYPHONE_ADB`、MuMu 同梱の `adb` の順に探索）。
 
 ### 認証
+
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
   - デフォルトではブラウザで ChatGPT に対する OAuth 2.0 PKCE 認証を行います（クリック可能な URL、`localhost:1455/auth/callback` のローカルコールバックページ、Free プランや未契約の場合は有料プランの案内を表示）。`--manual` は SSH/ヘッドレス環境でコールバック URL を手動貼り付けします。`--force` は有効な認証情報があっても再ログインします。`--status` はプラン・有効期限・パスを表示し、未ログイン時は非ゼロで終了します。
 - **`skyphone logout`**
   - `~/.skyphone/` 内に保存された認証情報を削除します。外部の `--auth-file` パスは削除しません。
 
 ### エージェント導入とバックグラウンドセッション
+
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - バイナリ、認証、ネットワーク、`adb`、デバイス、`scrcpy_server` キャッシュ、端末状態、マイクをチェックし、`ok` / `warn` / `fail` と実行可能な `fix` コマンドを返します。`--prefetch` は `scrcpy-server` を事前ダウンロードし、`--fix` は孤立した scrcpy `app_process` と古い `adb forward` をクリーンアップします。
 - **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
@@ -347,6 +395,7 @@ cargo build --release --features ios
   - MCP クライアント設定を書き込みまたはマージします（既存ファイルは `.bak` にバックアップ。設定済みならスキップ）。
 
 ### デバイス・アプリ・ナビゲーション
+
 - **`skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`** — Android 11+ ワイヤレスデバッグのペアリング（環境変数 `SKYPHONE_PAIR_CODE` に対応）。
 - **`skyphone connect <ip:port|preset>`** — ワイヤレス ADB 接続。プリセット：`mumu`、`ldplayer`、`nox`、`bluestacks`。
 - **`skyphone devices [--platform all|android|ios] [--max-long-edge 1056] [--displays] [--json]`** — Android / iOS デバイス、DPI/ポイント、配信サイズ、ディスプレイを一覧表示（`--platform ios` には `--features ios` が必要）。
@@ -354,6 +403,7 @@ cargo build --release --features ios
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — システムジェスチャーまたはキーイベントを注入。
 
 ### リアルタイムセッションとサーバー
+
 - **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
   - 1 つ以上のリアルタイム音声/テキストセッションを並行して開始します（デフォルト：USB `4 Mbps @ 24 fps`、ワイヤレス `2 Mbps @ 15 fps`）。`--ios` は WebDriverAgent 経由で iOS シミュレータ/実機を操作します（`SKYPHONE_WDA_URL`、デフォルト `http://127.0.0.1:8100`）。`--mic computer|phone` で音声マイクを選択します（デフォルト `computer`。`phone` は scrcpy `audio_source=mic` で Android 11+ 端末のマイクを取得し、必要に応じて `mic-voice-communication` / `mic-voice-recognition` へフォールバック。`--phone-audio` と排他、`--ios` では未対応）。
   - **コーデックとフォールバック：** Skydive（`/realtime/sd`）は現在 **H.264 のみ**をネゴシエートします。`--video-codec h265` は `--dry-run` または SDP アンサーで H.265 をネゴシエートするエンドポイント向けです。H.264 が停滞した場合、自動フォールバックはリモート SDP が H.265 をネゴシエートした時のみ H.265 に切り替わります（それ以外は H.264 キャプチャを再起動）。`--no-codec-fallback` でこの自動フォールバック/再起動を無効にできます。
@@ -366,7 +416,7 @@ cargo build --release --features ios
 
 <a id="prerequisites-and-limits"></a>
 
-## 前提条件と制限事項
+## ⚠️ 前提条件と制限事項
 
 - **scrcpy-server v5.1：** 初回使用時に `~/.skyphone/bin/scrcpy-server-v5.1` へ自動ダウンロードされ、SHA-256 で検証されます（`SKYPHONE_SCRCPY_SERVER` で上書き、または `skyphone doctor --prefetch` で事前取得可能）。
 - **ChatGPT プラン：** `/realtime/sd` のモデル駆動セッションは **ChatGPT Plus / Pro / ProMax** のすべてに対応しており、有効な有料サブスクリプションが必要です（無料の Free プランではリアルタイム Skydive 制御を利用できません）。
@@ -384,39 +434,43 @@ cargo build --release --features ios
 
 <a id="faq"></a>
 
-## よくある質問（FAQ）
+## ❓ よくある質問（FAQ）
 
 <details>
 <summary><strong>ChatGPT Plus や API キーで skyphone を使えますか？</strong></summary>
 
-はい。**ChatGPT Plus、Pro、ProMax** のいずれも、有効な有料サブスクリプションがあれば利用できます。リアルタイム制御はプラットフォームの API キーではなく、ChatGPT のログイン情報（ブラウザ OAuth またはインポートした Codex CLI 認証情報）を使って `/realtime/sd` エンドポイントを呼び出します。Free プランでは Skydive セッションに有料サブスクリプションが必要です。直接の MCP デバイスツール（`screenshot`、`tap`、`swipe`、`tap_text`、`launch_app`、`nav`）は Skydive を使わず、プランなしで動作します。
+はい。**ChatGPT Plus / Pro / ProMax** のいずれも、有効な有料サブスクリプションがあれば利用できます。リアルタイム制御はプラットフォームの API キーではなく、ChatGPT のログイン情報（ブラウザ OAuth またはインポートした Codex CLI 認証情報）を使って `/realtime/sd` エンドポイントを呼び出します。Free プランでは Skydive セッションに有料サブスクリプションが必要です。直接の MCP デバイスツール（`screenshot`、`tap`、`swipe`、`tap_text`、`launch_app`、`nav`）は Skydive を使わず、プランなしで動作します。
+
 </details>
 
 <details>
 <summary><strong>リモートサーバーや Codex CLI 内ではどうやってログインしますか？</strong></summary>
 
 Codex 環境（または `~/.codex/auth.json` があるマシン）では `skyphone login --import-codex` を実行するか、stdin が非対話の場合に Codex 認証情報を自動インポートする `skyphone up` を実行してください。SSH/ヘッドレス環境では `skyphone login --manual` を実行し、表示された URL を任意のブラウザで開き、リダイレクト先の `http://localhost:1455/auth/callback?code=...&state=...` アドレスをターミナルに貼り付けます（ブラウザ側でページが読み込めないのは正常な動作です）。
+
 </details>
 
 <details>
 <summary><strong>なぜ決済画面やパスワード入力画面が真っ暗になるのですか？</strong></summary>
 
 これらのアプリはウィンドウに Android の `FLAG_SECURE` を設定しており、OS レベルで画面キャプチャが禁止されているため、`scrcpy` には黒いフレームが届きます。スマホ上で手動で認証を完了してください。`skyphone` は WebRTC セッションを維持し、通常のフレームに戻り次第、自動で再開します。
+
 </details>
 
 <details>
 <summary><strong>skyphone はメッセージ送信や購入の前に確認しますか？</strong></summary>
 
 いいえ。`skyphone` は意図的にノンブロッキング設計となっており、ADB でミラーリングできる画面はすべてモデルが操作できます。範囲を限定したプロンプトを使い、まずはサブ端末やエミュレータでテストし、必要に応じて `Ctrl+C`、`skyphone stop --all`、HTTP `POST /stop`、MCP `stop_session` で直ちに停止してください。
+
 </details>
 
 ---
 
 <a id="contributing"></a>
 
-## コントリビューション
+## 🤝 コントリビューション
 
-コントリビューションを歓迎します —— 特に実機互換性のレポート、ジェスチャー/解像度のエッジケース、MCP ツールの改善など。プルリクエストを送る前に、[CI](../../.github/workflows/ci.yml) と同じチェックを実行してください：
+コントリビューションを歓迎します — 特に実機互換性のレポート、ジェスチャー/解像度のエッジケース、MCP ツールの改善など。プルリクエストを送る前に、[CI](../../.github/workflows/ci.yml) と同じチェックを実行してください：
 
 ```bash
 cargo fmt --all -- --check
@@ -434,13 +488,13 @@ cargo test --all-targets
 
 <a id="license"></a>
 
-## ライセンス
+## ⚖️ ライセンス
 
 ChatGPT と Skydive は OpenAI の商標です。
 
 [MIT ライセンス](../../LICENSE) または [Apache License 2.0](../../LICENSE) のいずれかを選択できるデュアルライセンスです。Copyright skyphone contributors.
 
-## Star 履歴
+## ⭐ Star 履歴
 
 <a href="https://www.star-history.com/?repos=qybaihe%2Fskyphone&type=date&legend=top-left">
  <picture>

@@ -40,18 +40,21 @@ https://github.com/qybaihe/skyphone 을 설치하고 시작해 줘(CLI와 Agent 
 <td width="33%" valign="top">
 
 ### ⚡ 무트랜스코딩 WebRTC
+
 `scrcpy-server` v5.1(SHA-256 검증 자동 다운로드)이 휴폰의 하드웨어 MediaCodec에서 H.264를 한 번만 인코딩합니다. `skyphone`은 Annex-B 스트림을 그대로 RTP(`STAP-A` / `FU-A` / `AP`)로 패킷화하여 실측 **CPU 약 2%**, **17–24 fps**로 동작하며, SDP 검증 기반 H.265 자동 대체을 지원합니다.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🎯 원자적 좌표 매핑, 어떤 화면이든 대응
+
 해상도를 하드코딩하지 않습니다. `wm size`에서 16px 정렬 프레임(`--max-long-edge 1056`)으로 스케일링하고 원자적 3계층 스냅샷(**논리 좌표 → 인코딩 영상 → 물리 픽셀**)으로 매핑합니다. 세로·가로 회전과 접이식 디스플레이 전환을 즉시 따라가며, 격리된 `scid`와 포트로 여러 대의 폰을 동시에 제어할 수 있습니다.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🤖 에이전트 중심 설계
+
 `skyphone skill install`과 `skyphone mcp install` 한 번이면 Codex, Claude Code, Cursor 연동이 끝납니다. 에이전트는 `skyphone doctor --json`(실행 가능한 `fix` 명령어 포함)으로 스스로 진단하고, `run --once`로 제한된 작업을 수행하거나 `up --daemon`으로 백그라운드에 상주합니다.
 
 </td>
@@ -62,7 +65,7 @@ https://github.com/qybaihe/skyphone 을 설치하고 시작해 줘(CLI와 Agent 
 
 <a id="quick-start"></a>
 
-## 빠른 시작
+## 🚀 빠른 시작
 
 **사전 준비:** `adb`, `libopus` + `pkg-config`(소스에서 빌드할 때 필요, Rust **1.85+** 포함), USB 디버깅이 켜진 안드로이드 기기 또는 에뮬레이터, 그리고 **유효한 ChatGPT 유료 구독(Plus / Pro / ProMax)**.
 
@@ -89,7 +92,7 @@ brew install opus pkg-config android-platform-tools
 # Ubuntu / Debian 시스템 의존성
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# 단일 파일 CLI 빌드 및 설치(iOS 시뮬레이터 지원을 원하면 `--features ios` 추가)
+# 단일 파일 CLI 빌드 및 설치(iOS 시뮬레이터 지원을 원하면 --features ios 추가)
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -98,13 +101,23 @@ cargo install --path .
 ### 2. 로그인
 
 ```bash
-skyphone login                   # 권장 방식: 브라우저와 localhost 콜백 페이지를 자동으로 엽니다
-skyphone login --import-codex    # 또는 기존 Codex CLI 로그인 재사용(기본 ~/.codex/auth.json, 경로 직접 지정 가능)
-skyphone login --manual          # SSH / 헤드리스 환경: 아무 브라우저에서 URL을 열고 리다이렉트된 콜백 URL을 터미널에 붙여넣기
+# 권장 방식: 브라우저와 localhost 콜백 페이지를 자동으로 엽니다
+skyphone login
 
-skyphone login --status          # 요금제, 만료일, 인증 정보 경로 확인(토큰은 절대 출력하지 않음)
-skyphone login --force           # 계정 전환 / 재인증
-skyphone logout                  # ~/.skyphone/auth.json 삭제(외부 --auth-file 경로는 절대 삭제하지 않음)
+# 또는 기존 Codex CLI 로그인 재사용(기본 ~/.codex/auth.json, 경로 직접 지정 가능)
+skyphone login --import-codex
+
+# SSH / 헤드리스 환경: 아무 브라우저에서 URL을 열고 리다이렉트된 콜백 URL을 터미널에 붙여넣기
+skyphone login --manual
+
+# 요금제, 만료일, 인증 정보 경로 확인(토큰은 절대 출력하지 않음)
+skyphone login --status
+
+# 계정 전환 / 재인증
+skyphone login --force
+
+# ~/.skyphone/auth.json 삭제(외부 --auth-file 경로는 절대 삭제하지 않음)
+skyphone logout
 ```
 
 인증 정보는 `~/.skyphone/auth.json`에 저장되며(`0600` 권한, 자동 갱신), `--auth-file <path>` 또는 `SKYPHONE_AUTH_FILE` 환경 변수로 경로를 바꿀 수 있습니다.
@@ -117,8 +130,12 @@ skyphone run
 
 # 한 번에 설정 및 실행: 자동 로그인, adb 시작, 에뮬레이터 자동 연결, 사전 다운로드, 잔여 프로세스 정리
 skyphone up --voice
-skyphone up --voice --mic phone   # 컴퓨터 마이크 대신 Android 11+ 스마트폰 마이크에 말하기
-skyphone up --voice --speed ultrafast   # 최저 지연 음성 티어(쿼터 최대 10배 사용)
+
+# 컴퓨터 마이크 대신 Android 11+ 스마트폰 마이크에 말하기
+skyphone up --voice --mic phone
+
+# 최저 지연 음성 티어(쿼터 최대 10배 사용)
+skyphone up --voice --speed ultrafast
 
 # 제한 시간 안에 단일 지시를 수행하고 완료 시 자동 종료
 skyphone run --once --max-duration 60 --text "설정을 열고 배터리 사용량을 확인해 줘"
@@ -134,10 +151,14 @@ skyphone run --dry-run --phone-audio
 skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 
 # 원클릭 에뮬레이터 프리셋
-skyphone connect mumu         # MuMu Player: 127.0.0.1:16384 / 5555
-skyphone connect ldplayer     # LDPlayer: 127.0.0.1:5555 / 5557
-skyphone connect nox          # Nox: 127.0.0.1:62001 / 62025
-skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
+# MuMu Player: 127.0.0.1:16384 / 5555
+skyphone connect mumu
+# LDPlayer: 127.0.0.1:5555 / 5557
+skyphone connect ldplayer
+# Nox: 127.0.0.1:62001 / 62025
+skyphone connect nox
+# BlueStacks: 127.0.0.1:5555
+skyphone connect bluestacks
 
 # 기기, 접이식 디스플레이, 협상된 스트림 해상도 확인
 skyphone devices --displays --json
@@ -149,21 +170,41 @@ skyphone devices --displays --json
 
 ## 🖥️ 데스크톱 앱 (macOS / Windows)
 
+터미널 대신 화면으로 확인하고 싶다면 네이티브 데스크톱 앱을 사용해 보세요 — 메뉴 막대 / 트레이 아이콘과 실시간 폰 미리보기를 함께 제공하며, ChatGPT 로그인 후 USB·무선 ADB·에뮬레이터로 연결해 말하거나 텍스트를 입력하면 Skydive의 조작을 실시간으로 볼 수 있습니다. **[데스크톱 앱 v0.1.0 다운로드](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+
 <div align="center">
+<table>
+<tr>
+<td width="33%" align="center">
 
-<img src="../assets/app-connected.png" alt="실시간 폰 화면 미리보기와 음성·텍스트 입력을 제공하는 skyphone 데스크톱 앱" width="920" />
+<img src="../assets/app-signin.png" alt="ChatGPT 로그인 및 Codex CLI 가져오기를 지원하는 로그인 화면" width="280" />
 
-터미널 대신 화면으로 확인하고 싶다면 네이티브 데스크톱 앱을 사용해 보세요 —— 메뉴 막대 / 트레이 아이콘과 실시간 폰 미리보기를 함께 제공하며, ChatGPT 로그인 후 USB·무선 ADB·에뮬레이터로 연결해 말하거나 텍스트를 입력하면 Skydive의 조작을 실시간으로 볼 수 있습니다. **[데스크톱 앱 v0.1.0 다운로드](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
+<sub><b>1. 로그인</b><br />ChatGPT OAuth 또는 Codex CLI 가져오기</sub>
 
-<img src="../assets/app-signin.png" alt="ChatGPT 로그인 및 Codex CLI 가져오기를 지원하는 로그인 화면" width="440" /> <img src="../assets/app-idle.png" alt="USB, 무선 ADB 및 iOS 시뮬레이터 기기를 자동으로 검색하는 대기 화면" width="440" />
+</td>
+<td width="33%" align="center">
 
+<img src="../assets/app-idle.png" alt="USB, 무선 ADB 및 iOS 시뮬레이터 기기를 자동으로 검색하는 대기 화면" width="280" />
+
+<sub><b>2. 기기 연결</b><br />USB·무선 ADB·iOS 자동 감지</sub>
+
+</td>
+<td width="33%" align="center">
+
+<img src="../assets/app-connected.png" alt="실시간 폰 화면 미리보기와 음성·텍스트 입력을 제공하는 skyphone 데스크톱 앱" width="280" />
+
+<sub><b>3. 실시간 제어</b><br />음성·텍스트 입력과 실시간 미리보기</sub>
+
+</td>
+</tr>
+</table>
 </div>
 
 ---
 
 <a id="use-with-ai-agents"></a>
 
-## AI 에이전트와 함께 사용하기
+## 🤖 AI 에이전트와 함께 사용하기
 
 내장된 [`skyphone` 스킬](../../skills/skyphone/SKILL.md)과 stdio MCP 서버를 한 번만 등록하면, 코딩 에이전트가 스스로 환경을 진단하고 휴폰을 제어할 수 있습니다:
 
@@ -173,11 +214,16 @@ skyphone skill install
 # 옵션: --agent codex|claude|agents|all · --dir <경로> · --print · --force
 
 # 2. skyphone MCP 서버 등록(기존 설정은 .bak으로 백업)
-skyphone mcp install --agent codex      # ~/.codex/config.toml에 기록
-skyphone mcp install --agent claude     # ./.mcp.json에 병합
-skyphone mcp install --agent cursor     # ./.mcp.json에 병합
+# ~/.codex/config.toml에 기록
+skyphone mcp install --agent codex
 
-# 3. 에이전트 친화적 상태 점검 실행(실행 가능한 `fix` 명령어가 담긴 JSON checks[] 출력)
+# ./.mcp.json에 병합
+skyphone mcp install --agent claude
+
+# ./.mcp.json에 병합
+skyphone mcp install --agent cursor
+
+# 3. 에이전트 친화적 상태 점검 실행(실행 가능한 fix 명령어가 담긴 JSON checks[] 출력)
 skyphone doctor --json
 ```
 
@@ -205,7 +251,7 @@ skyphone doctor --json
 
 <a id="how-skyphone-works"></a>
 
-## skyphone 작동 원리
+## ⚙️ skyphone 작동 원리
 
 ```mermaid
 flowchart LR
@@ -245,7 +291,7 @@ flowchart LR
 
 <a id="speed-tiers-and-latency"></a>
 
-## 속도 티어와 지연 시간
+## ⚡ 속도 티어와 지연 시간
 
 `run` / `up` / `serve`에서 `--speed`(또는 MCP `start_session`의 `speed`)를 선택해 지연 시간과 쿼터 사용량을 조절하세요:
 
@@ -267,13 +313,13 @@ flowchart LR
 | **안드로이드 제어 주입** | **~2 ms** | 로컬 scrcpy 제어 소켓 쓰기 |
 | **USB / 무선 스트림 티어** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | RTCP 손실률 및 RTT 기반 적응형 비트레이트(`--no-adaptive-bitrate`로 비활성화) |
 | **iOS 시뮬레이터 파이프라인** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 시뮬레이터(`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264; W3C 탭 HTTP RTT 약 0.58 s |
-| **자동화 검증** | **120+ 테스트 · Ubuntu + macOS CI** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([워크플로](../../.github/workflows/ci.yml)) |
+| **자동화 검증** | **단위·통합·모의 기기 테스트 · Ubuntu + macOS CI** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([워크플로](../../.github/workflows/ci.yml)) |
 
 ---
 
 <a id="feature-matrix"></a>
 
-## 기능 매트릭스
+## 📊 기능 매트릭스
 
 | 기능 | 안드로이드(USB / 무선) | 에뮬레이터(MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
@@ -294,7 +340,7 @@ flowchart LR
 
 <a id="ios-simulator-and-device-support"></a>
 
-## iOS 시뮬레이터 및 기기 지원
+## 📱 iOS 시뮬레이터 및 기기 지원
 
 `--features ios`로 빌드하거나(해당 기능이 포함된 macOS v0.1.0 CLI를 다운로드필도 됨; 부드러운 MJPEG 디코딩과 OpenH264 인코딩을 위해 컴파일 시 `--release` 권장) 부팅된 시뮬레이터에서 WebDriverAgent를 실행하세요(`CODE_SIGNING_ALLOWED=NO`, Apple ID 불필요):
 
@@ -324,17 +370,19 @@ cargo build --release --features ios
 
 <a id="command-reference"></a>
 
-## 명령어 레퍼런스
+## 📖 명령어 레퍼런스
 
 전역 플래그(하위 명령어 앞뒤 어디든 사용 가능): `--auth-file <path>`(`SKYPHONE_AUTH_FILE`), `--adb <path>`(`SKYPHONE_ADB_OVERRIDE`; `PATH`, `SKYPHONE_ADB`, MuMu 내장 `adb` 순으로 탐색).
 
 ### 인증
+
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
   - 기본적으로 브라우저를 통해 ChatGPT OAuth 2.0 PKCE 인증을 수행합니다(클릭 가능한 URL, `localhost:1455/auth/callback` 로컬 콜백 페이지, Free 요금제 또는 미구독 시 유료 구독 안내 표시). `--manual`은 SSH/헤드리스 환경에서 콜백 URL을 붙여넣습니다. `--force`는 유효한 인증 정보가 있어도 다시 로그인합니다. `--status`는 요금제/만료일/경로를 출력하고 로그아웃 상태면 0이 아닌 코드로 종료합니다.
 - **`skyphone logout`**
   - `~/.skyphone/`에 저장된 인증 정보를 삭제합니다. 외부 `--auth-file` 경로는 삭제하지 않습니다.
 
 ### 에이전트 온볼딩 및 백그라운드 세션
+
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - 바이너리, 인증, 네트워크, `adb`, 기기, `scrcpy_server`, 기기 상태, 마이크를 점검하고 `ok` / `warn` / `fail`과 실행 가능한 `fix` 명령어를 반환합니다. `--prefetch`는 `scrcpy-server`를 미리 다운로드하고, `--fix`는 남아 있는 scrcpy `app_process`와 오래된 `adb forward` 항목을 정리합니다.
 - **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
@@ -347,6 +395,7 @@ cargo build --release --features ios
   - MCP 클라이언트 설정을 작성하거나 병합합니다(기존 파일은 `.bak`으로 백업, 이미 설정된 경우 건너뜰).
 
 ### 기기, 앱 및 탐색
+
 - **`skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`** — Android 11+ 무선 디버깅 페어링(`SKYPHONE_PAIR_CODE` 환경 변수 지원).
 - **`skyphone connect <ip:port|preset>`** — 무선 ADB 연결; 프리셋: `mumu`, `ldplayer`, `nox`, `bluestacks`.
 - **`skyphone devices [--platform all|android|ios] [--max-long-edge 1056] [--displays] [--json]`** — 안드로이드 및/또는 iOS 기기, DPI/포인트, 스트림 크기, 디스플레이 목록 조회(`--platform ios`는 `--features ios` 필요).
@@ -354,6 +403,7 @@ cargo build --release --features ios
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — 시스템 제스처 또는 키 이벤트 주입.
 
 ### 실시간 세션 및 서버
+
 - **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
   - 하나 이상의 실시간 음성/텍스트 세션을 동시에 시작합니다(기본값: USB `4 Mbps @ 24 fps`, 무선 `2 Mbps @ 15 fps`). `--ios`는 WebDriverAgent를 통해 iOS 시뮬레이터/기기를 대상으로 합니다(`SKYPHONE_WDA_URL`, 기본값 `http://127.0.0.1:8100`).`--mic computer|phone`으로 음성 마이크를 선택합니다(기본값 `computer`; `phone`은 scrcpy `audio_source=mic`로 Android 11+ 기기 마이크를 수집하며 필요 시 `mic-voice-communication` / `mic-voice-recognition`으로 자동 전환, `--phone-audio`와 상호 배타적이며 `--ios`에서는 미지원).
   - **코덱 및 자동 대체:** Skydive(`/realtime/sd`)는 현재 **H.264만** 협상합니다. `--video-codec h265`는 `--dry-run`이나 SDP 응답에서 H.265를 협상하는 엔드포인트용입니다. H.264가 멈추면 원격 SDP가 H.265를 협상한 경우에만 H.265로 자동 전환하고(그렇지 않으면 H.264 캡처를 재시작), `--no-codec-fallback`은 이 자동 자동 대체/재시작을 끕니다.
@@ -366,10 +416,10 @@ cargo build --release --features ios
 
 <a id="prerequisites-and-limits"></a>
 
-## 사전 요구 사항 및 제한 사항
+## ⚠️ 사전 요구 사항 및 제한 사항
 
 - **scrcpy-server v5.1:** 첫 사용 시 `~/.skyphone/bin/scrcpy-server-v5.1`로 자동 다운로드되며 SHA-256 검증을 거칩니다(`SKYPHONE_SCRCPY_SERVER`로 경로 지정 가능, 또는 `skyphone doctor --prefetch` 사용).
-- **ChatGPT 요금제:** `/realtime/sd` 모델 기반 세션은 **ChatGPT Plus, Pro, ProMax**를 모두 지원하며 유효한 유료 구독이 필요합니다(Free 계정은 실시간 Skydive 제어를 지원하지 않습니다).
+- **ChatGPT 요금제:** `/realtime/sd` 모델 기반 세션은 **ChatGPT Plus / Pro / ProMax**를 모두 지원하며 유효한 유료 구독이 필요합니다(Free 계정은 실시간 Skydive 제어를 지원하지 않습니다).
 - **Skydive 영상 코덱:** `/realtime/sd` SDP 응답은 현재 **H.264만** 협상하므로 Skydive 세션에서는 `--video-codec h264`를 유지하세요. H.265는 `--dry-run` 및 SDP 응답에서 H.265를 협상하는 엔드포인트를 지원합니다.
 - **안드로이드 제조사 보안 설정(화면은 보이지만 탭이 먹히지 않을 때):**
   - **Xiaomi / Redmi / POCO:** 개발자 옵션에서 *USB 디버깅(보안 설정)*을 켜세요.
@@ -384,37 +434,41 @@ cargo build --release --features ios
 
 <a id="faq"></a>
 
-## 자주 묻는 질문
+## ❓ 자주 묻는 질문
 
 <details>
 <summary><strong>ChatGPT Plus나 API 키로 skyphone을 사용할 수 있나요?</strong></summary>
 
-네, **ChatGPT Plus, Pro, ProMax** 모두 유효한 유료 구독이 있으면 사용할 수 있습니다. 실시간 제어는 플랫폼 API 키가 아니라 ChatGPT 로그인 정보(브라우저 OAuth 또는 가져온 Codex CLI 자격 증명)를 사용해 `/realtime/sd` 엔드포인트를 호출합니다. Free 계정은 Skydive 세션을 위해 유료 구독이 필요합니다. 직접 MCP 기기 도구(`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`)는 Skydive를 사용하지 않으므로 구독 없이 작동합니다.
+네, **ChatGPT Plus / Pro / ProMax** 모두 유효한 유료 구독이 있으면 사용할 수 있습니다. 실시간 제어는 플랫폼 API 키가 아니라 ChatGPT 로그인 정보(브라우저 OAuth 또는 가져온 Codex CLI 자격 증명)를 사용해 `/realtime/sd` 엔드포인트를 호출합니다. Free 계정은 Skydive 세션을 위해 유료 구독이 필요합니다. 직접 MCP 기기 도구(`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`)는 Skydive를 사용하지 않으므로 구독 없이 작동합니다.
+
 </details>
 
 <details>
 <summary><strong>원격 서버나 Codex CLI 안에서는 어떻게 로그인하나요?</strong></summary>
 
 Codex 환경(또는 `~/.codex/auth.json`이 있는 모든 머신)에서는 `skyphone login --import-codex`를 실행하거나, stdin이 비대화형일 때 Codex 자격 증명을 자동으로 가져오는 `skyphone up`을 실행하세요. SSH/헤드리스 환경에서는 `skyphone login --manual`을 실행하고, 출력된 URL을 아무 브라우저에서 연 뒤 리다이렉트된 `http://localhost:1455/auth/callback?code=...&state=...` 주소를 터미널에 붙여넣으면 됩니다(브라우저에서 페이지가 열리지 않는 것은 정상입니다).
+
 </details>
 
 <details>
 <summary><strong>왜 결제나 비밀번호 페이지에서 화면이 까매지나요?</strong></summary>
 
 해당 앱들이 창에 안드로이드 `FLAG_SECURE`를 설정해 OS 수준에서 화면 캡처를 막기 때문에 `scrcpy`는 검은 프레임을 받게 됩니다. 휴폰에서 직접 보안 단계를 완료하세요. `skyphone`은 WebRTC 세션을 유지하고 있으며, 정상 프레임이 돌아오는 즉시 자동으로 재개합니다.
+
 </details>
 
 <details>
 <summary><strong>skyphone은 메시지를 보내거나 결제하기 전에 확인을 거치나요?</strong></summary>
 
 아니요. `skyphone`은 의도적으로 비차단 방식으로 설계되어 ADB로 미러링 가능한 모든 화면을 모델이 조작할 수 있습니다. 범위가 제한된 프롬프트를 사용하고, 보조 기기나 에뮬레이터에서 먼저 테스트한 뒤, 필요 시 `Ctrl+C`, `skyphone stop --all`, HTTP `POST /stop`, MCP `stop_session`으로 즉시 세션을 중단하세요.
+
 </details>
 
 ---
 
 <a id="contributing"></a>
 
-## 기여하기
+## 🤝 기여하기
 
 실기기 호환성 보고, 제스처/해상도 엣지 케이스, MCP 도구 개선 등 모든 기여를 환영합니다. Pull Request를 열기 전에 [CI](../../.github/workflows/ci.yml)와 동일한 검사를 실행해 주세요:
 
@@ -434,13 +488,13 @@ cargo test --all-targets
 
 <a id="license"></a>
 
-## 라이선스
+## ⚖️ 라이선스
 
 ChatGPT와 Skydive는 OpenAI의 상표입니다.
 
 [MIT 라이선스](../../LICENSE) 또는 [Apache License 2.0](../../LICENSE) 중 선택할 수 있는 듀얼 라이선스로 제공됩니다. Copyright skyphone contributors.
 
-## Star 히스토리
+## ⭐ Star 히스토리
 
 <a href="https://www.star-history.com/?repos=qybaihe%2Fskyphone&type=date&legend=top-left">
  <picture>

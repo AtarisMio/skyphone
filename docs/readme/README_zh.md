@@ -40,18 +40,21 @@
 <td width="33%" valign="top">
 
 ### ⚡ 零转码 WebRTC 直通
+
 `scrcpy-server` v5.1（自动下载并校验 SHA-256）直接调用手机硬件 MediaCodec 完成一次 H.264 编码。`skyphone` 将 Annex-B 码流原样打包为 RTP（`STAP-A` / `FU-A` / `AP`），实测 **CPU 占用约 2%**、帧率 **17–24 fps**，并支持经 SDP 协商校验的 H.265 回退。
 
 </td>
 <td width="33%" valign="top">
 
 ### 🎯 原子几何映射，适配任意屏幕
+
 不写死任何分辨率。视频流基于 `wm size` 按 16px 对齐缩放（`--max-long-edge 1056`），通过原子三层快照（**逻辑坐标 → 编码画面 → 物理像素**）精准映射。横竖屏切换、折叠屏换屏即切即跟，还可通过独立的 `scid` 与端口同时操控多台手机。
 
 </td>
 <td width="33%" valign="top">
 
 ### 🤖 天生为 Agent 打造
+
 一条命令 `skyphone skill install` 与 `skyphone mcp install` 即可接入 Codex、Claude Code 和 Cursor。Agent 可通过 `skyphone doctor --json` 自检并按返回的 `fix` 命令自动修复，用 `run --once` 执行单次限时任务，或用 `up --daemon` 后台常驻。
 
 </td>
@@ -62,9 +65,9 @@
 
 <a id="quick-start"></a>
 
-## 快速上手
+## 🚀 快速上手
 
-**环境准备：** `adb`、`libopus` + `pkg-config`（从源码编译时需要，且需 Rust **1.85+**）、一台已开启 USB 调试的安卓真机或模拟器，以及**有效的 ChatGPT 付费订阅（Plus / Pro / ProMax 均可）**。
+**环境准备：** `adb`、`libopus` + `pkg-config`（从源码编译时需要，且需 Rust **1.85+**）、一台已开启 USB 调试的安卓真机或模拟器，以及**有效的 ChatGPT 付费订阅（Plus / Pro / ProMax 均可使用）**。
 
 ### 1. 安装
 
@@ -89,7 +92,7 @@ brew install opus pkg-config android-platform-tools
 # Ubuntu / Debian 系统依赖
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# 编译并安装单文件 CLI（加上 `--features ios` 可启用 iOS 模拟器支持）
+# 编译并安装单文件 CLI（加上 --features ios 可启用 iOS 模拟器支持）
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -98,13 +101,23 @@ cargo install --path .
 ### 2. 登录账号
 
 ```bash
-skyphone login                   # 推荐方式：自动打开浏览器并通过本地回调页完成授权
-skyphone login --import-codex    # 或直接复用 Codex CLI 登录凭据（默认读取 ~/.codex/auth.json，也可指定路径）
-skyphone login --manual          # SSH / 无头环境：在任意浏览器打开链接，将跳转后的回调地址粘贴回终端
+# 推荐方式：自动打开浏览器并通过本地回调页完成授权
+skyphone login
 
-skyphone login --status          # 查看当前套餐、过期时间与凭据路径（绝不打印令牌明文）
-skyphone login --force           # 切换账号 / 强制重新授权
-skyphone logout                  # 删除 ~/.skyphone/auth.json（不会删除通过 --auth-file 指定的外部路径）
+# 或直接复用 Codex CLI 登录凭据（默认读取 ~/.codex/auth.json，也可指定路径）
+skyphone login --import-codex
+
+# SSH / 无头环境：在任意浏览器打开链接，将跳转后的回调地址粘贴回终端
+skyphone login --manual
+
+# 查看当前套餐、过期时间与凭据路径（绝不打印令牌明文）
+skyphone login --status
+
+# 切换账号 / 强制重新授权
+skyphone login --force
+
+# 删除 ~/.skyphone/auth.json（不会删除通过 --auth-file 指定的外部路径）
+skyphone logout
 ```
 
 凭据保存在 `~/.skyphone/auth.json`（权限 `0600`，自动刷新）。可通过 `--auth-file <path>` 或环境变量 `SKYPHONE_AUTH_FILE` 自定义路径。
@@ -117,8 +130,12 @@ skyphone run
 
 # 或一条命令搞定：自动登录检查、启动 adb、连接模拟器、预下载组件并清理残留
 skyphone up --voice
-skyphone up --voice --mic phone   # 直接对着 Android 11+ 手机麦克风说话，无需使用电脑麦克风
-skyphone up --voice --speed ultrafast   # 最低延迟语音档位（配额消耗最高为 10 倍）
+
+# 直接对着 Android 11+ 手机麦克风说话，无需使用电脑麦克风
+skyphone up --voice --mic phone
+
+# 最低延迟语音档位（配额消耗最高为 10 倍）
+skyphone up --voice --speed ultrafast
 
 # 执行单条限时指令，完成后自动退出
 skyphone run --once --max-duration 60 --text "打开设置并查看电池用量"
@@ -134,10 +151,14 @@ skyphone run --dry-run --phone-audio
 skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 
 # 主流模拟器一键连接预设
-skyphone connect mumu         # MuMu 模拟器：127.0.0.1:16384 / 5555
-skyphone connect ldplayer     # 雷电模拟器 LDPlayer：127.0.0.1:5555 / 5557
-skyphone connect nox          # 夜神模拟器 Nox：127.0.0.1:62001 / 62025
-skyphone connect bluestacks   # BlueStacks 蓝叠：127.0.0.1:5555
+# MuMu 模拟器：127.0.0.1:16384 / 5555
+skyphone connect mumu
+# 雷电模拟器 LDPlayer：127.0.0.1:5555 / 5557
+skyphone connect ldplayer
+# 夜神模拟器 Nox：127.0.0.1:62001 / 62025
+skyphone connect nox
+# BlueStacks 蓝叠：127.0.0.1:5555
+skyphone connect bluestacks
 
 # 查看在线设备、折叠屏显示器列表及协商后的推流分辨率
 skyphone devices --displays --json
@@ -149,21 +170,41 @@ skyphone devices --displays --json
 
 ## 🖥️ 桌面应用（macOS / Windows）
 
-<div align="center">
-
-<img src="../assets/app-connected.png" alt="skyphone 桌面应用已连接手机实时预览界面，支持语音与文字输入" width="920" />
-
 不想一直盯着终端？原生桌面应用将菜单栏 / 系统托盘与实时手机画面预览结合在一起 —— 登录 ChatGPT 后通过 USB、无线 ADB 或模拟器一键连接，直接说话或输入文字即可观看 Skydive 实时操控手机屏幕。 **[下载桌面应用 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)**
 
-<img src="../assets/app-signin.png" alt="skyphone 桌面应用登录界面，支持 ChatGPT 授权登录与导入 Codex CLI 凭据" width="440" /> <img src="../assets/app-idle.png" alt="skyphone 桌面应用自动扫描 USB、无线 ADB 与 iOS 模拟器设备" width="440" />
+<div align="center">
+<table>
+<tr>
+<td width="33%" align="center">
 
+<img src="../assets/app-signin.png" alt="skyphone 桌面应用登录界面，支持 ChatGPT 授权登录与导入 Codex CLI 凭据" width="280" />
+
+<sub><b>1. 账号登录</b><br />ChatGPT 授权或导入 Codex CLI</sub>
+
+</td>
+<td width="33%" align="center">
+
+<img src="../assets/app-idle.png" alt="skyphone 桌面应用自动扫描 USB、无线 ADB 与 iOS 模拟器设备" width="280" />
+
+<sub><b>2. 连接设备</b><br />自动识别 USB、无线 ADB 与 iOS</sub>
+
+</td>
+<td width="33%" align="center">
+
+<img src="../assets/app-connected.png" alt="skyphone 桌面应用已连接手机实时预览界面，支持语音与文字输入" width="280" />
+
+<sub><b>3. 实时操控</b><br />语音或文字指令，画面实时预览</sub>
+
+</td>
+</tr>
+</table>
 </div>
 
 ---
 
 <a id="use-with-ai-agents"></a>
 
-## 接入 AI Agent
+## 🤖 接入 AI Agent
 
 只需注册一次内置的 [`skyphone` 技能](../../skills/skyphone/SKILL.md) 与 stdio MCP 服务，即可让你的编程 Agent 自主诊断环境并操控手机：
 
@@ -173,11 +214,16 @@ skyphone skill install
 # 可选参数：--agent codex|claude|agents|all · --dir <路径> · --print · --force
 
 # 2. 注册 skyphone MCP 服务（已有配置会自动备份为 .bak）
-skyphone mcp install --agent codex      # 写入 ~/.codex/config.toml
-skyphone mcp install --agent claude     # 合并到 ./.mcp.json
-skyphone mcp install --agent cursor     # 合并到 ./.mcp.json
+# 写入 ~/.codex/config.toml
+skyphone mcp install --agent codex
 
-# 3. 运行面向 Agent 的健康检查（返回带可执行 `fix` 修复命令的 JSON checks[]）
+# 合并到 ./.mcp.json
+skyphone mcp install --agent claude
+
+# 合并到 ./.mcp.json
+skyphone mcp install --agent cursor
+
+# 3. 运行面向 Agent 的健康检查（返回带可执行 fix 修复命令的 JSON checks[]）
 skyphone doctor --json
 ```
 
@@ -205,7 +251,7 @@ skyphone doctor --json
 
 <a id="how-skyphone-works"></a>
 
-## 工作原理
+## ⚙️ 工作原理
 
 ```mermaid
 flowchart LR
@@ -245,7 +291,7 @@ flowchart LR
 
 <a id="speed-tiers-and-latency"></a>
 
-## 速度档位与延迟
+## ⚡ 速度档位与延迟
 
 在 `run` / `up` / `serve` 中使用 `--speed`（或在 MCP `start_session` 中设置 `speed`），在响应延迟与套餐配额之间灵活取舍：
 
@@ -267,13 +313,13 @@ flowchart LR
 | **安卓触控注入耗时** | **~2 ms** | 本地 scrcpy 控制 Socket 写入耗时 |
 | **USB / 无线推流档位** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | 基于 RTCP 丢包率与 RTT 自适应码率（可用 `--no-adaptive-bitrate` 关闭） |
 | **iOS 模拟器链路** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 模拟器（`480×1056 @ 2 Mbps`，`--release` 构建），WDA MJPEG → OpenH264；W3C 点击 HTTP 往返约 0.58 s |
-| **自动化测试保障** | **120+ 项测试 · Ubuntu + macOS 双平台 CI** | `cargo fmt`、`cargo clippy -D warnings`、`cargo test`（[CI 工作流](../../.github/workflows/ci.yml)） |
+| **自动化测试保障** | **单元、集成与模拟设备测试 · Ubuntu + macOS 双平台 CI** | `cargo fmt`、`cargo clippy -D warnings`、`cargo test`（[CI 工作流](../../.github/workflows/ci.yml)） |
 
 ---
 
 <a id="feature-matrix"></a>
 
-## 功能矩阵
+## 📊 功能矩阵
 
 | 功能特性 | 安卓真机（USB / 无线） | 安卓模拟器（MuMu / 雷电 / 夜神 / 蓝叠） | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
@@ -294,7 +340,7 @@ flowchart LR
 
 <a id="ios-simulator-and-device-support"></a>
 
-## iOS 模拟器与真机支持
+## 📱 iOS 模拟器与真机支持
 
 使用 `--features ios` 编译（或直接下载已内置该特性的 macOS v0.1.0 CLI；自行编译时建议加 `--release` 以获得流畅的 MJPEG 解码与 OpenH264 编码性能），并在已启动的模拟器上运行 WebDriverAgent（设置 `CODE_SIGNING_ALLOWED=NO` 即可，无需 Apple ID）：
 
@@ -324,17 +370,19 @@ cargo build --release --features ios
 
 <a id="command-reference"></a>
 
-## 命令参考
+## 📖 命令参考
 
 全局参数（放在任意子命令前后均可）：`--auth-file <path>`（对应 `SKYPHONE_AUTH_FILE`）、`--adb <path>`（对应 `SKYPHONE_ADB_OVERRIDE`；未指定时依次查找 `PATH`、`SKYPHONE_ADB`、MuMu 自带 `adb`）。
 
 ### 账号认证
+
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
   - 默认通过浏览器完成 ChatGPT OAuth 2.0 PKCE 授权（输出可点击链接、在 `localhost:1455/auth/callback` 提供本地回调页，若为 Free 免费账号或未订阅会提示需要付费订阅）。`--manual` 适用于 SSH/无头主机，手动粘贴回调链接；`--force` 在凭据仍有效时强制重新登录；`--status` 打印套餐、有效期与凭据路径，未登录时以非零状态码退出。
 - **`skyphone logout`**
   - 删除 `~/.skyphone/` 下保存的登录凭据；拒绝删除通过 `--auth-file` 指定的外部路径。
 
 ### Agent 接入与后台会话
+
 - **`skyphone doctor [--json] [--device <serial>] [--prefetch] [--fix]`**
   - 检查程序、登录态、网络、`adb`、设备连接、`scrcpy_server` 缓存、设备状态与麦克风；返回 `ok` / `warn` / `fail` 及可直接执行的 `fix` 命令。`--prefetch` 预下载 `scrcpy-server`；`--fix` 清理设备上残留的 scrcpy `app_process` 进程与本地失效的 `adb forward` 转发。
 - **`skyphone up [--device <serial>] [--voice | --text "<prompt>"] [--mic computer|phone] [--daemon] [--fix] [--import-codex] [--once] [--max-duration <secs>] [--reasoning low|medium|high|xhigh] [--speed default|ultrafast] [--model <slug>] [--uiautomator] [--phone-audio] [--no-codec-fallback]`**
@@ -347,6 +395,7 @@ cargo build --release --features ios
   - 写入或合并 MCP 客户端配置（已有文件自动备份为 `.bak`，若已配置则跳过）。
 
 ### 设备、应用与导航
+
 - **`skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`** — Android 11+ 无线调试配对（支持环境变量 `SKYPHONE_PAIR_CODE`）。
 - **`skyphone connect <ip:port|preset>`** — 连接无线 ADB；内置预设：`mumu`、`ldplayer`、`nox`、`bluestacks`。
 - **`skyphone devices [--platform all|android|ios] [--max-long-edge 1056] [--displays] [--json]`** — 列出安卓和/或 iOS 设备、DPI/逻辑点、推流分辨率与显示器（`--platform ios` 需开启 `--features ios`）。
@@ -354,6 +403,7 @@ cargo build --release --features ios
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — 注入系统导航手势或按键事件。
 
 ### 实时会话与服务
+
 - **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
   - 启动一路或多路并发实时语音/文字会话（默认码率帧率：USB `4 Mbps @ 24 fps`，无线 `2 Mbps @ 15 fps`）。`--ios` 通过 WebDriverAgent 操控 iOS 模拟器或真机（`SKYPHONE_WDA_URL`，默认 `http://127.0.0.1:8100`）。`--mic computer|phone` 选择语音麦克风来源（默认 `computer`；`phone` 通过 scrcpy `audio_source=mic` 采集 Android 11+ 手机麦克风，不支持时自动回退到 `mic-voice-communication` / `mic-voice-recognition`，与 `--phone-audio` 互斥，`--ios` 暂不支持）。
   - **编码格式与回退：** Skydive（`/realtime/sd`）目前仅协商 **H.264**；`--video-codec h265` 用于 `--dry-run` 或 SDP 应答协商为 H.265 的端点。若 H.264 卡顿，自动回退仅在远端 SDP 支持 H.265 时切换至 H.265（否则重启 H.264 采集）；`--no-codec-fallback` 可关闭该自动回退/重启行为。
@@ -366,7 +416,7 @@ cargo build --release --features ios
 
 <a id="prerequisites-and-limits"></a>
 
-## 环境要求与限制
+## ⚠️ 环境要求与限制
 
 - **scrcpy-server v5.1：** 首次使用自动下载至 `~/.skyphone/bin/scrcpy-server-v5.1` 并校验 SHA-256（可用 `SKYPHONE_SCRCPY_SERVER` 指定本地路径，或提前执行 `skyphone doctor --prefetch`）。
 - **ChatGPT 套餐：** `/realtime/sd` 模型驱动的实时会话支持 **ChatGPT Plus / Pro / ProMax**，需有效的 ChatGPT 付费订阅（Free 免费账号暂不支持实时 Skydive 控制）。
@@ -384,37 +434,41 @@ cargo build --release --features ios
 
 <a id="faq"></a>
 
-## 常见问题
+## ❓ 常见问题
 
 <details>
 <summary><strong>可以使用 ChatGPT Plus 或 OpenAI API 密钥吗？</strong></summary>
 
-可以 —— **ChatGPT Plus、Pro、ProMax** 均可使用，只需有效的 ChatGPT 付费订阅。实时控制使用你的 ChatGPT 登录态（浏览器 OAuth 或导入的 Codex CLI 凭据）调用 `/realtime/sd` 接口，而非开放平台 API 密钥；Free 免费账号需升级为付费订阅才能开启 Skydive 会话。直接操作设备的 MCP 工具（`screenshot`、`tap`、`swipe`、`tap_text`、`launch_app`、`nav`）不经过 Skydive，无需订阅即可使用。
+可以 —— **ChatGPT Plus / Pro / ProMax** 均可使用，只需有效的 ChatGPT 付费订阅。实时控制使用你的 ChatGPT 登录态（浏览器 OAuth 或导入的 Codex CLI 凭据）调用 `/realtime/sd` 接口，而非开放平台 API 密钥；Free 免费账号需升级为付费订阅才能开启 Skydive 会话。直接操作设备的 MCP 工具（`screenshot`、`tap`、`swipe`、`tap_text`、`launch_app`、`nav`）不经过 Skydive，无需订阅即可使用。
+
 </details>
 
 <details>
 <summary><strong>如何在远程服务器或 Codex CLI 内登录？</strong></summary>
 
 在装有 Codex（或存在 `~/.codex/auth.json`）的机器上，直接运行 `skyphone login --import-codex` 即可；在非交互式 stdin 环境下运行 `skyphone up` 也会自动导入 Codex 凭据。在 SSH / 无头服务器上，运行 `skyphone login --manual`，在本地任意浏览器打开终端打印的链接，登录后将浏览器跳转到的 `http://localhost:1455/auth/callback?code=...&state=...` 完整地址粘贴回终端即可（浏览器提示无法打开本地页面属于正常现象）。
+
 </details>
 
 <details>
 <summary><strong>为什么支付页或密码输入框会黑屏？</strong></summary>
 
 这类应用为窗口设置了 Android 的 `FLAG_SECURE` 标记，系统层面禁止截屏与录屏，因此 `scrcpy` 只能收到黑帧。在手机上手动完成安全验证即可；`skyphone` 会保持 WebRTC 会话连接，恢复正常画面后自动继续执行。
+
 </details>
 
 <details>
 <summary><strong>skyphone 在发消息或下单付款前会请求确认吗？</strong></summary>
 
 不会。`skyphone` 设计上不做阻塞式拦截：只要 ADB 能看到的屏幕，模型就能直接操作。请使用边界清晰的指令，优先在备用机或模拟器上测试，并随时准备通过 `Ctrl+C`、`skyphone stop --all`、HTTP `POST /stop` 或 MCP `stop_session` 立即终止会话。
+
 </details>
 
 ---
 
 <a id="contributing"></a>
 
-## 参与贡献
+## 🤝 参与贡献
 
 欢迎提交 Issue 与 Pull Request —— 尤其是真机兼容性反馈、手势/分辨率边界情况以及 MCP 工具链改进。提交 PR 前请运行与 [CI](../../.github/workflows/ci.yml) 一致的检查：
 
@@ -434,13 +488,13 @@ cargo test --all-targets
 
 <a id="license"></a>
 
-## 开源许可
+## ⚖️ 开源许可
 
 ChatGPT 与 Skydive 是 OpenAI 的商标。
 
 本项目采用双许可证，你可任选其一遵循：[MIT 许可证](../../LICENSE) 或 [Apache 许可证 2.0](../../LICENSE)。版权归 skyphone 贡献者所有。
 
-## Star 历史
+## ⭐ Star 历史
 
 <a href="https://www.star-history.com/?repos=qybaihe%2Fskyphone&type=date&legend=top-left">
  <picture>
