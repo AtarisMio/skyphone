@@ -16,6 +16,7 @@ pub enum AppPhase {
     SignedOut,
     DeviceFound,
     Connecting,
+    PreviewOnly,
     Streaming,
     Controlling,
     Reconnecting,
@@ -26,7 +27,11 @@ impl AppPhase {
     pub fn is_session_active(self) -> bool {
         matches!(
             self,
-            Self::Connecting | Self::Streaming | Self::Controlling | Self::Reconnecting
+            Self::Connecting
+                | Self::PreviewOnly
+                | Self::Streaming
+                | Self::Controlling
+                | Self::Reconnecting
         )
     }
 }
@@ -280,10 +285,9 @@ impl AppCore {
     /// Applies a fresh device poll. Returns a device to auto-connect when signed in and exactly
     /// one eligible device is online.
     pub fn apply_devices(&mut self, devices: Vec<DeviceSummary>) -> Option<DeviceSummary> {
-        if let Some(prev) = &self.snapshot.active_device {
-            self.suppressed_autoconnect = None;
-            if !devices.iter().any(|d| d.id == prev.id && d.is_online()) {
-                self.suppressed_autoconnect = Some(prev.id.clone());
+        if let Some(id) = &self.suppressed_autoconnect {
+            if !devices.iter().any(|d| &d.id == id) {
+                self.suppressed_autoconnect = None;
             }
         }
         self.snapshot.devices = devices;
@@ -308,15 +312,17 @@ impl AppCore {
                 self.snapshot.phase = AppPhase::SignedOut;
             } else if self.snapshot.devices.is_empty() {
                 self.snapshot.phase = AppPhase::Idle;
-                self.suppressed_autoconnect = None;
-            } else {
+                self.snapshot.error = None;
+                self.snapshot.error_kind = None;
+            } else if self.snapshot.phase != AppPhase::Error
+                || self.suppressed_autoconnect.is_none()
+            {
+                self.snapshot.error = None;
+                self.snapshot.error_kind = None;
                 self.snapshot.phase = AppPhase::DeviceFound;
                 let mut online = self.snapshot.devices.iter().filter(|d| d.is_online());
                 let only = online.next();
-                if self.snapshot.preferences.auto_connect
-                    && online.next().is_none()
-                    && !matches!(self.snapshot.phase, AppPhase::Error)
-                {
+                if self.snapshot.preferences.auto_connect && online.next().is_none() {
                     if let Some(only) = only {
                         if self.suppressed_autoconnect.as_deref() != Some(only.id.as_str()) {
                             auto_target = Some(only.clone());
@@ -374,11 +380,24 @@ impl AppCore {
         Ok(())
     }
 
+    pub fn preview_only(&mut self, reason: String) {
+        if self.snapshot.active_device.is_some() {
+            self.snapshot.error_kind = Some(classify_error_kind(&reason).to_owned());
+            self.snapshot.phase = AppPhase::PreviewOnly;
+            self.snapshot.voice_enabled = false;
+            self.push_log(format!("Local preview only · {reason}"));
+            self.snapshot.error = Some(reason);
+            self.sync_labels();
+        }
+    }
+
     pub fn on_session_phase(&mut self, phase: SessionPhase) {
         if self.snapshot.active_device.is_none() {
             return;
         }
         let prev = self.snapshot.phase;
+        self.snapshot.error = None;
+        self.snapshot.error_kind = None;
         self.snapshot.phase = match phase {
             SessionPhase::Connecting => AppPhase::Connecting,
             SessionPhase::Reconnecting => {
@@ -388,7 +407,10 @@ impl AppCore {
                 AppPhase::Reconnecting
             }
             SessionPhase::Streaming => {
-                if prev == AppPhase::Connecting || prev == AppPhase::Reconnecting {
+                if prev == AppPhase::Connecting
+                    || prev == AppPhase::Reconnecting
+                    || prev == AppPhase::PreviewOnly
+                {
                     self.push_log(if prev == AppPhase::Reconnecting {
                         "Stream restored".to_owned()
                     } else {
@@ -443,6 +465,10 @@ impl AppCore {
     }
 
     pub fn on_session_ended(&mut self, error: Option<String>) {
+        // A completed session must not be restarted on every device poll.
+        if self.snapshot.active_device.is_some() {
+            self.suppress_autoconnect_current();
+        }
         self.snapshot.active_device = None;
         self.snapshot.voice_enabled = false;
         self.snapshot.telemetry = TelemetrySnapshot::default();
@@ -584,6 +610,10 @@ pub fn compute_labels(
             format!("Reconnecting · {dev_name}…"),
             format!("… {dev_name}"),
         ),
+        AppPhase::PreviewOnly => (
+            format!("Local preview · {dev_name}"),
+            format!("Preview · {dev_name}"),
+        ),
         AppPhase::Streaming => {
             let fps = telemetry.fps.round().max(0.0) as u32;
             let rate = if let Some(rtt) = telemetry.rtt_ms.filter(|v| *v > 0.0) {
@@ -639,12 +669,13 @@ pub fn normalize_action_kind(raw: &str) -> &str {
 
 pub fn classify_error_kind(raw: &str) -> &'static str {
     let lower = raw.to_ascii_lowercase();
-    if lower.contains("403")
-        || lower.contains("forbidden")
-        || lower.contains("paid chatgpt subscription")
+    if lower.contains("paid chatgpt subscription")
+        || lower.contains("plan_required")
         || lower.contains("quota")
     {
         "plan_required"
+    } else if lower.contains("403") || lower.contains("forbidden") {
+        "access_denied"
     } else if lower.contains("401")
         || lower.contains("session expired")
         || lower.contains("sign in again")
@@ -769,6 +800,40 @@ mod tests {
             core.apply_devices(vec![dev]),
             Some(sample_device("usb-1", "PHY110"))
         );
+    }
+
+    #[test]
+    fn failed_session_waits_for_retry_or_replug() {
+        let mut core = signed_in_core();
+        let dev = sample_device("usb-1", "PHY110");
+        core.apply_devices(vec![dev.clone()]);
+        core.begin_connect(&dev).unwrap();
+        core.on_session_ended(Some("connection lost".into()));
+        for _ in 0..10 {
+            assert_eq!(core.apply_devices(vec![dev.clone()]), None);
+            assert_eq!(core.snapshot().phase, AppPhase::Error);
+        }
+        core.begin_connect(&dev).unwrap();
+        assert!(core.snapshot().error.is_none());
+        core.on_session_ended(None);
+        assert_eq!(core.apply_devices(vec![dev.clone()]), None);
+        core.apply_devices(vec![]);
+        assert_eq!(core.apply_devices(vec![dev.clone()]), Some(dev));
+    }
+
+    #[test]
+    fn preview_survives_polling_and_stops_on_disconnect() {
+        let mut core = signed_in_core();
+        let dev = sample_device("usb-1", "Test");
+        core.apply_devices(vec![dev.clone()]);
+        core.begin_connect(&dev).unwrap();
+        core.preview_only("HTTP 403".into());
+        assert_eq!(core.apply_devices(vec![dev.clone()]), None);
+        assert_eq!(core.snapshot().phase, AppPhase::PreviewOnly);
+        assert!(core.snapshot().phase.is_session_active());
+        core.on_session_ended(None);
+        assert_eq!(core.apply_devices(vec![dev]), None);
+        assert!(core.snapshot().error.is_none());
     }
 
     #[test]
@@ -923,7 +988,7 @@ mod tests {
             .starts_with("Reconnecting · PHY110"));
 
         core.on_session_ended(Some("handshake failed: HTTP 403".to_owned()));
-        assert_eq!(core.snapshot().error_kind.as_deref(), Some("plan_required"));
+        assert_eq!(core.snapshot().error_kind.as_deref(), Some("access_denied"));
         assert!(core.snapshot().current_instruction.is_none());
     }
 

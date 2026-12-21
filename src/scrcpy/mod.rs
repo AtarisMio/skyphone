@@ -16,7 +16,7 @@ use rand::Rng;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncBufReadExt;
 use tokio::net::{TcpListener, TcpStream};
-use tokio::process::{Child, Command};
+use tokio::process::Child;
 
 use crate::adb::Adb;
 
@@ -379,21 +379,24 @@ impl Drop for ScrcpyGuard {
             });
         } else {
             if let Some(port) = port {
-                let _ = std::process::Command::new(adb.path())
+                let _ = adb
+                    .std_command()
                     .args(["-s", &serial, "forward", "--remove", &format!("tcp:{port}")])
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .status();
             }
-            let _ = std::process::Command::new(adb.path())
+            let _ = adb
+                .std_command()
                 .args(["-s", &serial, "shell", &remote_kill_script(scid)])
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status();
             if woke_display {
-                let _ = std::process::Command::new(adb.path())
+                let _ = adb
+                    .std_command()
                     .args(["-s", &serial, "shell", "input keyevent 223"])
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
@@ -530,7 +533,8 @@ async fn try_start_scrcpy_with_source(
     let scid: u32 = rand::thread_rng().gen_range(1..=0x7fff_ffff);
     let port = allocate_forward(adb, serial, scid).await?;
     let cmd = build_server_command_with_source(scid, &config, source);
-    let mut child = Command::new(adb.path())
+    let mut child = adb
+        .command()
         .args(["-s", serial, "shell", &cmd])
         .stdin(Stdio::null())
         .stdout(Stdio::null())

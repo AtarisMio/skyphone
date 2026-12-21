@@ -493,6 +493,7 @@ impl McpContext {
                     voice_rx: None,
                     shared_control: Some(ctx),
                     shared_geometry: Some(geometry),
+                    restore_display_sleep: true,
                     observer: None,
                 };
                 tokio::spawn(async move {

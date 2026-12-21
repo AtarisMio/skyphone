@@ -65,7 +65,15 @@ const I18N = {
     screenConnectingSub: "Starting video bridge & Skydive session",
     screenErrorTitle: "Session paused",
     screenErrorSub: "Check the notice above and retry",
+    screenPreviewTitle: "Waiting for preview",
+    screenPreviewSub: "Unlock your phone to see its screen",
     loaderStarting: "Starting stream…",
+    loaderPreview: "Waiting for video…",
+    badgePreview: "PREVIEW",
+    statePreviewOnly: "Local preview only",
+    statePreviewOnlySub: "Voice and text control are paused",
+    retryControl: "Retry remote control",
+    retryingControl: "Retrying…",
     stateConnected: "Ready for instructions",
     stateConnectedSub: "Type below or turn on voice control",
     stateConnecting: "Connecting…",
@@ -90,10 +98,13 @@ const I18N = {
     streamWaitingSub: "Skydive’s actions will appear here once your phone connects.",
     streamReconnectTitle: "Stream reconnecting…",
     streamReconnectSub: "Activity resumes automatically when the connection recovers.",
+    streamPreviewTitle: "Local preview active",
+    streamPreviewSub: "Actions resume once remote control reconnects.",
     rawLogs: "Raw logs",
     promptLive: "Tell your phone what to do…",
     promptVoice: "Listening… or type an instruction…",
     promptOffline: "Connect a phone to send instructions…",
+    promptPreviewOnly: "Local preview only — remote control unavailable",
     macMic: "Mac mic",
     phoneMic: "Phone mic",
     stop: "Stop",
@@ -153,6 +164,13 @@ const I18N = {
     errPlanTitle: "Paid ChatGPT plan required",
     errPlanBody: "Live Skydive control needs ChatGPT Plus, Pro, or ProMax (HTTP 403). You can switch accounts or check your quota.",
     errPlanAction: "Switch account",
+    errDeniedTitle: "Skydive denied remote control (HTTP 403)",
+    errDeniedBody: "Skydive refused remote control. This does not necessarily indicate a plan issue; retry or check your network.",
+    errDeniedRegion: "Skydive is unavailable in this region (HTTP 403).",
+    errDeniedNetwork: "The network returned a web page instead of a Skydive response (HTTP 403). Check your network or proxy.",
+    errDeniedModel: "The requested Skydive model is unavailable (HTTP 403).",
+    noticePreviewTitle: "Local preview only — remote control unavailable",
+    noticePreviewFoot: "Preview stays connected while you retry.",
     errUnauthTitle: "Allow USB debugging on your phone",
     errUnauthBody: "Unlock your Android phone and tap Allow on the USB debugging prompt, then refresh.",
     errUnauthAction: "Refresh",
@@ -234,7 +252,15 @@ const I18N = {
     screenConnectingSub: "正在启动视频桥接与 Skydive 会话",
     screenErrorTitle: "会话已暂停",
     screenErrorSub: "查看上方提示并重试",
+    screenPreviewTitle: "等待预览画面",
+    screenPreviewSub: "解锁手机查看屏幕",
     loaderStarting: "正在建立画面…",
+    loaderPreview: "等待画面…",
+    badgePreview: "仅预览",
+    statePreviewOnly: "仅本地预览",
+    statePreviewOnlySub: "语音与文字控制暂不可用",
+    retryControl: "重试远程控制",
+    retryingControl: "正在重试…",
     stateConnected: "待命，随时听候指令",
     stateConnectedSub: "在下方输入指令，或开启语音控制",
     stateConnecting: "正在连接…",
@@ -259,10 +285,13 @@ const I18N = {
     streamWaitingSub: "手机连接成功后，Skydive 的每一步操作都会显示在这里。",
     streamReconnectTitle: "正在恢复连接…",
     streamReconnectSub: "连接恢复后，动作流会自动继续更新。",
+    streamPreviewTitle: "本地预览进行中",
+    streamPreviewSub: "恢复远程控制后即可在此查看操作记录。",
     rawLogs: "原始日志",
     promptLive: "告诉手机要做什么…",
     promptVoice: "正在聆听… 也可以直接输入…",
     promptOffline: "连接手机后即可发送指令…",
+    promptPreviewOnly: "仅本地预览，暂不可发送指令",
     macMic: "电脑麦克风",
     phoneMic: "手机麦克风",
     stop: "停止",
@@ -322,6 +351,13 @@ const I18N = {
     errPlanTitle: "需要付费版 ChatGPT 套餐",
     errPlanBody: "实时控制需要 ChatGPT Plus、Pro 或 ProMax（HTTP 403）。请检查额度或切换账号。",
     errPlanAction: "切换账号",
+    errDeniedTitle: "Skydive 拒绝了远程控制（HTTP 403）",
+    errDeniedBody: "Skydive 未允许控制会话，这不一定是套餐问题，可重试或检查网络。",
+    errDeniedRegion: "Skydive 在当前地区不可用（HTTP 403）。",
+    errDeniedNetwork: "网络返回了网页而非 Skydive 响应（HTTP 403），请检查网络或代理设置。",
+    errDeniedModel: "请求的 Skydive 模型当前不可用（HTTP 403）。",
+    noticePreviewTitle: "仅本地预览 · 远程控制不可用",
+    noticePreviewFoot: "画面保持连接，可随时重试。",
     errUnauthTitle: "请在手机上允许 USB 调试",
     errUnauthBody: "解锁 Android 手机，在弹窗中点按「允许」，然后刷新设备。",
     errUnauthAction: "刷新设备",
@@ -429,6 +465,9 @@ const els = {
   sessionStateSub: $("session-state-sub"),
   currentTask: $("current-task"),
   currentTaskText: $("current-task-text"),
+  previewRetryRow: $("preview-retry-row"),
+  retryControlBtn: $("retry-control-btn"),
+  retryControlLabel: $("retry-control-label"),
   metricRtt: $("metric-rtt"),
   metricFps: $("metric-fps"),
   metricBitrate: $("metric-bitrate"),
@@ -474,6 +513,9 @@ const mockMode = params.get("mock") || (tauri ? null : "signed_out");
 let state = null;
 let toastTimer = null;
 let tapTimer = null;
+let pendingFrame = null;
+let decoding = false;
+let previewGeneration = 0;
 let prefs = { speed: "default", reasoning: "low", auto_connect: true, mic: "computer" };
 let frameRatio = 480 / 1020;
 let dismissedNoticeKey = null;
@@ -483,6 +525,7 @@ let lastInstructionSeen = null;
 let instructionSentAt = 0;
 let renderedActionKey = "";
 let renderedLogKey = "";
+let retryingControl = false;
 
 function shortName(raw) {
   if (!raw) return uiPrefs.lang === "zh" ? "手机" : "Phone";
@@ -559,24 +602,43 @@ if (typeof ResizeObserver !== "undefined") {
 window.addEventListener("resize", fitPhoneFrame);
 
 async function drawJpegBuffer(buffer) {
+  if (!state?.active_device) return;
+  pendingFrame = buffer;
+  if (decoding) return;
+  decoding = true;
   try {
-    const blob = new Blob([buffer], { type: "image/jpeg" });
-    const bitmap = await createImageBitmap(blob);
-    if (els.canvas.width !== bitmap.width || els.canvas.height !== bitmap.height) {
-      els.canvas.width = bitmap.width;
-      els.canvas.height = bitmap.height;
-      frameRatio = (bitmap.width + 14) / (bitmap.height + 14);
-      fitPhoneFrame();
+    while (pendingFrame) {
+      const generation = previewGeneration;
+      const blob = new Blob([pendingFrame], { type: "image/jpeg" });
+      pendingFrame = null;
+      let bitmap;
+      try {
+        bitmap = await createImageBitmap(blob);
+        if (generation !== previewGeneration) continue;
+        if (els.canvas.width !== bitmap.width || els.canvas.height !== bitmap.height) {
+          els.canvas.width = bitmap.width;
+          els.canvas.height = bitmap.height;
+          frameRatio = (bitmap.width + 14) / (bitmap.height + 14);
+          fitPhoneFrame();
+        }
+        ctx.drawImage(bitmap, 0, 0);
+        els.canvas.setAttribute("aria-label", `Phone preview ${bitmap.width} × ${bitmap.height}`);
+        document.body.classList.add("has-frames");
+      } catch (err) {
+        console.warn("frame decode failed", err);
+      } finally {
+        bitmap?.close();
+      }
     }
-    ctx.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    document.body.classList.add("has-frames");
-  } catch (err) {
-    console.warn("frame decode failed", err);
+  } finally {
+    decoding = false;
   }
 }
 
 function clearFrames() {
+  previewGeneration++;
+  pendingFrame = null;
+  els.canvas.removeAttribute("aria-label");
   document.body.classList.remove("has-frames");
   ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
   frameRatio = 480 / 1020;
@@ -611,6 +673,7 @@ function applyStaticLocale() {
   if (tips[0]) tips[0].textContent = t("tipAndroid");
   if (tips[1]) tips[1].textContent = t("tipIos");
   setText(".current-task-label", t("taskLabel"));
+  setText("#retry-control-label", retryingControl ? t("retryingControl") : t("retryControl"));
   const metricLabels = document.querySelectorAll(".metric-label");
   [t("metricLatency"), t("metricFps"), t("metricBitrate"), t("metricRes")].forEach((v, i) => {
     if (metricLabels[i]) metricLabels[i].textContent = v;
@@ -757,12 +820,41 @@ function showNotice(key, variant, icon, title, body, actionLabel, onAction) {
   }
 }
 
+function describeHandshakeError(msg) {
+  const raw = msg || "";
+  const lower = raw.toLowerCase();
+  if (lower.includes("403")) {
+    if (lower.includes("region")) return t("errDeniedRegion");
+    if (lower.includes("web page")) return t("errDeniedNetwork");
+    if (lower.includes("model")) return t("errDeniedModel");
+    return t("errDeniedBody");
+  }
+  if (lower.includes("401")) return `${t("errAuthBody")} (HTTP 401)`;
+  return raw;
+}
+
 function updateNotice(next, isSession, signedIn) {
   const errKind = next.error_kind || classifyErrorClient(next.error || "");
+  if (next.phase === "preview_only") {
+    const reason = describeHandshakeError(next.error);
+    const body = reason ? `${reason} ${t("noticePreviewFoot")}` : t("noticePreviewFoot");
+    showNotice(
+      `preview:${errKind}:${next.error}`,
+      "warning",
+      "i-alert",
+      t("noticePreviewTitle"),
+      body,
+      retryingControl ? t("retryingControl") : t("retryControl"),
+      retryRemoteControl
+    );
+    els.noticeActionBtn.disabled = retryingControl;
+    return;
+  }
   if (next.phase === "error") {
     const map = {
       auth_expired: [t("errAuthTitle"), t("errAuthBody"), t("errAuthAction"), () => invoke("start_oauth")],
       plan_required: [t("errPlanTitle"), t("errPlanBody"), t("errPlanAction"), () => invoke("logout")],
+      access_denied: [t("errDeniedTitle"), describeHandshakeError(next.error), t("retry"), () => reconnect()],
       unauthorized: [t("errUnauthTitle"), t("errUnauthBody"), t("errUnauthAction"), () => refreshDevices()],
       adb_missing: [t("errAdbTitle"), next.error, null, null],
       wda_unreachable: [t("errWdaTitle"), next.error, t("retry"), () => reconnect()],
@@ -775,7 +867,8 @@ function updateNotice(next, isSession, signedIn) {
       t("retry"),
       () => reconnect(),
     ];
-    showNotice(`err:${errKind}:${next.error}`, errKind === "auth_expired" || errKind === "plan_required" ? "warning" : "danger", "i-alert", title, body, actionLabel, handler);
+    const warning = errKind === "auth_expired" || errKind === "plan_required" || errKind === "access_denied";
+    showNotice(`err:${errKind}:${next.error}`, warning ? "warning" : "danger", "i-alert", title, body, actionLabel, handler);
     return;
   }
   if (isSession) {
@@ -801,7 +894,8 @@ function updateNotice(next, isSession, signedIn) {
 
 function classifyErrorClient(msg) {
   const lower = (msg || "").toLowerCase();
-  if (lower.includes("403") || lower.includes("subscription") || lower.includes("quota")) return "plan_required";
+  if (lower.includes("paid chatgpt subscription") || lower.includes("plan_required") || lower.includes("quota")) return "plan_required";
+  if (lower.includes("403") || lower.includes("forbidden")) return "access_denied";
   if (lower.includes("401") || lower.includes("expired") || lower.includes("sign in again")) return "auth_expired";
   if (lower.includes("unauthorized")) return "unauthorized";
   if (lower.includes("adb")) return "adb_missing";
@@ -869,19 +963,28 @@ function renderActivity(next, prev) {
   if (renderedActionKey !== key) {
     renderedActionKey = key;
     if (!items.length) {
-      const emptyIcon = next.phase === "connecting" || next.phase === "reconnecting" ? "i-clock" : "i-sparkle";
+      const emptyIcon =
+        next.phase === "connecting" || next.phase === "reconnecting"
+          ? "i-clock"
+          : next.phase === "preview_only"
+            ? "i-phone"
+            : "i-sparkle";
       const emptyTitle =
         next.phase === "connecting"
           ? t("streamWaitingTitle")
           : next.phase === "reconnecting"
             ? t("streamReconnectTitle")
-            : t("streamEmptyTitle");
+            : next.phase === "preview_only"
+              ? t("streamPreviewTitle")
+              : t("streamEmptyTitle");
       const emptySub =
         next.phase === "connecting"
           ? t("streamWaitingSub")
           : next.phase === "reconnecting"
             ? t("streamReconnectSub")
-            : t("streamEmptySub");
+            : next.phase === "preview_only"
+              ? t("streamPreviewSub")
+              : t("streamEmptySub");
       els.actionStream.innerHTML = `
         <div class="stream-empty">
           ${iconUse(emptyIcon, "icon")}
@@ -938,6 +1041,7 @@ function renderActivity(next, prev) {
 function render(next) {
   const prev = state;
   const prevPhase = state?.phase;
+  const prevDevice = state?.active_device?.id;
   state = next;
   prefs = next.preferences || prefs;
 
@@ -947,10 +1051,11 @@ function render(next) {
   const devices = next.devices || [];
   const isLive = phase === "streaming" || phase === "controlling" || phase === "reconnecting";
   const isConnecting = phase === "connecting";
-  const isSession = isLive || isConnecting;
+  const previewOnly = phase === "preview_only";
+  const isSession = isLive || isConnecting || previewOnly;
   const isReconnecting = phase === "reconnecting";
 
-  if (!isSession && document.body.classList.contains("has-frames")) {
+  if ((prevDevice && prevDevice !== active?.id) || (!isSession && document.body.classList.contains("has-frames"))) {
     clearFrames();
   }
 
@@ -961,7 +1066,7 @@ function render(next) {
   const effectiveMic = targetIsIos ? "computer" : next.mic_source || prefs.mic || "computer";
   const micLabel = effectiveMic === "phone" ? t("phoneMic") : t("macMic");
   const voiceActive = !!next.voice_enabled && isLive && !isReconnecting;
-  const errKind = next.error_kind || (phase === "error" ? classifyErrorClient(next.error || "") : null);
+  const errKind = next.error_kind || (phase === "error" || previewOnly ? classifyErrorClient(next.error || "") : null);
   const authExpired = phase === "error" && errKind === "auth_expired";
   const unpaid = signedIn && !next.auth?.is_paid;
   const taskThinking =
@@ -975,6 +1080,7 @@ function render(next) {
   document.body.classList.toggle("is-connecting", isConnecting);
   document.body.classList.toggle("is-acting", phase === "controlling");
   document.body.classList.toggle("is-reconnecting", isReconnecting);
+  document.body.classList.toggle("is-preview-only", previewOnly);
 
   // Toolbar device pill
   const pillName = active
@@ -989,6 +1095,7 @@ function render(next) {
   let dotCls = "dot dot-idle";
   if (isLive) dotCls = "dot dot-live";
   else if (isConnecting || next.refreshing) dotCls = "dot dot-connecting";
+  else if (previewOnly) dotCls = "dot dot-warning";
   else if (phase === "error") dotCls = "dot dot-error";
   else if (targetDevice && !isOnline(targetDevice)) dotCls = "dot dot-warning";
   else if (selectedOnline) dotCls = "dot dot-online";
@@ -1010,8 +1117,17 @@ function render(next) {
   // Stage header & phone empty/overlay states
   els.stageDeviceName.textContent = targetDevice ? shortName(targetDevice.name) : t("phonePreview");
   els.stageDeviceDetail.textContent = targetDevice ? targetDevice.detail : t("notConnected");
-  els.liveBadge.classList.toggle("hidden", !isLive);
-  els.liveBadgeText.textContent = isReconnecting ? "RECONNECTING" : phase === "controlling" ? "ACTING" : voiceActive ? "VOICE" : "LIVE";
+  els.liveBadge.classList.toggle("hidden", !isLive && !previewOnly);
+  els.liveBadge.classList.toggle("is-preview", previewOnly);
+  els.liveBadgeText.textContent = previewOnly
+    ? t("badgePreview")
+    : isReconnecting
+      ? "RECONNECTING"
+      : phase === "controlling"
+        ? "ACTING"
+        : voiceActive
+          ? "VOICE"
+          : "LIVE";
   els.reconnectOverlay.classList.toggle("hidden", !isReconnecting);
 
   const tele = next.telemetry || {};
@@ -1041,6 +1157,11 @@ function render(next) {
     els.screenTitle.textContent = t("screenConnecting", shortName(active?.name));
     els.screenSub.textContent = t("screenConnectingSub");
     els.screenLoaderLabel.textContent = t("loaderStarting");
+    els.screenLoader.classList.remove("hidden");
+  } else if (previewOnly) {
+    els.screenTitle.textContent = t("screenPreviewTitle");
+    els.screenSub.textContent = t("screenPreviewSub");
+    els.screenLoaderLabel.textContent = t("loaderPreview");
     els.screenLoader.classList.remove("hidden");
   } else if (phase === "error") {
     els.screenTitle.textContent = t("screenErrorTitle");
@@ -1159,6 +1280,11 @@ function render(next) {
     stateIcon = "i-refresh";
     stateTitle = t("stateReconnecting");
     stateSub = t("stateReconnectingSub");
+  } else if (previewOnly) {
+    stateMode = "preview";
+    stateIcon = "i-phone";
+    stateTitle = t("statePreviewOnly");
+    stateSub = t("statePreviewOnlySub");
   } else if (phase === "controlling") {
     stateMode = "acting";
     stateIcon = "i-tap";
@@ -1183,6 +1309,9 @@ function render(next) {
   els.sessionStateSub.textContent = stateSub;
   els.currentTask.classList.toggle("hidden", !next.current_instruction);
   els.currentTaskText.textContent = next.current_instruction || "";
+  els.previewRetryRow.classList.toggle("hidden", !previewOnly);
+  els.retryControlBtn.disabled = retryingControl;
+  els.retryControlLabel.textContent = retryingControl ? t("retryingControl") : t("retryControl");
 
   els.metricRtt.textContent = tele.rtt_ms && tele.rtt_ms > 0 ? String(Math.round(tele.rtt_ms)) : "—";
   els.metricFps.textContent = isLive && !isReconnecting && tele.fps ? String(Math.max(0, Math.round(tele.fps))) : "—";
@@ -1195,7 +1324,13 @@ function render(next) {
   const canType = phase === "streaming" || phase === "controlling";
   els.composer.classList.toggle("is-disabled", !isSession);
   els.prompt.disabled = !canType;
-  els.prompt.placeholder = voiceActive ? t("promptVoice") : canType ? t("promptLive") : t("promptOffline");
+  els.prompt.placeholder = voiceActive
+    ? t("promptVoice")
+    : canType
+      ? t("promptLive")
+      : previewOnly
+        ? t("promptPreviewOnly")
+        : t("promptOffline");
   els.sendBtn.disabled = !canType || !els.prompt.value.trim();
   els.quickPrompts.classList.toggle("hidden", !canType || !!next.current_instruction || !!els.prompt.value.trim());
 
@@ -1262,9 +1397,28 @@ function togglePopover(which, force) {
 async function reconnect() {
   try {
     dismissedNoticeKey = null;
-    await invoke("connect_device", { deviceId: state?.selected_device || null });
+    await invoke("connect_device", { deviceId: state?.active_device?.id || state?.selected_device || null });
   } catch (err) {
     showToast(String(err));
+  }
+}
+
+async function retryRemoteControl() {
+  if (retryingControl) return;
+  retryingControl = true;
+  dismissedNoticeKey = null;
+  els.retryControlBtn.disabled = true;
+  els.retryControlLabel.textContent = t("retryingControl");
+  els.noticeActionBtn.disabled = true;
+  try {
+    await invoke("connect_device", { deviceId: state?.active_device?.id || state?.selected_device || null });
+  } catch (err) {
+    showToast(String(err));
+  } finally {
+    retryingControl = false;
+    els.retryControlBtn.disabled = false;
+    els.retryControlLabel.textContent = t("retryControl");
+    els.noticeActionBtn.disabled = false;
   }
 }
 
@@ -1339,6 +1493,7 @@ els.codexBtn.addEventListener("click", async () => {
 });
 
 els.connectBtn.addEventListener("click", reconnect);
+els.retryControlBtn.addEventListener("click", retryRemoteControl);
 
 els.stopBtn.addEventListener("click", async () => {
   try {
@@ -1441,7 +1596,7 @@ document.addEventListener("keydown", (e) => {
       togglePopover("settings", false);
     } else if (!els.devicePopover.classList.contains("hidden")) {
       togglePopover("devices", false);
-    } else if (state?.phase && ["streaming", "controlling", "connecting", "reconnecting"].includes(state.phase)) {
+    } else if (state?.phase && ["streaming", "controlling", "connecting", "reconnecting", "preview_only"].includes(state.phase)) {
       invoke("disconnect_device");
     }
   }
@@ -1672,7 +1827,7 @@ function buildMockScenario(mode) {
     base.auth = { ...baseMockAuth(false), oauth_waiting: true };
     return base;
   }
-  base.auth = baseMockAuth(true, mode === "error_403" ? "Free" : "Pro");
+  base.auth = baseMockAuth(true, mode === "error_plan" ? "Free" : "Pro");
   if (mode === "idle") {
     base.phase = "idle";
     return base;
@@ -1713,10 +1868,45 @@ function buildMockScenario(mode) {
     base.error = "Your ChatGPT session expired. Please sign in again.";
     return base;
   }
-  if (mode === "error_403") {
+  if (mode === "error_403" || mode === "error_plan") {
     base.phase = "error";
-    base.error_kind = "plan_required";
-    base.error = "Live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax) (received HTTP 403).";
+    base.devices = [MOCK_ANDROID];
+    base.selected_device = MOCK_ANDROID.id;
+    if (mode === "error_plan") {
+      base.error_kind = "plan_required";
+      base.error = "Live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax) (received HTTP 403).";
+    } else {
+      base.error_kind = "access_denied";
+      base.error = "Skydive denied remote control. (HTTP 403)";
+    }
+    return base;
+  }
+  if (mode === "preview_only" || mode === "preview_only_waiting" || mode === "preview_region") {
+    base.phase = "preview_only";
+    base.devices = [MOCK_ANDROID];
+    base.selected_device = MOCK_ANDROID.id;
+    base.active_device = MOCK_ANDROID;
+    base.error_kind = "access_denied";
+    base.error =
+      mode === "preview_region"
+        ? "Skydive is unavailable in this region. (HTTP 403)"
+        : "Skydive denied remote control. (HTTP 403)";
+    base.activity_log = [
+      "Connecting to PHY110 (Android 15 · USB)…",
+      `Local preview only · ${base.error}`,
+    ];
+    return base;
+  }
+  if (mode === "preview_retry") {
+    base.phase = "connecting";
+    base.devices = [MOCK_ANDROID];
+    base.selected_device = MOCK_ANDROID.id;
+    base.active_device = MOCK_ANDROID;
+    base.activity_log = [
+      "Connecting to PHY110 (Android 15 · USB)…",
+      "Local preview only · Skydive denied remote control. (HTTP 403)",
+      "Retrying Skydive remote control…",
+    ];
     return base;
   }
   if (mode === "connecting") {
@@ -1814,6 +2004,17 @@ async function mockInvoke(cmd, args) {
     return null;
   }
   if (cmd === "connect_device") {
+    if (mockState?.phase === "preview_only") {
+      mockState = {
+        ...mockState,
+        phase: "connecting",
+        error: null,
+        error_kind: null,
+        activity_log: [...(mockState.activity_log || []), "Retrying Skydive remote control…"],
+      };
+      render(mockState);
+      return null;
+    }
     mockState = buildMockScenario("connecting");
     clearFrames();
     render(mockState);
@@ -1850,7 +2051,7 @@ async function init() {
       instructionSentAt = mockMode === "thinking" ? Date.now() - 1500 : Date.now() - 5000;
     }
     render(mockState);
-    if (["connected", "acting", "voice", "reconnecting", "thinking"].includes(mockMode)) {
+    if (["connected", "acting", "voice", "reconnecting", "thinking", "preview_only", "preview_region", "preview_retry"].includes(mockMode)) {
       await drawMockScreen(false);
     } else if (mockMode === "landscape") {
       await drawMockScreen(true);
@@ -1863,11 +2064,10 @@ async function init() {
 
   const { core, event } = window.__TAURI__;
   await event.listen("skyphone://state", (e) => render(e.payload));
+  render(await core.invoke("get_state"));
   const channel = new core.Channel();
   channel.onmessage = (buf) => drawJpegBuffer(buf);
   await core.invoke("subscribe_frames", { channel });
-  const initial = await core.invoke("get_state");
-  render(initial);
 }
 
 init().catch((err) => {
