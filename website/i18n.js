@@ -14,27 +14,12 @@
   const LOCALES = [
     { code: 'en', name: 'English', dir: 'ltr' },
     { code: 'zh', name: '简体中文', dir: 'ltr' },
-    { code: 'zh-TW', name: '繁體中文', dir: 'ltr' },
     { code: 'ja', name: '日本語', dir: 'ltr' },
     { code: 'ko', name: '한국어', dir: 'ltr' },
     { code: 'de', name: 'Deutsch', dir: 'ltr' },
     { code: 'es', name: 'Español', dir: 'ltr' },
     { code: 'fr', name: 'Français', dir: 'ltr' },
-    { code: 'it', name: 'Italiano', dir: 'ltr' },
-    { code: 'pt-BR', name: 'Português (Brasil)', dir: 'ltr' },
     { code: 'ru', name: 'Русский', dir: 'ltr' },
-    { code: 'uk', name: 'Українська', dir: 'ltr' },
-    { code: 'pl', name: 'Polski', dir: 'ltr' },
-    { code: 'tr', name: 'Türkçe', dir: 'ltr' },
-    { code: 'vi', name: 'Tiếng Việt', dir: 'ltr' },
-    { code: 'th', name: 'ไทย', dir: 'ltr' },
-    { code: 'id', name: 'Bahasa Indonesia', dir: 'ltr' },
-    { code: 'ro', name: 'Română', dir: 'ltr' },
-    { code: 'el', name: 'Ελληνικά', dir: 'ltr' },
-    { code: 'ml', name: 'മലയാളം', dir: 'ltr' },
-    { code: 'ur-Latn', name: 'Urdu (Latin)', dir: 'ltr' },
-    { code: 'ar', name: 'العربية', dir: 'rtl' },
-    { code: 'fa', name: 'فارسی', dir: 'rtl' },
   ];
 
   const BY_LOWER = new Map(LOCALES.map((l) => [l.code.toLowerCase(), l]));
@@ -321,19 +306,6 @@
     'zh-my': 'zh',
     'zh-hans': 'zh',
     'zh-hans-cn': 'zh',
-    'zh-tw': 'zh-TW',
-    'zh-hk': 'zh-TW',
-    'zh-mo': 'zh-TW',
-    'zh-hant': 'zh-TW',
-    'zh-hant-tw': 'zh-TW',
-    'zh-hant-hk': 'zh-TW',
-    'pt': 'pt-BR',
-    'pt-br': 'pt-BR',
-    'pt-pt': 'pt-BR',
-    'ur': 'ur-Latn',
-    'ur-latn': 'ur-Latn',
-    'ur-pk': 'ur-Latn',
-    'ur-in': 'ur-Latn',
   };
 
   function resolveLocale(tag) {
@@ -342,7 +314,6 @@
     if (!norm) return null;
     if (BY_LOWER.has(norm)) return BY_LOWER.get(norm).code;
     if (ALIASES[norm]) return ALIASES[norm];
-    if (norm.startsWith('zh-hant')) return 'zh-TW';
     if (norm.startsWith('zh-hans')) return 'zh';
     const base = norm.split('-')[0];
     if (ALIASES[base]) return ALIASES[base];
