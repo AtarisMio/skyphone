@@ -17,7 +17,10 @@
 </div>
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone —— 在安卓手机上运行 Skydive。用 Rust 编写的 CLI 应用，通过 H.264 零转码 WebRTC 将 ChatGPT Skydive 的语音与文字操控带到安卓设备与 iPhone。" width="1200" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.svg" />
+  <img src="../assets/hero.svg" alt="skyphone —— 在安卓手机上运行 Skydive。用 Rust 编写的 CLI 应用，通过 H.264 零转码 WebRTC 将 ChatGPT Skydive 的语音与文字操控带到安卓设备与 iPhone。" width="1200" />
+</picture>
 </div>
 
 <a id="one-sentence-setup"></a>
