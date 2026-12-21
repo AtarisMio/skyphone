@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive ← هاتفك الأندرويد. صوت أو نص في المدخلات، ولمسات خلال أجزاء من الثانية.**
 
-**أداة سطر أوامر Rust غير رسمية بملف واحد (~12 ميبي بايت) وتطبيق سطح مكتب يجلبان تجربة ChatGPT Skydive إلى أي هاتف أو محاكي أندرويد — ببث فيديو H.264 المرمّز عتاديًا مباشرةً إلى Skydive عبر WebRTC دون فك ترميز أو إعادة ترميز، مع إحداثيات متكيفة مع الدقة الكاملة وإعداد MCP وSkill بنقرة واحدة لوكلاء البرمجة بالذكاء الاصطناعي.**
+**تطبيق CLI مكتوب بلغة Rust يجلب ChatGPT Skydive إلى أي هاتف أندرويد أو محاكٍ أو iPhone — ترميز H.264 العتادي مباشرةً عبر WebRTC دون إعادة ترميز، وتحكم متكيف مع الدقة، وإعداد MCP وSkill بنقرة واحدة لوكلاء الذكاء الاصطناعي.**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%D8%A7%D9%84%D9%81%D9%8A%D8%AF%D9%8A%D9%88-H.264_%D8%A8%D8%AF%D9%88%D9%86_%D8%A5%D8%B9%D8%A7%D8%AF%D8%A9_%D8%AA%D8%B1%D9%85%D9%8A%D8%B2-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%D8%A3%D8%AF%D9%88%D8%A7%D8%AA-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%D8%A7%D9%84%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-120%2B_%D8%A2%D9%84%D9%8A%D8%A9-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%D8%A7%D9%84%D8%AA%D8%B1%D8%AE%D9%8A%D8%B5-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 الموقع الرسمي](https://skyphone.timoz.me) · [⬇️ تنزيل v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 مرجع الأوامر](#command-reference) · [⚖️ إخلاء المسؤولية](#disclaimer-and-license)**
+**[🌐 الموقع الرسمي](https://skyphone.timoz.me) · [⬇️ تنزيل v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 مرجع الأوامر](#command-reference) · [⚖️ الترخيص](#license)**
 
 [الإعداد بجملة واحدة](#one-sentence-setup) · [البدء السريع](#quick-start) · [وكلاء الذكاء الاصطناعي](#use-with-ai-agents) · [آلية العمل](#how-skyphone-works) · [السرعة وزمن الاستجابة](#speed-tiers-and-latency) · [مصفوفة الميزات](#feature-matrix) · [دعم iOS](#ios-simulator-and-device-support) · [الأوامر](#command-reference) · [القيود](#prerequisites-and-limits) · [الأسئلة الشائعة](#faq)
 
@@ -28,9 +28,7 @@
 > **للاستخدام المصرّح به فقط:** لا يضيف `skyphone` مطالبات تأكيد أو قوائم سماح للتطبيقات أو حدودًا لمعدل الطلبات — إذا استطاع ADB عكس الشاشة، فبإمكان النموذج التحكم بها. شغّله فقط على الأجهزة والحسابات التي تملكها أو مخوّل بالتحكم فيها، وأبقِ `Ctrl+C` / `skyphone stop` في متناول يدك.
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive على هاتفك الأندرويد. جسر Rust غير رسمي يجلب التحكم الصوتي والنصي من ChatGPT Skydive إلى أندرويد عبر WebRTC بترميز H.264 دون إعادة ترميز." width="1200" />
-
-<sub>**[مشروع غير رسمي — غير تابع لـ OpenAI ولا معتمد أو برعايتها.](#disclaimer-and-license)** Skydive منتج من OpenAI؛ الإشارات الواردة هنا لتوضيح التوافق فقط.</sub>
+<img src="../assets/hero.svg" alt="skyphone — Skydive على هاتفك الأندرويد. تطبيق CLI مكتوب بلغة Rust يجلب التحكم الصوتي والنصي من ChatGPT Skydive إلى أندرويد وiPhone عبر WebRTC بترميز H.264 دون إعادة ترميز." width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ cargo test --all-targets
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — مساحة عمل أصيلة لسطح المكتب والجوال توحّد روبوتات الذكاء الاصطناعي مع غرف تعاون متعددة الوكلاء وMCP محلي يتطلب الموافقة.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — بيئة تشغيل لوكلاء البرمجة بنواة تقدير مصغّرة.
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## إخلاء المسؤولية والترخيص
+## الترخيص
 
-`skyphone` مشروع مفتوح المصدر مستقل وغير رسمي، **وهو غير تابع لـ OpenAI ولا معتمد أو برعايتها**. ChatGPT وSkydive منتجان من OpenAI؛ الإشارات ومخططات التوافق المرسومة في هذا المستودع توضّح قابلية التشغيل البيني فقط. شعار `skyphone` والعلامة أحادية اللون عمل فني أصلي للمشروع. استخدمه فقط على الأجهزة والحسابات التي يحق لك التحكم فيها.
+ChatGPT وSkydive علامتان تجاريتان لشركة OpenAI.
 
 مرخّص بترخيص مزدوج حسب اختيارك: [رخصة MIT](../../LICENSE) أو [رخصة Apache، الإصدار 2.0](../../LICENSE). حقوق النشر محفوظة للمساهمين في skyphone.
 

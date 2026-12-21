@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive → το Android τηλέφωνό σας. Φωνή ή κείμενο στην είσοδο, άγγιγμα σε χιλιοστά του δευτερολέπτου.**
 
-**Ένα ανεπίσημο CLI Rust ενός αρχείου ~12 MiB και εφαρμογή επιφάνειας εργασίας που φέρνουν την εμπειρία ChatGPT Skydive σε οποιοδήποτε τηλέφωνο ή εξομοιωτή Android — μεταδίδοντας H.264 υλικού απευθείας στο Skydive μέσω WebRTC χωρίς αποκωδικοποίηση και επανακωδικοποίηση, με προσαρμοστικές συντεταγμένες πλήρους ανάλυσης και εγκατάσταση MCP &amp; Skill με ένα κλικ για πράκτορες προγραμματισμού AI.**
+**Μια εφαρμογή CLI γραμμένη σε Rust που φέρνει το ChatGPT Skydive σε οποιοδήποτε τηλέφωνο Android, εξομοιωτή ή iPhone — H.264 υλικού απευθείας μέσω WebRTC χωρίς μετακωδικοποίηση, έλεγχος προσαρμοσμένος στην ανάλυση και ρύθμιση MCP &amp; Skill με ένα κλικ για πράκτορες AI.**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%CE%88%CE%BA%CE%B4%CE%BF%CF%83%CE%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%CE%92%CE%AF%CE%BD%CF%84%CE%B5%CE%BF-H.264_%CE%A7%CF%89%CF%81%CE%AF%CF%82_%CE%9C%CE%B5%CF%84%CE%B1%CE%BA%CF%89%CE%B4%CE%B9%CE%BA%CE%BF%CF%80%CE%BF%CE%AF%CE%B7%CF%83%CE%B7-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%CE%95%CF%81%CE%B3%CE%B1%CE%BB%CE%B5%CE%AF%CE%B1-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%CE%94%CE%BF%CE%BA%CE%B9%CE%BC%CE%AD%CF%82-120%2B_%CE%91%CF%85%CF%84%CE%BF%CE%BC%CE%B1%CF%84%CE%BF%CF%80%CE%BF%CE%B9%CE%B7%CE%BC%CE%AD%CE%BD%CE%B5%CF%82-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%CE%86%CE%B4%CE%B5%CE%B9%CE%B1-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 Επίσημος Ιστότοπος](https://skyphone.timoz.me) · [⬇️ Λήψη v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Αναφορά Εντολών](#command-reference) · [⚖️ Αποποίηση Ευθύνης](#disclaimer-and-license)**
+**[🌐 Επίσημος Ιστότοπος](https://skyphone.timoz.me) · [⬇️ Λήψη v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Αναφορά Εντολών](#command-reference) · [⚖️ Άδεια](#license)**
 
 [Ρύθμιση με μία πρόταση](#one-sentence-setup) · [Γρήγορη Εκκίνηση](#quick-start) · [Πράκτορες AI](#use-with-ai-agents) · [Πώς Λειτουργεί](#how-skyphone-works) · [Ταχύτητα &amp; Καθυστέρηση](#speed-tiers-and-latency) · [Πίνακας Δυνατοτήτων](#feature-matrix) · [Υποστήριξη iOS](#ios-simulator-and-device-support) · [Εντολές](#command-reference) · [Όρια](#prerequisites-and-limits) · [Συχνές Ερωτήσεις](#faq)
 
@@ -28,9 +28,7 @@
 > **Μόνο για εξουσιοδοτημένη χρήση:** Το `skyphone` δεν προσθέτει ερωτήσεις επιβεβαίωσης, λευκές λίστες εφαρμογών ή όρια συχνότητας — αν το ADB μπορεί να κατοπτρίσει την οθόνη, το μοντέλο μπορεί να τη χειριστεί. Εκτελέστε το μόνο σε δικές σας ή εξουσιοδοτημένες συσκευές και λογαριασμούς και έχετε πάντα πρόχειρα τα `Ctrl+C` / `skyphone stop`.
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive στο Android τηλέφωνό σας. Μια ανεπίσημη γέφυρα Rust που φέρνει τον φωνητικό και γραπτό έλεγχο του ChatGPT Skydive στο Android μέσω WebRTC H.264 χωρίς μετακωδικοποίηση." width="1200" />
-
-<sub>**[Ανεπίσημο έργο — δεν συνδέεται, δεν εγκρίνεται και δεν χρηματοδοτείται από την OpenAI.](#disclaimer-and-license)** Το Skydive είναι προϊόν της OpenAI· οι αναφορές εδώ αφορούν αποκλειστικά τη συμβατότητα.</sub>
+<img src="../assets/hero.svg" alt="skyphone — Skydive στο Android τηλέφωνό σας. Μια εφαρμογή CLI γραμμένη σε Rust που φέρνει τον φωνητικό και γραπτό έλεγχο του ChatGPT Skydive σε Android και iPhone μέσω WebRTC H.264 χωρίς μετακωδικοποίηση." width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ cargo test --all-targets
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — Εγγενής χώρος εργασίας επιφάνειας εργασίας και κινητού που ενώνει ρομπότ AI με αίθουσες συνεργασίας πολλαπλών πρακτόρων και τοπικό MCP με έγκριση.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — Περιβάλλον εκτέλεσης πρακτόρων προγραμματισμού με έναν μικρό πυρήνα κρίσης.
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## Αποποίηση ευθύνης και άδεια
+## Άδεια
 
-Το `skyphone` είναι ένα ανεξάρτητο, ανεπίσημο έργο ανοιχτού κώδικα και **δεν συνδέεται, δεν εγκρίνεται και δεν χρηματοδοτείται από την OpenAI**. Το ChatGPT και το Skydive είναι προϊόντα της OpenAI· οι αναφορές και τα στυλιζαρισμένα διαγράμματα συμβατότητας σε αυτό το αποθετήριο αφορούν αποκλειστικά τη διαλειτουργικότητα. Το λογότυπο `skyphone` και το μονόχρωμο σήμα είναι πρωτότυπα γραφικά του έργου. Χρησιμοποιήστε μόνο σε συσκευές και λογαριασμούς που είστε εξουσιοδοτημένοι να ελέγχετε.
+Τα ChatGPT και Skydive είναι εμπορικά σήματα της OpenAI.
 
 Διατίθεται με διπλή άδεια, κατ' επιλογήν σας, υπό την [Άδεια MIT](../../LICENSE) ή την [Άδεια Apache, Έκδοση 2.0](../../LICENSE). Πνευματικά δικαιώματα των συντελεστών του skyphone.
 

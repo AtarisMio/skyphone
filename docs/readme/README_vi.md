@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive → điện thoại Android của bạn. Nói hoặc gõ văn bản vào, chạm ra trong vài mili giây.**
 
-**CLI Rust một tệp duy nhất ~12 MiB và ứng dụng máy tính không chính thức mang trải nghiệm ChatGPT Skydive đến mọi điện thoại hoặc trình giả lập Android — truyền H.264 mã hóa phần cứng thẳng vào Skydive qua WebRTC, không giải mã, không mã hóa lại, tọa độ tự thích ứng mọi độ phân giải và thiết lập MCP &amp; Skill một chạm cho các tác nhân lập trình AI.**
+**Ứng dụng CLI viết bằng Rust đưa ChatGPT Skydive lên mọi điện thoại Android, trình giả lập hoặc iPhone — H.264 mã hóa phần cứng truyền thẳng qua WebRTC không chuyển mã, điều khiển thích ứng mọi độ phân giải và thiết lập MCP &amp; Skill một chạm cho tác nhân AI.**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/B%E1%BA%A3n_ph%C3%A1t_h%C3%A0nh-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_Kh%C3%B4ng_Chuy%E1%BB%83n_M%C3%A3-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_C%C3%B4ng_c%E1%BB%A5-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-120%2B_T%E1%BB%B1_%C4%91%E1%BB%99ng-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Gi%E1%BA%A5y_ph%C3%A9p-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 Trang web chính thức](https://skyphone.timoz.me) · [⬇️ Tải v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Tham chiếu lệnh](#command-reference) · [⚖️ Tuyên bố miễn trừ](#disclaimer-and-license)**
+**[🌐 Trang web chính thức](https://skyphone.timoz.me) · [⬇️ Tải v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Tham chiếu lệnh](#command-reference) · [⚖️ Giấy phép](#license)**
 
 [Cấu hình một câu](#one-sentence-setup) · [Bắt đầu nhanh](#quick-start) · [Tác nhân AI](#use-with-ai-agents) · [Cách hoạt động](#how-skyphone-works) · [Tốc độ &amp; Độ trễ](#speed-tiers-and-latency) · [Ma trận tính năng](#feature-matrix) · [Hỗ trợ iOS](#ios-simulator-and-device-support) · [Lệnh](#command-reference) · [Giới hạn](#prerequisites-and-limits) · [Câu hỏi thường gặp](#faq)
 
@@ -28,9 +28,7 @@
 > **Chỉ dành cho mục đích được ủy quyền:** `skyphone` không thêm hộp thoại xác nhận, danh sách cho phép ứng dụng hay giới hạn tần suất — nếu ADB có thể phản chiếu màn hình, mô hình có thể thao tác trên đó. Chỉ chạy trên thiết bị và tài khoản bạn sở hữu hoặc được phép điều khiển, và luôn giữ `Ctrl+C` / `skyphone stop` trong tầm tay.
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive trên điện thoại Android của bạn. Cầu nối Rust không chính thức đưa điều khiển bằng giọng nói và văn bản của ChatGPT Skydive lên Android qua WebRTC H.264 không chuyển mã." width="1200" />
-
-<sub>**[Dự án không chính thức — không liên kết, được chứng nhận hay tài trợ bởi OpenAI.](#disclaimer-and-license)** Skydive là sản phẩm của OpenAI; các đề cập tại đây chỉ nhằm minh họa khả năng tương thích.</sub>
+<img src="../assets/hero.svg" alt="skyphone — Skydive trên điện thoại Android của bạn. Ứng dụng CLI viết bằng Rust đưa điều khiển giọng nói và văn bản ChatGPT Skydive lên Android và iPhone qua WebRTC H.264 không chuyển mã." width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ Tài nguyên thương hiệu nằm tại [`docs/assets/logo.svg`](../../docs/ass
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — Không gian làm việc gốc trên máy tính và di động kết hợp bot AI với phòng cộng tác đa tác nhân và MCP cục bộ có phê duyệt.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — Môi trường chạy tác nhân lập trình với nhân phán đoán siêu nhỏ.
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## Tuyên bố miễn trừ và giấy phép
+## Giấy phép
 
-`skyphone` là dự án mã nguồn mở độc lập, không chính thức và **không liên kết, được chứng nhận hay tài trợ bởi OpenAI**. ChatGPT và Skydive là sản phẩm của OpenAI; các tham chiếu và sơ đồ tương thích cách điệu trong kho lưu trữ này chỉ nhằm minh họa khả năng tương tác. Logo `skyphone` và biểu tượng đơn sắc là tác phẩm gốc của dự án. Chỉ sử dụng trên các thiết bị và tài khoản bạn được ủy quyền kiểm soát.
+ChatGPT và Skydive là nhãn hiệu của OpenAI.
 
 Phát hành theo giấy phép kép, tùy bạn lựa chọn [Giấy phép MIT](../../LICENSE) hoặc [Giấy phép Apache, Phiên bản 2.0](../../LICENSE). Bản quyền thuộc về những người đóng góp cho skyphone.
 

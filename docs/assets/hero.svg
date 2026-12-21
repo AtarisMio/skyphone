@@ -292,7 +292,7 @@
 
     <!-- Tagline -->
     <text x="0" y="132" class="sans" font-size="27" font-weight="700" letter-spacing="-0.4" fill="#f8fafc">Skydive, on your Android phone.</text>
-    <text x="0" y="163" class="sans" font-size="14.5" fill="#94a3b8">Unofficial bridge for ChatGPT Skydive voice &amp; text control —</text>
+    <text x="0" y="163" class="sans" font-size="14.5" fill="#94a3b8">Voice &amp; text bridge for ChatGPT Skydive —</text>
     <text x="0" y="185" class="sans" font-size="14.5" fill="#94a3b8">any phone, emulator, or foldable over zero-transcode WebRTC.</text>
 
     <!-- Terminal card -->
@@ -456,6 +456,6 @@
     </g>
   </g>
 
-  <!-- Bottom pipeline caption + unofficial notice -->
-  <text x="896" y="408" text-anchor="middle" class="mono" font-size="10.5" fill="#8294b0">USB / Wireless ADB · iOS Simulator · MCP + Skill · Unofficial, not affiliated with OpenAI</text>
+  <!-- Bottom pipeline caption -->
+  <text x="896" y="408" text-anchor="middle" class="mono" font-size="10.5" fill="#8294b0">USB / Wireless ADB · iOS Simulator · MCP + Skill</text>
 </svg>

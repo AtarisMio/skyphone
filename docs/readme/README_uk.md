@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive → ваш Android-смартфон. Голос або текст на вході — дотики за мілісекунди на виході.**
 
-**Неофіційний однофайловий Rust CLI (~12 МіБ) та десктопний застосунок, що переносять ChatGPT Skydive на будь-який Android-смартфон або емулятор: апаратний H.264 передається безпосередньо в Skydive через WebRTC без декодування й перекодування, з адаптивними координатами для будь-якої роздільної здатності та налаштуванням MCP і Skill в один клік для AI-агентів.**
+**CLI-застосунок, написаний на Rust, який переносить ChatGPT Skydive на будь-який Android-смартфон, емулятор або iPhone — апаратний H.264 напряму через WebRTC без транскодування, керування з адаптацією до роздільної здатності та налаштування MCP і Skill в один клік для AI-агентів.**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D0%A0%D0%B5%D0%BB%D1%96%D0%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%D0%92%D1%96%D0%B4%D0%B5%D0%BE-H.264_%D0%91%D0%B5%D0%B7_%D0%A2%D1%80%D0%B0%D0%BD%D1%81%D0%BA%D0%BE%D0%B4%D1%83%D0%B2%D0%B0%D0%BD%D0%BD%D1%8F-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%D0%86%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D1%96%D0%B2-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%D0%A2%D0%B5%D1%81%D1%82%D0%B8-120%2B_%D0%90%D0%B2%D1%82%D0%BE%D1%82%D0%B5%D1%81%D1%82%D1%96%D0%B2-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%D0%9B%D1%96%D1%86%D0%B5%D0%BD%D0%B7%D1%96%D1%8F-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 Офіційний сайт](https://skyphone.timoz.me) · [⬇️ Завантажити v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Довідник команд](#command-reference) · [⚖️ Відмова від відповідальності](#disclaimer-and-license)**
+**[🌐 Офіційний сайт](https://skyphone.timoz.me) · [⬇️ Завантажити v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Довідник команд](#command-reference) · [⚖️ Ліцензія](#license)**
 
 [Налаштування однією фразою](#one-sentence-setup) · [Швидкий старт](#quick-start) · [AI-агенти](#use-with-ai-agents) · [Як це працює](#how-skyphone-works) · [Швидкість і затримка](#speed-tiers-and-latency) · [Таблиця можливостей](#feature-matrix) · [Підтримка iOS](#ios-simulator-and-device-support) · [Команди](#command-reference) · [Обмеження](#prerequisites-and-limits) · [FAQ](#faq)
 
@@ -28,9 +28,7 @@
 > **Лише для авторизованого використання:** У `skyphone` немає діалогів підтвердження, білих списків застосунків чи обмежень частоти — якщо ADB може транслювати екран, модель може ним керувати. Запускайте лише на власних або авторизованих пристроях та облікових записах і тримайте `Ctrl+C` / `skyphone stop` під рукою.
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive на вашому Android-смартфоні. Неофіційний Rust-міст для голосового та текстового керування Android через ChatGPT Skydive по WebRTC H.264 без транскодування." width="1200" />
-
-<sub>**[Неофіційний проєкт — не пов’язаний з OpenAI, не схвалений і не фінансується OpenAI.](#disclaimer-and-license)** Skydive є продуктом OpenAI; згадки тут слугують виключно для ілюстрації сумісності.</sub>
+<img src="../assets/hero.svg" alt="skyphone — Skydive на вашому Android-смартфоні. CLI-застосунок на Rust для голосового та текстового керування Android і iPhone через ChatGPT Skydive по WebRTC H.264 без транскодування." width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ cargo test --all-targets
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — Нативний десктопний і мобільний робочий простір, що об’єднує AI-ботів із кімнатами мультиагентної співпраці та локальним MCP із підтвердженням.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — Середовище виконання кодинг-агентів із компактним ядром ухвалення рішень.
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## Відмова від відповідальності та ліцензія
+## Ліцензія
 
-`skyphone` — незалежний неофіційний проєкт із відкритим кодом, **не пов’язаний з OpenAI, не схвалений і не спонсорований OpenAI**. ChatGPT і Skydive є продуктами OpenAI; згадки та стилізовані схеми сумісності в цьому репозиторії слугують виключно для ілюстрації інтероперабельності. Логотип `skyphone` і монохромний знак — оригінальна графіка проєкту. Використовуйте лише на пристроях та облікових записах, якими ви уповноважені керувати.
+ChatGPT і Skydive є торговельними марками OpenAI.
 
 Поширюється за подвійною ліцензією на ваш вибір: [Ліцензія MIT](../../LICENSE) або [Ліцензія Apache, версія 2.0](../../LICENSE). Авторські права належать учасникам skyphone.
 

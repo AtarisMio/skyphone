@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive → あなたの Android スマホへ。音声・テキスト入力を、ミリ秒のタップ操作へ。**
 
-**非公式の単一 ~12 MiB Rust CLI・デスクトップアプリ。ハードウェアエンコードされた H.264 をデコードも再エンコードもせず WebRTC で Skydive に直接流し込み、全解像度に対応する座標マッピングと、AI コーディングエージェント向けのワンクリック MCP・Skill 導入を備えています。**
+**Rust で書かれた CLI アプリ。ChatGPT Skydive を Android スマホ、エミュレータ、iPhone へ —— ハードウェアエンコードの H.264 を無トランスコード WebRTC で直通し、解像度に適応する制御と、AI エージェント向けのワンクリック MCP・Skill セットアップを提供します。**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E3%83%AA%E3%83%AA%E3%83%BC%E3%82%B9-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%E6%98%A0%E5%83%8F-H.264_%E7%84%A1%E3%83%88%E3%83%A9%E3%83%B3%E3%82%B9%E3%82%B3%E3%83%BC%E3%83%89-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%E3%83%84%E3%83%BC%E3%83%AB-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%E3%83%86%E3%82%B9%E3%83%88-120%2B_%E8%87%AA%E5%8B%95%E5%8C%96-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 公式サイト](https://skyphone.timoz.me) · [⬇️ v0.1.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 コマンドリファレンス](#command-reference) · [⚖️ 免責事項](#disclaimer-and-license)**
+**[🌐 公式サイト](https://skyphone.timoz.me) · [⬇️ v0.1.0 をダウンロード](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 コマンドリファレンス](#command-reference) · [⚖️ ライセンス](#license)**
 
 [一言セットアップ](#one-sentence-setup) · [クイックスタート](#quick-start) · [AI エージェント連携](#use-with-ai-agents) · [仕組み](#how-skyphone-works) · [速度ティアと遅延](#speed-tiers-and-latency) · [機能マトリクス](#feature-matrix) · [iOS サポート](#ios-simulator-and-device-support) · [コマンド](#command-reference) · [制限事項](#prerequisites-and-limits) · [FAQ](#faq)
 
@@ -28,9 +28,7 @@
 > **承認された用途のみ：** `skyphone` には確認ダイアログ、アプリの許可リスト、レート制限がありません。ADB で画面ミラーリングできる端末は、すべてモデルが操作可能です。必ず自分が所有または操作を許可された端末・アカウントでのみ実行し、すぐに `Ctrl+C` や `skyphone stop` で停止できる状態でご利用ください。
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Android スマホで Skydive を。無トランスコード H.264 WebRTC で ChatGPT Skydive の音声・テキスト操作を Android へ届ける非公式 Rust ブリッジ。" width="1200" />
-
-<sub>**[非公式プロジェクト — OpenAI との提携・承認・スポンサー関係はありません。](#disclaimer-and-license)** Skydive は OpenAI の製品であり、本ドキュメントの言及は互換性の説明のみを目的としています。</sub>
+<img src="../assets/hero.svg" alt="skyphone — Android スマホで Skydive を。無トランスコード H.264 WebRTC で ChatGPT Skydive の音声・テキスト操作を Android と iPhone へ届ける Rust 製 CLI アプリ。" width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ cargo test --all-targets
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — AI ボットとマルチエージェントコラボレーションルーム、承認ゲート付きローカル MCP を統合するネイティブデスクトップ・モバイルワークスペース。
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — 小さな判断カーネルを備えたコーディングエージェントハーネス。
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## 免責事項とライセンス
+## ライセンス
 
-`skyphone` は独立した非公式のオープンソースプロジェクトであり、**OpenAI との提携・承認・スポンサー関係はありません**。ChatGPT と Skydive は OpenAI の製品であり、本リポジトリ内の言及や互換性を示す図は相互運用性の説明のみを目的としています。`skyphone` のロゴとモノクロマークは本プロジェクトのオリジナルアートワークです。操作を許可された端末とアカウントでのみ使用してください。
+ChatGPT と Skydive は OpenAI の商標です。
 
 [MIT ライセンス](../../LICENSE) または [Apache License 2.0](../../LICENSE) のいずれかを選択できるデュアルライセンスです。Copyright skyphone contributors.
 
