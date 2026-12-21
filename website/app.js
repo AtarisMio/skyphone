@@ -4,6 +4,7 @@
   const RELEASES_URL = 'https://github.com/qybaihe/skyphone/releases';
   const RELEASES_API = 'https://api.github.com/repos/qybaihe/skyphone/releases/latest';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const t = (key, vars) => (window.skyphoneI18n ? window.skyphoneI18n.t(key, vars) : key);
 
   // Mobile navigation
   const navToggle = document.querySelector('.nav-toggle');
@@ -114,22 +115,21 @@
       }
 
       if (!copied) {
-        showToast('Copy failed — select the command manually');
+        showToast(t('ui.toastFailed'));
         return;
       }
 
       const label = button.querySelector('.copy-label');
-      const originalLabel = label ? label.textContent : '';
       const cmdPanel = button.closest('.hero-cmd');
       button.classList.add('is-copied');
       if (cmdPanel) cmdPanel.classList.add('is-copied');
-      if (label) label.textContent = 'Copied';
-      showToast('Copied to clipboard');
+      if (label) label.textContent = t('ui.copied');
+      showToast(t('ui.toastCopied'));
 
       window.setTimeout(() => {
         button.classList.remove('is-copied');
         if (cmdPanel) cmdPanel.classList.remove('is-copied');
-        if (label) label.textContent = originalLabel;
+        if (label) label.textContent = t('ui.copy');
       }, 2000);
     });
   });
@@ -178,28 +178,25 @@
   const appCaptionDesc = document.getElementById('app-caption-desc');
   const appWindowTitle = document.getElementById('app-window-title');
 
-  const appStates = {
-    connected: {
-      windowTitle: 'skyphone — Live device preview',
-      title: 'Real-time screen, voice & text in one window',
-      desc: 'Watch ChatGPT Skydive tap, swipe, and type with live FPS and bitrate telemetry — speak naturally or type an instruction anytime.',
-    },
-    signin: {
-      windowTitle: 'skyphone — Sign in with ChatGPT',
-      title: 'Browser OAuth or Codex CLI import',
-      desc: 'Sign in with your ChatGPT account in one click, or reuse existing Codex CLI credentials — stored locally with auto-refresh.',
-    },
-    idle: {
-      windowTitle: 'skyphone — Automatic device discovery',
-      title: 'Plug in, pair wirelessly, or boot an emulator',
-      desc: 'Detects USB, wireless ADB, popular Android emulators, and booted iOS Simulators — your phone screen appears as soon as it connects.',
-    },
+  const APP_STATE_KEYS = {
+    connected: ['app.winConnected', 'app.capConnectedTitle', 'app.capConnectedDesc'],
+    signin: ['app.winSignin', 'app.capSigninTitle', 'app.capSigninDesc'],
+    idle: ['app.winIdle', 'app.capIdleTitle', 'app.capIdleDesc'],
   };
+  let currentAppState = 'connected';
+
+  function renderAppStateCaption() {
+    const keys = APP_STATE_KEYS[currentAppState];
+    if (!keys) return;
+    if (appCaptionTitle) appCaptionTitle.textContent = t(keys[1]);
+    if (appCaptionDesc) appCaptionDesc.textContent = t(keys[2]);
+    if (appWindowTitle) appWindowTitle.textContent = t(keys[0]);
+  }
 
   function activateAppTab(tab) {
     const key = tab.getAttribute('data-app-tab');
-    const state = appStates[key];
-    if (!state) return;
+    if (!APP_STATE_KEYS[key]) return;
+    currentAppState = key;
     appTabs.forEach((item) => {
       const active = item === tab;
       item.classList.toggle('is-active', active);
@@ -212,9 +209,7 @@
     appDots.forEach((dot) => {
       dot.classList.toggle('is-active', dot.getAttribute('data-app-dot') === key);
     });
-    if (appCaptionTitle) appCaptionTitle.textContent = state.title;
-    if (appCaptionDesc) appCaptionDesc.textContent = state.desc;
-    if (appWindowTitle) appWindowTitle.textContent = state.windowTitle;
+    renderAppStateCaption();
   }
 
   if (appTabs.length > 0) bindTabKeys(appTabs, activateAppTab);
@@ -274,41 +269,28 @@
   document.querySelectorAll('.code-window pre code, .agent-code, .tool-line code').forEach(highlightShellBlock);
 
   // Interactive live phone demo
-  const scenarios = {
-    wechat: {
-      appName: 'WeChat',
-      title: 'Opening WeChat',
-      pkg: 'com.tencent.mm',
-      chat: "Alice: I'm 5 min away",
-      meta: 'Delivered · just now',
-      voice: '“Open WeChat and tell Alice I\'m 5 minutes away”',
-      text: '$ skyphone run --text "Message Alice on WeChat: 5 min away" --once',
-      tapX: '83%',
-      tapY: '64%',
-    },
-    battery: {
-      appName: 'Settings',
-      title: 'Settings → Battery',
-      pkg: 'com.android.settings',
-      chat: 'Battery 84% · Screen 3h 12m',
-      meta: 'Camera 18% · WeChat 11%',
-      voice: '“Open Settings and check my battery usage”',
-      text: '$ skyphone run --text "Open Settings and check battery usage" --once',
-      tapX: '50%',
-      tapY: '78%',
-    },
-    camera: {
-      appName: 'Camera',
-      title: 'Opening Camera',
-      pkg: 'com.android.camera2',
-      chat: 'Switched to rear lens · 1×',
-      meta: 'Gesture focus · ~2ms tap',
-      voice: '“Open the camera and switch to the rear lens”',
-      text: '$ skyphone open camera && skyphone run --once',
-      tapX: '50%',
-      tapY: '78%',
-    },
+  const SCENARIO_DEFS = {
+    wechat: { prefix: 'demo.wechat', pkg: 'com.tencent.mm', tapX: '83%', tapY: '64%' },
+    battery: { prefix: 'demo.battery', pkg: 'com.android.settings', tapX: '50%', tapY: '78%' },
+    camera: { prefix: 'demo.camera', pkg: 'com.android.camera2', tapX: '50%', tapY: '78%' },
   };
+
+  function getScenario(key) {
+    const def = SCENARIO_DEFS[key];
+    if (!def) return null;
+    const p = def.prefix;
+    return {
+      appName: t(`${p}App`),
+      title: t(`${p}Title`),
+      pkg: def.pkg,
+      chat: t(`${p}Chat`),
+      meta: t(`${p}Meta`),
+      voice: t(`${p}Voice`),
+      text: t(`${p}Text`),
+      tapX: def.tapX,
+      tapY: def.tapY,
+    };
+  }
 
   const demoStage = document.querySelector('.demo-stage');
   const demoAppbar = document.getElementById('demo-appbar-name');
@@ -327,11 +309,13 @@
 
   function renderTranscript() {
     if (!demoTranscript) return;
-    const scenario = scenarios[currentScenario];
+    const scenario = getScenario(currentScenario);
+    if (!scenario) return;
     demoTranscript.textContent = currentMode === 'voice' ? scenario.voice : scenario.text;
   }
 
-  function applyScenario(scenario) {
+  function applyScenario(scenario, animate = true) {
+    if (!scenario) return;
     if (demoAppbar) demoAppbar.textContent = scenario.appName;
     if (demoTitle) demoTitle.textContent = scenario.title;
     if (demoPkg) demoPkg.textContent = scenario.pkg;
@@ -340,7 +324,7 @@
     if (demoTap) {
       demoTap.style.left = scenario.tapX;
       demoTap.style.top = scenario.tapY;
-      if (!reducedMotion.matches) {
+      if (animate && !reducedMotion.matches) {
         demoTap.animate(
           [
             { transform: 'translate(-50%, -50%) scale(0.75)', opacity: 0.4 },
@@ -357,8 +341,7 @@
   scenarioChips.forEach((chip) => {
     chip.addEventListener('click', () => {
       const key = chip.getAttribute('data-scenario');
-      const scenario = scenarios[key];
-      if (!scenario) return;
+      if (!SCENARIO_DEFS[key]) return;
       currentScenario = key;
       scenarioChips.forEach((item) => item.classList.toggle('is-active', item === chip));
 
@@ -366,11 +349,11 @@
       if (demoStage && !reducedMotion.matches) {
         demoStage.classList.add('is-switching');
         switchTimer = window.setTimeout(() => {
-          applyScenario(scenario);
+          applyScenario(getScenario(key));
           demoStage.classList.remove('is-switching');
         }, 150);
       } else {
-        applyScenario(scenario);
+        applyScenario(getScenario(key));
       }
     });
   });
@@ -547,6 +530,27 @@
     return null;
   }
 
+  let latestReleaseTag = null;
+
+  function renderReleaseBadge() {
+    const badge = document.getElementById('release-badge');
+    if (!badge) return;
+    if (latestReleaseTag) {
+      badge.textContent = t('download.releaseLatest', { tag: latestReleaseTag });
+      badge.setAttribute('data-state', 'live');
+    } else {
+      badge.textContent = t('download.releaseFallback');
+    }
+  }
+
+  window.addEventListener('skyphone:localechange', () => {
+    window.clearTimeout(switchTimer);
+    if (demoStage) demoStage.classList.remove('is-switching');
+    applyScenario(getScenario(currentScenario), false);
+    renderAppStateCaption();
+    renderReleaseBadge();
+  });
+
   async function loadLatestRelease() {
     const badge = document.getElementById('release-badge');
     if (!badge || typeof window.fetch !== 'function') return;
@@ -564,8 +568,8 @@
       const release = await response.json();
       if (!release || !release.tag_name) return;
 
-      badge.textContent = `Latest release · ${release.tag_name}`;
-      badge.setAttribute('data-state', 'live');
+      latestReleaseTag = release.tag_name;
+      renderReleaseBadge();
 
       const releasePage = release.html_url || RELEASES_URL;
       const fallbackLink = document.getElementById('releases-fallback-link');
