@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.skyphone.desktop",
   "build": {
-    "frontendDist": "../ui",
+    "beforeDevCommand": "npm run dev:ui",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../ui/dist",
     "devUrl": "http://localhost:1420"
   },
   "app": {
@@ -23,7 +25,7 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "transparent": true,
-        "backgroundColor": "#F5F4EF"
+        "backgroundColor": "#FFFFFF"
       }
     ],
     "security": {

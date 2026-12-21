@@ -1,0 +1,459 @@
+{
+  "app": {
+    "name": "skyphone",
+    "about": "skyphone {version} · Puente de escritorio para ChatGPT Skydive"
+  },
+  "toolbar": {
+    "settings": "Ajustes",
+    "language": "Idioma",
+    "theme": "Tema",
+    "devices": "Dispositivos",
+    "dismiss": "Cerrar",
+    "close": "Cerrar",
+    "refresh": "Actualizar dispositivos",
+    "listening": "Escuchando"
+  },
+  "device": {
+    "none": "Sin dispositivos",
+    "count": {
+      "one": "{count} dispositivo",
+      "few": "{count} dispositivos",
+      "many": "{count} dispositivos",
+      "other": "{count} dispositivos"
+    },
+    "status": {
+      "online": "En línea",
+      "unauthorized": "No autorizado",
+      "offline": "Sin conexión"
+    },
+    "connection": {
+      "usb": "USB",
+      "wireless": "Wi-Fi",
+      "emulator": "Emulador",
+      "simulator": "Simulador"
+    },
+    "detail": {
+      "android": "Android {version} · {connection}",
+      "ios": "iOS {version} · {connection}",
+      "unauthorized": "Depuración USB no autorizada · {connection}",
+      "offline": "Sin conexión · {connection}"
+    },
+    "unauthorizedShort": "Se requiere depuración USB",
+    "unauthorizedHint": "Desbloquea el teléfono y toca «Permitir depuración USB»",
+    "offlineHint": "Vuelve a conectar el cable o activa la pantalla y actualiza",
+    "genericAndroid": "Dispositivo Android",
+    "emptyTips": {
+      "android": "Android: activa Opciones de desarrollador → Depuración USB.",
+      "ios": "iOS: inicia un simulador o confía en este Mac en tu iPhone."
+    },
+    "popoverFootnote": "Un único dispositivo en línea se conecta automáticamente. Cámbialo en Ajustes."
+  },
+  "stage": {
+    "phonePreview": "Vista previa del teléfono",
+    "notConnected": "No conectado",
+    "portrait": "Vertical",
+    "landscape": "Horizontal",
+    "badge": {
+      "live": "EN VIVO",
+      "reconnecting": "RECONECTANDO",
+      "acting": "ACTUANDO",
+      "voice": "VOZ",
+      "preview": "VISTA PREVIA"
+    },
+    "empty": {
+      "signedOut": {
+        "title": "Inicia sesión para empezar",
+        "sub": "La pantalla de tu teléfono aparecerá aquí"
+      },
+      "idle": {
+        "title": "Esperando un teléfono",
+        "sub": "Conecta por USB, Wi-Fi o inicia un simulador"
+      },
+      "ready": {
+        "title": "Listo para transmitir",
+        "sub": "Pulsa Iniciar sesión para ver tu teléfono en vivo"
+      },
+      "connecting": {
+        "title": "Conectando a {name}…",
+        "sub": "Iniciando puente de vídeo y sesión de Skydive",
+        "loader": "Iniciando transmisión…"
+      },
+      "preview": {
+        "title": "Esperando vídeo",
+        "sub": "Desbloquea tu teléfono para iniciar la vista previa"
+      },
+      "error": {
+        "title": "Sesión en pausa",
+        "sub": "Revisa el aviso de arriba y vuelve a intentarlo"
+      }
+    },
+    "reconnecting": "Reconectando…",
+    "canvasLabel": "Vista previa del teléfono {width} × {height}"
+  },
+  "onboarding": {
+    "signedOut": {
+      "title": "Habla con tu teléfono.",
+      "sub": "Tres pasos rápidos para delegar toques, deslizamientos y escritura."
+    },
+    "idle": {
+      "title": "Conecta tu teléfono.",
+      "sub": "Ya has iniciado sesión. Conecta un dispositivo Android o iOS para continuar."
+    },
+    "ready": {
+      "title": "Tu teléfono está listo.",
+      "sub": "Inicia una sesión en vivo para ver a Skydive trabajar en tiempo real."
+    },
+    "error": {
+      "title": "Volvamos a la normalidad.",
+      "sub": "Resuelve el aviso anterior y reinicia tu sesión."
+    },
+    "step": {
+      "account": {
+        "signedOut": {
+          "title": "Iniciar sesión en ChatGPT",
+          "desc": "Usa tu cuenta de ChatGPT existente con Skydive."
+        },
+        "signedIn": {
+          "title": "Sesión iniciada en ChatGPT",
+          "desc": "Tu cuenta está lista para sesiones en vivo de Skydive."
+        },
+        "expired": {
+          "title": "Iniciar sesión en ChatGPT",
+          "desc": "Tu sesión anterior caducó. Vuelve a conectar tu cuenta para continuar."
+        },
+        "unpaidDesc": "El control en vivo requiere una suscripción Plus, Pro o ProMax.",
+        "signIn": "Iniciar sesión con ChatGPT",
+        "importCodex": "Importar desde Codex CLI",
+        "waiting": "Termina de iniciar sesión en tu navegador…",
+        "cancel": "Cancelar",
+        "reauth": "Iniciar sesión de nuevo"
+      },
+      "device": {
+        "title": "Conectar un teléfono",
+        "desc": "Android (USB / Wi-Fi) o simulador de iOS y iPhone."
+      },
+      "start": {
+        "title": "Iniciar control en vivo",
+        "locked": "Inicia sesión y conecta un teléfono para empezar.",
+        "noDevice": "Esperando un teléfono en línea…",
+        "ready": "Listo para transmitir desde {name}.",
+        "auto": "Se conecta automáticamente al enchufar un solo teléfono.",
+        "button": "Iniciar sesión",
+        "retry": "Reintentar conexión",
+        "connecting": "Conectando…"
+      }
+    }
+  },
+  "session": {
+    "state": {
+      "connected": {
+        "title": "Listo para instrucciones",
+        "sub": "Escribe abajo o activa el control por voz"
+      },
+      "connecting": {
+        "title": "Conectando…",
+        "sub": "Configurando el vídeo y el puente de Skydive"
+      },
+      "reconnecting": {
+        "title": "Reconectando…",
+        "sub": "Manteniendo el último fotograma mientras se recupera"
+      },
+      "listening": {
+        "title": "Escuchándote",
+        "sub": "Habla con naturalidad · {mic}"
+      },
+      "thinking": {
+        "title": "Pensando…",
+        "sub": "Skydive está planificando los siguientes pasos"
+      },
+      "acting": {
+        "title": "Operando tu teléfono",
+        "sub": "Skydive está tocando, deslizando y escribiendo"
+      },
+      "preview": {
+        "title": "Vista previa local",
+        "sub": "Puedes ver tu teléfono. El control por voz y texto no está disponible."
+      }
+    },
+    "previewRetry": "Reintentar control remoto",
+    "taskLabel": "Tarea",
+    "metrics": {
+      "latency": "Latencia",
+      "fps": "Fotogramas",
+      "bitrate": "Tasa de bits",
+      "resolution": "Resolución"
+    },
+    "units": {
+      "ms": "ms",
+      "fps": "fps",
+      "mbps": "Mbps"
+    },
+    "activity": "Actividad",
+    "rawLogs": "Registros",
+    "stream": {
+      "empty": {
+        "title": "Aún no hay acciones",
+        "sub": "Envía una instrucción y observa cada toque, deslizamiento y pulsación aquí."
+      },
+      "waiting": {
+        "title": "Esperando transmisión en vivo…",
+        "sub": "Las acciones de Skydive aparecerán aquí cuando se conecte tu teléfono."
+      },
+      "reconnect": {
+        "title": "Reconectando transmisión…",
+        "sub": "La actividad se reanuda automáticamente al recuperar la conexión."
+      },
+      "preview": {
+        "title": "Vista previa local activa",
+        "sub": "Las acciones se reanudan cuando se reconecta el control remoto."
+      }
+    },
+    "action": {
+      "click": "Pantalla tocada",
+      "tap_text": "Elemento tocado por texto",
+      "text": "Texto escrito",
+      "swipe": "Pantalla deslizada",
+      "scroll": "Desplazamiento",
+      "drag": "Arrastrado",
+      "fling": "Deslizamiento rápido",
+      "long_press": "Pulsación larga",
+      "pinch": "Zoom con pellizco",
+      "press": "Tecla pulsada",
+      "wait": "Esperando pantalla",
+      "launch_app": "App abierta",
+      "stop": "Tarea finalizada",
+      "back": "Atrás",
+      "home": "Inicio",
+      "screenshot": "Captura realizada",
+      "move": "Cursor movido",
+      "release": "Toque liberado",
+      "gesture": "Gesto realizado"
+    },
+    "actionDone": "Hecho",
+    "actionFailed": "Falló",
+    "previewRetrying": "Reintentando…"
+  },
+  "composer": {
+    "placeholder": {
+      "live": "Dile a tu teléfono qué hacer…",
+      "voice": "Escuchando… o escribe una instrucción…",
+      "offline": "Conecta un teléfono para enviar instrucciones…",
+      "preview": "Solo vista previa local"
+    },
+    "send": "Enviar instrucción",
+    "stop": "Detener",
+    "voiceToggle": "Alternar control por voz",
+    "micSource": "Cambiar fuente de micrófono",
+    "mic": {
+      "computer": "Micrófono del equipo",
+      "phone": "Micrófono del teléfono"
+    },
+    "voiceOnTitle": "{mic} · clic para silenciar la voz",
+    "voiceOffTitle": "{mic} · clic para iniciar control por voz",
+    "quick": {
+      "wechat": {
+        "label": "Abrir WeChat",
+        "prompt": "Abre WeChat y revisa los mensajes sin leer"
+      },
+      "scroll": {
+        "label": "Deslizar abajo",
+        "prompt": "Desliza hacia abajo"
+      },
+      "home": {
+        "label": "Ir al inicio",
+        "prompt": "Vuelve a la pantalla de inicio"
+      },
+      "screen": {
+        "label": "¿Qué hay en pantalla?",
+        "prompt": "Describe lo que aparece ahora mismo en mi pantalla"
+      }
+    },
+    "shortcuts": {
+      "send": "Enviar",
+      "newline": "Nueva línea",
+      "focus": "Enfocar entrada",
+      "settings": "Ajustes"
+    }
+  },
+  "settings": {
+    "title": "Ajustes",
+    "appearance": "Apariencia",
+    "theme": "Tema",
+    "themeOptions": {
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
+    "language": "Idioma",
+    "languageAuto": "Automático ({language})",
+    "languageSystem": "Predeterminado del sistema",
+    "sessionSection": "Sesión de Skydive",
+    "speedTier": "Nivel de velocidad",
+    "speed": {
+      "default": "Estándar",
+      "ultrafast": "Ultrarrápido"
+    },
+    "speedDefaultHint": "Latencia y cuota equilibradas (sd-fast).",
+    "speedUltraHint": "Mínima latencia (sd-ultrafast); hasta 10× de uso de cuota.",
+    "reasoning": "Nivel de razonamiento",
+    "reasoningOptions": {
+      "low": "Bajo",
+      "medium": "Medio",
+      "high": "Alto",
+      "xhigh": "Máx"
+    },
+    "micSource": "Fuente de micrófono",
+    "micComputerHint": "Usa el micrófono predeterminado de tu equipo.",
+    "micPhoneHint": "Habla a tu teléfono Android (Android 11+). Pausa la captura de audio.",
+    "micIosHint": "iOS aún no admite el micrófono del teléfono; se usa el del equipo.",
+    "micIosDisabled": "El micrófono del teléfono no es compatible con iOS",
+    "autoConnect": "Conectar automáticamente un único dispositivo",
+    "accountSection": "Cuenta",
+    "signOut": "Cerrar sesión"
+  },
+  "toast": {
+    "sent": "Enviado a tu teléfono",
+    "codexImported": "Credenciales de Codex CLI importadas",
+    "refreshed": "Lista de dispositivos actualizada",
+    "noOnlineDevices": "Aún no se detectan teléfonos en línea",
+    "initFailed": "No se pudo inicializar la interfaz de skyphone"
+  },
+  "notice": {
+    "free": {
+      "title": "Sesión iniciada con ChatGPT {plan}",
+      "body": "El control en vivo requiere ChatGPT Plus, Pro o ProMax. Aún puedes probar la conexión del dispositivo."
+    },
+    "reconnect": {
+      "title": "Reconectando a {name}…",
+      "body": "La transmisión se interrumpió temporalmente. skyphone lo reintenta automáticamente."
+    },
+    "preview": {
+      "title": "Solo vista previa",
+      "body": "El control remoto no está disponible. Puedes seguir viendo la pantalla o reintentarlo."
+    },
+    "retry": "Reconectar",
+    "switchAccount": "Cambiar cuenta",
+    "signInAgain": "Iniciar sesión de nuevo",
+    "refresh": "Actualizar"
+  },
+  "errors": {
+    "auth_required": "Inicia sesión con ChatGPT primero.",
+    "auth_expired": {
+      "title": "Sesión de ChatGPT caducada",
+      "body": "Inicia sesión de nuevo para reanudar el control en vivo de Skydive."
+    },
+    "plan_required": {
+      "title": "Se requiere un plan de pago de ChatGPT",
+      "body": "El control en vivo de Skydive necesita ChatGPT Plus, Pro o ProMax (HTTP 403). Cambia de cuenta o revisa tu cuota."
+    },
+    "access_denied": {
+      "title": "Control remoto no disponible (HTTP 403)",
+      "body": "Skydive denegó el control remoto. Comprueba tu suscripción, región o red y vuelve a intentarlo."
+    },
+    "access_denied_region": {
+      "title": "Skydive no disponible en esta región",
+      "body": "Skydive no está disponible en esta región (HTTP 403). La vista previa local sigue activa."
+    },
+    "access_denied_network": {
+      "title": "Respuesta de red inesperada",
+      "body": "La red devolvió una página web en lugar de una respuesta de Skydive (HTTP 403). Revisa tu conexión."
+    },
+    "access_denied_model": {
+      "title": "Modelo de Skydive no disponible",
+      "body": "El modelo de Skydive solicitado no está disponible (HTTP 403)."
+    },
+    "skydive_unavailable": {
+      "title": "Skydive no está disponible",
+      "body": "No se pudo contactar con Skydive (HTTP {status}). Inténtalo de nuevo en breve."
+    },
+    "network_unreachable": {
+      "title": "Error de conexión de red",
+      "body": "No se pudo conectar con Skydive. Revisa tu red."
+    },
+    "unauthorized": {
+      "title": "Permite la depuración USB en tu teléfono",
+      "body": "Desbloquea tu teléfono Android, toca Permitir en el aviso de depuración USB y actualiza."
+    },
+    "adb_missing": {
+      "title": "No se encontraron las herramientas de Android (adb)",
+      "body": "Instala Android platform-tools o inicia un emulador y vuelve a intentarlo."
+    },
+    "wda_unreachable": {
+      "title": "Puente de iOS inaccesible",
+      "body": "Asegúrate de que WebDriverAgent se esté ejecutando en el puerto 8100 de este iPhone y reintenta."
+    },
+    "port_in_use": {
+      "title": "Puerto local ya en uso",
+      "body": "Otra aplicación está usando el puerto del puente. Ciérrala y vuelve a intentarlo."
+    },
+    "device_disconnected": {
+      "title": "Teléfono desconectado",
+      "body": "{name} se desconectó. Comprueba el cable USB o la conexión Wi-Fi y vuelve a conectarlo."
+    },
+    "device_not_found": "El dispositivo seleccionado ya no está en línea.",
+    "no_device_selected": "No hay ningún dispositivo seleccionado.",
+    "instruction_empty": "La instrucción no puede estar vacía.",
+    "not_connected": "Conecta un teléfono primero.",
+    "session_closing": "La sesión se está cerrando.",
+    "preview_ended": "La vista previa ha terminado. Vuelve a conectar el teléfono.",
+    "remote_unavailable": "El control remoto no está disponible.",
+    "app_closing": "La aplicación se está cerrando.",
+    "invalid_mic": "Micrófono no válido «{value}» (se esperaba «computer» o «phone»).",
+    "invalid_speed": "Nivel de velocidad no válido «{value}».",
+    "invalid_reasoning": "Nivel de razonamiento no válido «{value}».",
+    "invalid_theme": "Tema no válido «{value}».",
+    "invalid_language": "Idioma no compatible «{value}».",
+    "ios_phone_mic": "iOS no admite capturar el micrófono del teléfono; usa el micrófono del equipo.",
+    "ios_macos_only": "Los dispositivos iOS solo son compatibles con macOS.",
+    "oauth_failed": "Error al iniciar sesión en ChatGPT. Inténtalo de nuevo.",
+    "browser_open_failed": "No se pudo abrir el navegador. Revisa la configuración de tu navegador predeterminado.",
+    "config_save_failed": "No se pudieron guardar los ajustes.",
+    "generic": {
+      "title": "No se pudo iniciar la sesión",
+      "body": "Algo salió mal. Intenta reconectar tu dispositivo."
+    }
+  },
+  "status": {
+    "signedOut": "Iniciar sesión en ChatGPT",
+    "idle": "No conectado",
+    "ready": "Listo · {name}",
+    "devicesFound": {
+      "one": "{count} dispositivo encontrado",
+      "few": "{count} dispositivos encontrados",
+      "many": "{count} dispositivos encontrados",
+      "other": "{count} dispositivos encontrados"
+    },
+    "connecting": "Conectando · {name}…",
+    "reconnecting": "Reconectando · {name}…",
+    "connected": "Conectado · {name} · {fps} fps · {rate}",
+    "controlling": "Controlando · {name} · {fps} fps",
+    "previewOnly": "Vista previa local · {name}",
+    "error": "Problema · {detail}",
+    "live": "en vivo",
+    "connectionFailed": "Conexión fallida",
+    "phoneFallback": "Teléfono",
+    "deviceFallback": "dispositivo",
+    "log": {
+      "connecting": "Conectando a {name} ({detail})…",
+      "instruction": "instrucción · {text}",
+      "streamInterrupted": "Transmisión interrumpida · reconectando…",
+      "streamRestored": "Transmisión restaurada",
+      "streamConnected": "Transmisión en vivo conectada",
+      "previewOnly": "Solo vista previa local · {reason}"
+    },
+    "tray": {
+      "show": "Mostrar skyphone",
+      "connect": "Conectar",
+      "disconnect": "Desconectar",
+      "quit": "Salir de skyphone",
+      "notConnected": "No conectado"
+    },
+    "expiry": {
+      "unknown": "Sesión activa",
+      "expired": "{ts} · caducada",
+      "minutes": "{ts} · en {count} min",
+      "hours": "{ts} · en {count} h",
+      "days": "{ts} · en {count} d"
+    }
+  }
+}

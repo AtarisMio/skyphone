@@ -1,0 +1,300 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    /* Pure neutral zinc monochrome: #FFFFFF, #FAFAFA, #F4F4F5, #E4E4E7, #09090B */
+    --background: 0 0% 100%;
+    --foreground: 240 10% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 3.9%;
+    --primary: 240 10% 3.9%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 3.8% 46.1%;
+    --accent: 240 4.8% 95.9%;
+    --accent-foreground: 240 5.9% 10%;
+    --border: 240 5.9% 90%;
+    --input: 240 5.9% 90%;
+    --ring: 240 5.9% 10%;
+
+    --success: 145 62% 28%;
+    --success-soft: 140 40% 96%;
+    --warning: 28 76% 32%;
+    --warning-soft: 36 60% 96%;
+    --danger: 0 68% 40%;
+    --danger-soft: 0 65% 97%;
+
+    --stage-bg: 0 0% 98%;
+    --hairline: rgba(0, 0, 0, 0.08);
+    --hairline-strong: rgba(0, 0, 0, 0.14);
+    --shadow-card: 0 1px 2px rgba(9, 9, 11, 0.04), 0 4px 16px -6px rgba(9, 9, 11, 0.05);
+    --shadow-popover: 0 16px 40px -12px rgba(9, 9, 11, 0.16), 0 2px 8px rgba(9, 9, 11, 0.05);
+    --shadow-phone: 0 28px 56px -18px rgba(9, 9, 11, 0.32), 0 8px 20px -6px rgba(9, 9, 11, 0.14);
+    --radius: 0.75rem;
+  }
+
+  .dark,
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 240 6% 6.5%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 6% 7%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 5.9% 10%;
+    --secondary: 240 3.7% 15.9%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 3.7% 15.9%;
+    --muted-foreground: 240 5% 64.9%;
+    --accent: 240 3.7% 15.9%;
+    --accent-foreground: 0 0% 98%;
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 15.9%;
+    --ring: 0 0% 83.1%;
+
+    --success: 145 55% 62%;
+    --success-soft: 145 35% 12%;
+    --warning: 38 80% 62%;
+    --warning-soft: 32 40% 12%;
+    --danger: 0 72% 68%;
+    --danger-soft: 0 40% 13%;
+
+    --stage-bg: 240 8% 5%;
+    --hairline: rgba(255, 255, 255, 0.09);
+    --hairline-strong: rgba(255, 255, 255, 0.16);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.4);
+    --shadow-popover: 0 20px 48px -12px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4);
+    --shadow-phone: 0 32px 64px -16px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  }
+
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: theme("fontFamily.sans");
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--hairline-strong);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.drag-region {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.stage-canvas {
+  background-color: hsl(var(--stage-bg));
+  background-image: radial-gradient(var(--hairline) 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: center center;
+}
+
+/* Pure obsidian phone chassis on the gallery canvas */
+.phone-rim {
+  background: linear-gradient(150deg, #27272a 0%, #09090b 42%, #18181b 100%);
+  box-shadow: var(--shadow-phone), inset 0 1px 1px rgba(255, 255, 255, 0.18),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.06);
+}
+
+/* 21st.dev / Magic UI shimmer sweep */
+@keyframes shimmer-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.shimmer-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.shimmer-button::before {
+  content: "";
+  position: absolute;
+  inset: -160%;
+  z-index: -1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 300deg,
+    rgba(255, 255, 255, 0.55) 345deg,
+    transparent 360deg
+  );
+  animation: shimmer-spin 4.5s linear infinite;
+}
+
+[data-theme="dark"] .shimmer-button::before {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 300deg,
+    rgba(255, 255, 255, 0.95) 345deg,
+    transparent 360deg
+  );
+}
+
+/* 21st.dev / Magic UI border beam (CSS mask, zero WebGL) */
+@keyframes border-beam-spin {
+  to {
+    offset-distance: 100%;
+  }
+}
+
+.border-beam {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.border-beam::after {
+  content: "";
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  offset-path: rect(0 auto auto 0 round 14px);
+  background: radial-gradient(
+    circle,
+    rgba(9, 9, 11, 0.45) 0%,
+    rgba(9, 9, 11, 0.12) 45%,
+    transparent 75%
+  );
+  animation: border-beam-spin 5s linear infinite;
+}
+
+[data-theme="dark"] .border-beam::after {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.14) 45%,
+    transparent 75%
+  );
+}
+
+@keyframes voice-wave {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.wave-bar {
+  width: 2px;
+  height: 12px;
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: center;
+  animation: voice-wave 0.95s ease-in-out infinite;
+}
+
+@keyframes tap-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.9);
+    opacity: 0;
+  }
+}
+
+.tap-ripple {
+  animation: tap-ripple 0.55s ease-out forwards;
+}
+
+@media (max-height: 720px) {
+  #onboarding-panel {
+    padding: 12px 14px;
+  }
+  #onboarding-panel > div:first-child {
+    margin-bottom: 10px;
+  }
+  #onboarding-panel > div:first-child h1 {
+    font-size: 17px;
+  }
+  #onboarding-panel > div:first-child p {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  #onboarding-panel ol {
+    gap: 8px;
+  }
+  #onboarding-panel [data-testid] {
+    padding: 10px 12px;
+  }
+  #onboarding-panel [data-testid="step-device"] .step-desc,
+  #onboarding-panel [data-testid="step-start"] .step-desc {
+    display: none;
+  }
+  #device-list {
+    max-height: 116px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .shimmer-button::before,
+  .border-beam::after {
+    display: none !important;
+  }
+}

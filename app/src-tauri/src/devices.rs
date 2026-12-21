@@ -20,12 +20,15 @@ impl DevicePoller {
     }
 
     pub async fn poll(&mut self) -> Vec<DeviceSummary> {
-        let mut out = self.poll_android().await;
+        let android = self.poll_android().await;
         #[cfg(target_os = "macos")]
         {
-            out.extend(poll_ios().await);
+            let mut devices = android;
+            devices.extend(poll_ios().await);
+            devices
         }
-        out
+        #[cfg(not(target_os = "macos"))]
+        android
     }
 
     async fn poll_android(&mut self) -> Vec<DeviceSummary> {
@@ -34,7 +37,8 @@ impl DevicePoller {
             return Vec::new();
         };
         let Ok(raw_list) = adb.output(&["devices", "-l"]).await else {
-            return Vec::new();
+            // A failed query is not evidence of an unplug/replug.
+            return self.android_cache.values().cloned().collect();
         };
         let rows = parse_adb_rows(&raw_list);
         let serials: Vec<String> = rows
@@ -56,12 +60,12 @@ impl DevicePoller {
                     info.model.clone()
                 };
                 let conn = android_connection(serial);
-                let conn_label = connection_label(conn);
                 let summary = DeviceSummary {
                     id: serial.clone(),
                     platform: "android".to_owned(),
                     name: short_device_name(&name),
-                    detail: format!("Android {} · {conn_label}", info.android_version),
+                    detail: String::new(),
+                    os_version: Some(info.android_version),
                     is_simulator: conn != "usb",
                     width: info.stream_width,
                     height: info.stream_height,
@@ -77,17 +81,12 @@ impl DevicePoller {
                 continue;
             }
             let conn = android_connection(&serial);
-            let conn_label = connection_label(conn);
-            let detail = if state == "unauthorized" {
-                format!("USB debugging not authorized · {conn_label}")
-            } else {
-                format!("Offline · {conn_label}")
-            };
             out.push(DeviceSummary {
                 id: serial,
                 platform: "android".to_owned(),
-                name: "Android device".to_owned(),
-                detail,
+                name: String::new(),
+                detail: String::new(),
+                os_version: None,
                 is_simulator: conn != "usb",
                 width: 0,
                 height: 0,
@@ -106,15 +105,6 @@ pub fn android_connection(serial: &str) -> &'static str {
         "wireless"
     } else {
         "usb"
-    }
-}
-
-fn connection_label(conn: &str) -> &'static str {
-    match conn {
-        "wireless" => "Wireless",
-        "emulator" => "Emulator",
-        "simulator" => "Simulator",
-        _ => "USB",
     }
 }
 
@@ -154,7 +144,8 @@ async fn poll_ios() -> Vec<DeviceSummary> {
                 id: d.udid,
                 platform: "ios".to_owned(),
                 name: short_device_name(&name),
-                detail: format!("iOS {} · {}", d.ios_version, d.connection),
+                detail: String::new(),
+                os_version: Some(d.ios_version),
                 is_simulator: d.is_simulator,
                 width: w,
                 height: h,

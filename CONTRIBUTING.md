@@ -47,15 +47,21 @@ cargo build --release --features ios
 
 ### Desktop App (`app/`)
 
-The desktop app is a [Tauri v2](https://v2.tauri.app/) shell around the Rust core (`app/ui` + `app/src-tauri`). Node.js **22+** is recommended.
+The desktop app is a [Tauri v2](https://v2.tauri.app/) shell around the Rust core (`app/ui` + `app/src-tauri`). The UI uses **Vite + React + TypeScript + Tailwind CSS + shadcn/ui**-style components, while session state, preferences, localization catalogs (`src/i18n/`), and view-state derivation live in Rust. Node.js **22+** is required to build the UI.
 
 ```bash
 export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)" # macOS
 cd app
 npm ci
-npm run dev       # live development build
-npm run build     # production desktop bundle (.app/.dmg on macOS, .msi/.exe on Windows)
+npm run build       # type-check + bundle static UI into app/ui/dist
+npm run dev         # live Tauri + Vite development build
+npm run build:app   # production desktop bundle (.app/.dmg on macOS, .msi/.exe on Windows)
 ```
+
+- `tauri dev` / `tauri build` automatically run `npm run dev:ui` / `npm run build` via `tauri.conf.json`.
+- The single-file CLI at the repository root (`cargo build` / `cargo test`) has **no Node.js dependency**.
+- Debug `cargo test` / `cargo clippy` inside `app/src-tauri` work without Node by writing a placeholder `app/ui/dist/index.html` when missing; release builds (or `SKYPHONE_REQUIRE_UI_BUILD=1`) fail fast until `npm run build` has produced `app/ui/dist`.
+- When adding or changing UI copy, update all 8 embedded catalogs in `src/i18n/locales/*.json` (key parity is enforced by `cargo test`). Regenerate the browser preview fixture with `SKYPHONE_WRITE_UI_FIXTURE=1 cargo test --lib write_ui_preview` inside `app/src-tauri`.
 
 If you touch the Tauri backend, also run checks inside `app/src-tauri`:
 
