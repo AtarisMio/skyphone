@@ -365,7 +365,7 @@
 
     const promise = new Promise((resolve) => {
       const script = document.createElement('script');
-      script.src = `${SCRIPT_BASE}i18n/${code}.js?v=20261221b`;
+      script.src = `${SCRIPT_BASE}i18n/${code}.js?v=20261221c`;
       script.async = true;
       script.onload = () => {
         pendingLoads.delete(code);

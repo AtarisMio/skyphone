@@ -41,9 +41,9 @@
   <link rel="mask-icon" href="assets/logo-mark.svg?v=20261221-a" color="#0a0a0a" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-a" />
 
-  <link rel="stylesheet" href="styles.css?v=20261221b" />
-  <script src="i18n.js?v=20261221b" defer></script>
-  <script src="app.js?v=20261221b" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261221c" />
+  <script src="i18n.js?v=20261221c" defer></script>
+  <script src="app.js?v=20261221c" defer></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"skyphone","url":"https://skyphone.dev/","description":"A CLI app written in Rust that brings ChatGPT Skydive voice and text control to any Android phone, emulator, or iPhone over zero-transcode H.264 WebRTC.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/qybaihe/skyphone","downloadUrl":"https://github.com/qybaihe/skyphone/releases","programmingLanguage":"Rust","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
@@ -189,55 +189,22 @@
 
         <!-- Interactive live-session phone visual -->
         <div class="hero-visual" aria-label="Interactive Skydive to Android live session preview" data-i18n-aria-label="demo.stageAria">
-          <div class="demo-stage glass-panel" data-mode="voice">
-            <div class="demo-topbar">
-              <div class="demo-live">
-                <span class="live-dot" aria-hidden="true"></span>
-                <span>skydive_v1</span>
-                <span class="demo-divider">·</span>
-                <span class="mono">sd-fast</span>
-              </div>
+          <div class="demo-stage" data-mode="voice">
+            <div class="demo-command" id="demo-voicebar">
               <div class="demo-mode" role="group" aria-label="Input mode preview" data-i18n-aria-label="demo.modeAria">
                 <span class="mode-glider" aria-hidden="true"></span>
                 <button type="button" class="mode-btn is-active" data-demo-mode="voice" aria-pressed="true" data-i18n="demo.voice">Voice</button>
                 <button type="button" class="mode-btn" data-demo-mode="text" aria-pressed="false" data-i18n="demo.text">Text</button>
               </div>
+              <div class="demo-command-input">
+                <div class="waveform" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <p class="demo-transcript" id="demo-transcript" aria-live="polite" data-i18n="demo.wechatVoice">“Open WeChat and tell Alice I'm 5 minutes away”</p>
+              </div>
             </div>
 
             <div class="demo-body">
-              <div class="demo-bridge">
-                <div class="bridge-source" aria-hidden="true">
-                  <div class="bridge-source-card">
-                    <span class="bridge-source-label mono">Skydive · /realtime/sd</span>
-                    <span class="bridge-source-mode mono" id="demo-source-mode">48 kHz Opus</span>
-                  </div>
-                  <span class="bridge-vline"><i></i></span>
-                </div>
-                <div class="bridge-node">
-                  <img src="assets/logo.svg?v=20261221-a" alt="" width="28" height="28" />
-                  <div>
-                    <strong data-i18n="demo.bridgeTitle">H.264 Passthrough</strong>
-                    <span>scrcpy v5.1 → RTP</span>
-                  </div>
-                </div>
-                <div class="bridge-stream" aria-hidden="true">
-                  <span class="stream-label" data-i18n="demo.reencode">0x re-encode</span>
-                  <div class="stream-track"><i></i></div>
-                  <span class="stream-label stream-label--indigo" data-i18n="demo.tap">~2ms tap</span>
-                </div>
-                <div class="bridge-telemetry" aria-hidden="true">
-                  <span>STAP-A / FU-A</span>
-                  <span class="telemetry-ok">LIVE ●</span>
-                </div>
-              </div>
-
-              <div class="demo-connector" aria-hidden="true">
-                <span class="connector-tag">H.264</span>
-                <div class="connector-line connector-line--out"><i></i></div>
-                <div class="connector-line connector-line--in"><i></i></div>
-                <span class="connector-tag connector-tag--in">~2ms</span>
-              </div>
-
               <div class="phone-frame" id="demo-phone">
                 <div class="phone-notch" aria-hidden="true"></div>
                 <div class="phone-screen">
@@ -282,8 +249,8 @@
                         <stop offset="100%" stop-color="#4184f0" />
                       </linearGradient>
                     </defs>
-                    <path class="phone-swipe-path" d="M40 160 C80 150, 115 125, 140 85" fill="none" stroke="url(#skydiveSwipe)" stroke-width="2.2" stroke-dasharray="4 5" stroke-linecap="round"/>
-                    <path d="M131 87 141 82 141 94" fill="none" stroke="#4184f0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path class="phone-swipe-path" d="M40 160 C80 150, 115 125, 140 85" fill="none" stroke="url(#skydiveSwipe)" stroke-width="2.4" stroke-dasharray="4 5" stroke-linecap="round"/>
+                    <path d="M131 87 141 82 141 94" fill="none" stroke="#4184f0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
 
                   <div class="tap-target" id="demo-tap" aria-hidden="true">
@@ -294,25 +261,13 @@
 
                   <div class="phone-nav-pill" aria-hidden="true"></div>
                 </div>
-                <div class="phone-badge phone-badge--fps">17–24 FPS</div>
-                <div class="phone-badge phone-badge--res" data-i18n="demo.badgeRes">Auto-res · Foldable</div>
               </div>
             </div>
 
-            <div class="demo-prompts">
-              <span class="demo-prompts-label" data-i18n="demo.tryTask">Try a task:</span>
-              <div class="demo-chips" role="group" aria-label="Demo scenarios" data-i18n-aria-label="demo.scenariosAria">
-                <button type="button" class="demo-chip is-active" data-scenario="wechat" data-i18n="demo.chipWechat">Message Alice</button>
-                <button type="button" class="demo-chip" data-scenario="battery" data-i18n="demo.chipBattery">Check battery</button>
-                <button type="button" class="demo-chip" data-scenario="camera" data-i18n="demo.chipCamera">Open camera</button>
-              </div>
-            </div>
-
-            <div class="demo-voicebar" id="demo-voicebar">
-              <div class="waveform" aria-hidden="true">
-                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              </div>
-              <p class="demo-transcript" id="demo-transcript" aria-live="polite" data-i18n="demo.wechatVoice">“Open WeChat and tell Alice I'm 5 minutes away”</p>
+            <div class="demo-chips" role="group" aria-label="Demo scenarios" data-i18n-aria-label="demo.scenariosAria">
+              <button type="button" class="demo-chip is-active" data-scenario="wechat" data-i18n="demo.chipWechat">Message Alice</button>
+              <button type="button" class="demo-chip" data-scenario="battery" data-i18n="demo.chipBattery">Check battery</button>
+              <button type="button" class="demo-chip" data-scenario="camera" data-i18n="demo.chipCamera">Open camera</button>
             </div>
           </div>
         </div>
