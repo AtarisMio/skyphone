@@ -344,6 +344,7 @@ pub async fn run_foreground_sessions(
             voice_rx: None,
             shared_control: None,
             shared_geometry: None,
+            restore_display_sleep: true,
             observer: None,
         })
     });

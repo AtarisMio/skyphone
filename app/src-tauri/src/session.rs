@@ -19,7 +19,7 @@ use skyphone::skydive::{
 
 use crate::devices::DevicePoller;
 use crate::preview::{spawn_preview_worker, PreviewMailbox};
-use crate::state::{AppCore, AppSnapshot, DeviceSummary, Preferences};
+use crate::state::{AppCore, AppPhase, AppSnapshot, DeviceSummary, Preferences};
 use crate::tray;
 
 pub const STATE_EVENT: &str = "skyphone://state";
@@ -33,8 +33,12 @@ struct SessionHandle {
 
 pub struct AppController {
     core: Mutex<AppCore>,
+    // Serialize start/stop decisions without blocking the running task's completion.
+    transition: tokio::sync::Mutex<()>,
     session: tokio::sync::Mutex<Option<SessionHandle>>,
     oauth_task: tokio::sync::Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
+    retry: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    polling: std::sync::Once,
     frame_channel: Mutex<Option<tauri::ipc::Channel>>,
     poller: tokio::sync::Mutex<DevicePoller>,
     app: AppHandle,
@@ -47,8 +51,11 @@ impl AppController {
         let initial = core.snapshot();
         let controller = Arc::new(Self {
             core: Mutex::new(core),
+            transition: tokio::sync::Mutex::new(()),
             session: tokio::sync::Mutex::new(None),
             oauth_task: tokio::sync::Mutex::new(None),
+            retry: Mutex::new(None),
+            polling: std::sync::Once::new(),
             frame_channel: Mutex::new(None),
             poller: tokio::sync::Mutex::new(DevicePoller::new()),
             app,
@@ -93,52 +100,53 @@ impl AppController {
     }
 
     pub async fn poll_devices_now(self: &Arc<Self>) {
-        let devices = {
-            let mut poller = self.poller.lock().await;
-            poller.poll().await
+        let Ok(mut poller) = self.poller.try_lock() else {
+            return;
         };
-        self.update(|core| {
+        if crate::SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        let scan = {
+            let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             core.refresh_auth();
-        });
+            let snap = core.snapshot();
+            snap.auth.signed_in || snap.phase.is_session_active()
+        };
+        let devices = if scan {
+            poller.poll().await
+        } else {
+            Vec::new()
+        };
+        let _transition = self.transition.lock().await;
+        if crate::SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
         let (auto_target, snap) = {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             let target = core.apply_devices(devices.clone());
             (target, core.snapshot())
         };
         self.publish(&snap);
-        let active_missing = {
-            let snap = self.snapshot();
-            match &snap.active_device {
-                Some(active) if !devices.iter().any(|d| d.id == active.id && d.is_online()) => {
-                    Some(active.name.clone())
-                }
-                _ => None,
+        if let Some(active) = snap.active_device {
+            if !devices.iter().any(|d| d.id == active.id && d.is_online()) {
+                self.stop_session_internal(Some(format!("Device {} disconnected", active.name)))
+                    .await;
             }
-        };
-        if let Some(missing) = active_missing {
-            self.stop_session_internal(Some(format!("Device {missing} disconnected")))
-                .await;
-            return;
-        }
-        if let Some(dev) = auto_target {
-            let has_session = self.session.lock().await.is_some();
-            if !has_session {
-                let _ = self.connect_device(Some(dev.id)).await;
-            }
+        } else if let Some(dev) = auto_target {
+            let _ = self.start_device(dev).await;
         }
     }
 
     pub fn start_polling(self: &Arc<Self>) {
-        let ctrl = Arc::clone(self);
-        tauri::async_runtime::spawn(async move {
-            ctrl.poll_devices_now().await;
-            let mut tick = tokio::time::interval(crate::devices::POLL_INTERVAL);
-            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-            tick.tick().await;
-            loop {
-                tick.tick().await;
+        self.polling.call_once(|| {
+            let ctrl = Arc::clone(self);
+            tauri::async_runtime::spawn(async move {
                 ctrl.poll_devices_now().await;
-            }
+                while !crate::SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
+                    tokio::time::sleep(crate::devices::POLL_INTERVAL).await;
+                    ctrl.poll_devices_now().await;
+                }
+            });
         });
     }
 
@@ -211,6 +219,7 @@ impl AppController {
 
     pub async fn logout(self: &Arc<Self>) -> Result<(), String> {
         self.cancel_oauth().await;
+        let _transition = self.transition.lock().await;
         self.stop_session_internal(None).await;
         let (auth_file, dir) = {
             let core = self.core.lock().unwrap_or_else(|e| e.into_inner());
@@ -224,6 +233,7 @@ impl AppController {
     }
 
     pub async fn connect_device(self: &Arc<Self>, device_id: Option<String>) -> Result<(), String> {
+        let _transition = self.transition.lock().await;
         let device = {
             let snap = self.snapshot();
             let want = device_id.or(snap.selected_device);
@@ -238,7 +248,28 @@ impl AppController {
                 None => return Err("No device selected.".to_owned()),
             }
         };
-        self.stop_session_internal(None).await;
+        let current = self.snapshot();
+        if current
+            .active_device
+            .as_ref()
+            .is_some_and(|d| d.id == device.id)
+        {
+            if current.phase == AppPhase::PreviewOnly {
+                if let Some(tx) = self.retry.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    tx.send(())
+                        .map_err(|_| "Preview has ended. Reconnect the phone.".to_owned())?;
+                }
+            }
+            return Ok(());
+        }
+        self.start_device(device).await
+    }
+
+    // Caller holds transition, including during replacement of an active session.
+    async fn start_device(self: &Arc<Self>, device: DeviceSummary) -> Result<(), String> {
+        if self.session.lock().await.is_some() {
+            self.stop_session_internal(None).await;
+        }
         let begin_result = {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             let res = core.begin_connect(&device);
@@ -252,6 +283,11 @@ impl AppController {
         let (instruction_tx, instruction_rx) = mpsc::unbounded_channel();
         let (voice_tx, voice_rx) = watch::channel(false);
         let ctrl = Arc::clone(self);
+        // Register the handle before even an immediately failing task can remove it.
+        let mut session = self.session.lock().await;
+        if crate::SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("Application is closing.".into());
+        }
         let dev_for_task = device.clone();
         let join = tauri::async_runtime::spawn(async move {
             let err = ctrl
@@ -259,10 +295,13 @@ impl AppController {
                 .await
                 .err()
                 .map(|e| clean_error_message(&format!("{e:#}")));
-            ctrl.session.lock().await.take();
-            ctrl.update(|core| core.on_session_ended(err));
+            let mut slot = ctrl.session.lock().await;
+            if slot.take().is_some() {
+                // When stop_session_internal took the handle, it owns the final state.
+                ctrl.update(|core| core.on_session_ended(err));
+            }
         });
-        *self.session.lock().await = Some(SessionHandle {
+        *session = Some(SessionHandle {
             stop_tx,
             instruction_tx,
             voice_tx,
@@ -356,6 +395,9 @@ impl AppController {
         let mut opts =
             SessionOptions::for_device(adb, device.id.clone(), scrcpy, auth_file, sd_url);
         opts.platform = platform;
+        opts.restore_display_sleep = false;
+        // The local preview decoder only supports H.264.
+        opts.codec_fallback = false;
         opts.reasoning = prefs.reasoning;
         opts.speed = speed;
         opts.voice = false;
@@ -372,12 +414,8 @@ impl AppController {
         Ok(())
     }
 
-    fn start_preview_mailbox(&self) -> PreviewMailbox {
-        let channel = self
-            .frame_channel
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
+    fn start_preview_mailbox(self: &Arc<Self>) -> PreviewMailbox {
+        let controller = Arc::downgrade(self);
         let mut last_dims = (0u32, 0u32);
         spawn_preview_worker(move |preview| {
             let dims = (preview.width, preview.height);
@@ -385,13 +423,22 @@ impl AppController {
                 tracing::debug!("preview stream size: {}x{}", preview.width, preview.height);
                 last_dims = dims;
             }
-            if let Some(ch) = &channel {
+            let channel = controller.upgrade().and_then(|ctrl| {
+                ctrl.frame_channel
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone()
+            });
+            if let Some(ch) = channel {
                 let _ = ch.send(tauri::ipc::InvokeResponseBody::Raw(preview.jpeg));
             }
         })
     }
 
     pub async fn send_instruction(&self, text: String) -> Result<(), String> {
+        if self.snapshot().phase == AppPhase::PreviewOnly {
+            return Err("Remote control is unavailable.".into());
+        }
         let trimmed = text.trim();
         if trimmed.is_empty() {
             return Err("Instruction must not be empty.".to_owned());
@@ -410,6 +457,9 @@ impl AppController {
     }
 
     pub async fn set_voice(&self, enabled: bool) -> Result<(), String> {
+        if enabled && self.snapshot().phase == AppPhase::PreviewOnly {
+            return Err("Remote control is unavailable.".into());
+        }
         let guard = self.session.lock().await;
         if let Some(handle) = guard.as_ref() {
             handle.voice_tx.send_replace(enabled);
@@ -424,6 +474,7 @@ impl AppController {
     }
 
     pub async fn update_preferences(self: &Arc<Self>, prefs: Preferences) -> Result<(), String> {
+        let _transition = self.transition.lock().await;
         let (mic_changed, active_android, was_voice) = {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             let before = core.effective_mic();
@@ -434,12 +485,12 @@ impl AppController {
                 .active_device
                 .as_ref()
                 .filter(|d| !d.platform.eq_ignore_ascii_case("ios"))
-                .map(|d| d.id.clone());
+                .cloned();
             (before != after, active_android, snap.voice_enabled)
         };
         if mic_changed {
-            if let Some(id) = active_android {
-                self.connect_device(Some(id)).await?;
+            if let Some(device) = active_android {
+                self.start_device(device).await?;
                 if was_voice {
                     self.set_voice(true).await?;
                 }
@@ -449,11 +500,13 @@ impl AppController {
     }
 
     pub async fn disconnect(&self) {
+        let _transition = self.transition.lock().await;
         self.update(|core| core.suppress_autoconnect_current());
         self.stop_session_internal(None).await;
     }
 
     async fn stop_session_internal(&self, reason: Option<String>) {
+        *self.retry.lock().unwrap_or_else(|e| e.into_inner()) = None;
         let handle = self.session.lock().await.take();
         if let Some(mut h) = handle {
             h.stop_tx.send_replace(true);
@@ -463,6 +516,7 @@ impl AppController {
             {
                 tracing::warn!("session cleanup timed out; aborting task");
                 h.join.abort();
+                let _ = h.join.await;
             }
         }
         self.update(|core| core.on_session_ended(reason));
@@ -472,11 +526,8 @@ impl AppController {
         if let Some(task) = self.oauth_task.lock().await.take() {
             task.abort();
         }
-        let handle = self.session.lock().await.take();
-        if let Some(h) = handle {
-            h.stop_tx.send_replace(true);
-            let _ = tokio::time::timeout(Duration::from_secs(8), h.join).await;
-        }
+        let _transition = self.transition.lock().await;
+        self.stop_session_internal(None).await;
     }
 }
 
@@ -486,6 +537,29 @@ struct DesktopObserver {
 }
 
 impl SessionObserver for DesktopObserver {
+    fn on_handshake_failed(
+        &self,
+        error: &skyphone::skydive::handshake::SkydiveError,
+    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        use skyphone::skydive::handshake::SkydiveError;
+        let message = match error {
+            SkydiveError::Forbidden(reason) => access_denied_message(reason),
+            SkydiveError::Unauthorized => "Sign in again to use remote control. (HTTP 401)".into(),
+            SkydiveError::Http { status, .. } => format!("Skydive is unavailable. (HTTP {status})"),
+            SkydiveError::Transport(_) => {
+                "Could not connect to Skydive. Check your network.".into()
+            }
+        };
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        *self
+            .controller
+            .retry
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(tx);
+        self.controller.update(|core| core.preview_only(message));
+        Some(rx)
+    }
+
     fn on_phase(&self, phase: SessionPhase) {
         self.controller.update(|core| core.on_session_phase(phase));
     }
@@ -495,7 +569,7 @@ impl SessionObserver for DesktopObserver {
     }
 
     fn on_encoded_frame(&self, frame: EncodedVideoFrame) {
-        self.mailbox.push_h264(frame.data);
+        self.mailbox.push_h264(frame);
     }
 
     fn on_preview_image(&self, bytes: &[u8], is_jpeg: bool) {
@@ -523,12 +597,28 @@ pub fn resolve_device_mic(
     Ok(mic)
 }
 
+fn access_denied_message(reason: &str) -> String {
+    // Never forward the raw HTTP body (which may contain HTML or account details).
+    let lower = reason.to_ascii_lowercase();
+    let detail = if lower.contains("unsupported_country") || lower.contains("unsupported_region") {
+        "Skydive is unavailable in this region."
+    } else if lower.contains("cloudflare") || lower.contains("<html") {
+        "The network returned a web page instead of a Skydive response."
+    } else if lower.contains("model_not_found") || lower.contains("model_not_available") {
+        "The requested Skydive model is unavailable."
+    } else {
+        "Skydive denied remote control."
+    };
+    format!("{detail} (HTTP 403)")
+}
+
 pub fn clean_error_message(raw: &str) -> String {
     match crate::state::classify_error_kind(raw) {
         "plan_required" => {
             "Live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax) (received HTTP 403)."
                 .to_owned()
         }
+        "access_denied" => access_denied_message(raw),
         "auth_expired" => "Your ChatGPT session expired. Please sign in again.".to_owned(),
         "unauthorized" => {
             "USB debugging is not authorized on this phone. Unlock it and tap Allow.".to_owned()
@@ -560,8 +650,12 @@ mod tests {
 
     #[test]
     fn error_messages_are_actionable_and_truncated() {
-        assert!(clean_error_message("handshake failed: HTTP 403")
-            .contains("paid ChatGPT subscription (Plus, Pro, or ProMax)"));
+        assert_eq!(
+            clean_error_message("handshake failed: HTTP 403"),
+            "Skydive denied remote control. (HTTP 403)"
+        );
+        assert!(access_denied_message("<html>name</html>").contains("web page"));
+        assert!(!access_denied_message("private data").contains("private data"));
         assert!(clean_error_message("adb not found in PATH").contains("platform-tools"));
         assert!(clean_error_message("WebDriverAgent at 127.0.0.1 failed").contains("8100"));
         assert!(clean_error_message("HTTP 401 unauthorized").contains("sign in again"));

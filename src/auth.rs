@@ -1151,6 +1151,8 @@ fn open_browser(url: &str) -> Result<()> {
     #[cfg(target_os = "windows")]
     let mut cmd = {
         let mut c = std::process::Command::new("cmd");
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         c.args(["/C", "start", "", url]);
         c
     };

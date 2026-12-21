@@ -21,6 +21,7 @@ fn get_state(ctrl: tauri::State<'_, Arc<AppController>>) -> AppSnapshot {
 #[tauri::command]
 fn subscribe_frames(channel: tauri::ipc::Channel, ctrl: tauri::State<'_, Arc<AppController>>) {
     ctrl.subscribe_frames(channel);
+    ctrl.start_polling();
 }
 
 #[tauri::command]
@@ -133,7 +134,7 @@ pub fn run() {
         .setup(|app| {
             let controller = AppController::new(app.handle().clone())?;
             tray::setup_tray(app.handle(), &controller)?;
-            controller.start_polling();
+
             app.manage(controller);
             Ok(())
         })
@@ -143,6 +144,9 @@ pub fn run() {
                     return;
                 }
                 api.prevent_close();
+                #[cfg(windows)]
+                quit_app(window.app_handle(), &window.state::<Arc<AppController>>());
+                #[cfg(not(windows))]
                 let _ = window.hide();
             }
         });

@@ -1,3 +1,4 @@
+#![cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -80,8 +81,11 @@ async fn mock_sd_error_branches_and_header_contract() {
             post(|headers: HeaderMap, Json(body): Json<Value>| async move {
                 assert_eq!(headers["authorization"], "Bearer test-access-token");
                 assert_eq!(headers["chatgpt-account-id"], "acct-test");
-                assert_eq!(headers["user-agent"], "Skydive/1.0 (macOS) SkydiveEvents/1");
-                assert_eq!(headers["oai-client-version"], "26.1212.21740");
+                assert_eq!(
+                    headers["user-agent"],
+                    concat!("skyphone/", env!("CARGO_PKG_VERSION"))
+                );
+                assert!(!headers.contains_key("oai-client-version"));
                 assert_eq!(headers["x-skydive-preview"], "1");
                 assert_eq!(body["session"]["type"], "skydive");
                 assert_eq!(body["session"]["computer"]["platform"], "macos");
@@ -110,8 +114,8 @@ async fn mock_sd_error_branches_and_header_contract() {
     .await
     .unwrap_err();
     assert!(matches!(e403, SkydiveError::Forbidden(_)));
-    assert!(e403.to_string().contains("paid ChatGPT subscription"));
-    assert!(e403.to_string().contains("Plus, Pro, or ProMax"));
+    assert!(e403.to_string().contains("HTTP 403"));
+    assert!(!e403.to_string().contains("Plus"));
 
     let e401 = create_session(
         &client,

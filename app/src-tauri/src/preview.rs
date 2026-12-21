@@ -1,7 +1,6 @@
 use std::io::Cursor;
 use std::time::{Duration, Instant};
 
-use bytes::Bytes;
 use image::codecs::jpeg::JpegEncoder;
 use image::ImageFormat;
 use openh264::decoder::{Decoder, DecoderConfig};
@@ -149,31 +148,40 @@ pub fn encode_jpeg_rgb(width: u32, height: u32, rgb: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Latest-frame mailbox so the decoder worker never backpressures the WebRTC video reader.
+/// Keep H.264 reference frames in order without blocking the video reader.
+/// Independently decodable images can replace the entire queue.
 #[derive(Clone)]
 pub struct PreviewMailbox {
-    slot: std::sync::Arc<std::sync::Mutex<PreviewSlot>>,
+    slot: std::sync::Arc<std::sync::Mutex<std::collections::VecDeque<PreviewSlot>>>,
+    ready: std::sync::mpsc::SyncSender<()>,
 }
 
 enum PreviewSlot {
-    H264(Bytes),
+    H264(EncodedVideoFrame),
     Image(Vec<u8>, bool),
-    Closed,
 }
 
 impl PreviewMailbox {
-    fn new() -> (Self, std::sync::Arc<std::sync::Mutex<PreviewSlot>>) {
-        let slot = std::sync::Arc::new(std::sync::Mutex::new(PreviewSlot::Closed));
-        (Self { slot: slot.clone() }, slot)
+    fn push(&self, frame: PreviewSlot) {
+        let mut queue = self.slot.lock().unwrap_or_else(|e| e.into_inner());
+        if !matches!(&frame, PreviewSlot::H264(f) if !f.keyframe) {
+            queue.clear();
+        }
+        if queue.len() >= 12 {
+            return;
+        }
+        queue.push_back(frame);
+        drop(queue);
+        // A pending notification already covers the newest frame.
+        let _ = self.ready.try_send(());
     }
 
-    pub fn push_h264(&self, data: Bytes) {
-        *self.slot.lock().unwrap_or_else(|e| e.into_inner()) = PreviewSlot::H264(data);
+    pub fn push_h264(&self, frame: EncodedVideoFrame) {
+        self.push(PreviewSlot::H264(frame));
     }
 
     pub fn push_image(&self, bytes: &[u8], is_jpeg: bool) {
-        *self.slot.lock().unwrap_or_else(|e| e.into_inner()) =
-            PreviewSlot::Image(bytes.to_vec(), is_jpeg);
+        self.push(PreviewSlot::Image(bytes.to_vec(), is_jpeg));
     }
 }
 
@@ -181,28 +189,26 @@ pub fn spawn_preview_worker<F>(mut on_frame: F) -> PreviewMailbox
 where
     F: FnMut(DecodedPreview) + Send + 'static,
 {
-    let (mailbox, slot) = PreviewMailbox::new();
+    let (ready, notifications) = std::sync::mpsc::sync_channel(1);
+    let slot = std::sync::Arc::new(std::sync::Mutex::new(std::collections::VecDeque::new()));
+    let mailbox = PreviewMailbox {
+        slot: slot.clone(),
+        ready,
+    };
     std::thread::spawn(move || {
         let mut decoder = PreviewDecoder::new();
-        loop {
-            let item = {
-                let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
-                std::mem::replace(&mut *guard, PreviewSlot::Closed)
-            };
-            let next = match item {
-                PreviewSlot::H264(data) => decoder.accept_encoded(EncodedVideoFrame {
-                    codec: VideoCodec::H264,
-                    keyframe: skyphone::media::h264::contains_idr(&data),
-                    data,
-                }),
-                PreviewSlot::Image(bytes, is_jpeg) => decoder.accept_image(&bytes, is_jpeg),
-                PreviewSlot::Closed => {
-                    std::thread::sleep(Duration::from_millis(12));
-                    None
+        while notifications.recv().is_ok() {
+            loop {
+                let Some(item) = slot.lock().unwrap_or_else(|e| e.into_inner()).pop_front() else {
+                    break;
+                };
+                let next = match item {
+                    PreviewSlot::H264(frame) => decoder.accept_encoded(frame),
+                    PreviewSlot::Image(bytes, is_jpeg) => decoder.accept_image(&bytes, is_jpeg),
+                };
+                if let Some(frame) = next {
+                    on_frame(frame);
                 }
-            };
-            if let Some(frame) = next {
-                on_frame(frame);
             }
         }
     });
@@ -214,6 +220,25 @@ mod tests {
     use super::*;
     use openh264::encoder::{Encoder, EncoderConfig};
     use openh264::formats::{RgbSliceU8, YUVBuffer};
+
+    #[test]
+    fn preview_exits_when_last_sender_is_dropped() {
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        let mailbox = spawn_preview_worker(move |_| {
+            let _ = &tx;
+        });
+        let other = mailbox.clone();
+        drop(mailbox);
+        assert!(matches!(
+            rx.try_recv(),
+            Err(std::sync::mpsc::TryRecvError::Empty)
+        ));
+        drop(other);
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(3)),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+        );
+    }
 
     fn gradient_rgb(w: usize, h: usize) -> Vec<u8> {
         let mut out = vec![0u8; w * h * 3];
