@@ -1,5 +1,9 @@
 <div align="center">
 
+**English** · [简体中文](docs/readme/README_zh.md) · [繁體中文](docs/readme/README_zh-TW.md) · [日本語](docs/readme/README_ja.md) · [한국어](docs/readme/README_ko.md) · [Türkçe](docs/readme/README_tr.md) · [Русский](docs/readme/README_ru.md) · [Tiếng Việt](docs/readme/README_vi.md) · [ไทย](docs/readme/README_th.md) · [Deutsch](docs/readme/README_de.md) · [Español](docs/readme/README_es.md) · [Français](docs/readme/README_fr.md) · [Українська](docs/readme/README_uk.md) · [Polski](docs/readme/README_pl.md) · [Português (Brasil)](docs/readme/README_pt-BR.md) · [العربية](docs/readme/README_ar.md) · [فارسی](docs/readme/README_fa.md) · [Bahasa Indonesia](docs/readme/README_id.md) · [Italiano](docs/readme/README_it.md) · [Ελληνικά](docs/readme/README_el.md) · [മലയാളം](docs/readme/README_ml.md) · [Roman Urdu](docs/readme/README_ur-Latn.md) · [Română](docs/readme/README_ro.md)
+
+<br />
+
 <img src="docs/assets/hero.svg" alt="skyphone — Skydive, on your Android phone. An unofficial Rust bridge bringing ChatGPT Skydive voice and text control to Android over zero-transcode H.264 WebRTC." width="100%" />
 
 <br />
@@ -8,21 +12,21 @@
 
 ### **ChatGPT Skydive → your Android phone. Voice or text in, millisecond touch out.**
 
-**An unofficial, single ~12 MiB Rust CLI that brings the ChatGPT Skydive experience to any Android phone or emulator — streaming hardware-encoded H.264 straight into Skydive over WebRTC with zero decode, zero re-encode, full-resolution adaptive coordinates, and one-click MCP &amp; Skill onboarding for AI coding agents.**
-
-把 ChatGPT Skydive 移植到你的安卓手机 / 模拟器：用语音或文字实时操控，两条命令即可上手，H.264 直通 WebRTC（CPU ~2%），横竖屏与折叠屏全分辨率自适应，一键接入 Codex / Claude Code / Cursor，并支持 iOS 模拟器（`--features ios`）。
+**An unofficial, single ~12 MiB Rust CLI and desktop app that bring the ChatGPT Skydive experience to any Android phone or emulator — streaming hardware-encoded H.264 straight into Skydive over WebRTC with zero decode, zero re-encode, full-resolution adaptive coordinates, and one-click MCP &amp; Skill onboarding for AI coding agents.**
 
 <sub>**[Unofficial project — not affiliated with, endorsed by, or sponsored by OpenAI.](#disclaimer-and-license)** Skydive is a product of OpenAI; references here solely illustrate compatibility.</sub>
 
 <br />
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml)
-[![Rust](https://img.shields.io/badge/Rust-1.85%2B-2563eb?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
-[![Single Binary](https://img.shields.io/badge/Binary-%7E12_MiB-0284c7?style=for-the-badge)](#quick-start)
-[![Zero-Transcode](https://img.shields.io/badge/Video-H.264_Zero--Transcode-0ea5e9?style=for-the-badge)](#how-skyphone-works)
-[![MCP Server](https://img.shields.io/badge/MCP-10_Tools-4f46e5?style=for-the-badge)](#use-with-ai-agents)
-[![Tests](https://img.shields.io/badge/Tests-61%2B_Automated-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
-[![License](https://img.shields.io/badge/License-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)
+[![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+[![Video](https://img.shields.io/badge/Video-H.264_Zero--Transcode-0ea5e9?style=for-the-badge)](#how-skyphone-works)
+[![MCP](https://img.shields.io/badge/MCP-10_Tools-4f46e5?style=for-the-badge)](#use-with-ai-agents)
+[![Tests](https://img.shields.io/badge/Tests-120%252B_Automated-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
+[![License](https://img.shields.io/badge/License-MIT_%252F_Apache--2.0-38bdf8?style=for-the-badge)](LICENSE)
+
+**[🌐 Official Website](https://skyphone.timoz.me) · [⬇️ Download v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Command Reference](#command-reference) · [⚖️ Disclaimer](#disclaimer-and-license)**
 
 [Quick Start](#quick-start) · [AI Agents](#use-with-ai-agents) · [How It Works](#how-skyphone-works) · [Speed &amp; Latency](#speed-tiers-and-latency) · [Feature Matrix](#feature-matrix) · [iOS Support](#ios-simulator-and-device-support) · [Commands](#command-reference) · [Limits](#prerequisites-and-limits) · [FAQ](#faq)
 
@@ -62,17 +66,33 @@ No hardcoded resolutions. Streams scale from `wm size` to 16px-aligned frames (`
 
 ---
 
+<a id="quick-start"></a>
+
 ## Quick start
 
-**Prerequisites:** Rust **1.85+**, `adb`, `libopus` + `pkg-config`, an Android device or emulator with USB debugging enabled, and a **ChatGPT Pro / ProMax** account.
+**Prerequisites:** `adb`, `libopus` + `pkg-config` (when building from source; Rust **1.85+**), an Android device or emulator with USB debugging enabled, and a **ChatGPT Pro / ProMax** account.
 
 ### 1. Install
 
+**Option A — Download prebuilt v0.1.0 binaries** ([all releases &amp; `SHA256SUMS.txt`](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)):
+
+| Platform | Desktop App (menu bar / tray + live preview) | Single-file CLI |
+| :--- | :--- | :--- |
+| **macOS (Apple Silicon)** | [`skyphone_0.1.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_aarch64.app.tar.gz) | [`skyphone-v0.1.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-aarch64-apple-darwin.tar.gz) *(includes iOS support)* |
+| **macOS (Intel)** | [`skyphone_0.1.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64.app.tar.gz) | [`skyphone-v0.1.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-apple-darwin.tar.gz) *(includes iOS support)* |
+| **Windows (x64)** | [`skyphone_0.1.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64_en-US.msi) · [`skyphone_0.1.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone_0.1.0_x64-setup.exe) | [`skyphone-v0.1.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-pc-windows-msvc.zip) |
+| **Linux (x64)** | — | [`skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.1.0/skyphone-v0.1.0-x86_64-unknown-linux-gnu.tar.gz) |
+
+> [!NOTE]
+> v0.1.0 builds are not yet code-signed or notarized. On macOS, right-click `skyphone.app` → **Open** (or run `xattr -dr com.apple.quarantine /Applications/skyphone.app`). On Windows, click **More info → Run anyway** if SmartScreen appears. Android control requires `adb` ([Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)) on your `PATH`.
+
+**Option B — Build from source** (Rust **1.85+**):
+
 ```bash
-# macOS
+# macOS system dependencies
 brew install opus pkg-config android-platform-tools
 
-# Ubuntu / Debian
+# Ubuntu / Debian system dependencies
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
 # Build & install the single-file CLI (add `--features ios` for iOS Simulator support)
@@ -120,8 +140,8 @@ skyphone pair 192.168.1.5:39127 --connect 192.168.1.5:5555
 
 # One-click emulator presets
 skyphone connect mumu         # MuMu Player: 127.0.0.1:16384 / 5555
-skyphone connect ldplayer     # LDPlayer (雷电): 127.0.0.1:5555 / 5557
-skyphone connect nox          # Nox (夜神): 127.0.0.1:62001 / 62025
+skyphone connect ldplayer     # LDPlayer: 127.0.0.1:5555 / 5557
+skyphone connect nox          # Nox: 127.0.0.1:62001 / 62025
 skyphone connect bluestacks   # BlueStacks: 127.0.0.1:5555
 
 # Inspect devices, foldable displays, and negotiated stream sizes
@@ -129,6 +149,8 @@ skyphone devices --displays --json
 ```
 
 ---
+
+<a id="use-with-ai-agents"></a>
 
 ## Use with AI agents
 
@@ -148,7 +170,7 @@ skyphone mcp install --agent cursor     # merges ./.mcp.json
 skyphone doctor --json
 ```
 
-Then prompt your agent naturally — e.g. **“连上我的手机帮我打开设置”** or *"Connect to my phone and open Settings to check battery usage"*. The agent will:
+Then prompt your agent naturally — e.g. *"Connect to my phone and open Settings to check battery usage"*. The agent will:
 
 1. **Self-heal setup:** run `skyphone doctor --json` and execute each failing check's `fix` command (`skyphone login --import-codex`, `skyphone connect mumu`, `skyphone doctor --prefetch`, or `skyphone doctor --fix`).
 2. **Act & verify:** run bounded tasks (`skyphone run --text "..." --once --max-duration 60`) or call direct MCP tools (`list_devices` → `screenshot` → `tap_text` / `tap` / `swipe` / `launch_app`).
@@ -162,13 +184,15 @@ Then prompt your agent naturally — e.g. **“连上我的手机帮我打开设
 | `screenshot` | Capture the current screen as a PNG image | No |
 | `tap` / `swipe` | Coordinate tap or timed swipe mapped through `GeometrySnapshot` | No |
 | `tap_text` | Find a UIAutomator element by text / content-desc and tap its center | No |
-| `launch_app` | Launch by package or alias (`微信`/`wechat`, `相机`/`camera`, `设置`/`settings`, ...) | No |
+| `launch_app` | Launch by package or alias (`wechat`, `camera`, `settings`, ...) | No |
 | `nav` | System navigation (`back`, `home`, `recents`, `notifications`) | No |
 | `start_session` | Start a real-time Skydive session (`serial`, `text`, `voice`, `uiautomator`, `phone_audio`, `max_duration`, `speed`, `model`) | Yes |
 | `send_instruction` | Send follow-up text into a running session | Yes |
 | `stop_session` | Stop one device's session or all active sessions | — |
 
 ---
+
+<a id="how-skyphone-works"></a>
 
 ## How skyphone works
 
@@ -204,9 +228,11 @@ flowchart LR
 | **Atomic 3-layer geometry** | `ArcSwap<GeometrySnapshot>` binds model wire dimensions, encoded video dimensions, and rotation epoch to physical pixels. | Model taps stay pixel-accurate across rotation, foldable display flips, and resolution scaling. |
 | **Resilient sessions** | `--reconnect-policy never\|scrcpy-only\|always` (default `always` interactive, `never` with `--once`), `--max-retries 6` with exponential backoff. | `scrcpy-only` restarts a dropped phone stream while keeping the WebRTC session alive. |
 | **Multi-device isolation** | Per-device random `scid` (`localabstract:scrcpy_<scid>`), dynamic `adb forward` port, `GeometryTracker`, and `SessionRegistry` entry. | `--device A --device B` runs concurrent sessions without socket or coordinate collisions. |
-| **Human-like input & text** | Edge back/home/recents gestures, two-finger pinch zoom, inertial fling, long-press, and UTF-8 clipboard paste (e.g. Chinese) with automatic clipboard restore. | Handles modern gesture navigation and non-ASCII messaging out of the box. |
+| **Human-like input & text** | Edge back/home/recents gestures, two-finger pinch zoom, inertial fling, long-press, and UTF-8 clipboard paste with automatic clipboard restore. | Handles modern gesture navigation and non-ASCII messaging out of the box. |
 
 ---
+
+<a id="speed-tiers-and-latency"></a>
 
 ## Speed tiers and latency
 
@@ -230,9 +256,11 @@ Combine with `--reasoning low|medium|high|xhigh` (default `low`) to tune per-ste
 | **Android control injection** | **~2 ms** | Local scrcpy control socket write |
 | **USB / wireless stream tiers** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | RTCP loss & RTT adaptive bitrate (`--no-adaptive-bitrate` to disable) |
 | **iOS Simulator pipeline** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 Simulator (`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264; W3C tap HTTP RTT ~0.58 s |
-| **Automated verification** | **61+ tests · Ubuntu + macOS CI** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([workflow](.github/workflows/ci.yml)) |
+| **Automated verification** | **120+ tests · Ubuntu + macOS CI** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([workflow](.github/workflows/ci.yml)) |
 
 ---
+
+<a id="feature-matrix"></a>
 
 ## Feature matrix
 
@@ -246,15 +274,17 @@ Combine with `--reasoning low|medium|high|xhigh` (default `low`) to tune per-ste
 | Phone audio uplink (`--phone-audio`, Android 11+) | Yes (scrcpy Opus socket, mic-mixed) | Yes | No |
 | UIAutomator hybrid grounding (`--uiautomator`, `tap_text`) | Yes | Yes | No |
 | Quick app launch (`skyphone open`, `launch_app`) | Yes (20+ CN/EN aliases + brand camera probing) | Yes | Yes (`skyphone open settings --device <udid>`) |
-| Chinese / UTF-8 paste + clipboard restore | Yes (`--no-clipboard-restore` to opt out) | Yes | WDA pasteboard / text actions |
+| UTF-8 paste + clipboard restore | Yes (`--no-clipboard-restore` to opt out) | Yes | WDA pasteboard / text actions |
 | Discovery & pairing | `adb`, wireless `pair` / `connect`, backoff reconnect | One-click presets | `simctl`, `devicectl`, `cfgutil`, `idevice_id` |
 | MCP server, Agent Skill, HTTP API, multi-device | Yes | Yes | Via `DeviceAdapter` |
 
 ---
 
+<a id="ios-simulator-and-device-support"></a>
+
 ## iOS simulator and device support
 
-Build with `--features ios` (use `--release` for smooth MJPEG decode and OpenH264 encoding) and run WebDriverAgent on a booted simulator (`CODE_SIGNING_ALLOWED=NO`, no Apple ID required):
+Build with `--features ios` (or download the macOS v0.1.0 CLI, which includes it; use `--release` when compiling for smooth MJPEG decode and OpenH264 encoding) and run WebDriverAgent on a booted simulator (`CODE_SIGNING_ALLOWED=NO`, no Apple ID required):
 
 ```bash
 # On macOS, set SDKROOT so OpenH264's C++ sources find system headers
@@ -280,9 +310,11 @@ cargo build --release --features ios
 
 ---
 
+<a id="command-reference"></a>
+
 ## Command reference
 
-Global flags (before any subcommand): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`), `--adb <path>` (`SKYPHONE_ADB_OVERRIDE`; falls back to `PATH`, `SKYPHONE_ADB`, then MuMu's bundled `adb`).
+Global flags (before or after any subcommand): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`), `--adb <path>` (`SKYPHONE_ADB_OVERRIDE`; falls back to `PATH`, `SKYPHONE_ADB`, then MuMu's bundled `adb`).
 
 ### Authentication
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
@@ -306,7 +338,7 @@ Global flags (before any subcommand): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`
 - **`skyphone pair <ip:port> [--code <code>] [--connect <ip:port>]`** — Android 11+ wireless debugging pairing (`SKYPHONE_PAIR_CODE` env supported).
 - **`skyphone connect <ip:port|preset>`** — Wireless ADB connect; presets: `mumu`, `ldplayer`, `nox`, `bluestacks`.
 - **`skyphone devices [--platform all|android|ios] [--max-long-edge 1056] [--displays] [--json]`** — List Android and/or iOS devices, DPI/points, stream size, and displays (`--platform ios` requires `--features ios`).
-- **`skyphone open <app|package> [--device <serial|udid>]`** — Launch by package or alias (`微信`/`wechat`, `支付宝`/`alipay`, `相机`/`camera` brand-probed, `设置`/`settings`, `抖音`, `淘宝`, `高德地图`, `bilibili`, `小红书`, ...).
+- **`skyphone open <app|package> [--device <serial|udid>]`** — Launch by package or alias (`wechat`, `alipay`, `camera` brand-probed, `settings`, and 20+ CN/EN app aliases).
 - **`skyphone nav <back|home|recents|notifications|pinch|fling> [--device <serial>] [--display <id>] [--gesture <true|false>]`** — Inject system gestures or keyevents.
 
 ### Real-time sessions & servers
@@ -320,21 +352,25 @@ Global flags (before any subcommand): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`
 
 ---
 
+<a id="prerequisites-and-limits"></a>
+
 ## Prerequisites and limits
 
 - **scrcpy-server v5.1:** Auto-downloaded on first use to `~/.skyphone/bin/scrcpy-server-v5.1` with SHA-256 verification (`SKYPHONE_SCRCPY_SERVER` to override, or `skyphone doctor --prefetch`).
 - **ChatGPT plan:** `/realtime/sd` returns **HTTP 403** on Plus accounts (verified December 2026); **Pro / ProMax** is required for model-driven sessions.
 - **Skydive video codec:** `/realtime/sd` SDP answers currently negotiate **H.264 only** — keep `--video-codec h264` for Skydive sessions. H.265 is supported for `--dry-run` and endpoints that negotiate H.265 in their SDP answer.
-- **Chinese OEM ROMs (video works, taps do nothing):**
-  - **Xiaomi / Redmi / POCO:** enable *USB debugging (Security settings)* (`USB 调试（安全设置）`).
-  - **OPPO / OnePlus / realme:** enable USB simulated taps and *Disable permission monitoring* (`禁止权限监控`).
-  - **vivo / iQOO:** enable *USB simulated clicks* (`USB 模拟点击`).
+- **Android OEM security settings (video works, taps do nothing):**
+  - **Xiaomi / Redmi / POCO:** enable *USB debugging (Security settings)* in Developer options.
+  - **OPPO / OnePlus / realme:** enable USB simulated taps and *Disable permission monitoring* in Developer options.
+  - **vivo / iQOO:** enable *USB simulated clicks* in Developer options.
   - `skyphone` detects `INJECT_EVENTS` / `SecurityException` failures and logs brand-specific guidance without killing the session.
-- **`FLAG_SECURE` screens:** Banking, payment, and password pages (e.g. WeChat Pay) deliver black frames by Android system design. `skyphone` logs a non-blocking hint (`--secure-hint false` to silence); enter credentials manually on the phone and the session resumes automatically once the secure page closes.
+- **`FLAG_SECURE` screens:** Banking, payment, and password pages deliver black frames by Android system design. `skyphone` logs a non-blocking hint (`--secure-hint false` to silence); enter credentials manually on the phone and the session resumes automatically once the secure page closes.
 - **macOS microphone:** Grant Microphone permission to your terminal / IDE in *System Settings → Privacy & Security → Microphone*, or use `--text`.
 - **No built-in action gating:** There are no confirmation dialogs, app allow/block lists, or rate limits. Stop controls are `Ctrl+C` / `SIGTERM`, `skyphone stop`, HTTP `POST /stop`, and MCP `stop_session`.
 
 ---
+
+<a id="faq"></a>
 
 ## FAQ
 
@@ -364,6 +400,8 @@ No. `skyphone` is deliberately non-blocking: any screen ADB can mirror can be op
 
 ---
 
+<a id="contributing"></a>
+
 ## Contributing
 
 Contributions are welcome — especially real-device compatibility reports, gesture/resolution edge cases, and MCP tooling improvements. Run the same checks as [CI](.github/workflows/ci.yml) before opening a pull request:
@@ -382,6 +420,8 @@ Brand assets live in [`docs/assets/logo.svg`](docs/assets/logo.svg) (frosted-gla
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — Native desktop &amp; mobile workspace unifying AI bots with multi-agent collaboration rooms and approval-gated local MCP.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — Coding agent harness with a tiny judgment kernel.
 
+<a id="disclaimer-and-license"></a>
+
 ## Disclaimer and license
 
 `skyphone` is an independent, unofficial open-source project and is **not affiliated with, endorsed by, or sponsored by OpenAI**. ChatGPT and Skydive are products of OpenAI; references and stylized compatibility diagrams in this repository solely illustrate interoperability. The `skyphone` logo and monochrome mark are original project artwork. Use only on devices and accounts you are authorized to control.
@@ -393,7 +433,7 @@ Dual-licensed under either the [MIT License](LICENSE) or [Apache License, Versio
 <a href="https://www.star-history.com/?repos=qybaihe%2Fskyphone&type=date&legend=top-left">
  <picture>
    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=qybaihe/skyphone&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=qybaihe/skyphone&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=qybaihe/skyphone&type=date&theme=light&legend=top-left" />
    <img alt="Star history chart for the qybaihe/skyphone GitHub repository" src="https://api.star-history.com/chart?repos=qybaihe/skyphone&type=date&legend=top-left" />
  </picture>
 </a>
