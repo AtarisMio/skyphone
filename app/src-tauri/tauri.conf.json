@@ -14,16 +14,16 @@
       {
         "label": "main",
         "title": "skyphone",
-        "width": 1040,
-        "height": 800,
-        "minWidth": 820,
-        "minHeight": 680,
+        "width": 1120,
+        "height": 760,
+        "minWidth": 880,
+        "minHeight": 620,
         "center": true,
         "resizable": true,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "transparent": true,
-        "backgroundColor": "#050a16"
+        "backgroundColor": "#F5F4EF"
       }
     ],
     "security": {

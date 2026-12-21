@@ -111,7 +111,7 @@ pub fn sync_tray(app: &AppHandle<Wry>, snapshot: &AppSnapshot) {
         let _ = items
             .toggle
             .set_text(if connected { "Disconnect" } else { "Connect" });
-        let can_connect = snapshot.auth.signed_in && !snapshot.devices.is_empty();
+        let can_connect = snapshot.auth.signed_in && snapshot.devices.iter().any(|d| d.is_online());
         let _ = items
             .toggle
             .set_enabled(if connected { true } else { can_connect });
