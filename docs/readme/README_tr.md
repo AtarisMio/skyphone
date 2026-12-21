@@ -4,9 +4,7 @@
 
 <br />
 
-<img src="../assets/hero.svg" alt="skyphone — Android telefonunuzda Skydive. ChatGPT Skydive sesli ve metin kontrolünü dönüştürmeden (zero-transcode) H.264 WebRTC üzerinden Android'e taşıyan resmi olmayan bir Rust köprüsü." width="100%" />
-
-<br />
+<img src="../assets/logo.svg" alt="skyphone logosu" width="88" />
 
 # skyphone
 
@@ -14,23 +12,25 @@
 
 **ChatGPT Skydive deneyimini herhangi bir Android telefona veya emülatöre taşıyan resmi olmayan, tek dosyalık ~12 MiB Rust CLI ve masaüstü uygulaması — donanım destekli H.264'ü kod çözme ve yeniden kodlama olmadan doğrudan WebRTC üzerinden Skydive'a aktarır, tam çözünürlüklü uyarlanabilir koordinatlar ve yapay zeka kodlama ajanları için tek tıkla MCP &amp; Skill kurulumu sunar.**
 
-<sub>**[Resmi olmayan proje — OpenAI ile bağlantılı değildir, OpenAI tarafından desteklenmez veya sponsorluğu yapılmaz.](#disclaimer-and-license)** Skydive, OpenAI'ın bir ürünüdür; buradaki atıflar yalnızca uyumluluğu açıklamak içindir.</sub>
-
-<br />
-
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)
-[![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
-[![Video](https://img.shields.io/badge/Video-H.264_D%C3%B6n%C3%BC%C5%9Ft%C3%BCrmeden_Aktar%C4%B1m-0ea5e9?style=for-the-badge)](#how-skyphone-works)
-[![MCP](https://img.shields.io/badge/MCP-10_Ara%C3%A7-4f46e5?style=for-the-badge)](#use-with-ai-agents)
-[![Tests](https://img.shields.io/badge/Testler-120%2B_Otomatik-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
-[![License](https://img.shields.io/badge/Lisans-MIT%20%2F%20Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_D%C3%B6n%C3%BC%C5%9Ft%C3%BCrmeden_Aktar%C4%B1m-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Ara%C3%A7-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Testler-120%2B_Otomatik-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Lisans-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
 **[🌐 Resmi Web Sitesi](https://skyphone.timoz.me) · [⬇️ v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Komut Referansı](#command-reference) · [⚖️ Yasal Uyarı](#disclaimer-and-license)**
 
-[Hızlı Başlangıç](#quick-start) · [Yapay Zeka Ajanları](#use-with-ai-agents) · [Nasıl Çalışır](#how-skyphone-works) · [Hız ve Gecikme](#speed-tiers-and-latency) · [Özellik Matrisi](#feature-matrix) · [iOS Desteği](#ios-simulator-and-device-support) · [Komutlar](#command-reference) · [Sınırlar](#prerequisites-and-limits) · [SSS](#faq)
+[Tek Cümleyle Kurulum](#one-sentence-setup) · [Hızlı Başlangıç](#quick-start) · [Yapay Zeka Ajanları](#use-with-ai-agents) · [Nasıl Çalışır](#how-skyphone-works) · [Hız ve Gecikme](#speed-tiers-and-latency) · [Özellik Matrisi](#feature-matrix) · [iOS Desteği](#ios-simulator-and-device-support) · [Komutlar](#command-reference) · [Sınırlar](#prerequisites-and-limits) · [SSS](#faq)
 
 </div>
+
+---
+
+<a id="one-sentence-setup"></a>
+
+### 🤖 Yapay Zeka Ajanınızla Tek Cümlede Kurulum
+
+Codex veya Claude Code mu kullanıyorsunuz? Kurulum, bağlantı kontrolü ve başlatmayı otomatik yapması için aşağıdaki tek satırı kopyalayıp ajanınıza gönderin:
+
+```text
+https://github.com/qybaihe/skyphone deposunu kur ve başlat (CLI ile Agent Skill/MCP kurulumu dahil), ADB ve telefon bağlantımı kontrol et, önce skyphone login --import-codex ile yerel Codex oturumumu kullan (yoksa skyphone login ile tarayıcıdan giriş yap) ve bağlantı kurulduğunda "Başlatma onaylandı" diye yanıt verip bu GitHub deposuna yıldız vermek isteyip istemediğimi sor.
+```
 
 ---
 
@@ -38,6 +38,12 @@
 > **Plan gereksinimi:** Canlı testler (Aralık 2026) ChatGPT `/realtime/sd` için **ChatGPT Pro / ProMax** gerektiğini göstermektedir. Plus hesapları giriş yapabilir ancak gerçek zamanlı kontrol **HTTP 403** döndürür. Doğrudan MCP cihaz araçları (`screenshot`, `tap`, `swipe`, `launch_app`) Skydive olmadan çalışır.
 >
 > **Yalnızca yetkili kullanım:** `skyphone` onay istemleri, uygulama izin listeleri veya hız sınırları eklemez — ADB ekranı yansıtabiliyorsa model onu çalıştırabilir. Yalnızca sahip olduğunuz veya kontrol yetkiniz olan cihaz ve hesaplarda çalıştırın; `Ctrl+C` / `skyphone stop` her zaman elinizin altında olsun.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Android telefonunuzda Skydive. ChatGPT Skydive sesli ve metin kontrolünü dönüştürmeden (zero-transcode) H.264 WebRTC üzerinden Android'e taşıyan resmi olmayan bir Rust köprüsü." width="1200" />
+
+<sub>**[Resmi olmayan proje — OpenAI ile bağlantılı değildir, OpenAI tarafından desteklenmez veya sponsorluğu yapılmaz.](#disclaimer-and-license)** Skydive, OpenAI'ın bir ürünüdür; buradaki atıflar yalnızca uyumluluğu açıklamak içindir.</sub>
+</div>
 
 <br />
 

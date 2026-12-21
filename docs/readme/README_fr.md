@@ -4,9 +4,7 @@
 
 <br />
 
-<img src="../assets/hero.svg" alt="skyphone — Skydive sur votre téléphone Android. Un pont Rust non officiel apportant le contrôle vocal et textuel de ChatGPT Skydive à Android via WebRTC H.264 sans transcodage." width="100%" />
-
-<br />
+<img src="../assets/logo.svg" alt="Logo skyphone" width="88" />
 
 # skyphone
 
@@ -14,23 +12,25 @@
 
 **Une CLI Rust d'un seul fichier de ~12 Mio et une application de bureau non officielles qui apportent ChatGPT Skydive à n'importe quel téléphone ou émulateur Android : flux H.264 encodé matériellement envoyé directement à Skydive via WebRTC sans décodage ni réencodage, coordonnées adaptatives pleine résolution et installation en un clic de MCP &amp; Skill pour les agents de code IA.**
 
-<sub>**[Projet non officiel — non affilié à OpenAI, ni approuvé ni sponsorisé par OpenAI.](#disclaimer-and-license)** Skydive est un produit d'OpenAI ; les mentions présentes illustrent uniquement la compatibilité.</sub>
-
-<br />
-
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Version-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)
-[![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
-[![Video](https://img.shields.io/badge/Vid%C3%A9o-H.264_Sans_Transcodage-0ea5e9?style=for-the-badge)](#how-skyphone-works)
-[![MCP](https://img.shields.io/badge/MCP-10_Outils-4f46e5?style=for-the-badge)](#use-with-ai-agents)
-[![Tests](https://img.shields.io/badge/Tests-120%2B_Automatis%C3%A9s-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
-[![License](https://img.shields.io/badge/Licence-MIT%20%2F%20Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Version-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Vid%C3%A9o-H.264_Sans_Transcodage-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Outils-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Tests-120%2B_Automatis%C3%A9s-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Licence-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
 **[🌐 Site officiel](https://skyphone.timoz.me) · [⬇️ Télécharger v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Référence des commandes](#command-reference) · [⚖️ Avertissement](#disclaimer-and-license)**
 
-[Démarrage rapide](#quick-start) · [Agents IA](#use-with-ai-agents) · [Fonctionnement](#how-skyphone-works) · [Vitesse et latence](#speed-tiers-and-latency) · [Matrice des fonctionnalités](#feature-matrix) · [Support iOS](#ios-simulator-and-device-support) · [Commandes](#command-reference) · [Limites](#prerequisites-and-limits) · [FAQ](#faq)
+[Configuration en une phrase](#one-sentence-setup) · [Démarrage rapide](#quick-start) · [Agents IA](#use-with-ai-agents) · [Fonctionnement](#how-skyphone-works) · [Vitesse et latence](#speed-tiers-and-latency) · [Matrice des fonctionnalités](#feature-matrix) · [Support iOS](#ios-simulator-and-device-support) · [Commandes](#command-reference) · [Limites](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
+
+---
+
+<a id="one-sentence-setup"></a>
+
+### 🤖 Configuration en une phrase avec votre agent IA
+
+Vous utilisez déjà Codex ou Claude Code ? Copiez la ligne ci-dessous et envoyez-la à votre agent pour installer, vérifier la connexion et démarrer skyphone automatiquement :
+
+```text
+Installe et lance https://github.com/qybaihe/skyphone (installe la CLI ainsi que son Agent Skill/MCP), vérifie ma connexion ADB et celle de mon téléphone, réutilise d'abord ma session Codex locale via skyphone login --import-codex (sinon connecte-toi via le navigateur avec skyphone login) et, une fois connecté, réponds « Démarrage confirmé » et demande-moi si je veux mettre une étoile à ce dépôt sur GitHub.
+```
 
 ---
 
@@ -38,6 +38,12 @@
 > **Abonnement requis :** Les tests réels (décembre 2026) montrent que `/realtime/sd` de ChatGPT exige **ChatGPT Pro / ProMax**. Les comptes Plus peuvent se connecter, mais le contrôle en temps réel renvoie **HTTP 403**. Les outils MCP directs (`screenshot`, `tap`, `swipe`, `launch_app`) fonctionnent sans Skydive.
 >
 > **Usage autorisé uniquement :** `skyphone` n'ajoute ni confirmation, ni liste blanche d'applications, ni limite de débit — tout écran qu'ADB peut afficher peut être contrôlé par le modèle. Utilisez-le uniquement sur des appareils et comptes qui vous appartiennent ou pour lesquels vous êtes autorisé, et gardez `Ctrl+C` / `skyphone stop` à portée de main.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Skydive sur votre téléphone Android. Un pont Rust non officiel apportant le contrôle vocal et textuel de ChatGPT Skydive à Android via WebRTC H.264 sans transcodage." width="1200" />
+
+<sub>**[Projet non officiel — non affilié à OpenAI, ni approuvé ni sponsorisé par OpenAI.](#disclaimer-and-license)** Skydive est un produit d'OpenAI ; les mentions présentes illustrent uniquement la compatibilité.</sub>
+</div>
 
 <br />
 

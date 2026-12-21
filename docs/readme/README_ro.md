@@ -4,9 +4,7 @@
 
 <br />
 
-<img src="../assets/hero.svg" alt="skyphone — Skydive pe telefonul tău Android. O ponte neoficială în Rust care aduce controlul vocal și textual ChatGPT Skydive pe Android prin WebRTC H.264 fără transcodare." width="100%" />
-
-<br />
+<img src="../assets/logo.svg" alt="Logo-ul skyphone" width="88" />
 
 # skyphone
 
@@ -14,23 +12,25 @@
 
 **Un CLI Rust dintr-un singur fișier de ~12 MiB și o aplicație desktop neoficiale care aduc experiența ChatGPT Skydive pe orice telefon sau emulator Android — transmițând H.264 codat hardware direct în Skydive prin WebRTC, fără decodare și fără recodare, cu coordonate adaptive la rezoluție completă și configurare MCP &amp; Skill dintr-un singur clic pentru agenții de programare.**
 
-<sub>**[Proiect neoficial — nu este afiliat, aprobat sau sponsorizat de OpenAI.](#disclaimer-and-license)** Skydive este un produs OpenAI; referințele de aici ilustrează exclusiv compatibilitatea.</sub>
-
-<br />
-
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Versiune-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0)
-[![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
-[![Video](https://img.shields.io/badge/Video-H.264_F%C4%83r%C4%83_Transcodare-0ea5e9?style=for-the-badge)](#how-skyphone-works)
-[![MCP](https://img.shields.io/badge/MCP-10_Instrumente-4f46e5?style=for-the-badge)](#use-with-ai-agents)
-[![Tests](https://img.shields.io/badge/Teste-120%2B_Automate-4338ca?style=for-the-badge)](#speed-tiers-and-latency)
-[![License](https://img.shields.io/badge/Licen%C8%9B%C4%83-MIT%20%2F%20Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Versiune-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_F%C4%83r%C4%83_Transcodare-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Instrumente-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Teste-120%2B_Automate-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Licen%C8%9B%C4%83-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
 **[🌐 Site oficial](https://skyphone.timoz.me) · [⬇️ Descarcă v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referință comenzi](#command-reference) · [⚖️ Declinare responsabilitate](#disclaimer-and-license)**
 
-[Pornire rapidă](#quick-start) · [Agenți AI](#use-with-ai-agents) · [Cum funcționează](#how-skyphone-works) · [Viteză și latență](#speed-tiers-and-latency) · [Matrice funcții](#feature-matrix) · [Suport iOS](#ios-simulator-and-device-support) · [Comenzi](#command-reference) · [Limite](#prerequisites-and-limits) · [FAQ](#faq)
+[Configurare dintr-o singură frază](#one-sentence-setup) · [Pornire rapidă](#quick-start) · [Agenți AI](#use-with-ai-agents) · [Cum funcționează](#how-skyphone-works) · [Viteză și latență](#speed-tiers-and-latency) · [Matrice funcții](#feature-matrix) · [Suport iOS](#ios-simulator-and-device-support) · [Comenzi](#command-reference) · [Limite](#prerequisites-and-limits) · [FAQ](#faq)
 
 </div>
+
+---
+
+<a id="one-sentence-setup"></a>
+
+### 🤖 Configurare dintr-o singură frază cu agentul tău AI
+
+Folosești deja Codex sau Claude Code? Copiază rândul de mai jos și trimite-l agentului tău pentru a instala, verifica conexiunea și porni skyphone automat:
+
+```text
+Configurează și pornește https://github.com/qybaihe/skyphone (instalează CLI-ul împreună cu Agent Skill/MCP), verifică conexiunea mea ADB și a telefonului, reutilizează mai întâi autentificarea mea locală Codex prin skyphone login --import-codex (dacă nu există, autentifică-te în browser cu skyphone login) și, după ce este conectat, răspunde „Pornire confirmată” și întreabă-mă dacă aș dori să dau o stea acestui depozit pe GitHub.
+```
 
 ---
 
@@ -38,6 +38,12 @@
 > **Cerință de abonament:** Testele live (decembrie 2026) arată că `/realtime/sd` din ChatGPT necesită **ChatGPT Pro / ProMax**. Conturile Plus se pot autentifica, dar controlul în timp real returnează **HTTP 403**. Instrumentele MCP directe (`screenshot`, `tap`, `swipe`, `launch_app`) funcționează fără Skydive.
 >
 > **Doar pentru utilizare autorizată:** `skyphone` nu adaugă solicitări de confirmare, liste albe de aplicații sau limite de frecvență — dacă ADB poate oglindi ecranul, modelul îl poate controla. Rulați doar pe dispozitive și conturi proprii sau autorizate și păstrați `Ctrl+C` / `skyphone stop` la îndemână.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Skydive pe telefonul tău Android. O ponte neoficială în Rust care aduce controlul vocal și textual ChatGPT Skydive pe Android prin WebRTC H.264 fără transcodare." width="1200" />
+
+<sub>**[Proiect neoficial — nu este afiliat, aprobat sau sponsorizat de OpenAI.](#disclaimer-and-license)** Skydive este un produs OpenAI; referințele de aici ilustrează exclusiv compatibilitatea.</sub>
+</div>
 
 <br />
 
