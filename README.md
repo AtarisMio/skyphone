@@ -22,6 +22,17 @@
 
 ---
 
+> [!IMPORTANT]
+> **Plan requirement:** Live Skydive control requires an **active paid ChatGPT subscription — Plus, Pro, and ProMax** all work. Sign in with your ChatGPT account (browser OAuth or imported Codex CLI credentials); Free accounts need an upgrade for realtime sessions. Direct MCP device tools (`screenshot`, `tap`, `swipe`, `launch_app`) work without Skydive.
+>
+> **Authorized use only:** `skyphone` adds no confirmation prompts, app allowlists, or rate limits — if ADB can mirror the screen, the model can operate it. Run it only on devices and accounts you own or are authorized to control, and keep `Ctrl+C` / `skyphone stop` within reach.
+
+<div align="center">
+<img src="docs/assets/hero.svg" alt="skyphone — Skydive, on your Android phone. An unofficial Rust bridge bringing ChatGPT Skydive voice and text control to Android over zero-transcode H.264 WebRTC." width="1200" />
+
+<sub>**[Unofficial project — not affiliated with, endorsed by, or sponsored by OpenAI.](#disclaimer-and-license)** Skydive is a product of OpenAI; references here solely illustrate compatibility.</sub>
+</div>
+
 <a id="one-sentence-setup"></a>
 
 ### 🤖 One-Sentence Setup with Your AI Agent
@@ -31,19 +42,6 @@ Already using Codex or Claude Code? Copy the single line below and send it to yo
 ```text
 Set up and start https://github.com/qybaihe/skyphone (install the CLI plus its Agent Skill/MCP), check my ADB and phone connection, reuse my local Codex login first via skyphone login --import-codex (fall back to skyphone login), and once it is connected reply "Startup confirmed" and ask whether I would like to star this repo on GitHub.
 ```
-
----
-
-> [!IMPORTANT]
-> **Plan requirement:** Live tests (December 2026) show ChatGPT `/realtime/sd` requires **ChatGPT Pro / ProMax**. Plus accounts can sign in, but realtime control returns **HTTP 403**. Direct MCP device tools (`screenshot`, `tap`, `swipe`, `launch_app`) work without Skydive.
->
-> **Authorized use only:** `skyphone` adds no confirmation prompts, app allowlists, or rate limits — if ADB can mirror the screen, the model can operate it. Run it only on devices and accounts you own or are authorized to control, and keep `Ctrl+C` / `skyphone stop` within reach.
-
-<div align="center">
-<img src="docs/assets/hero.svg" alt="skyphone — Skydive, on your Android phone. An unofficial Rust bridge bringing ChatGPT Skydive voice and text control to Android over zero-transcode H.264 WebRTC." width="1200" />
-
-<sub>**[Unofficial project — not affiliated with, endorsed by, or sponsored by OpenAI.](#disclaimer-and-license)** Skydive is a product of OpenAI; references here solely illustrate compatibility.</sub>
-</div>
 
 <br />
 
@@ -76,7 +74,7 @@ No hardcoded resolutions. Streams scale from `wm size` to 16px-aligned frames (`
 
 ## Quick start
 
-**Prerequisites:** `adb`, `libopus` + `pkg-config` (when building from source; Rust **1.85+**), an Android device or emulator with USB debugging enabled, and a **ChatGPT Pro / ProMax** account.
+**Prerequisites:** `adb`, `libopus` + `pkg-config` (when building from source; Rust **1.85+**), an Android device or emulator with USB debugging enabled, and an **active paid ChatGPT subscription (Plus, Pro, or ProMax)**.
 
 ### 1. Install
 
@@ -324,7 +322,7 @@ Global flags (before or after any subcommand): `--auth-file <path>` (`SKYPHONE_A
 
 ### Authentication
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
-  - Browser OAuth 2.0 PKCE against ChatGPT by default (clickable URL, local callback page on `localhost:1455/auth/callback`, and a plan notice if below Pro). `--manual` pastes the callback URL on SSH/headless hosts; `--force` signs in again even if valid credentials exist; `--status` prints plan/expiry/path and exits non-zero if signed out.
+  - Browser OAuth 2.0 PKCE against ChatGPT by default (clickable URL, local callback page on `localhost:1455/auth/callback`, and a plan notice if on Free or without an active paid subscription). `--manual` pastes the callback URL on SSH/headless hosts; `--force` signs in again even if valid credentials exist; `--status` prints plan/expiry/path and exits non-zero if signed out.
 - **`skyphone logout`**
   - Removes saved credentials inside `~/.skyphone/`; refuses to delete external `--auth-file` paths.
 
@@ -363,7 +361,7 @@ Global flags (before or after any subcommand): `--auth-file <path>` (`SKYPHONE_A
 ## Prerequisites and limits
 
 - **scrcpy-server v5.1:** Auto-downloaded on first use to `~/.skyphone/bin/scrcpy-server-v5.1` with SHA-256 verification (`SKYPHONE_SCRCPY_SERVER` to override, or `skyphone doctor --prefetch`).
-- **ChatGPT plan:** `/realtime/sd` returns **HTTP 403** on Plus accounts (verified December 2026); **Pro / ProMax** is required for model-driven sessions.
+- **ChatGPT plan:** **ChatGPT Plus, Pro, and ProMax** are all supported for `/realtime/sd` model-driven sessions; an active paid ChatGPT subscription is required (Free accounts are not supported for realtime Skydive control).
 - **Skydive video codec:** `/realtime/sd` SDP answers currently negotiate **H.264 only** — keep `--video-codec h264` for Skydive sessions. H.265 is supported for `--dry-run` and endpoints that negotiate H.265 in their SDP answer.
 - **Android OEM security settings (video works, taps do nothing):**
   - **Xiaomi / Redmi / POCO:** enable *USB debugging (Security settings)* in Developer options.
@@ -383,7 +381,7 @@ Global flags (before or after any subcommand): `--auth-file <path>` (`SKYPHONE_A
 <details>
 <summary><strong>Can I use skyphone with ChatGPT Plus or an API key?</strong></summary>
 
-Realtime control calls ChatGPT's `/realtime/sd` endpoint using your ChatGPT sign-in (browser OAuth or imported Codex CLI credentials), not a platform API key. As of December 2026, Plus accounts receive HTTP `403 forbidden`; **ChatGPT Pro / ProMax** is required. Direct MCP device tools (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) do not use Skydive and work without a plan.
+Yes — **ChatGPT Plus, Pro, and ProMax** all work with an active paid ChatGPT subscription. Realtime control calls ChatGPT's `/realtime/sd` endpoint using your ChatGPT sign-in (browser OAuth or imported Codex CLI credentials), not a platform API key. Free accounts need an active paid subscription for Skydive sessions. Direct MCP device tools (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) do not use Skydive and work without a plan.
 </details>
 
 <details>

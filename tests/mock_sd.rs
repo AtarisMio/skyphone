@@ -110,8 +110,8 @@ async fn mock_sd_error_branches_and_header_contract() {
     .await
     .unwrap_err();
     assert!(matches!(e403, SkydiveError::Forbidden(_)));
-    assert!(e403.to_string().contains("Plus"));
-    assert!(e403.to_string().contains("Pro"));
+    assert!(e403.to_string().contains("paid ChatGPT subscription"));
+    assert!(e403.to_string().contains("Plus, Pro, or ProMax"));
 
     let e401 = create_session(
         &client,

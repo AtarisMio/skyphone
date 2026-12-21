@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use skyphone::auth::{
-    display_plan, existing_codex_auth_file, format_expiry, inspect_status, is_pro_plan,
+    display_plan, existing_codex_auth_file, format_expiry, inspect_status, is_paid_plan,
     now_unix_secs, plan_notice, AuthStatus,
 };
 use skyphone::skydive::{ActionLogEntry, SessionPhase, SessionTelemetry};
@@ -32,7 +32,7 @@ pub struct AuthSnapshot {
     pub email: Option<String>,
     pub account_id: Option<String>,
     pub plan: Option<String>,
-    pub is_pro: bool,
+    pub is_paid: bool,
     pub plan_notice: Option<String>,
     pub expires_at: Option<String>,
     pub codex_available: bool,
@@ -133,7 +133,7 @@ impl AppCore {
                 email: creds.email.clone(),
                 account_id: Some(creds.account_id.clone()),
                 plan: Some(display_plan(creds.plan_type.as_deref()).to_owned()),
-                is_pro: is_pro_plan(creds.plan_type.as_deref()),
+                is_paid: is_paid_plan(creds.plan_type.as_deref()),
                 plan_notice: plan_notice(creds.plan_type.as_deref()).map(str::to_owned),
                 expires_at: Some(format_expiry(creds.expires_at, now_unix_secs())),
                 codex_available,
@@ -424,7 +424,7 @@ mod tests {
         let mut core = AppCore::new(PathBuf::from("/nonexistent/auth.json"));
         core.snapshot.auth.signed_in = true;
         core.snapshot.auth.plan = Some("promax".to_owned());
-        core.snapshot.auth.is_pro = true;
+        core.snapshot.auth.is_paid = true;
         core.snapshot.phase = AppPhase::Idle;
         core
     }
@@ -435,6 +435,45 @@ mod tests {
         assert_eq!(core.snapshot().phase, AppPhase::SignedOut);
         assert!(!core.snapshot().auth.signed_in);
         assert_eq!(core.snapshot().status_line, "Sign in to ChatGPT");
+    }
+
+    #[test]
+    fn plus_plan_is_paid_without_warning_while_free_warns() {
+        let dir = tempfile::tempdir().unwrap();
+        let auth_file = dir.path().join("auth.json");
+        for plan in ["plus", "pro", "promax"] {
+            skyphone::auth::save_credentials(
+                &auth_file,
+                &skyphone::auth::AuthCredentials {
+                    access_token: "token".to_owned(),
+                    refresh_token: Some("refresh".to_owned()),
+                    account_id: "acct-1".to_owned(),
+                    expires_at: now_unix_secs() + 3600,
+                    plan_type: Some(plan.to_owned()),
+                    email: Some("user@example.com".to_owned()),
+                },
+            )
+            .unwrap();
+            let core = AppCore::new(auth_file.clone());
+            assert!(core.snapshot().auth.is_paid, "{plan}");
+            assert!(core.snapshot().auth.plan_notice.is_none(), "{plan}");
+        }
+
+        skyphone::auth::save_credentials(
+            &auth_file,
+            &skyphone::auth::AuthCredentials {
+                access_token: "token".to_owned(),
+                refresh_token: Some("refresh".to_owned()),
+                account_id: "acct-1".to_owned(),
+                expires_at: now_unix_secs() + 3600,
+                plan_type: Some("free".to_owned()),
+                email: Some("user@example.com".to_owned()),
+            },
+        )
+        .unwrap();
+        let core = AppCore::new(auth_file);
+        assert!(!core.snapshot().auth.is_paid);
+        assert!(core.snapshot().auth.plan_notice.is_some());
     }
 
     #[test]

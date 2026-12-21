@@ -239,22 +239,22 @@ function render(next) {
     els.screenLoader.classList.add("hidden");
   }
 
-  // Account summary + gentle non-Pro notice
+  // Account summary + paid-plan badge (amber banner only for Free/unsubscribed)
   if (signedIn) {
     const email = next.auth.email || next.auth.account_id || "ChatGPT account";
     els.accountEmail.textContent = email;
     els.accountInitial.textContent = (email[0] || "S").toUpperCase();
     const planText = formatPlan(next.auth.plan);
     els.accountPlan.textContent = planText;
-    els.accountPlan.classList.toggle("non-pro", !next.auth.is_pro);
+    els.accountPlan.classList.toggle("unpaid", !next.auth.is_paid);
     els.optionsAccount.classList.remove("hidden");
     els.optionsEmail.textContent = email;
     els.optionsPlan.textContent = planText;
-    els.optionsPlan.classList.toggle("non-pro", !next.auth.is_pro);
+    els.optionsPlan.classList.toggle("unpaid", !next.auth.is_paid);
 
-    if (!next.auth.is_pro) {
+    if (!next.auth.is_paid) {
       els.planBanner.classList.remove("hidden");
-      els.planBannerText.textContent = `You’re signed in with ChatGPT ${planText}. Live Skydive control currently requires Pro or ProMax — you can still preview and connect to check your setup.`;
+      els.planBannerText.textContent = `You’re signed in with ChatGPT ${planText}. Live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax) — you can still preview and connect to check your setup.`;
     } else {
       els.planBanner.classList.add("hidden");
     }
@@ -612,7 +612,7 @@ async function init() {
           email: "alex@skyphone.dev",
           account_id: "acct-demo",
           plan: "ProMax",
-          is_pro: true,
+          is_paid: true,
           codex_available: true,
           oauth_waiting: false,
         },
@@ -660,7 +660,7 @@ async function init() {
         signed_in: mockMode === "idle",
         email: mockMode === "idle" ? "alex@skyphone.dev" : null,
         plan: "Plus",
-        is_pro: false,
+        is_paid: true,
         codex_available: true,
         oauth_waiting: mockMode === "waiting",
       },

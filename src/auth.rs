@@ -20,7 +20,7 @@ pub const DEFAULT_TOKEN_URL: &str = "https://auth.openai.com/oauth/token";
 pub const DEFAULT_CALLBACK_PORT: u16 = 1455;
 pub const CALLBACK_PATH: &str = "/auth/callback";
 pub const OAUTH_SCOPE: &str = "openid profile email offline_access";
-pub const PRO_PLAN_NOTICE: &str = "Note: live tests show the realtime control endpoint currently requires ChatGPT Pro/ProMax; Plus accounts receive HTTP 403.";
+pub const PAID_PLAN_NOTICE: &str = "Note: live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax); Free accounts are not supported.";
 const REFRESH_SKEW_SECS: i64 = 60;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -59,12 +59,12 @@ impl AuthCredentials {
 }
 
 pub fn plan_warning(creds: &AuthCredentials) -> Option<String> {
-    if is_pro_plan(creds.plan_type.as_deref()) {
+    if is_paid_plan(creds.plan_type.as_deref()) {
         None
     } else {
         Some(format!(
-            "ChatGPT plan '{}' may not include Skydive computer-use access; \
-             Pro/ProMax is required (Plus currently returns HTTP 403).",
+            "ChatGPT plan '{}' does not include live Skydive control; \
+             an active paid ChatGPT subscription (Plus, Pro, or ProMax) is required.",
             display_plan(creds.plan_type.as_deref())
         ))
     }
@@ -122,18 +122,28 @@ pub fn is_remote_session() -> bool {
         .any(|key| env::var_os(key).is_some_and(|v| !v.is_empty()))
 }
 
-pub fn is_pro_plan(plan_type: Option<&str>) -> bool {
+pub fn is_paid_plan(plan_type: Option<&str>) -> bool {
     matches!(
         plan_type
             .map(str::trim)
             .map(str::to_ascii_lowercase)
             .as_deref(),
-        Some("pro" | "promax" | "pro_max" | "pro-max")
+        Some(
+            "plus"
+                | "pro"
+                | "promax"
+                | "pro_max"
+                | "pro-max"
+                | "team"
+                | "business"
+                | "enterprise"
+                | "edu"
+        )
     )
 }
 
 pub fn plan_notice(plan_type: Option<&str>) -> Option<&'static str> {
-    (!is_pro_plan(plan_type)).then_some(PRO_PLAN_NOTICE)
+    (!is_paid_plan(plan_type)).then_some(PAID_PLAN_NOTICE)
 }
 
 pub fn display_plan(plan_type: Option<&str>) -> &str {
@@ -1510,21 +1520,27 @@ mod tests {
     }
 
     #[test]
-    fn plan_notice_only_skips_pro_and_promax() {
-        for pro in ["pro", "promax", "Pro", "ProMax", " pro ", "PROMAX"] {
-            assert!(is_pro_plan(Some(pro)), "{pro}");
-            assert_eq!(plan_notice(Some(pro)), None, "{pro}");
-        }
-        for non_pro in [
-            Some("plus"),
-            Some("free"),
-            Some("Plus"),
-            Some("team"),
-            Some(""),
-            None,
+    fn plan_notice_only_warns_free_or_unknown_plans() {
+        for paid in [
+            "plus",
+            "Plus",
+            " plus ",
+            "pro",
+            "promax",
+            "Pro",
+            "ProMax",
+            "PROMAX",
+            "team",
+            "business",
+            "enterprise",
+            "edu",
         ] {
-            assert!(!is_pro_plan(non_pro), "{non_pro:?}");
-            assert_eq!(plan_notice(non_pro), Some(PRO_PLAN_NOTICE), "{non_pro:?}");
+            assert!(is_paid_plan(Some(paid)), "{paid}");
+            assert_eq!(plan_notice(Some(paid)), None, "{paid}");
+        }
+        for unpaid in [Some("free"), Some("Free"), Some(""), None] {
+            assert!(!is_paid_plan(unpaid), "{unpaid:?}");
+            assert_eq!(plan_notice(unpaid), Some(PAID_PLAN_NOTICE), "{unpaid:?}");
         }
     }
 
@@ -1554,7 +1570,7 @@ mod tests {
         assert!(output.contains("Plan: plus"));
         assert!(output.contains("Expires: 2027-01-15"));
         assert!(output.contains(&path.display().to_string()));
-        assert!(output.contains(PRO_PLAN_NOTICE));
+        assert!(!output.contains(PAID_PLAN_NOTICE));
         assert!(!output.contains("refresh-super-secret-value"));
         assert!(!output.contains(&jwt));
         for part in jwt.split('.') {
@@ -1564,7 +1580,7 @@ mod tests {
         let summary = format_login_success(&path, &creds, now, "Signed in to skyphone.");
         assert!(summary.contains("Email: plus-user@example.com"));
         assert!(summary.contains("Plan: plus"));
-        assert!(summary.contains(PRO_PLAN_NOTICE));
+        assert!(!summary.contains(PAID_PLAN_NOTICE));
         assert!(!summary.contains("refresh-super-secret-value"));
         assert!(!summary.contains(&jwt));
 

@@ -15,7 +15,7 @@ use base64::Engine;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use skyphone::auth::{
-    login_browser_with, login_manual_with_io, pkce_challenge, OAuthConfig, PRO_PLAN_NOTICE,
+    login_browser_with, login_manual_with_io, pkce_challenge, OAuthConfig, PAID_PLAN_NOTICE,
 };
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
@@ -506,7 +506,7 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     assert!(full_stdout.contains("Email: cli-user@example.com"));
     assert!(full_stdout.contains("Plan: plus"));
     assert!(full_stdout.contains(&auth_file.display().to_string()));
-    assert!(full_stdout.contains(PRO_PLAN_NOTICE));
+    assert!(!full_stdout.contains(PAID_PLAN_NOTICE));
     assert!(!full_stdout.contains(MOCK_ACCESS_SECRET));
     assert!(!full_stdout.contains(MOCK_REFRESH_SECRET));
 
@@ -533,6 +533,7 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     assert!(status_stdout.contains("cli-user@example.com"));
     assert!(status_stdout.contains("Expires:"));
     assert!(status_stdout.contains(&auth_file.display().to_string()));
+    assert!(!status_stdout.contains(PAID_PLAN_NOTICE));
     assert!(!status_stdout.contains(MOCK_ACCESS_SECRET));
     assert!(!status_stdout.contains(MOCK_REFRESH_SECRET));
 
@@ -609,7 +610,7 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     assert!(imported_stdout.contains("Imported Codex credentials"));
     assert!(imported_stdout.contains("Plan: promax"));
     assert!(imported_stdout.contains("Expires:"));
-    assert!(!imported_stdout.contains(PRO_PLAN_NOTICE));
+    assert!(!imported_stdout.contains(PAID_PLAN_NOTICE));
     assert!(!imported_stdout.contains("codex-refresh-secret"));
     assert!(external.exists());
 

@@ -73,7 +73,7 @@ description: Control an Android phone or emulator in real time with voice, text,
 
 | Symptom | Cause & fix |
 | --- | --- |
-| **HTTP 403 forbidden / plan `plus` in `doctor`** | ChatGPT Plus currently returns `403` on `/realtime/sd`; **Pro / ProMax** is required. Ask the user to use a Pro/ProMax account, then re-run `skyphone login --import-codex` (or `skyphone login`). Direct MCP tools (`screenshot`, `tap`, `launch_app`) still work without Skydive. |
+| **HTTP 403 forbidden / plan `free` in `doctor`** | Live Skydive control requires an active paid ChatGPT subscription (**Plus, Pro, and ProMax** all work). On Free or expired sessions, ask the user to sign in with a paid ChatGPT account via `skyphone login --import-codex` (or `skyphone login --force`). Direct MCP tools (`screenshot`, `tap`, `launch_app`) still work without Skydive. |
 | **Not signed in / HTTP 401** | Run `skyphone login --import-codex` if `~/.codex/auth.json` exists; otherwise `skyphone login` (browser) or `skyphone login --manual` (SSH/headless). Never print tokens from auth files. |
 | **`adb` not found** | macOS: `brew install android-platform-tools`. Debian/Ubuntu: `sudo apt-get install adb`. Or point `SKYPHONE_ADB` / `--adb` to an existing binary (MuMu bundles one at `/Applications/MuMuPlayer.app/Contents/MacOS/MuMuEmulator.app/Contents/MacOS/tools/adb`). |
 | **No online devices / `unauthorized`** | Enable Developer Options > USB debugging and accept the RSA prompt on the phone (`adb reconnect` if `unauthorized`). Android 11+ wireless: `skyphone pair <ip:pair_port> --connect <ip:port>`. Emulators: `skyphone connect mumu` (`16384`/`5555`), `ldplayer` (`5555`), `nox` (`62001`), `bluestacks` (`5555`). |

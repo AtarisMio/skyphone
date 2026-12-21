@@ -22,6 +22,17 @@
 
 ---
 
+> [!IMPORTANT]
+> **Persyaratan langganan:** Kontrol Skydive waktu nyata memerlukan **langganan ChatGPT berbayar yang aktif — Plus, Pro, dan ProMax semuanya didukung**. Masuk dengan akun ChatGPT Anda (OAuth browser atau kredensial Codex CLI yang diimpor); akun Free perlu upgrade untuk sesi waktu nyata. Alat MCP perangkat langsung (`screenshot`, `tap`, `swipe`, `launch_app`) bekerja tanpa Skydive.
+>
+> **Hanya untuk penggunaan resmi:** `skyphone` tidak menambahkan konfirmasi, daftar izin aplikasi, atau batas laju — jika ADB dapat mencerminkan layar, model dapat mengoperasikannya. Jalankan hanya pada perangkat dan akun milik Anda atau yang Anda berwenang kendalikan, dan selalu siapkan `Ctrl+C` / `skyphone stop`.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Skydive di ponsel Android Anda. Jembatan Rust tidak resmi yang menghadirkan kontrol suara dan teks ChatGPT Skydive ke Android melalui WebRTC H.264 tanpa transcoding." width="1200" />
+
+<sub>**[Proyek tidak resmi — tidak berafiliasi, didukung, atau disponsori oleh OpenAI.](#disclaimer-and-license)** Skydive adalah produk OpenAI; penyebutan di sini semata-mata menggambarkan kompatibilitas.</sub>
+</div>
+
 <a id="one-sentence-setup"></a>
 
 ### 🤖 Penyiapan Satu Kalimat dengan Agen AI Anda
@@ -31,19 +42,6 @@ Sudah memakai Codex atau Claude Code? Salin satu baris di bawah ini dan kirim ke
 ```text
 Siapkan dan jalankan https://github.com/qybaihe/skyphone (instal CLI beserta Agent Skill/MCP-nya), periksa koneksi ADB dan ponsel saya, gunakan dulu login Codex lokal saya lewat skyphone login --import-codex (jika tidak ada, masuk lewat browser dengan skyphone login), lalu setelah terhubung balas "Startup terkonfirmasi" dan tanyakan apakah saya ingin memberi bintang pada repositori ini di GitHub.
 ```
-
----
-
-> [!IMPORTANT]
-> **Persyaratan paket:** Pengujian langsung (Desember 2026) menunjukkan bahwa `/realtime/sd` ChatGPT memerlukan **ChatGPT Pro / ProMax**. Akun Plus dapat masuk, tetapi kontrol waktu nyata mengembalikan **HTTP 403**. Alat MCP perangkat langsung (`screenshot`, `tap`, `swipe`, `launch_app`) bekerja tanpa Skydive.
->
-> **Hanya untuk penggunaan resmi:** `skyphone` tidak menambahkan konfirmasi, daftar izin aplikasi, atau batas laju — jika ADB dapat mencerminkan layar, model dapat mengoperasikannya. Jalankan hanya pada perangkat dan akun milik Anda atau yang Anda berwenang kendalikan, dan selalu siapkan `Ctrl+C` / `skyphone stop`.
-
-<div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive di ponsel Android Anda. Jembatan Rust tidak resmi yang menghadirkan kontrol suara dan teks ChatGPT Skydive ke Android melalui WebRTC H.264 tanpa transcoding." width="1200" />
-
-<sub>**[Proyek tidak resmi — tidak berafiliasi, didukung, atau disponsori oleh OpenAI.](#disclaimer-and-license)** Skydive adalah produk OpenAI; penyebutan di sini semata-mata menggambarkan kompatibilitas.</sub>
-</div>
 
 <br />
 
@@ -76,7 +74,7 @@ Tanpa resolusi hardcode. Aliran diskalakan dari `wm size` ke bingkai selaras 16p
 
 ## Mulai cepat
 
-**Prasyarat:** `adb`, `libopus` + `pkg-config` (saat membangun dari sumber; Rust **1.85+**), perangkat atau emulator Android dengan USB debugging aktif, dan akun **ChatGPT Pro / ProMax**.
+**Prasyarat:** `adb`, `libopus` + `pkg-config` (saat membangun dari sumber; Rust **1.85+**), perangkat atau emulator Android dengan USB debugging aktif, dan **langganan ChatGPT berbayar yang aktif (Plus, Pro, atau ProMax)**.
 
 ### 1. Instalasi
 
@@ -324,7 +322,7 @@ Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`S
 
 ### Autentikasi
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
-  - Secara default OAuth 2.0 PKCE browser terhadap ChatGPT (URL yang bisa diklik, halaman callback lokal di `localhost:1455/auth/callback`, dan pemberitahuan paket jika di bawah Pro). `--manual` menempel URL callback di host SSH/headless; `--force` masuk lagi meski kredensial masih valid; `--status` mencetak paket/kedaluwarsa/path dan keluar dengan kode non-nol jika belum masuk.
+  - Secara default OAuth 2.0 PKCE browser terhadap ChatGPT (URL yang bisa diklik, halaman callback lokal di `localhost:1455/auth/callback`, dan pemberitahuan langganan jika akun Free atau belum berlangganan berbayar). `--manual` menempel URL callback di host SSH/headless; `--force` masuk lagi meski kredensial masih valid; `--status` mencetak paket/kedaluwarsa/path dan keluar dengan kode non-nol jika belum masuk.
 - **`skyphone logout`**
   - Menghapus kredensial tersimpan di dalam `~/.skyphone/`; menolak menghapus path `--auth-file` eksternal.
 
@@ -363,7 +361,7 @@ Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`S
 ## Prasyarat dan batasan
 
 - **scrcpy-server v5.1:** Diunduh otomatis saat pertama kali digunakan ke `~/.skyphone/bin/scrcpy-server-v5.1` dengan verifikasi SHA-256 (`SKYPHONE_SCRCPY_SERVER` untuk menimpa, atau `skyphone doctor --prefetch`).
-- **Paket ChatGPT:** `/realtime/sd` mengembalikan **HTTP 403** pada akun Plus (terverifikasi Desember 2026); **Pro / ProMax** diperlukan untuk sesi yang digerakkan model.
+- **Paket ChatGPT:** **ChatGPT Plus, Pro, dan ProMax** semuanya didukung untuk sesi `/realtime/sd`; diperlukan langganan ChatGPT berbayar yang aktif (akun Free tidak mendukung kontrol Skydive waktu nyata).
 - **Codec video Skydive:** Jawaban SDP `/realtime/sd` saat ini hanya menegosiasikan **H.264** — pertahankan `--video-codec h264` untuk sesi Skydive. H.265 didukung untuk `--dry-run` dan endpoint yang menegosiasikan H.265 dalam jawaban SDP.
 - **Pengaturan keamanan OEM Android (video jalan, ketukan tidak berfungsi):**
   - **Xiaomi / Redmi / POCO:** aktifkan *USB debugging (Setelan keamanan)* di Opsi pengembang.
@@ -383,7 +381,7 @@ Flag global (sebelum atau sesudah subperintah apa pun): `--auth-file <path>` (`S
 <details>
 <summary><strong>Bisakah saya menggunakan skyphone dengan ChatGPT Plus atau kunci API?</strong></summary>
 
-Kontrol waktu nyata memanggil endpoint `/realtime/sd` ChatGPT menggunakan login ChatGPT Anda (OAuth browser atau kredensial Codex CLI yang diimpor), bukan kunci API platform. Per Desember 2026, akun Plus menerima HTTP `403 forbidden`; **ChatGPT Pro / ProMax** diperlukan. Alat MCP perangkat langsung (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) tidak menggunakan Skydive dan bekerja tanpa paket.
+Ya — **ChatGPT Plus, Pro, dan ProMax** semuanya bekerja dengan langganan ChatGPT berbayar yang aktif. Kontrol waktu nyata memanggil endpoint `/realtime/sd` ChatGPT menggunakan login ChatGPT Anda (OAuth browser atau kredensial Codex CLI yang diimpor), bukan kunci API platform. Akun Free memerlukan langganan berbayar untuk sesi Skydive. Alat MCP perangkat langsung (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) tidak menggunakan Skydive dan bekerja tanpa paket.
 </details>
 
 <details>

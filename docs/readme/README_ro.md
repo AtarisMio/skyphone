@@ -22,6 +22,17 @@
 
 ---
 
+> [!IMPORTANT]
+> **Cerință de abonament:** Controlul Skydive în timp real necesită un **abonament ChatGPT plătit activ — Plus, Pro și ProMax sunt toate acceptate**. Autentifică-te cu contul tău ChatGPT (OAuth în browser sau credențiale Codex CLI importate); conturile Free necesită upgrade pentru sesiunile în timp real. Instrumentele MCP directe (`screenshot`, `tap`, `swipe`, `launch_app`) funcționează fără Skydive.
+>
+> **Doar pentru utilizare autorizată:** `skyphone` nu adaugă solicitări de confirmare, liste albe de aplicații sau limite de frecvență — dacă ADB poate oglindi ecranul, modelul îl poate controla. Rulați doar pe dispozitive și conturi proprii sau autorizate și păstrați `Ctrl+C` / `skyphone stop` la îndemână.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Skydive pe telefonul tău Android. O ponte neoficială în Rust care aduce controlul vocal și textual ChatGPT Skydive pe Android prin WebRTC H.264 fără transcodare." width="1200" />
+
+<sub>**[Proiect neoficial — nu este afiliat, aprobat sau sponsorizat de OpenAI.](#disclaimer-and-license)** Skydive este un produs OpenAI; referințele de aici ilustrează exclusiv compatibilitatea.</sub>
+</div>
+
 <a id="one-sentence-setup"></a>
 
 ### 🤖 Configurare dintr-o singură frază cu agentul tău AI
@@ -31,19 +42,6 @@ Folosești deja Codex sau Claude Code? Copiază rândul de mai jos și trimite-l
 ```text
 Configurează și pornește https://github.com/qybaihe/skyphone (instalează CLI-ul împreună cu Agent Skill/MCP), verifică conexiunea mea ADB și a telefonului, reutilizează mai întâi autentificarea mea locală Codex prin skyphone login --import-codex (dacă nu există, autentifică-te în browser cu skyphone login) și, după ce este conectat, răspunde „Pornire confirmată” și întreabă-mă dacă aș dori să dau o stea acestui depozit pe GitHub.
 ```
-
----
-
-> [!IMPORTANT]
-> **Cerință de abonament:** Testele live (decembrie 2026) arată că `/realtime/sd` din ChatGPT necesită **ChatGPT Pro / ProMax**. Conturile Plus se pot autentifica, dar controlul în timp real returnează **HTTP 403**. Instrumentele MCP directe (`screenshot`, `tap`, `swipe`, `launch_app`) funcționează fără Skydive.
->
-> **Doar pentru utilizare autorizată:** `skyphone` nu adaugă solicitări de confirmare, liste albe de aplicații sau limite de frecvență — dacă ADB poate oglindi ecranul, modelul îl poate controla. Rulați doar pe dispozitive și conturi proprii sau autorizate și păstrați `Ctrl+C` / `skyphone stop` la îndemână.
-
-<div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive pe telefonul tău Android. O ponte neoficială în Rust care aduce controlul vocal și textual ChatGPT Skydive pe Android prin WebRTC H.264 fără transcodare." width="1200" />
-
-<sub>**[Proiect neoficial — nu este afiliat, aprobat sau sponsorizat de OpenAI.](#disclaimer-and-license)** Skydive este un produs OpenAI; referințele de aici ilustrează exclusiv compatibilitatea.</sub>
-</div>
 
 <br />
 
@@ -76,7 +74,7 @@ Fără rezoluții hardcodate. Fluxurile scalează de la `wm size` la cadre alini
 
 ## Pornire rapidă
 
-**Cerințe preliminare:** `adb`, `libopus` + `pkg-config` (la compilarea din sursă; Rust **1.85+**), un dispozitiv sau emulator Android cu depanare USB activată și un cont **ChatGPT Pro / ProMax**.
+**Cerințe preliminare:** `adb`, `libopus` + `pkg-config` (la compilarea din sursă; Rust **1.85+**), un dispozitiv sau emulator Android cu depanare USB activată și un **abonament ChatGPT plătit activ (Plus, Pro sau ProMax)**.
 
 ### 1. Instalare
 
@@ -324,7 +322,7 @@ Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` 
 
 ### Autentificare
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
-  - Implicit OAuth 2.0 PKCE în browser către ChatGPT (URL clicabil, pagină locală de callback pe `localhost:1455/auth/callback` și notificare dacă abonamentul este sub Pro). `--manual` lipește URL-ul de callback pe gazde SSH/headless; `--force` se autentifică din nou chiar dacă există credențiale valide; `--status` afișează abonamentul/expirarea/calea și iese cu cod diferit de zero dacă nu ești autentificat.
+  - Implicit OAuth 2.0 PKCE în browser către ChatGPT (URL clicabil, pagină locală de callback pe `localhost:1455/auth/callback` și notificare pentru conturile Free sau fără abonament activ). `--manual` lipește URL-ul de callback pe gazde SSH/headless; `--force` se autentifică din nou chiar dacă există credențiale valide; `--status` afișează abonamentul/expirarea/calea și iese cu cod diferit de zero dacă nu ești autentificat.
 - **`skyphone logout`**
   - Șterge credențialele salvate în `~/.skyphone/`; refuză ștergerea căilor externe `--auth-file`.
 
@@ -363,7 +361,7 @@ Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` 
 ## Cerințe preliminare și limite
 
 - **scrcpy-server v5.1:** Descărcat automat la prima utilizare în `~/.skyphone/bin/scrcpy-server-v5.1` cu verificare SHA-256 (`SKYPHONE_SCRCPY_SERVER` pentru suprascriere sau `skyphone doctor --prefetch`).
-- **Abonament ChatGPT:** `/realtime/sd` returnează **HTTP 403** pe conturile Plus (verificat în decembrie 2026); **Pro / ProMax** este necesar pentru sesiunile conduse de model.
+- **Abonament ChatGPT:** **ChatGPT Plus, Pro și ProMax** sunt toate acceptate pentru sesiunile `/realtime/sd`; este necesar un abonament ChatGPT plătit activ (conturile Free nu acceptă controlul Skydive în timp real).
 - **Codec video Skydive:** răspunsurile SDP `/realtime/sd` negociază în prezent **doar H.264** — păstrează `--video-codec h264` pentru sesiunile Skydive. H.265 este suportat pentru `--dry-run` și punctele finale care negociază H.265 în răspunsul SDP.
 - **Setări de securitate ale producătorilor Android (video funcționează, atingerile nu au efect):**
   - **Xiaomi / Redmi / POCO:** activează *Depanare USB (Setări de securitate)* în Opțiuni dezvoltator.
@@ -383,7 +381,7 @@ Indicatori globali (înainte sau după orice subcomandă): `--auth-file <path>` 
 <details>
 <summary><strong>Pot folosi skyphone cu ChatGPT Plus sau o cheie API?</strong></summary>
 
-Controlul în timp real apelează punctul final `/realtime/sd` din ChatGPT folosind autentificarea ta ChatGPT (OAuth în browser sau credențiale Codex CLI importate), nu o cheie API de platformă. Începând cu decembrie 2026, conturile Plus primesc HTTP `403 forbidden`; este necesar **ChatGPT Pro / ProMax**. Instrumentele MCP directe (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) nu folosesc Skydive și funcționează fără abonament.
+Da — **ChatGPT Plus, Pro și ProMax** funcționează toate cu un abonament ChatGPT plătit activ. Controlul în timp real apelează punctul final `/realtime/sd` din ChatGPT folosind autentificarea ta ChatGPT (OAuth în browser sau credențiale Codex CLI importate), nu o cheie API de platformă. Conturile Free au nevoie de un abonament plătit pentru sesiunile Skydive. Instrumentele MCP directe (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) nu folosesc Skydive și funcționează fără abonament.
 </details>
 
 <details>

@@ -468,7 +468,8 @@ impl SessionObserver for DesktopObserver {
 pub fn clean_error_message(raw: &str) -> String {
     let lower = raw.to_ascii_lowercase();
     if lower.contains("403") || lower.contains("forbidden") {
-        "ChatGPT Pro or ProMax is required for live Skydive control (received HTTP 403).".to_owned()
+        "Live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax) (received HTTP 403)."
+            .to_owned()
     } else if lower.contains("not signed in")
         || lower.contains("credentials") && lower.contains("expired")
     {
@@ -495,7 +496,8 @@ mod tests {
 
     #[test]
     fn error_messages_are_actionable_and_truncated() {
-        assert!(clean_error_message("handshake failed: HTTP 403").contains("Pro or ProMax"));
+        assert!(clean_error_message("handshake failed: HTTP 403")
+            .contains("paid ChatGPT subscription (Plus, Pro, or ProMax)"));
         assert!(clean_error_message("adb not found in PATH").contains("platform-tools"));
         assert!(clean_error_message("WebDriverAgent at 127.0.0.1 failed").contains("8100"));
         assert_eq!(clean_error_message("first line\nsecond"), "first line");

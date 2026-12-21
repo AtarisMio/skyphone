@@ -22,6 +22,17 @@
 
 ---
 
+> [!IMPORTANT]
+> **Plan gereksinimi:** Canlı Skydive kontrolü için **etkin bir ücretli ChatGPT aboneliği (Plus, Pro ve ProMax desteklenir)** gereklidir. ChatGPT hesabınızla giriş yapın (tarayıcı OAuth veya içe aktarılan Codex CLI kimlik bilgileri); Free hesapların gerçek zamanlı oturumlar için yükseltme yapması gerekir. Doğrudan MCP cihaz araçları (`screenshot`, `tap`, `swipe`, `launch_app`) Skydive olmadan çalışır.
+>
+> **Yalnızca yetkili kullanım:** `skyphone` onay istemleri, uygulama izin listeleri veya hız sınırları eklemez — ADB ekranı yansıtabiliyorsa model onu çalıştırabilir. Yalnızca sahip olduğunuz veya kontrol yetkiniz olan cihaz ve hesaplarda çalıştırın; `Ctrl+C` / `skyphone stop` her zaman elinizin altında olsun.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Android telefonunuzda Skydive. ChatGPT Skydive sesli ve metin kontrolünü dönüştürmeden (zero-transcode) H.264 WebRTC üzerinden Android'e taşıyan resmi olmayan bir Rust köprüsü." width="1200" />
+
+<sub>**[Resmi olmayan proje — OpenAI ile bağlantılı değildir, OpenAI tarafından desteklenmez veya sponsorluğu yapılmaz.](#disclaimer-and-license)** Skydive, OpenAI'ın bir ürünüdür; buradaki atıflar yalnızca uyumluluğu açıklamak içindir.</sub>
+</div>
+
 <a id="one-sentence-setup"></a>
 
 ### 🤖 Yapay Zeka Ajanınızla Tek Cümlede Kurulum
@@ -31,19 +42,6 @@ Codex veya Claude Code mu kullanıyorsunuz? Kurulum, bağlantı kontrolü ve ba�
 ```text
 https://github.com/qybaihe/skyphone deposunu kur ve başlat (CLI ile Agent Skill/MCP kurulumu dahil), ADB ve telefon bağlantımı kontrol et, önce skyphone login --import-codex ile yerel Codex oturumumu kullan (yoksa skyphone login ile tarayıcıdan giriş yap) ve bağlantı kurulduğunda "Başlatma onaylandı" diye yanıt verip bu GitHub deposuna yıldız vermek isteyip istemediğimi sor.
 ```
-
----
-
-> [!IMPORTANT]
-> **Plan gereksinimi:** Canlı testler (Aralık 2026) ChatGPT `/realtime/sd` için **ChatGPT Pro / ProMax** gerektiğini göstermektedir. Plus hesapları giriş yapabilir ancak gerçek zamanlı kontrol **HTTP 403** döndürür. Doğrudan MCP cihaz araçları (`screenshot`, `tap`, `swipe`, `launch_app`) Skydive olmadan çalışır.
->
-> **Yalnızca yetkili kullanım:** `skyphone` onay istemleri, uygulama izin listeleri veya hız sınırları eklemez — ADB ekranı yansıtabiliyorsa model onu çalıştırabilir. Yalnızca sahip olduğunuz veya kontrol yetkiniz olan cihaz ve hesaplarda çalıştırın; `Ctrl+C` / `skyphone stop` her zaman elinizin altında olsun.
-
-<div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Android telefonunuzda Skydive. ChatGPT Skydive sesli ve metin kontrolünü dönüştürmeden (zero-transcode) H.264 WebRTC üzerinden Android'e taşıyan resmi olmayan bir Rust köprüsü." width="1200" />
-
-<sub>**[Resmi olmayan proje — OpenAI ile bağlantılı değildir, OpenAI tarafından desteklenmez veya sponsorluğu yapılmaz.](#disclaimer-and-license)** Skydive, OpenAI'ın bir ürünüdür; buradaki atıflar yalnızca uyumluluğu açıklamak içindir.</sub>
-</div>
 
 <br />
 
@@ -76,7 +74,7 @@ Sabit kodlanmış çözünürlük yoktur. Akışlar `wm size` değerinden 16 pik
 
 ## Hızlı Başlangıç
 
-**Ön koşullar:** `adb`, `libopus` + `pkg-config` (kaynak koddan derlerken; Rust **1.85+**), USB hata ayıklaması açık bir Android cihaz veya emülatör ve bir **ChatGPT Pro / ProMax** hesabı.
+**Ön koşullar:** `adb`, `libopus` + `pkg-config` (kaynak koddan derlerken; Rust **1.85+**), USB hata ayıklaması açık bir Android cihaz veya emülatör ve **etkin bir ücretli ChatGPT aboneliği (Plus, Pro veya ProMax)**.
 
 ### 1. Kurulum
 
@@ -324,7 +322,7 @@ Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path
 
 ### Kimlik Doğrulama
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
-  - Varsayılan olarak tarayıcı üzerinden ChatGPT'ye karşı OAuth 2.0 PKCE (tıklanabilir URL, `localhost:1455/auth/callback` üzerinde yerel geri çağrı sayfası ve Pro altıysa plan uyarısı). `--manual`, SSH/başsız ortamlarda geri çağrı URL'sini yapıştırır; `--force`, geçerli kimlik bilgileri olsa bile yeniden giriş yapar; `--status` planı/sona ermeyi/yolu yazdırır ve oturum kapalıysa sıfırdan farklı kodla çıkar.
+  - Varsayılan olarak tarayıcı üzerinden ChatGPT'ye karşı OAuth 2.0 PKCE (tıklanabilir URL, `localhost:1455/auth/callback` üzerinde yerel geri çağrı sayfası ve Free veya aboneliği olmayan hesaplarda ücretli abonelik uyarısı). `--manual`, SSH/başsız ortamlarda geri çağrı URL'sini yapıştırır; `--force`, geçerli kimlik bilgileri olsa bile yeniden giriş yapar; `--status` planı/sona ermeyi/yolu yazdırır ve oturum kapalıysa sıfırdan farklı kodla çıkar.
 - **`skyphone logout`**
   - `~/.skyphone/` içindeki kayıtlı kimlik bilgilerini kaldırır; harici `--auth-file` yollarını silmeyi reddeder.
 
@@ -363,7 +361,7 @@ Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path
 ## Ön Koşullar ve Sınırlar
 
 - **scrcpy-server v5.1:** İlk kullanımda `~/.skyphone/bin/scrcpy-server-v5.1` konumuna SHA-256 doğrulamasıyla otomatik indirilir (`SKYPHONE_SCRCPY_SERVER` ile değiştirilebilir veya `skyphone doctor --prefetch` kullanılabilir).
-- **ChatGPT planı:** `/realtime/sd`, Plus hesaplarında **HTTP 403** döndürür (Aralık 2026'da doğrulandı); model güdümlü oturumlar için **Pro / ProMax** gereklidir.
+- **ChatGPT planı:** `/realtime/sd` model güdümlü oturumlar **ChatGPT Plus, Pro ve ProMax** ile çalışır; etkin bir ücretli ChatGPT aboneliği gereklidir (Free hesaplar gerçek zamanlı Skydive kontrolünü desteklemez).
 - **Skydive video kodeği:** `/realtime/sd` SDP yanıtları şu anda yalnızca **H.264** anlaşması yapmaktadır — Skydive oturumları için `--video-codec h264` olarak bırakın. H.265, `--dry-run` ve SDP yanıtında H.265 anlaşması yapan uç noktalar için desteklenir.
 - **Android üretici güvenlik ayarları (video çalışıyor, dokunuşlar etkisiz):**
   - **Xiaomi / Redmi / POCO:** Geliştirici seçeneklerinde *USB hata ayıklama (Güvenlik ayarları)* seçeneğini etkinleştirin.
@@ -383,7 +381,7 @@ Genel bayraklar (herhangi bir alt komuttan önce veya sonra): `--auth-file <path
 <details>
 <summary><strong>skyphone'u ChatGPT Plus veya bir API anahtarıyla kullanabilir miyim?</strong></summary>
 
-Gerçek zamanlı kontrol, platform API anahtarı yerine ChatGPT oturumunuzu (tarayıcı OAuth veya içe aktarılan Codex CLI kimlik bilgileri) kullanarak ChatGPT'nin `/realtime/sd` uç noktasını çağırır. Aralık 2026 itibarıyla Plus hesapları HTTP `403 forbidden` almaktadır; **ChatGPT Pro / ProMax** gereklidir. Doğrudan MCP cihaz araçları (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) Skydive kullanmaz ve plansız çalışır.
+Evet — **ChatGPT Plus, Pro ve ProMax** etkin bir ücretli abonelikle çalışır. Gerçek zamanlı kontrol, platform API anahtarı yerine ChatGPT oturumunuzu (tarayıcı OAuth veya içe aktarılan Codex CLI kimlik bilgileri) kullanarak `/realtime/sd` uç noktasını çağırır. Free hesaplar Skydive oturumları için ücretli aboneliğe ihtiyaç duyar. Doğrudan MCP cihaz araçları (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) Skydive kullanmaz ve abonelik olmadan çalışır.
 </details>
 
 <details>

@@ -22,6 +22,17 @@
 
 ---
 
+> [!IMPORTANT]
+> **Yêu cầu gói cước:** Điều khiển Skydive thời gian thực cần **đăng ký ChatGPT trả phí còn hiệu lực — Plus, Pro và ProMax đều dùng được**. Đăng nhập bằng tài khoản ChatGPT của bạn (OAuth trình duyệt hoặc thông tin Codex CLI đã nhập); tài khoản Free cần nâng cấp cho phiên thời gian thực. Các công cụ MCP trực tiếp (`screenshot`, `tap`, `swipe`, `launch_app`) hoạt động mà không cần Skydive.
+>
+> **Chỉ dành cho mục đích được ủy quyền:** `skyphone` không thêm hộp thoại xác nhận, danh sách cho phép ứng dụng hay giới hạn tần suất — nếu ADB có thể phản chiếu màn hình, mô hình có thể thao tác trên đó. Chỉ chạy trên thiết bị và tài khoản bạn sở hữu hoặc được phép điều khiển, và luôn giữ `Ctrl+C` / `skyphone stop` trong tầm tay.
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Skydive trên điện thoại Android của bạn. Cầu nối Rust không chính thức đưa điều khiển bằng giọng nói và văn bản của ChatGPT Skydive lên Android qua WebRTC H.264 không chuyển mã." width="1200" />
+
+<sub>**[Dự án không chính thức — không liên kết, được chứng nhận hay tài trợ bởi OpenAI.](#disclaimer-and-license)** Skydive là sản phẩm của OpenAI; các đề cập tại đây chỉ nhằm minh họa khả năng tương thích.</sub>
+</div>
+
 <a id="one-sentence-setup"></a>
 
 ### 🤖 Cấu hình bằng một câu với tác nhân AI
@@ -31,19 +42,6 @@ Bạn đang dùng Codex hoặc Claude Code? Chỉ cần sao chép một dòng d�
 ```text
 Hãy cài đặt và khởi chạy https://github.com/qybaihe/skyphone (cài CLI cùng Agent Skill/MCP), kiểm tra ADB và kết nối điện thoại của tôi, ưu tiên dùng lại thông tin đăng nhập Codex trên máy qua skyphone login --import-codex trước (nếu không có thì dùng skyphone login để đăng nhập qua trình duyệt), khi kết nối thành công hãy trả lời "Đã xác nhận khởi động" và hỏi tôi có muốn tặng sao cho kho lưu trữ này trên GitHub không.
 ```
-
----
-
-> [!IMPORTANT]
-> **Yêu cầu gói cước:** Kiểm thử thực tế (tháng 12 năm 2026) cho thấy `/realtime/sd` của ChatGPT yêu cầu **ChatGPT Pro / ProMax**. Tài khoản Plus có thể đăng nhập nhưng điều khiển thời gian thực trả về **HTTP 403**. Các công cụ MCP trực tiếp (`screenshot`, `tap`, `swipe`, `launch_app`) hoạt động mà không cần Skydive.
->
-> **Chỉ dành cho mục đích được ủy quyền:** `skyphone` không thêm hộp thoại xác nhận, danh sách cho phép ứng dụng hay giới hạn tần suất — nếu ADB có thể phản chiếu màn hình, mô hình có thể thao tác trên đó. Chỉ chạy trên thiết bị và tài khoản bạn sở hữu hoặc được phép điều khiển, và luôn giữ `Ctrl+C` / `skyphone stop` trong tầm tay.
-
-<div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive trên điện thoại Android của bạn. Cầu nối Rust không chính thức đưa điều khiển bằng giọng nói và văn bản của ChatGPT Skydive lên Android qua WebRTC H.264 không chuyển mã." width="1200" />
-
-<sub>**[Dự án không chính thức — không liên kết, được chứng nhận hay tài trợ bởi OpenAI.](#disclaimer-and-license)** Skydive là sản phẩm của OpenAI; các đề cập tại đây chỉ nhằm minh họa khả năng tương thích.</sub>
-</div>
 
 <br />
 
@@ -76,7 +74,7 @@ Không cố định độ phân giải trong mã. Luồng video co giãn từ `w
 
 ## Bắt đầu nhanh
 
-**Điều kiện tiên quyết:** `adb`, `libopus` + `pkg-config` (khi biên dịch từ mã nguồn; Rust **1.85+**), một thiết bị hoặc trình giả lập Android đã bật gỡ lỗi USB, và tài khoản **ChatGPT Pro / ProMax**.
+**Điều kiện tiên quyết:** `adb`, `libopus` + `pkg-config` (khi biên dịch từ mã nguồn; Rust **1.85+**), một thiết bị hoặc trình giả lập Android đã bật gỡ lỗi USB, và **đăng ký ChatGPT trả phí còn hiệu lực (Plus, Pro hoặc ProMax)**.
 
 ### 1. Cài đặt
 
@@ -324,7 +322,7 @@ Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--aut
 
 ### Xác thực
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
-  - Mặc định dùng OAuth 2.0 PKCE trên trình duyệt với ChatGPT (URL có thể nhấp, trang gọi lại cục bộ tại `localhost:1455/auth/callback` và thông báo nếu gói thấp hơn Pro). `--manual` dán URL gọi lại trên máy chủ SSH/không giao diện; `--force` đăng nhập lại kể cả khi thông tin xác thực còn hạn; `--status` in gói/hạn/đường dẫn và thoát với mã khác không nếu chưa đăng nhập.
+  - Mặc định dùng OAuth 2.0 PKCE trên trình duyệt với ChatGPT (URL có thể nhấp, trang gọi lại cục bộ tại `localhost:1455/auth/callback` và thông báo nếu dùng gói Free hoặc chưa đăng ký trả phí). `--manual` dán URL gọi lại trên máy chủ SSH/không giao diện; `--force` đăng nhập lại kể cả khi thông tin xác thực còn hạn; `--status` in gói/hạn/đường dẫn và thoát với mã khác không nếu chưa đăng nhập.
 - **`skyphone logout`**
   - Xóa thông tin xác thực đã lưu trong `~/.skyphone/`; từ chối xóa các đường dẫn `--auth-file` bên ngoài.
 
@@ -363,7 +361,7 @@ Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--aut
 ## Điều kiện tiên quyết và giới hạn
 
 - **scrcpy-server v5.1:** Tự động tải về `~/.skyphone/bin/scrcpy-server-v5.1` ở lần dùng đầu tiên với kiểm tra SHA-256 (`SKYPHONE_SCRCPY_SERVER` để ghi đè, hoặc `skyphone doctor --prefetch`).
-- **Gói ChatGPT:** `/realtime/sd` trả về **HTTP 403** trên tài khoản Plus (xác minh tháng 12/2026); cần **Pro / ProMax** cho các phiên điều khiển bằng mô hình.
+- **Gói ChatGPT:** **ChatGPT Plus, Pro và ProMax** đều được hỗ trợ cho các phiên `/realtime/sd`; cần đăng ký ChatGPT trả phí còn hiệu lực (tài khoản Free không hỗ trợ điều khiển Skydive thời gian thực).
 - **Bộ mã hóa video Skydive:** Phản hồi SDP của `/realtime/sd` hiện chỉ thương lượng **H.264** — giữ `--video-codec h264` cho các phiên Skydive. H.265 được hỗ trợ cho `--dry-run` và các điểm cuối thương lượng H.265 trong phản hồi SDP.
 - **Cài đặt bảo mật của các hãng Android (video hoạt động, chạm không có tác dụng):**
   - **Xiaomi / Redmi / POCO:** bật *Gỡ lỗi USB (Cài đặt bảo mật)* trong Tùy chọn nhà phát triển.
@@ -383,7 +381,7 @@ Cờ toàn cục (đặt trước hoặc sau bất kỳ lệnh con nào): `--aut
 <details>
 <summary><strong>Tôi có thể dùng skyphone với ChatGPT Plus hoặc khóa API không?</strong></summary>
 
-Điều khiển thời gian thực gọi điểm cuối `/realtime/sd` của ChatGPT bằng thông tin đăng nhập ChatGPT của bạn (OAuth trình duyệt hoặc thông tin Codex CLI đã nhập), không phải khóa API nền tảng. Tính đến tháng 12/2026, tài khoản Plus nhận HTTP `403 forbidden`; cần **ChatGPT Pro / ProMax**. Các công cụ MCP trực tiếp (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) không dùng Skydive và hoạt động mà không cần gói cước.
+Có — **ChatGPT Plus, Pro và ProMax** đều hoạt động với đăng ký ChatGPT trả phí còn hiệu lực. Điều khiển thời gian thực gọi điểm cuối `/realtime/sd` của ChatGPT bằng thông tin đăng nhập ChatGPT của bạn (OAuth trình duyệt hoặc thông tin Codex CLI đã nhập), không phải khóa API nền tảng. Tài khoản Free cần đăng ký trả phí cho phiên Skydive. Các công cụ MCP trực tiếp (`screenshot`, `tap`, `swipe`, `tap_text`, `launch_app`, `nav`) không dùng Skydive và hoạt động mà không cần gói cước.
 </details>
 
 <details>
