@@ -85,71 +85,156 @@
 
     <!-- Official skyphone vector logo (docs/assets/logo.svg inlined for self-containment) -->
     <defs>
-    <linearGradient id="logo_frostBg" x1="15%" y1="0%" x2="85%" y2="100%">
+    <linearGradient id="logo_glassBase" x1="12%" y1="0%" x2="88%" y2="100%">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="48%" stop-color="#eef5ff" />
-      <stop offset="100%" stop-color="#d3e3fa" />
+      <stop offset="34%" stop-color="#f7fbff" />
+      <stop offset="70%" stop-color="#eaf2fd" />
+      <stop offset="100%" stop-color="#dce9fb" />
     </linearGradient>
-    <radialGradient id="logo_ambientHalo" cx="50%" cy="46%" r="52%">
-      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.48" />
-      <stop offset="65%" stop-color="#93c5fd" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0" />
+    <linearGradient id="logo_outerRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="42%" stop-color="#c9ddf7" />
+      <stop offset="100%" stop-color="#9fc0ec" />
+    </linearGradient>
+    <linearGradient id="logo_rimSpecular" x1="8%" y1="0%" x2="92%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="38%" stop-color="#ffffff" stop-opacity="0.96" />
+      <stop offset="72%" stop-color="#e0f2fe" stop-opacity="0.62" />
+      <stop offset="100%" stop-color="#bfdbfe" stop-opacity="0.38" />
+    </linearGradient>
+    <linearGradient id="logo_rimBevel" x1="92%" y1="100%" x2="8%" y2="0%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.5" />
+      <stop offset="48%" stop-color="#bae6fd" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.75" />
+    </linearGradient>
+    <linearGradient id="logo_glassSheen" x1="15%" y1="0%" x2="65%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="logo_ambientHalo" cx="50%" cy="47%" r="54%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.5" />
+      <stop offset="58%" stop-color="#93c5fd" stop-opacity="0.2" />
+      <stop offset="86%" stop-color="#c7d2fe" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#c7d2fe" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="logo_phoneAurora" x1="72%" y1="6%" x2="22%" y2="96%">
-      <stop offset="0%" stop-color="#a5f3fc" />
-      <stop offset="26%" stop-color="#38bdf8" />
-      <stop offset="62%" stop-color="#2563eb" />
-      <stop offset="100%" stop-color="#4338ca" />
+    <linearGradient id="logo_phoneAurora" x1="74%" y1="4%" x2="20%" y2="96%">
+      <stop offset="0%" stop-color="#cffafe" />
+      <stop offset="18%" stop-color="#67e8f9" />
+      <stop offset="40%" stop-color="#38bdf8" />
+      <stop offset="66%" stop-color="#2563eb" />
+      <stop offset="86%" stop-color="#4338ca" />
+      <stop offset="100%" stop-color="#312e81" />
     </linearGradient>
-    <radialGradient id="logo_screenBloom" cx="42%" cy="34%" r="68%">
-      <stop offset="0%" stop-color="#e6ffff" stop-opacity="0.95" />
-      <stop offset="38%" stop-color="#67e8f9" stop-opacity="0.52" />
-      <stop offset="78%" stop-color="#3b82f6" stop-opacity="0.08" />
+    <radialGradient id="logo_screenBloom" cx="34%" cy="24%" r="72%">
+      <stop offset="0%" stop-color="#f0fdff" stop-opacity="0.94" />
+      <stop offset="26%" stop-color="#a5f3fc" stop-opacity="0.62" />
+      <stop offset="56%" stop-color="#38bdf8" stop-opacity="0.24" />
+      <stop offset="82%" stop-color="#3b82f6" stop-opacity="0.05" />
       <stop offset="100%" stop-color="#312e81" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="logo_glassRim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="50%" stop-color="#cffafe" />
-      <stop offset="100%" stop-color="#60a5fa" />
+    <radialGradient id="logo_deepBloom" cx="56%" cy="68%" r="56%">
+      <stop offset="0%" stop-color="#0f2463" stop-opacity="0.34" />
+      <stop offset="55%" stop-color="#1e3a8a" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="logo_frameEdge" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#f0fdff" />
+      <stop offset="34%" stop-color="#cffafe" />
+      <stop offset="70%" stop-color="#7dd3fc" />
+      <stop offset="100%" stop-color="#818cf8" />
     </linearGradient>
-    <filter id="logo_outerBloom" x="-35%" y="-25%" width="170%" height="150%">
+    <linearGradient id="logo_diveArcGrad" gradientUnits="userSpaceOnUse" x1="316" y1="164" x2="256" y2="262">
+      <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.78" />
+      <stop offset="45%" stop-color="#f0fdff" stop-opacity="0.96" />
+      <stop offset="100%" stop-color="#ffffff" />
+    </linearGradient>
+    <linearGradient id="logo_rippleOuter" x1="20%" y1="10%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+      <stop offset="55%" stop-color="#e0f2fe" stop-opacity="0.48" />
+      <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0.28" />
+    </linearGradient>
+    <radialGradient id="logo_orbCore" cx="38%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#1e40af" />
+      <stop offset="55%" stop-color="#0f2463" />
+      <stop offset="100%" stop-color="#081438" />
+    </radialGradient>
+    <radialGradient id="logo_orbSpec" cx="40%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#67e8f9" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </radialGradient>
+    <clipPath id="logo_squircleClip">
+      <rect x="12" y="12" width="488" height="488" rx="114" />
+    </clipPath>
+    <filter id="logo_outerGlow" x="-40%" y="-30%" width="180%" height="160%">
       <feGaussianBlur stdDeviation="14" />
     </filter>
-  </defs>
+    <filter id="logo_phoneShadow" x="-35%" y="-20%" width="170%" height="155%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="18" result="blurWide" />
+      <feOffset in="blurWide" dy="18" result="offWide" />
+      <feFlood flood-color="#1e3a8a" flood-opacity="0.16" result="colWide" />
+      <feComposite in="colWide" in2="offWide" operator="in" result="shWide" />
+      <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="blurTight" />
+      <feOffset in="blurTight" dy="7" result="offTight" />
+      <feFlood flood-color="#1d4ed8" flood-opacity="0.2" result="colTight" />
+      <feComposite in="colTight" in2="offTight" operator="in" result="shTight" />
+      <feMerge>
+        <feMergeNode in="shWide" />
+        <feMergeNode in="shTight" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="logo_arcGlow" x="-60%" y="-40%" width="220%" height="180%">
+      <feGaussianBlur stdDeviation="4" />
+    </filter>
+  
+    </defs>
     <g id="skyphoneLogo">
+      <rect x="13" y="13" width="486" height="486" rx="113" fill="url(#logo_glassBase)" stroke="url(#logo_outerRim)" stroke-width="2" />
+        <g clip-path="url(#logo_squircleClip)">
+          <rect x="12" y="12" width="488" height="488" rx="114" fill="url(#logo_ambientHalo)" />
+          <path d="M 12 12 H 500 V 176 C 368 232, 188 218, 12 292 Z" fill="url(#logo_glassSheen)" opacity="0.65" />
+        </g>
+        <rect x="16.5" y="16.5" width="479" height="479" rx="109.5" fill="none" stroke="url(#logo_rimSpecular)" stroke-width="4" />
+        <rect x="20.5" y="20.5" width="471" height="471" rx="105.5" fill="none" stroke="url(#logo_rimBevel)" stroke-width="1.25" />
       
-
-  <!-- Frosted ice-blue glass squircle -->
-  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#logo_frostBg)" stroke="#bdd2ee" stroke-width="2" />
-  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#logo_ambientHalo)" />
-  <rect x="13" y="13" width="486" height="486" rx="111" fill="none" stroke="#ffffff" stroke-opacity="0.92" stroke-width="5" />
-
-  <!-- Soft cyan aura behind phone -->
-  <rect x="142" y="68" width="228" height="376" rx="58" fill="#38bdf8" opacity="0.45" filter="url(#logo_outerBloom)" />
-
-  <!-- Luminous glass phone -->
-  <rect x="142" y="68" width="228" height="376" rx="58" fill="url(#logo_phoneAurora)" />
-  <rect x="142" y="68" width="228" height="376" rx="58" fill="url(#logo_screenBloom)" />
-  <rect x="145" y="71" width="222" height="370" rx="55" fill="none" stroke="url(#logo_glassRim)" stroke-width="7" />
-  <rect x="158" y="84" width="196" height="344" rx="44" fill="none" stroke="#e0f2fe" stroke-opacity="0.45" stroke-width="2.5" />
-
-  <!-- Speaker / sensor island -->
-  <rect x="214" y="96" width="84" height="18" rx="9" fill="#0f2060" fill-opacity="0.42" />
-  <rect x="214" y="96" width="84" height="18" rx="9" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5" />
-
-  <!-- Diving light arc landing into the tap point -->
-  <path d="M 316 166 C 326 206, 298 236, 266 252" fill="none" stroke="#ffffff" stroke-opacity="0.94" stroke-width="10" stroke-linecap="round" />
-  <path d="M 316 166 L 319 184 M 316 166 L 299 171" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-
-  <!-- Minimal tap ripple + deep sapphire focal orb -->
-  <circle cx="256" cy="262" r="50" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="6" />
-  <circle cx="256" cy="262" r="34" fill="#e0f2fe" fill-opacity="0.28" />
-  <circle cx="256" cy="262" r="24" fill="#0b1e54" />
-  <circle cx="248" cy="254" r="6.5" fill="#38bdf8" opacity="0.75" />
-
-  <!-- Home indicator -->
-  <rect x="218" y="406" width="76" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.8" />
-
+        
+        <rect x="144" y="66" width="224" height="380" rx="56" fill="#38bdf8" opacity="0.38" filter="url(#logo_outerGlow)" />
+      
+        
+        <g filter="url(#logo_phoneShadow)">
+          
+          <rect x="140" y="140" width="5" height="30" rx="2.5" fill="#bae6fd" fill-opacity="0.75" />
+          <rect x="140" y="178" width="5" height="30" rx="2.5" fill="#bae6fd" fill-opacity="0.75" />
+          <rect x="367" y="156" width="5" height="44" rx="2.5" fill="#bae6fd" fill-opacity="0.75" />
+      
+          <rect x="144" y="66" width="224" height="380" rx="56" fill="url(#logo_phoneAurora)" />
+          <rect x="144" y="66" width="224" height="380" rx="56" fill="url(#logo_screenBloom)" />
+          <rect x="144" y="66" width="224" height="380" rx="56" fill="url(#logo_deepBloom)" />
+          <rect x="145.25" y="67.25" width="221.5" height="377.5" rx="54.75" fill="none" stroke="url(#logo_frameEdge)" stroke-width="2.5" />
+          <rect x="155" y="77" width="202" height="358" rx="45" fill="none" stroke="#e0f2fe" stroke-opacity="0.44" stroke-width="2" />
+        </g>
+      
+        
+        <rect x="220" y="91" width="72" height="16" rx="8" fill="#0b1c4d" fill-opacity="0.52" />
+        <rect x="220.75" y="91.75" width="70.5" height="14.5" rx="7.25" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="1.25" />
+        <circle cx="275" cy="99" r="2.6" fill="#7dd3fc" fill-opacity="0.65" />
+      
+        
+        <path d="M 310.7 160.9 C 311.4 164.1 314.6 173.8 315.0 180.1 C 315.4 186.4 314.7 192.5 313.1 198.5 C 311.5 204.5 308.9 210.5 305.5 216.2 C 302.1 221.9 297.8 227.5 292.9 232.8 C 288.0 238.1 282.2 243.2 276.0 248.1 C 269.8 252.9 259.2 259.4 255.8 261.6 Q 255.6 262.2 256.2 262.4 L 277.4 249.9 C 280.4 247.5 290.1 240.6 295.5 235.4 C 300.8 230.2 305.7 224.7 309.6 218.8 C 313.5 213.0 316.8 206.8 318.9 200.3 C 321.0 193.8 322.4 186.9 322.3 179.9 C 322.2 172.9 319.2 161.7 318.5 158.1 Q 313.2 155.6 310.7 160.9 Z" fill="#7dd3fc" fill-opacity="0.7" filter="url(#logo_arcGlow)" />
+        <path d="M 310.7 160.9 C 311.4 164.1 314.6 173.8 315.0 180.1 C 315.4 186.4 314.7 192.5 313.1 198.5 C 311.5 204.5 308.9 210.5 305.5 216.2 C 302.1 221.9 297.8 227.5 292.9 232.8 C 288.0 238.1 282.2 243.2 276.0 248.1 C 269.8 252.9 259.2 259.4 255.8 261.6 Q 255.6 262.2 256.2 262.4 L 277.4 249.9 C 280.4 247.5 290.1 240.6 295.5 235.4 C 300.8 230.2 305.7 224.7 309.6 218.8 C 313.5 213.0 316.8 206.8 318.9 200.3 C 321.0 193.8 322.4 186.9 322.3 179.9 C 322.2 172.9 319.2 161.7 318.5 158.1 Q 313.2 155.6 310.7 160.9 Z" fill="url(#logo_diveArcGrad)" />
+        <path d="M 315.8 162.2 L 321.2 183 M 315.8 162.2 L 296.8 168" fill="none" stroke="#ffffff" stroke-opacity="0.96" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+      
+        
+        <circle cx="256" cy="262" r="57" fill="none" stroke="url(#logo_rippleOuter)" stroke-width="3.5" />
+        <circle cx="256" cy="262" r="40" fill="none" stroke="#ffffff" stroke-opacity="0.88" stroke-width="4" />
+        <circle cx="256" cy="262" r="33" fill="#e0f2fe" fill-opacity="0.22" />
+        <circle cx="256" cy="262" r="21" fill="url(#logo_orbCore)" stroke="#e0f2fe" stroke-opacity="0.88" stroke-width="1.75" />
+        <circle cx="249.5" cy="255.5" r="5.5" fill="url(#logo_orbSpec)" />
+      
+        
+        <rect x="222" y="411" width="68" height="6" rx="3" fill="#ffffff" fill-opacity="0.86" />
     </g>
 
     <path id="sdPetalPath" d="M 37.71 0.00 C 37.90 0.96, 38.36 1.89, 38.90 2.92 C 39.44 3.94, 40.25 5.02, 40.97 6.17 C 41.68 7.33, 42.57 8.59, 43.21 9.86 C 43.85 11.14, 44.51 12.52, 44.83 13.83 C 45.15 15.14, 45.32 16.51, 45.16 17.72 C 45.00 18.94, 44.55 20.13, 43.87 21.12 C 43.18 22.12, 42.16 22.99, 41.04 23.70 C 39.92 24.40, 38.52 24.91, 37.16 25.33 C 35.80 25.76, 34.27 25.98, 32.90 26.24 C 31.53 26.49, 30.13 26.60, 28.95 26.86 C 27.76 27.11, 26.68 27.34, 25.77 27.77 C 24.87 28.21, 24.15 28.74, 23.51 29.49 C 22.88 30.23, 22.44 31.17, 21.97 32.23 C 21.51 33.30, 21.17 34.59, 20.71 35.88 C 20.26 37.16, 19.83 38.63, 19.23 39.93 C 18.63 41.23, 17.96 42.60, 17.14 43.67 C 16.32 44.74, 15.35 45.72, 14.30 46.36 C 13.25 46.99, 12.04 47.38, 10.83 47.47 C 9.63 47.55, 8.31 47.30, 7.06 46.86 C 5.82 46.42, 4.54 45.64, 3.36 44.85 C 2.18 44.05, 1.05 42.99, 0.00 42.08 C -1.05 41.17, -2.01 40.14, -2.95 39.38 C -3.89 38.61, -4.74 37.90, -5.65 37.46 C -6.55 37.03, -7.42 36.80, -8.39 36.77 C -9.37 36.74, -10.37 36.98, -11.50 37.28 C -12.62 37.58, -13.85 38.12, -15.14 38.56 C -16.42 39.01, -17.84 39.59, -19.23 39.93 C -20.62 40.28, -22.11 40.60, -23.46 40.63 C -24.81 40.65, -26.18 40.51, -27.33 40.08 C -28.48 39.66, -29.54 38.96, -30.36 38.06 C -31.17 37.17, -31.80 35.99, -32.23 34.74 C -32.67 33.49, -32.86 32.01, -32.97 30.59 C -33.08 29.17, -32.96 27.63, -32.90 26.24 C -32.84 24.84, -32.64 23.46, -32.62 22.24 C -32.61 21.03, -32.59 19.92, -32.81 18.94 C -33.04 17.96, -33.40 17.15, -33.98 16.36 C -34.56 15.58, -35.38 14.94, -36.31 14.25 C -37.25 13.56, -38.44 12.94, -39.59 12.21 C -40.74 11.48, -42.08 10.73, -43.21 9.86 C -44.34 8.99, -45.53 8.03, -46.39 6.99 C -47.25 5.95, -47.99 4.79, -48.38 3.63 C -48.76 2.46, -48.87 1.19, -48.69 0.00 C -48.50 -1.19, -47.96 -2.42, -47.26 -3.54 C -46.56 -4.66, -45.51 -5.73, -44.47 -6.70 C -43.43 -7.67, -42.15 -8.54, -41.02 -9.36 C -39.90 -10.19, -38.69 -10.89, -37.73 -11.64 C -36.77 -12.39, -35.89 -13.05, -35.27 -13.84 C -34.64 -14.63, -34.23 -15.42, -33.98 -16.36 C -33.73 -17.31, -33.74 -18.34, -33.78 -19.50 C -33.82 -20.67, -34.08 -21.98, -34.23 -23.34 C -34.37 -24.69, -34.62 -26.21, -34.65 -27.63 C -34.68 -29.06, -34.67 -30.59, -34.39 -31.91 C -34.11 -33.23, -33.67 -34.54, -33.00 -35.56 C -32.32 -36.59, -31.41 -37.47, -30.36 -38.06 C -29.31 -38.66, -28.01 -39.01, -26.70 -39.16 C -25.38 -39.30, -23.89 -39.15, -22.49 -38.95 C -21.08 -38.74, -19.60 -38.28, -18.26 -37.91 C -16.91 -37.55, -15.61 -37.04, -14.43 -36.76 C -13.24 -36.47, -12.17 -36.20, -11.17 -36.20 C -10.16 -36.21, -9.28 -36.37, -8.39 -36.77 C -7.50 -37.16, -6.70 -37.82, -5.81 -38.57 C -4.93 -39.33, -4.06 -40.35, -3.10 -41.31 C -2.13 -42.27, -1.10 -43.41, -0.00 -44.32 C 1.10 -45.23, 2.30 -46.18, 3.51 -46.78 C 4.71 -47.39, 6.01 -47.86, 7.23 -47.97 C 8.45 -48.08, 9.71 -47.91, 10.83 -47.47 C 11.96 -47.02, 13.04 -46.22, 13.97 -45.29 C 14.90 -44.35, 15.72 -43.09, 16.43 -41.86 C 17.14 -40.63, 17.71 -39.19, 18.26 -37.91 C 18.81 -36.63, 19.23 -35.30, 19.74 -34.20 C 20.26 -33.09, 20.71 -32.09, 21.34 -31.30 C 21.97 -30.52, 22.65 -29.94, 23.51 -29.49 C 24.38 -29.03, 25.39 -28.81, 26.53 -28.60 C 27.68 -28.38, 29.02 -28.34, 30.37 -28.18 C 31.72 -28.02, 33.25 -27.93, 34.65 -27.63 C 36.05 -27.34, 37.54 -26.99, 38.76 -26.43 C 39.99 -25.86, 41.16 -25.14, 42.01 -24.26 C 42.86 -23.37, 43.51 -22.28, 43.87 -21.12 C 44.22 -19.97, 44.26 -18.63, 44.11 -17.31 C 43.97 -16.00, 43.49 -14.58, 42.97 -13.26 C 42.46 -11.93, 41.68 -10.59, 41.02 -9.36 C 40.37 -8.13, 39.58 -6.97, 39.04 -5.89 C 38.50 -4.80, 38.00 -3.81, 37.78 -2.83 C 37.56 -1.85, 37.53 -0.96, 37.71 0.00 Z" />
