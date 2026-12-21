@@ -1,3 +1,4 @@
 /target
+/.wrangler/
 .DS_Store
 *.log
