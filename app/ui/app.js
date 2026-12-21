@@ -638,7 +638,7 @@ function applyStaticLocale() {
   els.noticeDismissBtn.setAttribute("aria-label", t("dismiss"));
 
   const segLabels = uiPrefs.lang === "zh"
-    ? { system: "跟随系统", light: "浅色", dark: "深色", default: "标准", ultrafast: "极速", low: "低", medium: "中", high: "高", xhigh: "最高", computer: t("macMic"), phone: t("phoneMic") }
+    ? { system: "自动", light: "浅色", dark: "深色", default: "标准", ultrafast: "极速", low: "低", medium: "中", high: "高", xhigh: "最高", computer: t("macMic"), phone: t("phoneMic") }
     : { system: "System", light: "Light", dark: "Dark", default: "Default", ultrafast: "Ultrafast", low: "Low", medium: "Med", high: "High", xhigh: "Max", computer: "Computer mic", phone: "Phone mic" };
   for (const btn of document.querySelectorAll(".segmented button[data-value]")) {
     const v = btn.dataset.value;
