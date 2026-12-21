@@ -563,7 +563,7 @@ body.is-live .hero-copy {
   text-transform: capitalize;
 }
 
-.plan-badge.non-pro {
+.plan-badge.unpaid {
   background: rgba(251, 191, 36, 0.1);
   border-color: rgba(251, 191, 36, 0.28);
   color: #fde68a;

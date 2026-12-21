@@ -179,7 +179,7 @@
               <span class="copy-label">Copy</span>
             </button>
           </div>
-          <p class="hero-note">Requires <a href="#compatibility">ChatGPT Pro / ProMax</a> for live Skydive sessions. Direct MCP tools work without sign-in.</p>
+          <p class="hero-note">Works with <a href="#compatibility">ChatGPT Plus, Pro, and ProMax</a> (active paid subscription required). Direct MCP tools work without sign-in.</p>
 
           <dl class="metrics-strip" aria-label="Measured performance metrics">
             <div class="metric">
@@ -747,9 +747,9 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted"># or 
 
         <div class="limits-grid">
           <div class="limit-callout glass-panel">
-            <span class="badge badge--amber">PLAN REQUIREMENT</span>
-            <h3>ChatGPT Pro / ProMax required for Skydive</h3>
-            <p>Live tests (December 2026) confirm ChatGPT <code>/realtime/sd</code> requires a <strong>ChatGPT Pro or ProMax</strong> plan. Plus accounts can sign in, but realtime control returns <strong>HTTP 403</strong>. Direct MCP tools (<code>screenshot</code>, <code>tap</code>, <code>swipe</code>, <code>launch_app</code>) do not use Skydive and work on any plan without sign-in.</p>
+            <span class="badge badge--cyan">PAID CHATGPT SUBSCRIPTION</span>
+            <h3>Works with ChatGPT Plus, Pro &amp; ProMax</h3>
+            <p>Live Skydive control works with an <strong>active paid ChatGPT subscription</strong> — <strong>Plus, Pro, and ProMax</strong> are all supported. Sign in with your ChatGPT account (browser OAuth or imported Codex CLI credentials); Free accounts require an upgrade for realtime sessions. Direct MCP tools (<code>screenshot</code>, <code>tap</code>, <code>swipe</code>, <code>launch_app</code>) do not use Skydive and work without sign-in.</p>
           </div>
           <div class="limit-callout glass-panel">
             <span class="badge badge--indigo">ANDROID SYSTEM DESIGN</span>
@@ -850,7 +850,7 @@ cd skyphone &amp;&amp; cargo install --path .</code></pre>
               <span class="faq-chevron" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Realtime control calls ChatGPT's <code>/realtime/sd</code> endpoint using your ChatGPT sign-in (browser OAuth or imported Codex CLI credentials), not a platform API key. As of December 2026, Plus accounts receive <code>HTTP 403 forbidden</code>; <strong>ChatGPT Pro / ProMax</strong> is required. Direct MCP device tools (<code>screenshot</code>, <code>tap</code>, <code>swipe</code>, <code>tap_text</code>, <code>launch_app</code>, <code>nav</code>) do not use Skydive and work without a plan.</p>
+              <p>Yes — <strong>ChatGPT Plus, Pro, and ProMax</strong> all work with an active paid ChatGPT subscription. Realtime control calls ChatGPT's <code>/realtime/sd</code> endpoint using your ChatGPT sign-in (browser OAuth or imported Codex CLI credentials), not a platform API key. Free accounts need an active paid subscription for Skydive sessions, while direct MCP device tools (<code>screenshot</code>, <code>tap</code>, <code>swipe</code>, <code>tap_text</code>, <code>launch_app</code>, <code>nav</code>) do not use Skydive and work without a plan.</p>
             </div>
           </details>
 

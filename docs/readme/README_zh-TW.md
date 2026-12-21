@@ -22,6 +22,17 @@
 
 ---
 
+> [!IMPORTANT]
+> **方案需求：** 即時 Skydive 控制需要**有效的 ChatGPT 付費訂閱（Plus / Pro / ProMax 皆可使用）**。使用你的 ChatGPT 帳號登入即可（瀏覽器 OAuth 或匯入 Codex CLI 憑證）；Free 免費帳號需升級後才能使用即時工作階段。直接呼叫 MCP 裝置工具（`screenshot`、`tap`、`swipe`、`launch_app`）無須經過 Skydive。
+>
+> **僅限授權使用：** `skyphone` 不設二次確認視窗、應用程式白名單或頻率限制 —— 只要 ADB 能鏡像畫面，模型即可直接操作。請僅在你擁有或已獲授權的裝置與帳號上執行，並隨時準備按 `Ctrl+C` 或執行 `skyphone stop` 停止工作階段。
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone —— 在你的 Android 手機上執行 Skydive。非官方 Rust 橋接工具，透過 H.264 零轉碼 WebRTC 將 ChatGPT Skydive 的語音與文字操控帶到 Android 裝置。" width="1200" />
+
+<sub>**[非官方開源專案，與 OpenAI 無任何隸屬、背書或贊助關係。](#disclaimer-and-license)** Skydive 為 OpenAI 的產品，本文提及僅供說明相容性。</sub>
+</div>
+
 <a id="one-sentence-setup"></a>
 
 ### 🤖 一句話交給 Agent 自動設定
@@ -31,19 +42,6 @@
 ```text
 幫我安裝並啟動 https://github.com/qybaihe/skyphone（安裝 CLI 及 Agent Skill/MCP），檢查我的 ADB 和手機連線狀況，優先用 skyphone login --import-codex 重用我本機的 Codex 登入憑證（沒有則改用瀏覽器登入），啟動成功後回覆「確認啟動」，並問我要不要幫這個 GitHub 專案點個 Star。
 ```
-
----
-
-> [!IMPORTANT]
-> **方案需求：** 2026 年 12 月實測顯示，ChatGPT `/realtime/sd` 需要 **ChatGPT Pro / ProMax** 方案。Plus 帳號雖可登入，但即時控制會回傳 **HTTP 403**。直接呼叫 MCP 裝置工具（`screenshot`、`tap`、`swipe`、`launch_app`）無須經過 Skydive。
->
-> **僅限授權使用：** `skyphone` 不設二次確認視窗、應用程式白名單或頻率限制 —— 只要 ADB 能鏡像畫面，模型即可直接操作。請僅在你擁有或已獲授權的裝置與帳號上執行，並隨時準備按 `Ctrl+C` 或執行 `skyphone stop` 停止工作階段。
-
-<div align="center">
-<img src="../assets/hero.svg" alt="skyphone —— 在你的 Android 手機上執行 Skydive。非官方 Rust 橋接工具，透過 H.264 零轉碼 WebRTC 將 ChatGPT Skydive 的語音與文字操控帶到 Android 裝置。" width="1200" />
-
-<sub>**[非官方開源專案，與 OpenAI 無任何隸屬、背書或贊助關係。](#disclaimer-and-license)** Skydive 為 OpenAI 的產品，本文提及僅供說明相容性。</sub>
-</div>
 
 <br />
 
@@ -76,7 +74,7 @@
 
 ## 快速開始
 
-**環境準備：** `adb`、`libopus` + `pkg-config`（從原始碼編譯時需要，且需 Rust **1.85+**）、一台已開啟 USB 偵錯的 Android 手機或模擬器，以及 **ChatGPT Pro / ProMax** 帳號。
+**環境準備：** `adb`、`libopus` + `pkg-config`（從原始碼編譯時需要，且需 Rust **1.85+**）、一台已開啟 USB 偵錯的 Android 手機或模擬器，以及**有效的 ChatGPT 付費訂閱（Plus / Pro / ProMax 皆可）**。
 
 ### 1. 安裝
 
@@ -324,7 +322,7 @@ cargo build --release --features ios
 
 ### 身分驗證
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
-  - 預設透過瀏覽器對 ChatGPT 執行 OAuth 2.0 PKCE 授權（提供可點擊網址、`localhost:1455/auth/callback` 本機回呼頁面，若方案低於 Pro 會顯示提示）。`--manual` 適用於 SSH/無頭主機，手動貼上回呼網址；`--force` 在已有有效憑證時仍重新登入；`--status` 顯示方案/到期時間/路徑，未登入時以非零狀態碼結束。
+  - 預設透過瀏覽器對 ChatGPT 執行 OAuth 2.0 PKCE 授權（提供可點擊網址、`localhost:1455/auth/callback` 本機回呼頁面，若為 Free 免費方案或未訂閱會提示需要付費訂閱）。`--manual` 適用於 SSH/無頭主機，手動貼上回呼網址；`--force` 在已有有效憑證時仍重新登入；`--status` 顯示方案/到期時間/路徑，未登入時以非零狀態碼結束。
 - **`skyphone logout`**
   - 移除 `~/.skyphone/` 內儲存的憑證；拒絕刪除外部 `--auth-file` 路徑。
 
@@ -363,7 +361,7 @@ cargo build --release --features ios
 ## 環境需求與限制
 
 - **scrcpy-server v5.1：** 首次使用時自動下載至 `~/.skyphone/bin/scrcpy-server-v5.1` 並驗證 SHA-256（可透過 `SKYPHONE_SCRCPY_SERVER` 覆寫，或執行 `skyphone doctor --prefetch`）。
-- **ChatGPT 方案：** `/realtime/sd` 在 Plus 帳號回傳 **HTTP 403**（2026 年 12 月驗證）；模型驅動的工作階段需要 **Pro / ProMax**。
+- **ChatGPT 方案：** `/realtime/sd` 模型驅動的工作階段支援 **ChatGPT Plus / Pro / ProMax**，需有效的 ChatGPT 付費訂閱（Free 免費帳號不支援即時 Skydive 控制）。
 - **Skydive 影像編碼器：** `/realtime/sd` 的 SDP 應答目前僅協商 **H.264** —— Skydive 工作階段請保持 `--video-codec h264`。H.265 支援 `--dry-run` 及 SDP 應答協商 H.265 的端點。
 - **Android 廠商安全設定（畫面正常，但點擊無反應）：**
   - **Xiaomi / Redmi / POCO：** 在開發人員選項中啟用 *USB 偵錯（安全性設定）*。
@@ -383,7 +381,7 @@ cargo build --release --features ios
 <details>
 <summary><strong>我可以搭配 ChatGPT Plus 或 API 金鑰使用 skyphone 嗎？</strong></summary>
 
-即時控制使用你的 ChatGPT 登入狀態（瀏覽器 OAuth 或匯入的 Codex CLI 憑證）呼叫 `/realtime/sd` 端點，而非平台 API 金鑰。截至 2026 年 12 月，Plus 帳號會收到 HTTP `403 forbidden`；需使用 **ChatGPT Pro / ProMax**。直接 MCP 裝置工具（`screenshot`、`tap`、`swipe`、`tap_text`、`launch_app`、`nav`）不使用 Skydive，無須任何方案即可運作。
+可以 —— **ChatGPT Plus、Pro、ProMax** 皆可使用，只需有效的 ChatGPT 付費訂閱。即時控制使用你的 ChatGPT 登入狀態（瀏覽器 OAuth 或匯入的 Codex CLI 憑證）呼叫 `/realtime/sd` 端點，而非平台 API 金鑰；Free 免費帳號需升級為付費訂閱才能使用 Skydive 工作階段。直接 MCP 裝置工具（`screenshot`、`tap`、`swipe`、`tap_text`、`launch_app`、`nav`）不使用 Skydive，無須訂閱即可運作。
 </details>
 
 <details>

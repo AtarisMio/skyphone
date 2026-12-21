@@ -8,7 +8,9 @@ use serde_json::{json, Value};
 
 use crate::adapt::{ScreenState, Wakefulness};
 use crate::adb::{Adb, DeviceInfo};
-use crate::auth::{default_codex_auth_file, load_credentials, now_unix_secs, AuthCredentials};
+use crate::auth::{
+    default_codex_auth_file, is_paid_plan, load_credentials, now_unix_secs, AuthCredentials,
+};
 use crate::daemon::DaemonRegistry;
 use crate::scrcpy::{
     cached_server_path_for_home, ensure_server_binary, server_binary_path, verify_server_at,
@@ -309,31 +311,33 @@ pub fn classify_auth_check(
         .detail(detail)
         .fix(fix);
     }
-    match plan_norm.as_deref() {
-        Some("pro" | "promax") => DoctorCheck::new(
+    if is_paid_plan(plan_norm.as_deref()) {
+        DoctorCheck::new(
             "auth",
             CheckStatus::Ok,
             format!("signed in as {} (plan: {plan_label})", creds.account_id),
         )
-        .detail(detail),
-        Some(_) => DoctorCheck::new(
+        .detail(detail)
+    } else if plan_norm.is_some() {
+        DoctorCheck::new(
             "auth",
             CheckStatus::Warn,
             format!(
-                "signed in as {} (plan: {plan_label}); Skydive requires ChatGPT Pro/ProMax — Plus currently returns HTTP 403",
+                "signed in as {} (plan: {plan_label}); live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax)",
                 creds.account_id
             ),
         )
-        .detail(detail),
-        None => DoctorCheck::new(
+        .detail(detail)
+    } else {
+        DoctorCheck::new(
             "auth",
             CheckStatus::Warn,
             format!(
-                "signed in as {} (plan: unknown); verify ChatGPT Pro/ProMax access (Plus returns HTTP 403)",
+                "signed in as {} (plan: unknown); live Skydive control requires an active paid ChatGPT subscription (Plus, Pro, or ProMax)",
                 creds.account_id
             ),
         )
-        .detail(detail),
+        .detail(detail)
     }
 }
 
@@ -985,8 +989,17 @@ mod tests {
             false,
             1000,
         );
-        assert_eq!(plus.status, CheckStatus::Warn);
-        assert!(plus.message.contains("403"));
+        assert_eq!(plus.status, CheckStatus::Ok);
+        assert!(!plus.message.contains("403"));
+
+        let free = classify_auth_check(
+            Ok(sample_creds(Some("free"), 5000, true)),
+            false,
+            false,
+            1000,
+        );
+        assert_eq!(free.status, CheckStatus::Warn);
+        assert!(free.message.contains("paid ChatGPT subscription"));
 
         let expired_refreshable =
             classify_auth_check(Ok(sample_creds(Some("pro"), 900, true)), false, false, 1000);
@@ -1163,7 +1176,7 @@ esac
                 .find(|c| c.id == id)
                 .unwrap_or_else(|| panic!("missing check {id}"))
         };
-        assert_eq!(by_id("auth").status, CheckStatus::Warn);
+        assert_eq!(by_id("auth").status, CheckStatus::Ok);
         assert_eq!(by_id("adb").status, CheckStatus::Ok);
         assert_eq!(by_id("devices").status, CheckStatus::Ok);
         assert_eq!(by_id("scrcpy_server").status, CheckStatus::Warn);

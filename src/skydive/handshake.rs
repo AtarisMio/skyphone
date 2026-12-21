@@ -50,8 +50,8 @@ pub struct HandshakeTransport {
 #[derive(Debug, Error)]
 pub enum SkydiveError {
     #[error(
-        "Skydive access denied (HTTP 403 forbidden). ChatGPT Plus plans currently return 403; \
-         a plan with Skydive computer-use access (e.g. Pro / ProMax) is required. Server said: {0}"
+        "Skydive access denied (HTTP 403 forbidden). Live Skydive control requires an active \
+         paid ChatGPT subscription (Plus, Pro, or ProMax) with Skydive access enabled. Server said: {0}"
     )]
     Forbidden(String),
     #[error(
@@ -213,8 +213,8 @@ mod tests {
     fn forbidden_error_explains_plan_requirement() {
         let err = SkydiveError::Forbidden("forbidden".to_owned()).to_string();
         assert!(err.contains("403"));
-        assert!(err.contains("Plus"));
-        assert!(err.contains("Pro"));
+        assert!(err.contains("paid ChatGPT subscription"));
+        assert!(err.contains("Plus, Pro, or ProMax"));
     }
 
     #[test]

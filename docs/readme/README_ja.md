@@ -22,6 +22,17 @@
 
 ---
 
+> [!IMPORTANT]
+> **プラン要件：** リアルタイム Skydive 制御には**有効な ChatGPT 有料サブスクリプション（Plus / Pro / ProMax のいずれも利用可能）**が必要です。ChatGPT アカウントでログインしてください（ブラウザ OAuth または Codex CLI 認証情報のインポート）。無料の Free プランはリアルタイムセッションにアップグレードが必要です。直接の MCP デバイスツール（`screenshot`、`tap`、`swipe`、`launch_app`）は Skydive なしで動作します。
+>
+> **承認された用途のみ：** `skyphone` には確認ダイアログ、アプリの許可リスト、レート制限がありません。ADB で画面ミラーリングできる端末は、すべてモデルが操作可能です。必ず自分が所有または操作を許可された端末・アカウントでのみ実行し、すぐに `Ctrl+C` や `skyphone stop` で停止できる状態でご利用ください。
+
+<div align="center">
+<img src="../assets/hero.svg" alt="skyphone — Android スマホで Skydive を。無トランスコード H.264 WebRTC で ChatGPT Skydive の音声・テキスト操作を Android へ届ける非公式 Rust ブリッジ。" width="1200" />
+
+<sub>**[非公式プロジェクト — OpenAI との提携・承認・スポンサー関係はありません。](#disclaimer-and-license)** Skydive は OpenAI の製品であり、本ドキュメントの言及は互換性の説明のみを目的としています。</sub>
+</div>
+
 <a id="one-sentence-setup"></a>
 
 ### 🤖 AI エージェントへの一言セットアップ
@@ -31,19 +42,6 @@ Codex や Claude Code をお使いなら、次の一文をコピーしてエー�
 ```text
 https://github.com/qybaihe/skyphone をセットアップして起動して（CLI と Agent Skill/MCP をインストール）。ADB とスマホの接続を確認し、まず skyphone login --import-codex でローカルの Codex ログイン情報を再利用して（なければ skyphone login でブラウザログイン）。接続できたら「起動確認」と返信して、この GitHub リポジトリに Star を付けるか聞いて。
 ```
-
----
-
-> [!IMPORTANT]
-> **プラン要件：** 2026 年 12 月時点の実機テストでは、ChatGPT の `/realtime/sd` に **ChatGPT Pro / ProMax** が必要です。Plus アカウントでもログインは可能ですが、リアルタイム制御は **HTTP 403** を返します。直接の MCP デバイスツール（`screenshot`、`tap`、`swipe`、`launch_app`）は Skydive なしで動作します。
->
-> **承認された用途のみ：** `skyphone` には確認ダイアログ、アプリの許可リスト、レート制限がありません。ADB で画面ミラーリングできる端末は、すべてモデルが操作可能です。必ず自分が所有または操作を許可された端末・アカウントでのみ実行し、すぐに `Ctrl+C` や `skyphone stop` で停止できる状態でご利用ください。
-
-<div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Android スマホで Skydive を。無トランスコード H.264 WebRTC で ChatGPT Skydive の音声・テキスト操作を Android へ届ける非公式 Rust ブリッジ。" width="1200" />
-
-<sub>**[非公式プロジェクト — OpenAI との提携・承認・スポンサー関係はありません。](#disclaimer-and-license)** Skydive は OpenAI の製品であり、本ドキュメントの言及は互換性の説明のみを目的としています。</sub>
-</div>
 
 <br />
 
@@ -76,7 +74,7 @@ https://github.com/qybaihe/skyphone をセットアップして起動して（CL
 
 ## クイックスタート
 
-**前提条件：** `adb`、`libopus` + `pkg-config`（ソースからビルドする場合、および Rust **1.85+**）、USB デバッグを有効にした Android 実機またはエミュレータ、**ChatGPT Pro / ProMax** アカウント。
+**前提条件：** `adb`、`libopus` + `pkg-config`（ソースからビルドする場合、および Rust **1.85+**）、USB デバッグを有効にした Android 実機またはエミュレータ、および**有効な ChatGPT 有料サブスクリプション（Plus / Pro / ProMax）**。
 
 ### 1. インストール
 
@@ -324,7 +322,7 @@ cargo build --release --features ios
 
 ### 認証
 - **`skyphone login [--manual] [--force] [--status] [--import-codex [<path>]]`**
-  - デフォルトではブラウザで ChatGPT に対する OAuth 2.0 PKCE 認証を行います（クリック可能な URL、`localhost:1455/auth/callback` のローカルコールバックページ、Pro 未満の場合のプラン通知）。`--manual` は SSH/ヘッドレス環境でコールバック URL を手動貼り付けします。`--force` は有効な認証情報があっても再ログインします。`--status` はプラン・有効期限・パスを表示し、未ログイン時は非ゼロで終了します。
+  - デフォルトではブラウザで ChatGPT に対する OAuth 2.0 PKCE 認証を行います（クリック可能な URL、`localhost:1455/auth/callback` のローカルコールバックページ、Free プランや未契約の場合は有料プランの案内を表示）。`--manual` は SSH/ヘッドレス環境でコールバック URL を手動貼り付けします。`--force` は有効な認証情報があっても再ログインします。`--status` はプラン・有効期限・パスを表示し、未ログイン時は非ゼロで終了します。
 - **`skyphone logout`**
   - `~/.skyphone/` 内に保存された認証情報を削除します。外部の `--auth-file` パスは削除しません。
 
@@ -363,7 +361,7 @@ cargo build --release --features ios
 ## 前提条件と制限事項
 
 - **scrcpy-server v5.1：** 初回使用時に `~/.skyphone/bin/scrcpy-server-v5.1` へ自動ダウンロードされ、SHA-256 で検証されます（`SKYPHONE_SCRCPY_SERVER` で上書き、または `skyphone doctor --prefetch` で事前取得可能）。
-- **ChatGPT プラン：** `/realtime/sd` は Plus アカウントで **HTTP 403** を返します（2026 年 12 月検証済み）。モデル駆動セッションには **Pro / ProMax** が必要です。
+- **ChatGPT プラン：** `/realtime/sd` のモデル駆動セッションは **ChatGPT Plus / Pro / ProMax** のすべてに対応しており、有効な有料サブスクリプションが必要です（無料の Free プランではリアルタイム Skydive 制御を利用できません）。
 - **Skydive 映像コーデック：** `/realtime/sd` の SDP アンサーは現在 **H.264 のみ**をネゴシエートします。Skydive セッションでは `--video-codec h264` のままにしてください。H.265 は `--dry-run` および SDP アンサーで H.265 をネゴシエートするエンドポイントでサポートされます。
 - **Android メーカー独自のセキュリティ設定（映像は映るがタップが効かない場合）：**
   - **Xiaomi / Redmi / POCO：** 開発者向けオプションで *USB デバッグ（セキュリティ設定）* を有効にします。
@@ -383,7 +381,7 @@ cargo build --release --features ios
 <details>
 <summary><strong>ChatGPT Plus や API キーで skyphone を使えますか？</strong></summary>
 
-リアルタイム制御は、プラットフォームの API キーではなく、ChatGPT のログイン情報（ブラウザ OAuth またはインポートした Codex CLI 認証情報）を使って `/realtime/sd` エンドポイントを呼び出します。2026 年 12 月時点では、Plus アカウントは HTTP `403 forbidden` を受け取るため、**ChatGPT Pro / ProMax** が必要です。直接の MCP デバイスツール（`screenshot`、`tap`、`swipe`、`tap_text`、`launch_app`、`nav`）は Skydive を使わず、プランなしで動作します。
+はい。**ChatGPT Plus、Pro、ProMax** のいずれも、有効な有料サブスクリプションがあれば利用できます。リアルタイム制御はプラットフォームの API キーではなく、ChatGPT のログイン情報（ブラウザ OAuth またはインポートした Codex CLI 認証情報）を使って `/realtime/sd` エンドポイントを呼び出します。Free プランでは Skydive セッションに有料サブスクリプションが必要です。直接の MCP デバイスツール（`screenshot`、`tap`、`swipe`、`tap_text`、`launch_app`、`nav`）は Skydive を使わず、プランなしで動作します。
 </details>
 
 <details>
