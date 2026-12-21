@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/B%E1%BA%A3n_ph%C3%A1t_h%C3%A0nh-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Gi%E1%BA%A5y_ph%C3%A9p-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Trang web chính thức](https://skyphone.timoz.me) · [⬇️ Tải v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Thảo luận](https://github.com/qybaihe/skyphone/discussions) · [Cấu hình một câu](#one-sentence-setup) · [Bắt đầu nhanh](#quick-start) · [Ứng dụng máy tính](#desktop-app) · [Tác nhân AI](#use-with-ai-agents) · [📖 Tham chiếu lệnh](#command-reference) · [Câu hỏi thường gặp](#faq)**
+**[🌐 Trang web chính thức](https://skyphone.dev) · [⬇️ Tải v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Thảo luận](https://github.com/qybaihe/skyphone/discussions) · [Cấu hình một câu](#one-sentence-setup) · [Bắt đầu nhanh](#quick-start) · [Ứng dụng máy tính](#desktop-app) · [Tác nhân AI](#use-with-ai-agents) · [📖 Tham chiếu lệnh](#command-reference) · [Câu hỏi thường gặp](#faq)**
 
 </div>
 

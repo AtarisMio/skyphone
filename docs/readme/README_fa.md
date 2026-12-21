@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D9%86%D8%B3%D8%AE%D9%87-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%D9%85%D8%AC%D9%88%D8%B2-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 وب‌سایت رسمی](https://skyphone.timoz.me) · [⬇️ دانلود v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 گفتگوها](https://github.com/qybaihe/skyphone/discussions) · [راه‌اندازی با یک جمله](#one-sentence-setup) · [شروع سریع](#quick-start) · [اپلیکیشن دسکتاپ](#desktop-app) · [ایجنت‌های هوش مصنوعی](#use-with-ai-agents) · [📖 مرجع دستورات](#command-reference) · [پرسش‌های متداول](#faq)**
+**[🌐 وب‌سایت رسمی](https://skyphone.dev) · [⬇️ دانلود v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 گفتگوها](https://github.com/qybaihe/skyphone/discussions) · [راه‌اندازی با یک جمله](#one-sentence-setup) · [شروع سریع](#quick-start) · [اپلیکیشن دسکتاپ](#desktop-app) · [ایجنت‌های هوش مصنوعی](#use-with-ai-agents) · [📖 مرجع دستورات](#command-reference) · [پرسش‌های متداول](#faq)**
 
 </div>
 

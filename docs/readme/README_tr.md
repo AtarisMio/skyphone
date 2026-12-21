@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Lisans-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Resmi Web Sitesi](https://skyphone.timoz.me) · [⬇️ v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Tartışmalar](https://github.com/qybaihe/skyphone/discussions) · [Tek Cümleyle Kurulum](#one-sentence-setup) · [Hızlı Başlangıç](#quick-start) · [Masaüstü Uygulaması](#desktop-app) · [Yapay Zeka Ajanları](#use-with-ai-agents) · [📖 Komut Referansı](#command-reference) · [SSS](#faq)**
+**[🌐 Resmi Web Sitesi](https://skyphone.dev) · [⬇️ v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Tartışmalar](https://github.com/qybaihe/skyphone/discussions) · [Tek Cümleyle Kurulum](#one-sentence-setup) · [Hızlı Başlangıç](#quick-start) · [Masaüstü Uygulaması](#desktop-app) · [Yapay Zeka Ajanları](#use-with-ai-agents) · [📖 Komut Referansı](#command-reference) · [SSS](#faq)**
 
 </div>
 

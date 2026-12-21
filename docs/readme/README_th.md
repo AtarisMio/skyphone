@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E0%B8%A3%E0%B8%B8%E0%B9%88%E0%B8%99%E0%B8%A5%E0%B9%88%E0%B8%B2%E0%B8%AA%E0%B8%B8%E0%B8%94-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%E0%B8%AA%E0%B8%B1%E0%B8%8D%E0%B8%8D%E0%B8%B2%E0%B8%AD%E0%B8%99%E0%B8%B8%E0%B8%8D%E0%B8%B2%E0%B8%95-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 เว็บไซต์ทางการ](https://skyphone.timoz.me) · [⬇️ ดาวน์โหลด v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 การสนทนา](https://github.com/qybaihe/skyphone/discussions) · [ตั้งค่าด้วยประโยคเดียว](#one-sentence-setup) · [เริ่มต้นใช้งานด่วน](#quick-start) · [แอปเดสก์ท็อป](#desktop-app) · [ใช้งานกับเอเจนต์ AI](#use-with-ai-agents) · [📖 คู่มือคำสั่ง](#command-reference) · [คำถามที่พบบ่อย](#faq)**
+**[🌐 เว็บไซต์ทางการ](https://skyphone.dev) · [⬇️ ดาวน์โหลด v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 การสนทนา](https://github.com/qybaihe/skyphone/discussions) · [ตั้งค่าด้วยประโยคเดียว](#one-sentence-setup) · [เริ่มต้นใช้งานด่วน](#quick-start) · [แอปเดสก์ท็อป](#desktop-app) · [ใช้งานกับเอเจนต์ AI](#use-with-ai-agents) · [📖 คู่มือคำสั่ง](#command-reference) · [คำถามที่พบบ่อย](#faq)**
 
 </div>
 

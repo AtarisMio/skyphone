@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Version-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Licence-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Site officiel](https://skyphone.timoz.me) · [⬇️ Télécharger v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Discussions](https://github.com/qybaihe/skyphone/discussions) · [Configuration en une phrase](#one-sentence-setup) · [Démarrage rapide](#quick-start) · [Application de bureau](#desktop-app) · [Agents IA](#use-with-ai-agents) · [📖 Référence des commandes](#command-reference) · [FAQ](#faq)**
+**[🌐 Site officiel](https://skyphone.dev) · [⬇️ Télécharger v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Discussions](https://github.com/qybaihe/skyphone/discussions) · [Configuration en une phrase](#one-sentence-setup) · [Démarrage rapide](#quick-start) · [Application de bureau](#desktop-app) · [Agents IA](#use-with-ai-agents) · [📖 Référence des commandes](#command-reference) · [FAQ](#faq)**
 
 </div>
 

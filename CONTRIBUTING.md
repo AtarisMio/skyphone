@@ -5,7 +5,7 @@ Thanks for helping make `skyphone` better! Contributions of all sizes are welcom
 **Phone compatibility feedback and adaptation PRs are especially welcome.** Real-device behavior varies widely across brands and ROMs (Xiaomi / Redmi / POCO HyperOS & MIUI, OPPO / OnePlus / realme ColorOS, vivo / iQOO OriginOS, Samsung One UI, Pixel, foldables, Android emulators, and iOS Simulator / physical iPhone). If a screen fails to stream, taps do nothing, gestures misalign, or rotation/foldable displays behave oddly:
 
 - Open a compatibility or bug report with the [Issue templates](https://github.com/qybaihe/skyphone/issues/new/choose) — include your phone brand & model, OS/ROM version, and connection type.
-- Chat and share test results on [GitHub Discussions](https://github.com/qybaihe/skyphone/discussions) or the [LINUX DO community](https://linux.do).
+- Read the guides and FAQ on [skyphone.dev](https://skyphone.dev), or chat and share test results on [GitHub Discussions](https://github.com/qybaihe/skyphone/discussions) or the [LINUX DO community](https://linux.do).
 - Send a focused adaptation PR (OEM permission hints, `adb` / `scrcpy` flags, geometry mapping, emulator presets, or WDA handling) with before/after notes from your device.
 
 ## Building from source

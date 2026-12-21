@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Versiune-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/Licen%C8%9B%C4%83-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Site oficial](https://skyphone.timoz.me) · [⬇️ Descarcă v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Discuții](https://github.com/qybaihe/skyphone/discussions) · [Configurare dintr-o singură frază](#one-sentence-setup) · [Pornire rapidă](#quick-start) · [Aplicație desktop](#desktop-app) · [Agenți AI](#use-with-ai-agents) · [📖 Referință comenzi](#command-reference) · [FAQ](#faq)**
+**[🌐 Site oficial](https://skyphone.dev) · [⬇️ Descarcă v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Discuții](https://github.com/qybaihe/skyphone/discussions) · [Configurare dintr-o singură frază](#one-sentence-setup) · [Pornire rapidă](#quick-start) · [Aplicație desktop](#desktop-app) · [Agenți AI](#use-with-ai-agents) · [📖 Referință comenzi](#command-reference) · [FAQ](#faq)**
 
 </div>
 

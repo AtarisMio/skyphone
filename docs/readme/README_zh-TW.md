@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E7%99%BC%E4%BD%88-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%E6%8E%88%E6%AC%8A%E6%A2%9D%E6%AC%BE-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 官方網站](https://skyphone.timoz.me) · [⬇️ 下載 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 社群討論](https://github.com/qybaihe/skyphone/discussions) · [一句話設定](#one-sentence-setup) · [快速開始](#quick-start) · [桌面應用](#desktop-app) · [接入 AI Agent](#use-with-ai-agents) · [📖 指令參考](#command-reference) · [常見問題](#faq)**
+**[🌐 官方網站](https://skyphone.dev) · [⬇️ 下載 v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 社群討論](https://github.com/qybaihe/skyphone/discussions) · [一句話設定](#one-sentence-setup) · [快速開始](#quick-start) · [桌面應用](#desktop-app) · [接入 AI Agent](#use-with-ai-agents) · [📖 指令參考](#command-reference) · [常見問題](#faq)**
 
 </div>
 

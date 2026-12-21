@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%CE%88%CE%BA%CE%B4%CE%BF%CF%83%CE%B7-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%CE%86%CE%B4%CE%B5%CE%B9%CE%B1-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 Επίσημος Ιστότοπος](https://skyphone.timoz.me) · [⬇️ Λήψη v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Συζητήσεις](https://github.com/qybaihe/skyphone/discussions) · [Ρύθμιση με μία πρόταση](#one-sentence-setup) · [Γρήγορη Εκκίνηση](#quick-start) · [Εφαρμογή υπολογιστή](#desktop-app) · [Πράκτορες AI](#use-with-ai-agents) · [📖 Αναφορά Εντολών](#command-reference) · [Συχνές Ερωτήσεις](#faq)**
+**[🌐 Επίσημος Ιστότοπος](https://skyphone.dev) · [⬇️ Λήψη v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 Συζητήσεις](https://github.com/qybaihe/skyphone/discussions) · [Ρύθμιση με μία πρόταση](#one-sentence-setup) · [Γρήγορη Εκκίνηση](#quick-start) · [Εφαρμογή υπολογιστή](#desktop-app) · [Πράκτορες AI](#use-with-ai-agents) · [📖 Αναφορά Εντολών](#command-reference) · [Συχνές Ερωτήσεις](#faq)**
 
 </div>
 

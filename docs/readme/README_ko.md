@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%EB%A6%B4%EB%A6%AC%EC%8A%A4-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 공식 웹사이트](https://skyphone.timoz.me) · [⬇️ v0.1.0 다운로드](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 토론](https://github.com/qybaihe/skyphone/discussions) · [한 문장 설정](#one-sentence-setup) · [빠른 시작](#quick-start) · [데스크톱 앱](#desktop-app) · [AI 에이전트 연동](#use-with-ai-agents) · [📖 명령어 레퍼런스](#command-reference) · [FAQ](#faq)**
+**[🌐 공식 웹사이트](https://skyphone.dev) · [⬇️ v0.1.0 다운로드](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 토론](https://github.com/qybaihe/skyphone/discussions) · [한 문장 설정](#one-sentence-setup) · [빠른 시작](#quick-start) · [데스크톱 앱](#desktop-app) · [AI 에이전트 연동](#use-with-ai-agents) · [📖 명령어 레퍼런스](#command-reference) · [FAQ](#faq)**
 
 </div>
 

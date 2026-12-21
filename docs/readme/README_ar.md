@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%D8%A7%D9%84%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![License](https://img.shields.io/badge/%D8%A7%D9%84%D8%AA%D8%B1%D8%AE%D9%8A%D8%B5-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
 
-**[🌐 الموقع الرسمي](https://skyphone.timoz.me) · [⬇️ تنزيل v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 المناقشات](https://github.com/qybaihe/skyphone/discussions) · [الإعداد بجملة واحدة](#one-sentence-setup) · [البدء السريع](#quick-start) · [تطبيق سطح المكتب](#desktop-app) · [وكلاء الذكاء الاصطناعي](#use-with-ai-agents) · [📖 مرجع الأوامر](#command-reference) · [الأسئلة الشائعة](#faq)**
+**[🌐 الموقع الرسمي](https://skyphone.dev) · [⬇️ تنزيل v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [💬 المناقشات](https://github.com/qybaihe/skyphone/discussions) · [الإعداد بجملة واحدة](#one-sentence-setup) · [البدء السريع](#quick-start) · [تطبيق سطح المكتب](#desktop-app) · [وكلاء الذكاء الاصطناعي](#use-with-ai-agents) · [📖 مرجع الأوامر](#command-reference) · [الأسئلة الشائعة](#faq)**
 
 </div>
 
