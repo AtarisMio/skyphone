@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive → നിങ്ങളുടെ Android ഫോൺ. ശബ്ദമോ ടെക്‌സ്റ്റോ നൽകൂ, മില്ലിസെക്കൻഡിൽ ടാപ്പ് പ്രവർത്തനം.**
 
-**ഏതു Android ഫോണിലോ എമുലേറ്ററിലോ ChatGPT Skydive അനുഭവം എത്തിക്കുന്ന, ഏക ഫയലിൽ പ്രവർത്തിക്കുന്ന ~12 MiB Rust CLI-ഉം ഡെസ്‌ക്‌ടോപ്പ് ആപ്പുമാണ് skyphone (അനൗദ്യോഗികം) — ഹാർഡ്‌വെയർ എൻ‌കോഡ് ചെയ്ത H.264 വീഡിയോ ഡീകോഡ് ചെയ്യുകയോ വീണ്ടും എൻ‌കോഡ് ചെയ്യുകയോ ചെയ്യാതെ നേരിട്ട് WebRTC വഴി Skydive-ലേക്ക് അയക്കുന്നു; മുഴുവൻ റെസല്യൂഷനിലും യഥാർഥ കോർഡിനേറ്റ് മാപ്പിംഗും AI കോഡിംഗ് ഏജന്റുകൾക്കായി ഒറ്റ ക്ലിക്കിൽ MCP &amp; Skill സജ്ജീകരണവും നൽകുന്നു.**
+**ഏതു Android ഫോണിലോ എമുലേറ്ററിലോ iPhone-ലോ ChatGPT Skydive എത്തിക്കുന്ന Rust-ൽ എഴുതിയ CLI ആപ്പ് — ഹാർഡ്‌വെയർ എൻ‌കോഡ് ചെയ്ത H.264 ട്രാൻസ്‌കോഡിംഗ് ഇല്ലാതെ നേരിട്ട് WebRTC വഴി, റെസല്യൂഷനിനനുസരിച്ചുള്ള നിയന്ത്രണം, AI ഏജന്റുകൾക്കായി ഒറ്റ ക്ലിക്കിൽ MCP &amp; Skill സജ്ജീകരണം.**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E0%B4%B1%E0%B4%BF%E0%B4%B2%E0%B5%80%E0%B4%B8%E0%B5%8D-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/%E0%B4%B5%E0%B5%80%E0%B4%A1%E0%B4%BF%E0%B4%AF%E0%B5%8B-H.264_%E0%B4%9F%E0%B5%8D%E0%B4%B0%E0%B4%BE%E0%B5%BB%E0%B4%B8%E0%B5%8D%E2%80%8C%E0%B4%95%E0%B5%8B%E0%B4%A1%E0%B4%BF%E0%B4%82%E0%B4%97%E0%B5%8D_%E0%B4%87%E0%B4%B2%E0%B5%8D%E0%B4%B2%E0%B4%BE%E0%B4%A4%E0%B5%86-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_%E0%B4%9F%E0%B5%82%E0%B4%B3%E0%B5%81%E0%B4%95%E0%B5%BE-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/%E0%B4%9F%E0%B5%86%E0%B4%B8%E0%B5%8D%E0%B4%B1%E0%B5%8D%E0%B4%B1%E0%B5%81%E0%B4%95%E0%B5%BE-120%2B_%E0%B4%93%E0%B4%9F%E0%B5%8D%E0%B4%9F%E0%B5%8B%E0%B4%AE%E0%B5%87%E0%B4%B1%E0%B5%8D%E0%B4%B1%E0%B4%A1%E0%B5%8D-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/%E0%B4%B2%E0%B5%88%E0%B4%B8%E0%B5%BB%E0%B4%B8%E0%B5%8D-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 ഔദ്യോഗിക വെബ്‌സൈറ്റ്](https://skyphone.timoz.me) · [⬇️ v0.1.0 ഡൗൺലോഡ് ചെയ്യുക](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 കമാൻഡ് റഫറൻസ്](#command-reference) · [⚖️ നിരാകരണം](#disclaimer-and-license)**
+**[🌐 ഔദ്യോഗിക വെബ്‌സൈറ്റ്](https://skyphone.timoz.me) · [⬇️ v0.1.0 ഡൗൺലോഡ് ചെയ്യുക](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 കമാൻഡ് റഫറൻസ്](#command-reference) · [⚖️ ലൈസൻസ്](#license)**
 
 [ഒറ്റ വാചകത്തിൽ സജ്ജീകരണം](#one-sentence-setup) · [വേഗത്തിൽ തുടങ്ങാം](#quick-start) · [AI ഏജന്റുകൾ](#use-with-ai-agents) · [പ്രവർത്തന രീതി](#how-skyphone-works) · [വേഗതയും ലേറ്റൻസിയും](#speed-tiers-and-latency) · [ഫീച്ചർ മാട്രിക്സ്](#feature-matrix) · [iOS പിന്തുണ](#ios-simulator-and-device-support) · [കമാൻഡുകൾ](#command-reference) · [പരിധികൾ](#prerequisites-and-limits) · [ചോദ്യോത്തരങ്ങൾ](#faq)
 
@@ -28,9 +28,7 @@
 > **അധികാരപ്പെടുത്തിയ ഉപയോഗത്തിന് മാത്രം:** `skyphone`-ൽ സ്ഥിരീകരണ സന്ദേശങ്ങളോ ആപ്പ് അനുമതി പട്ടികയോ നിരക്ക് പരിധിയോ ഇല്ല — ADB-ക്ക് സ്‌ക്രീൻ മിറർ ചെയ്യാൻ കഴിഞ്ഞാൽ മോഡലിന് അത് നിയന്ത്രിക്കാനും കഴിയും. നിങ്ങളുടെ സ്വന്തമോ അനുമതിയുള്ളതോ ആയ ഡിവൈസുകളിലും അക്കൗണ്ടുകളിലും മാത്രം ഇത് ഉപയോഗിക്കുക; `Ctrl+C` / `skyphone stop` എല്ലായ്പ്പോഴും കൈകൊള്ളുന്ന വിധം സൂക്ഷിക്കുക.
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — നിങ്ങളുടെ Android ഫോണിൽ Skydive. ട്രാൻസ്‌കോഡിംഗ് ഇല്ലാത്ത H.264 WebRTC വഴി ChatGPT Skydive ശബ്ദ-ടെക്‌സ്റ്റ് നിയന്ത്രണം Android-ലേക്ക് കൊണ്ടുവരുന്ന അനൗദ്യോഗിക Rust ബ്രിഡ്ജ്." width="1200" />
-
-<sub>**[അനൗദ്യോഗിക പ്രോജക്റ്റ് — OpenAI-യുമായി അഫിലിയേറ്റ് ചെയ്യപ്പെട്ടിട്ടില്ല, അംഗീകാരമോ സ്പോൺസർഷിപ്പോ ഇല്ല.](#disclaimer-and-license)** Skydive എന്നത് OpenAI-യുടെ ഉൽപ്പന്നമാണ്; ഇവിടത്തെ പരാമർശങ്ങൾ അനുയോജ്യത വിവരിക്കാൻ മാത്രമാണ്.</sub>
+<img src="../assets/hero.svg" alt="skyphone — നിങ്ങളുടെ Android ഫോണിൽ Skydive. ട്രാൻസ്‌കോഡിംഗ് ഇല്ലാത്ത H.264 WebRTC വഴി ChatGPT Skydive ശബ്ദ-ടെക്‌സ്റ്റ് നിയന്ത്രണം Android-ലേക്കും iPhone-ലേക്കും കൊണ്ടുവരുന്ന Rust CLI ആപ്പ്." width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ cargo test --all-targets
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — മൾട്ടി-ഏജന്റ് സഹകരണ മുറികളും അംഗീകാരാധിഷ്ഠിത ലോക്കൽ MCP-ഉം ഉള്ള AI ബോട്ടുകളെ സംയോജിപ്പിക്കുന്ന നേറ്റീവ് ഡെസ്‌ക്‌ടോപ്പ് & മൊബൈൽ വർക്ക്‌സ്‌പേസ്.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — ചെറിയ ഒരു തീരുമാന കേർണലുള്ള കോഡിംഗ് ഏജന്റ് ഹാർനെസ്സ്.
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## നിരാകരണവും ലൈസൻസും
+## ലൈസൻസ്
 
-`skyphone` ഒരു സ്വതന്ത്ര, അനൗദ്യോഗിക ഓപ്പൺ-സോഴ്സ് പ്രോജക്റ്റാണ്; **OpenAI-യുമായി അഫിലിയേറ്റ് ചെയ്യപ്പെട്ടിട്ടില്ല, അംഗീകരിക്കപ്പെട്ടിട്ടില്ല, സ്പോൺസർ ചെയ്യപ്പെട്ടിട്ടുമില്ല**. ChatGPT-ഉം Skydive-ഉം OpenAI-യുടെ ഉൽപ്പന്നങ്ങളാണ്; ഈ റെപ്പോസിറ്ററിയിലെ പരാമർശങ്ങളും സ്റ്റൈൽ ചെയ്ത അനുയോജ്യതാ ഡയഗ്രമുകളും പരസ്പര പ്രവർത്തനക്ഷമത വിവരിക്കാൻ മാത്രമാണ്. `skyphone` ലോഗോയും മോണോക്രോം അടയാളവും പ്രോജക്റ്റിന്റെ സ്വന്തം സൃഷ്ടികളാണ്. നിങ്ങൾക്ക് നിയന്ത്രിക്കാൻ അധികാരമുള്ള ഡിവൈസുകളിലും അക്കൗണ്ടുകളിലും മാത്രം ഉപയോഗിക്കുക.
+ChatGPT-ഉം Skydive-ഉം OpenAI-യുടെ വ്യാപാരമുദ്രകളാണ്.
 
 നിങ്ങളുടെ തിരഞ്ഞെടുപ്പിനനുസരിച്ച് [MIT ലൈസൻസ്](../../LICENSE) അല്ലെങ്കിൽ [Apache ലൈസൻസ്, പതിപ്പ് 2.0](../../LICENSE) എന്നിവയിൽ ഏതെങ്കിലും ഒരു ഇരട്ട ലൈസൻസിന് കീഴിൽ ലഭ്യമാണ്. പകർപ്പവകാശം skyphone സംഭാവകർക്ക്.
 

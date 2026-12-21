@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive → Aapka Android phone. Voice ya text dein, millisecond mein touch control payein.**
 
-**Ek ghair-rustam (unofficial), single ~12 MiB Rust CLI aur desktop app jo ChatGPT Skydive ka tajurba kisi bhi Android phone ya emulator par lati hai — hardware-encoded H.264 ko baghair decode aur baghair re-encode ke seedha WebRTC par Skydive mein stream karti hai, full-resolution adaptive coordinates ke sath, aur AI coding agents ke liye one-click MCP &amp; Skill setup ke sath.**
+**Rust mein likhi gayi ek CLI app jo ChatGPT Skydive ko kisi bhi Android phone, emulator, ya iPhone par lati hai — hardware-encoded H.264 seedha zero-transcode WebRTC par, resolution-adaptive control, aur AI agents ke liye one-click MCP &amp; Skill setup.**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Release-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_Baghair_Transcoding-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Tools-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Tests-120%2B_Automated-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/License-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 Official Website](https://skyphone.timoz.me) · [⬇️ v0.1.0 Download Karein](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Command Reference](#command-reference) · [⚖️ Disclaimer](#disclaimer-and-license)**
+**[🌐 Official Website](https://skyphone.timoz.me) · [⬇️ v0.1.0 Download Karein](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Command Reference](#command-reference) · [⚖️ License](#license)**
 
 [Ek Jumle Mein Setup](#one-sentence-setup) · [Quick Start](#quick-start) · [AI Agents](#use-with-ai-agents) · [Kaise Kaam Karta Hai](#how-skyphone-works) · [Speed &amp; Latency](#speed-tiers-and-latency) · [Feature Matrix](#feature-matrix) · [iOS Support](#ios-simulator-and-device-support) · [Commands](#command-reference) · [Limits](#prerequisites-and-limits) · [FAQ](#faq)
 
@@ -28,9 +28,7 @@
 > **Sirf ijazat-shuda istemal ke liye:** `skyphone` koi confirmation prompts, app allowlists ya rate limits nahi lagata — agar ADB screen mirror kar sakta hai, to model usay operate kar sakta hai. Sirf apne ya ijazat-shuda devices aur accounts par chalayein, aur `Ctrl+C` / `skyphone stop` hamesha qareeb rakhein.
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Aapke Android phone par Skydive. Ek ghair-rustam (unofficial) Rust bridge jo baghair transcoding ke H.264 WebRTC ke zariye ChatGPT Skydive ki voice aur text control ko Android par lata hai." width="1200" />
-
-<sub>**[Ghair-rustam project — OpenAI se iska koi taluq, endorsement ya sponsorship nahi hai.](#disclaimer-and-license)** Skydive OpenAI ka product hai; yahan zikr sirf compatibility dikhane ke liye hai.</sub>
+<img src="../assets/hero.svg" alt="skyphone — Aapke Android phone par Skydive. Rust mein likhi gayi CLI app jo baghair transcoding ke H.264 WebRTC par ChatGPT Skydive ki voice aur text control ko Android aur iPhone par lati hai." width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ Brand assets [`docs/assets/logo.svg`](../../docs/assets/logo.svg) (frosted-glass
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — Native desktop &amp; mobile workspace jo AI bots ko multi-agent collaboration rooms aur approval-gated local MCP ke sath jorta hai.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — Chhote judgment kernel wala coding agent harness.
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## Disclaimer aur license
+## License
 
-`skyphone` ek azad, ghair-rustam open-source project hai aur **OpenAI se iska koi taluq, endorsement ya sponsorship nahi hai**. ChatGPT aur Skydive OpenAI ke products hain; is repository mein references aur stylized compatibility diagrams sirf interoperability dikhate hain. `skyphone` logo aur monochrome mark project ka original artwork hai. Sirf un devices aur accounts par istemal karein jinhe aap control karne ke mustahiq hain.
+ChatGPT aur Skydive OpenAI ke trademarks hain.
 
 Aapki pasand ke mutabiq [MIT License](../../LICENSE) ya [Apache License, Version 2.0](../../LICENSE) ke tehat dual-licensed hai. Copyright skyphone contributors.
 

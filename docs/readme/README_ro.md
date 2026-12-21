@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive → telefonul tău Android. Voce sau text la intrare, atingeri în milisecunde.**
 
-**Un CLI Rust dintr-un singur fișier de ~12 MiB și o aplicație desktop neoficiale care aduc experiența ChatGPT Skydive pe orice telefon sau emulator Android — transmițând H.264 codat hardware direct în Skydive prin WebRTC, fără decodare și fără recodare, cu coordonate adaptive la rezoluție completă și configurare MCP &amp; Skill dintr-un singur clic pentru agenții de programare.**
+**O aplicație CLI scrisă în Rust care aduce ChatGPT Skydive pe orice telefon Android, emulator sau iPhone — H.264 codat hardware direct prin WebRTC fără transcodare, control adaptiv la rezoluție și configurare MCP &amp; Skill dintr-un clic pentru agenții AI.**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Versiune-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_F%C4%83r%C4%83_Transcodare-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Instrumente-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Teste-120%2B_Automate-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Licen%C8%9B%C4%83-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 Site oficial](https://skyphone.timoz.me) · [⬇️ Descarcă v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referință comenzi](#command-reference) · [⚖️ Declinare responsabilitate](#disclaimer-and-license)**
+**[🌐 Site oficial](https://skyphone.timoz.me) · [⬇️ Descarcă v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referință comenzi](#command-reference) · [⚖️ Licență](#license)**
 
 [Configurare dintr-o singură frază](#one-sentence-setup) · [Pornire rapidă](#quick-start) · [Agenți AI](#use-with-ai-agents) · [Cum funcționează](#how-skyphone-works) · [Viteză și latență](#speed-tiers-and-latency) · [Matrice funcții](#feature-matrix) · [Suport iOS](#ios-simulator-and-device-support) · [Comenzi](#command-reference) · [Limite](#prerequisites-and-limits) · [FAQ](#faq)
 
@@ -28,9 +28,7 @@
 > **Doar pentru utilizare autorizată:** `skyphone` nu adaugă solicitări de confirmare, liste albe de aplicații sau limite de frecvență — dacă ADB poate oglindi ecranul, modelul îl poate controla. Rulați doar pe dispozitive și conturi proprii sau autorizate și păstrați `Ctrl+C` / `skyphone stop` la îndemână.
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive pe telefonul tău Android. O ponte neoficială în Rust care aduce controlul vocal și textual ChatGPT Skydive pe Android prin WebRTC H.264 fără transcodare." width="1200" />
-
-<sub>**[Proiect neoficial — nu este afiliat, aprobat sau sponsorizat de OpenAI.](#disclaimer-and-license)** Skydive este un produs OpenAI; referințele de aici ilustrează exclusiv compatibilitatea.</sub>
+<img src="../assets/hero.svg" alt="skyphone — Skydive pe telefonul tău Android. O aplicație CLI scrisă în Rust care aduce controlul vocal și textual ChatGPT Skydive pe Android și iPhone prin WebRTC H.264 fără transcodare." width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ Resursele mărcii se găsesc în [`docs/assets/logo.svg`](../../docs/assets/logo
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — Spațiu de lucru nativ desktop și mobil care unește boții AI cu camere de colaborare multi-agent și MCP local bazat pe aprobare.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — Mediu de execuție pentru agenți de programare cu un nucleu mic de judecată.
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## Declinare a responsabilității și licență
+## Licență
 
-`skyphone` este un proiect open-source independent și neoficial și **nu este afiliat, aprobat sau sponsorizat de OpenAI**. ChatGPT și Skydive sunt produse ale OpenAI; referințele și diagramele stilizate de compatibilitate din acest depozit ilustrează exclusiv interoperabilitatea. Logo-ul `skyphone` și marca monocromă sunt grafici originale ale proiectului. Utilizează doar pe dispozitive și conturi pe care ești autorizat să le controlezi.
+ChatGPT și Skydive sunt mărci comerciale ale OpenAI.
 
 Licențiat dual, la alegerea ta, sub [Licența MIT](../../LICENSE) sau [Licența Apache, Versiunea 2.0](../../LICENSE). Drepturi de autor aparțin contribuitorilor skyphone.
 

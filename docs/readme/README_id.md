@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive → ponsel Android Anda. Suara atau teks masuk, sentuhan keluar dalam hitungan milidetik.**
 
-**CLI Rust satu berkas ~12 MiB dan aplikasi desktop tidak resmi yang menghadirkan pengalaman ChatGPT Skydive ke ponsel atau emulator Android mana pun — mengalirkan H.264 yang dikodekan perangkat keras langsung ke Skydive melalui WebRTC tanpa decoding, tanpa encoding ulang, koordinat adaptif resolusi penuh, serta penyiapan MCP &amp; Skill sekali klik untuk agen pemrograman AI.**
+**Aplikasi CLI yang ditulis dalam Rust untuk menghadirkan ChatGPT Skydive ke ponsel Android, emulator, atau iPhone mana pun — H.264 yang dikodekan perangkat keras langsung melalui WebRTC tanpa transcoding, kontrol adaptif resolusi, serta penyiapan MCP &amp; Skill sekali klik untuk agen AI.**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Rilis-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_Tanpa_Transcoding-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Alat-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Pengujian-120%2B_Otomatis-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Lisensi-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 Situs Web Resmi](https://skyphone.timoz.me) · [⬇️ Unduh v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referensi Perintah](#command-reference) · [⚖️ Penafian](#disclaimer-and-license)**
+**[🌐 Situs Web Resmi](https://skyphone.timoz.me) · [⬇️ Unduh v0.1.0](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Referensi Perintah](#command-reference) · [⚖️ Lisensi](#license)**
 
 [Penyiapan Satu Kalimat](#one-sentence-setup) · [Mulai Cepat](#quick-start) · [Agen AI](#use-with-ai-agents) · [Cara Kerja](#how-skyphone-works) · [Kecepatan &amp; Latensi](#speed-tiers-and-latency) · [Matriks Fitur](#feature-matrix) · [Dukungan iOS](#ios-simulator-and-device-support) · [Perintah](#command-reference) · [Batasan](#prerequisites-and-limits) · [FAQ](#faq)
 
@@ -28,9 +28,7 @@
 > **Hanya untuk penggunaan resmi:** `skyphone` tidak menambahkan konfirmasi, daftar izin aplikasi, atau batas laju — jika ADB dapat mencerminkan layar, model dapat mengoperasikannya. Jalankan hanya pada perangkat dan akun milik Anda atau yang Anda berwenang kendalikan, dan selalu siapkan `Ctrl+C` / `skyphone stop`.
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Skydive di ponsel Android Anda. Jembatan Rust tidak resmi yang menghadirkan kontrol suara dan teks ChatGPT Skydive ke Android melalui WebRTC H.264 tanpa transcoding." width="1200" />
-
-<sub>**[Proyek tidak resmi — tidak berafiliasi, didukung, atau disponsori oleh OpenAI.](#disclaimer-and-license)** Skydive adalah produk OpenAI; penyebutan di sini semata-mata menggambarkan kompatibilitas.</sub>
+<img src="../assets/hero.svg" alt="skyphone — Skydive di ponsel Android Anda. Aplikasi CLI yang ditulis dalam Rust untuk kontrol suara dan teks ChatGPT Skydive di Android dan iPhone melalui WebRTC H.264 tanpa transcoding." width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ Aset merek tersedia di [`docs/assets/logo.svg`](../../docs/assets/logo.svg) (iko
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — Ruang kerja desktop & seluler native yang menyatukan bot AI dengan ruang kolaborasi multi-agen dan MCP lokal berbasis persetujuan.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — Harness agen pemrograman dengan kernel penilaian mungil.
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## Penafian dan lisensi
+## Lisensi
 
-`skyphone` adalah proyek sumber terbuka independen dan tidak resmi yang **tidak berafiliasi, didukung, atau disponsori oleh OpenAI**. ChatGPT dan Skydive adalah produk OpenAI; referensi dan diagram kompatibilitas bergaya di repositori ini semata-mata menggambarkan interoperabilitas. Logo `skyphone` dan tanda monokrom adalah karya seni asli proyek. Gunakan hanya pada perangkat dan akun yang Anda berwenang kendalikan.
+ChatGPT dan Skydive adalah merek dagang OpenAI.
 
 Dilisensikan ganda di bawah [Lisensi MIT](../../LICENSE) atau [Lisensi Apache, Versi 2.0](../../LICENSE), sesuai pilihan Anda. Hak cipta para kontributor skyphone.
 

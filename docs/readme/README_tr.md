@@ -10,11 +10,11 @@
 
 ### **ChatGPT Skydive → Android telefonunuz. Ses veya metin girin, milisaniyeler içinde dokunuş çıksın.**
 
-**ChatGPT Skydive deneyimini herhangi bir Android telefona veya emülatöre taşıyan resmi olmayan, tek dosyalık ~12 MiB Rust CLI ve masaüstü uygulaması — donanım destekli H.264'ü kod çözme ve yeniden kodlama olmadan doğrudan WebRTC üzerinden Skydive'a aktarır, tam çözünürlüklü uyarlanabilir koordinatlar ve yapay zeka kodlama ajanları için tek tıkla MCP &amp; Skill kurulumu sunar.**
+**Rust ile yazılmış, ChatGPT Skydive'ı Android telefonlara, emülatörlere ve iPhone'a taşıyan bir CLI uygulaması — donanım kodlamalı H.264 doğrudan dönüştürmeden WebRTC üzerinden, çözünürlüğe uyarlanabilir kontrol ve yapay zeka ajanları için tek tıkla MCP &amp; Skill kurulumu.**
 
 [![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v0.1.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![Video](https://img.shields.io/badge/Video-H.264_D%C3%B6n%C3%BC%C5%9Ft%C3%BCrmeden_Aktar%C4%B1m-0ea5e9?style=for-the-badge)](#how-skyphone-works) [![MCP](https://img.shields.io/badge/MCP-10_Ara%C3%A7-4f46e5?style=for-the-badge)](#use-with-ai-agents) [![Tests](https://img.shields.io/badge/Testler-120%2B_Otomatik-4338ca?style=for-the-badge)](#speed-tiers-and-latency) [![License](https://img.shields.io/badge/Lisans-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE)
 
-**[🌐 Resmi Web Sitesi](https://skyphone.timoz.me) · [⬇️ v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Komut Referansı](#command-reference) · [⚖️ Yasal Uyarı](#disclaimer-and-license)**
+**[🌐 Resmi Web Sitesi](https://skyphone.timoz.me) · [⬇️ v0.1.0 İndir](https://github.com/qybaihe/skyphone/releases/tag/v0.1.0) · [📖 Komut Referansı](#command-reference) · [⚖️ Lisans](#license)**
 
 [Tek Cümleyle Kurulum](#one-sentence-setup) · [Hızlı Başlangıç](#quick-start) · [Yapay Zeka Ajanları](#use-with-ai-agents) · [Nasıl Çalışır](#how-skyphone-works) · [Hız ve Gecikme](#speed-tiers-and-latency) · [Özellik Matrisi](#feature-matrix) · [iOS Desteği](#ios-simulator-and-device-support) · [Komutlar](#command-reference) · [Sınırlar](#prerequisites-and-limits) · [SSS](#faq)
 
@@ -28,9 +28,7 @@
 > **Yalnızca yetkili kullanım:** `skyphone` onay istemleri, uygulama izin listeleri veya hız sınırları eklemez — ADB ekranı yansıtabiliyorsa model onu çalıştırabilir. Yalnızca sahip olduğunuz veya kontrol yetkiniz olan cihaz ve hesaplarda çalıştırın; `Ctrl+C` / `skyphone stop` her zaman elinizin altında olsun.
 
 <div align="center">
-<img src="../assets/hero.svg" alt="skyphone — Android telefonunuzda Skydive. ChatGPT Skydive sesli ve metin kontrolünü dönüştürmeden (zero-transcode) H.264 WebRTC üzerinden Android'e taşıyan resmi olmayan bir Rust köprüsü." width="1200" />
-
-<sub>**[Resmi olmayan proje — OpenAI ile bağlantılı değildir, OpenAI tarafından desteklenmez veya sponsorluğu yapılmaz.](#disclaimer-and-license)** Skydive, OpenAI'ın bir ürünüdür; buradaki atıflar yalnızca uyumluluğu açıklamak içindir.</sub>
+<img src="../assets/hero.svg" alt="skyphone — Android telefonunuzda Skydive. Dönüştürmeden H.264 WebRTC üzerinden ChatGPT Skydive sesli ve metin kontrolünü Android ve iPhone'a taşıyan Rust ile yazılmış bir CLI uygulaması." width="1200" />
 </div>
 
 <a id="one-sentence-setup"></a>
@@ -424,11 +422,11 @@ Marka varlıkları [`docs/assets/logo.svg`](../../docs/assets/logo.svg) (buzlu c
 - 🤖 **[BotArk](https://github.com/qybaihe/botark)** — Yapay zeka botlarını çok ajanlı iş birliği odaları ve onay kontrollü yerel MCP ile birleştiren yerel masaüstü ve mobil çalışma alanı.
 - 🧠 **[mu (μ)](https://github.com/qybaihe/mu)** — Küçük bir muhakeme çekirdeğine sahip kodlama ajanı çalışma ortamı.
 
-<a id="disclaimer-and-license"></a>
+<a id="license"></a>
 
-## Yasal Uyarı ve Lisans
+## Lisans
 
-`skyphone` bağımsız, resmi olmayan bir açık kaynak projesidir ve **OpenAI ile bağlantılı değildir, OpenAI tarafından desteklenmez veya sponsorluğu yapılmaz**. ChatGPT ve Skydive, OpenAI'ın ürünleridir; bu depodaki atıflar ve stilize uyumluluk diyagramları yalnızca birlikte çalışabilirliği göstermek içindir. `skyphone` logosu ve tek renkli işareti özgün proje çizimleridir. Yalnızca kontrol etme yetkiniz olan cihaz ve hesaplarda kullanın.
+ChatGPT ve Skydive, OpenAI'ın ticari markalarıdır.
 
 Tercihinize göre [MIT Lisansı](../../LICENSE) veya [Apache Lisansı, Sürüm 2.0](../../LICENSE) altında çift lisanslıdır. Telif hakkı skyphone katkıcılarına aittir.
 
