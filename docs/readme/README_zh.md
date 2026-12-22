@@ -6,22 +6,152 @@
 
 # skyphone
 
-### **ChatGPT Skydive → 你的安卓手机。语音或文字一句话，毫秒级触控直达。**
+**用 ChatGPT Skydive 语音操控安卓手机**
 
-**用 Rust 编写的 CLI 应用：硬件编码 H.264 经 WebRTC 零转码直通，全分辨率自适应，支持安卓真机、模拟器与 iPhone，并为 AI Agent 提供一键接入的 MCP 与 Skill。**
+无需电脑、USB、ADB 或桌面客户端。
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%E6%9C%80%E6%96%B0%E5%8F%91%E5%B8%83-v0.2.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) [![License](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+**[下载安卓版 (APK)](#android)** · v0.3.0
 
-**[🌐 官方网站](https://skyphone.dev) · [⬇️ 下载 v0.2.0](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) · [💬 社区讨论](https://github.com/qybaihe/skyphone/discussions) · [一句话配置](#one-sentence-setup) · [快速上手](#quick-start) · [桌面应用](#desktop-app) · [接入 AI Agent](#use-with-ai-agents) · [📖 命令参考](#command-reference) · [常见问题](#faq)**
+[🌐 官方网站](https://skyphone.dev) · [💬 社区讨论](https://github.com/qybaihe/skyphone/discussions) · [桌面应用](#desktop-app) · [CLI · 快速上手](#quick-start) · [一句话配置](#one-sentence-setup) · [接入 AI Agent](#use-with-ai-agents) · [📖 命令参考](#command-reference) · [常见问题](#faq)
 
+</div>
+
+<a id="android"></a>
+
+## 只用手机
+
+**Android 13+** · [skyphone-v0.3.0-android.apk](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-android.apk)
+
+在 Android 13 及以上版本中，已签名的 APK 可独立运行，无需电脑、USB 或 ADB。**v0.3.0 暂未开放安卓应用内 ChatGPT 新用户登录**（点击登录会提示尚未开放；本机已有有效应用内 `auth.json` 会话的设备可继续使用）。请开启无障碍服务、授权麦克风，并在每次会话时同意屏幕共享。默认使用语音，无需悬浮窗权限。
+
+> 试着说「打开设置，看看还剩多少电」。
+
+<div align="center">
+<img src="../assets/android-guide-light.png" alt="首次使用引导 (简体中文)" width="220" />
+<img src="../assets/android-microphone-dark.png" alt="麦克风授权引导 (简体中文)" width="220" />
+<br />
+<sub>首次使用引导 · 麦克风授权引导 (简体中文)<br />Android 16 模拟器 · 测试版，未开始会话</sub>
+</div>
+
+会话期间，语音和屏幕内容会发送至云端。麦克风静音后仍会共享屏幕，结束会话即可停止共享。
+
+<a id="desktop-app"></a>
+
+## 用电脑控制手机
+
+开启调试，通过 USB 或无线 ADB 连接手机，也可以选择模拟器。免登录即可在本地预览屏幕。要在线发送语音或文字指令，请联网并登录有 Skydive 使用权限的 ChatGPT 付费账号。
+
+> 安卓和桌面应用中的 **Fastest** 模式仅支持 **ChatGPT Pro Max**，额度消耗最高可能约为默认模式的 **10 倍**。
+
+### 设备发现与免登录本地预览
+
+无需登录即可发现 USB、无线 ADB 与模拟器设备并在本地预览画面，且不消耗 ChatGPT 账号额度。语音与文字操控需登录 ChatGPT 后才会解锁。与下方的模拟新手引导不同，以下为本地测试版本的真实免登录界面实拍（非云端会话，也非最终签名发布版）。
+
+<div align="center">
+<img src="../assets/desktop-prelogin-devices-light.png" alt="未登录状态下的设备发现界面，列出 USB 安卓手机与安卓模拟器，可在登录 ChatGPT 前开启本地预览（简体中文界面）" width="880" height="598" loading="lazy" decoding="async" />
+<br />
+<sub>未登录设备发现 · USB 手机与模拟器列表，浅色主题（简体中文界面）</sub>
 </div>
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.svg" />
-  <img src="../assets/hero.svg" alt="skyphone —— 在安卓手机上运行 Skydive。用 Rust 编写的 CLI 应用，通过 H.264 零转码 WebRTC 将 ChatGPT Skydive 的语音与文字操控带到安卓设备与 iPhone。" width="1200" />
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/desktop-prelogin-preview-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/desktop-prelogin-preview-light.png" />
+  <img src="../assets/desktop-prelogin-preview-light.png" alt="OPPO PHY110（Android 16，USB）真机计算器的免登录本地预览实拍，显示实际帧率与码率指标；语音与文字操控需登录 ChatGPT（浅色：English，深色：简体中文界面）" width="880" height="598" loading="lazy" decoding="async" />
 </picture>
+<br />
+<sub>真机免登录本地预览实拍 · OPPO PHY110 USB 计算器（浅色：11 fps · 4.0 Mbps，English 界面 · 深色：1 fps · 4.0 Mbps，简体中文界面）· 不消耗额度，本地测试版；帧率与码率仅为截图时刻瞬时值，不代表持续性能</sub>
 </div>
+
+### 新手引导 · 交互演示
+
+首次启动桌面应用时，会播放可跳过的粒子标志动画，随后进入三步交互引导（也可随时在「设置」中点击「重新查看新手引导」回放）：
+
+1. **连接手机** — 通过 USB、无线 ADB 或模拟器接入手机，即使未登录也能先在本地预览画面。
+2. **说出或输入指令** — 点击示例指令，在 Agent 动作时间线中查看每一步模拟操作。
+3. **随时停止** — 点击「停止」或按 `Esc` 立即中断任务，也可随时按 `⌘,`（Windows 为 `Ctrl+,`）打开设置。
+
+> [!NOTE]
+> **仅为教学演示：** 以下画面为桌面应用内置的新手引导，展示的是模拟手机与模拟动作时间线，**并非** ChatGPT Skydive 云端会话或真机实际执行的证据。
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/particle-intro-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/particle-intro-light.png" />
+  <img src="../assets/onboarding/particle-intro-light.png" alt="桌面应用新手引导的粒子标志开场动画（简体中文界面）" width="880" height="597" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>粒子标志开场动画 · 浅色与深色主题（简体中文界面）</sub>
+</div>
+
+<details>
+<summary>查看三步交互演示截图 · 浅色与深色主题（简体中文 / English / Deutsch 界面）</summary>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/desktop-onboarding-step1-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/desktop-onboarding-step1-light.png" />
+  <img src="../assets/onboarding/desktop-onboarding-step1-light.png" alt="第一步：连接手机——模拟设备检测与本地预览（深色：English，浅色：简体中文）" width="880" height="597" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>1 · 连接手机 · 模拟设备检测与本地预览（深色：English · 浅色：简体中文）</sub>
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/desktop-onboarding-step2-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/guide-step2-command.png" />
+  <img src="../assets/onboarding/guide-step2-command.png" alt="第二步：说出或输入指令——模拟微信任务的 Agent 动作时间线（深色：English，浅色：简体中文）" width="880" height="597" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>2 · 说出或输入指令 · 模拟 Agent 动作时间线（深色：English · 浅色：简体中文）</sub>
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/desktop-onboarding-step3-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/guide-step3-narrow-de.png" />
+  <img src="../assets/onboarding/guide-step3-narrow-de.png" alt="第三步：随时停止——窄窗口下的立即停止与设置界面（深色：English，浅色：Deutsch）" width="880" height="620" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>3 · 随时停止 · Esc 立即中断与设置快捷键（深色：English · 浅色：Deutsch 窄窗口）</sub>
+</div>
+
+</details>
+
+<a id="downloads"></a>
+
+### 下载 · v0.3.0
+
+- **Mac · Apple Silicon** [`skyphone_0.3.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_aarch64.dmg) · [`skyphone_0.3.0_aarch64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_aarch64.app.tar.gz)
+- **Mac · Intel** [`skyphone_0.3.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64.dmg) · [`skyphone_0.3.0_x64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64.app.tar.gz)
+- **Windows · x64** [`skyphone_0.3.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64-setup.exe) · [`skyphone_0.3.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64_en-US.msi)
+- **CLI · Mac** [`skyphone-v0.3.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-aarch64-apple-darwin.tar.gz) · [`skyphone-v0.3.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-x86_64-apple-darwin.tar.gz)
+- **CLI · Windows** [`skyphone-v0.3.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-x86_64-pc-windows-msvc.zip)
+- **CLI · Linux** [`skyphone-v0.3.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-x86_64-unknown-linux-gnu.tar.gz)
+
+[GitHub Releases](https://github.com/qybaihe/skyphone/releases/tag/v0.3.0) · [SHA256SUMS.txt](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/SHA256SUMS.txt) · [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
+
+<details>
+<summary>🖥️ 桌面应用（macOS / Windows） · Node.js 22+</summary>
+
+从仓库根目录开始 · Rust 1.85+ · Node.js 22+
+
+```bash
+cd app && npm ci && npm run build
+# app/
+npm run build:app
+```
+
+</details>
+
+<a id="quick-start"></a>
+
+## 电脑端命令行
+
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+
+**环境准备：** `adb`、`libopus` + `pkg-config`（从源码编译时需要，且需 Rust **1.85+**）、一台已开启 USB 调试的安卓真机或模拟器，以及**有效的 ChatGPT 付费订阅（Plus / Pro / ProMax 均可使用）**。
 
 <a id="one-sentence-setup"></a>
 
@@ -38,55 +168,11 @@
 >
 > **仅限授权使用：** 不设二次确认、应用白名单或频率限制，只要 ADB 能投屏，模型即可直接操作；请仅用于本人或已授权的设备与账号，随时可用 `Ctrl+C` / `skyphone stop` 停止。
 
-<table>
-<tr>
-<td width="33%" valign="top">
-
-### ⚡ 零转码 WebRTC 直通
-
-`scrcpy-server` v5.1（自动下载并校验 SHA-256）直接调用手机硬件 MediaCodec 完成一次 H.264 编码。`skyphone` 将 Annex-B 码流原样打包为 RTP（`STAP-A` / `FU-A` / `AP`），实测 **CPU 占用约 2%**、帧率 **17–24 fps**，并支持经 SDP 协商校验的 H.265 回退。
-
-</td>
-<td width="33%" valign="top">
-
-### 🎯 原子几何映射，适配任意屏幕
-
-不写死任何分辨率。视频流基于 `wm size` 按 16px 对齐缩放（`--max-long-edge 1056`），通过原子三层快照（**逻辑坐标 → 编码画面 → 物理像素**）精准映射。横竖屏切换、折叠屏换屏即切即跟，还可通过独立的 `scid` 与端口同时操控多台手机。
-
-</td>
-<td width="33%" valign="top">
-
-### 🤖 天生为 Agent 打造
-
-一条命令 `skyphone skill install` 与 `skyphone mcp install` 即可接入 Codex、Claude Code 和 Cursor。Agent 可通过 `skyphone doctor --json` 自检并按返回的 `fix` 命令自动修复，用 `run --once` 执行单次限时任务，或用 `up --daemon` 后台常驻。
-
-</td>
-</tr>
-</table>
-
----
-
-<a id="quick-start"></a>
-
-## 🚀 快速上手
-
-**环境准备：** `adb`、`libopus` + `pkg-config`（从源码编译时需要，且需 Rust **1.85+**）、一台已开启 USB 调试的安卓真机或模拟器，以及**有效的 ChatGPT 付费订阅（Plus / Pro / ProMax 均可使用）**。
-
 ### 1. 安装
 
-**方式 A —— 下载预编译 v0.2.0 安装包**（查看[全部发布产物与 `SHA256SUMS.txt` 校验文件](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)）：
+[↓ 下载](#downloads)
 
-| 平台 | 桌面应用（菜单栏 / 系统托盘 + 实时画面预览） | 单文件 CLI |
-| :--- | :--- | :--- |
-| **macOS (Apple Silicon)** | [`skyphone_0.2.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.app.tar.gz) | [`skyphone-v0.2.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-aarch64-apple-darwin.tar.gz) *（含 iOS 模拟器支持）* |
-| **macOS (Intel)** | [`skyphone_0.2.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.app.tar.gz) | [`skyphone-v0.2.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-apple-darwin.tar.gz) *（含 iOS 模拟器支持）* |
-| **Windows (x64)** | [`skyphone_0.2.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64_en-US.msi) · [`skyphone_0.2.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64-setup.exe) | [`skyphone-v0.2.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-pc-windows-msvc.zip) |
-| **Linux (x64)** | — | [`skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz) |
-
-> [!NOTE]
-> v0.2.0 构建产物暂未进行代码签名与公证。macOS 首次启动请右键点击 `skyphone.app` 选择**“打开”**（或执行 `xattr -dr com.apple.quarantine /Applications/skyphone.app`）；Windows 若弹出 SmartScreen 提示，请点击**“更多信息” → “仍要运行”**。安卓控制需在 `PATH` 中安装 `adb`（[Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)）。
-
-**方式 B —— 从源码编译**（需 Rust **1.85+**）：
+**从源码编译**（需 Rust **1.85+**）：
 
 ```bash
 # macOS 系统依赖
@@ -169,42 +255,6 @@ skyphone devices --displays --json
 
 ---
 
-<a id="desktop-app"></a>
-
-## 🖥️ 桌面应用（macOS / Windows）
-
-不想一直盯着终端？原生桌面应用将菜单栏 / 系统托盘与实时手机画面预览结合在一起 —— 登录 ChatGPT 后通过 USB、无线 ADB 或模拟器一键连接，直接说话或输入文字即可观看 Skydive 实时操控手机屏幕。 **[下载桌面应用 v0.2.0](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)**
-
-<div align="center">
-<table>
-<tr>
-<td width="33%" align="center">
-
-<img src="../assets/app-signin.png" alt="skyphone 桌面应用登录界面，支持 ChatGPT 授权登录与导入 Codex CLI 凭据" width="280" />
-
-<sub><b>1. 账号登录</b><br />ChatGPT 授权或导入 Codex CLI</sub>
-
-</td>
-<td width="33%" align="center">
-
-<img src="../assets/app-idle.png" alt="skyphone 桌面应用自动扫描 USB、无线 ADB 与 iOS 模拟器设备" width="280" />
-
-<sub><b>2. 连接设备</b><br />自动识别 USB、无线 ADB 与 iOS</sub>
-
-</td>
-<td width="33%" align="center">
-
-<img src="../assets/app-connected.png" alt="skyphone 桌面应用已连接手机实时预览界面，支持语音与文字输入" width="280" />
-
-<sub><b>3. 实时操控</b><br />语音或文字指令，画面实时预览</sub>
-
-</td>
-</tr>
-</table>
-</div>
-
----
-
 <a id="use-with-ai-agents"></a>
 
 ## 🤖 接入 AI Agent
@@ -254,7 +304,19 @@ skyphone doctor --json
 
 <a id="how-skyphone-works"></a>
 
-## ⚙️ 工作原理
+## ⚙️ 工作原理 · CLI
+
+**⚡ 零转码 WebRTC 直通**
+
+`scrcpy-server` v5.1（自动下载并校验 SHA-256）直接调用手机硬件 MediaCodec 完成一次 H.264 编码。`skyphone` 将 Annex-B 码流原样打包为 RTP（`STAP-A` / `FU-A` / `AP`），实测 **CPU 占用约 2%**、帧率 **17–24 fps**，并支持经 SDP 协商校验的 H.265 回退。
+
+**🎯 原子几何映射，适配任意屏幕**
+
+不写死任何分辨率。视频流基于 `wm size` 按 16px 对齐缩放（`--max-long-edge 1056`），通过原子三层快照（**逻辑坐标 → 编码画面 → 物理像素**）精准映射。横竖屏切换、折叠屏换屏即切即跟，还可通过独立的 `scid` 与端口同时操控多台手机。
+
+**🤖 天生为 Agent 打造**
+
+一条命令 `skyphone skill install` 与 `skyphone mcp install` 即可接入 Codex、Claude Code 和 Cursor。Agent 可通过 `skyphone doctor --json` 自检并按返回的 `fix` 命令自动修复，用 `run --once` 执行单次限时任务，或用 `up --daemon` 后台常驻。
 
 ```mermaid
 flowchart LR
@@ -345,7 +407,7 @@ flowchart LR
 
 ## 📱 iOS 模拟器与真机支持
 
-使用 `--features ios` 编译（或直接下载已内置该特性的 macOS v0.2.0 CLI；自行编译时建议加 `--release` 以获得流畅的 MJPEG 解码与 OpenH264 编码性能），并在已启动的模拟器上运行 WebDriverAgent（设置 `CODE_SIGNING_ALLOWED=NO` 即可，无需 Apple ID）：
+使用 `--features ios` 编译（或直接下载已内置该特性的 macOS CLI；自行编译时建议加 `--release` 以获得流畅的 MJPEG 解码与 OpenH264 编码性能），并在已启动的模拟器上运行 WebDriverAgent（设置 `CODE_SIGNING_ALLOWED=NO` 即可，无需 Apple ID）：
 
 ```bash
 # 在 macOS 上设置 SDKROOT，确保 OpenH264 的 C++ 源码能找到系统头文件
@@ -495,7 +557,9 @@ cargo test --all-targets
 
 ChatGPT 与 Skydive 是 OpenAI 的商标。
 
-本项目采用双许可证，你可任选其一遵循：[MIT 许可证](../../LICENSE) 或 [Apache 许可证 2.0](../../LICENSE)。版权归 skyphone 贡献者所有。
+Skyphone 自有代码采用 [MIT 许可证](../../LICENSE)。[第三方组件和素材](../../LICENSES/README.md)仍适用各自的原始许可。
+
+Copyright skyphone contributors
 
 ## ⭐ Star 历史
 

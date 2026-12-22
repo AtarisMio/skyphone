@@ -6,22 +6,152 @@
 
 # skyphone
 
-### **ChatGPT Skydive → 내 안드로이드 폰으로. 음성이나 텍스트로 말하면 밀리초 만에 터치 실행.**
+**ChatGPT Skydive로 안드로이드 폰을 음성으로 제어하세요**
 
-**Rust로 작성된 CLI 앱: 하드웨어 인코딩 H.264를 무트랜스코딩 WebRTC로 직결하고, 안드로이드 폰·에뮬레이터·iPhone을 해상도에 맞춰 제어하며, AI 에이전트를 위한 원클릭 MCP 및 Skill 설정을 제공합니다.**
+컴퓨터, USB, ADB, 데스크톱 앱이 필요 없습니다.
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/%EB%A6%B4%EB%A6%AC%EC%8A%A4-v0.2.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) [![License](https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+**[Android 다운로드 (APK)](#android)** · v0.3.0
 
-**[🌐 공식 웹사이트](https://skyphone.dev) · [⬇️ v0.2.0 다운로드](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) · [💬 토론](https://github.com/qybaihe/skyphone/discussions) · [한 문장 설정](#one-sentence-setup) · [빠른 시작](#quick-start) · [데스크톱 앱](#desktop-app) · [AI 에이전트 연동](#use-with-ai-agents) · [📖 명령어 레퍼런스](#command-reference) · [FAQ](#faq)**
+[🌐 공식 웹사이트](https://skyphone.dev) · [💬 토론](https://github.com/qybaihe/skyphone/discussions) · [데스크톱 앱](#desktop-app) · [CLI · 빠른 시작](#quick-start) · [한 문장 설정](#one-sentence-setup) · [AI 에이전트 연동](#use-with-ai-agents) · [📖 명령어 레퍼런스](#command-reference) · [FAQ](#faq)
 
+</div>
+
+<a id="android"></a>
+
+## 휴대폰만 사용하기
+
+**Android 13+** · [skyphone-v0.3.0-android.apk](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-android.apk)
+
+Android 13 이상에서는 서명된 APK가 컴퓨터, USB 또는 ADB 없이 독립 실행됩니다. **v0.3.0에서는 Android 앱 내 ChatGPT 신규 로그인이 아직 열리지 않았습니다**(로그인 시도 시 아직 열리지 않았다는 안내가 표시되며, 유효한 앱 내 `auth.json` 세션이 이미 있는 기기에서는 계속 사용할 수 있습니다). 접근성 서비스와 마이크 권한을 허용하고 매 세션마다 화면 공유를 승인하세요. 기본 입력 방식은 음성이며 다른 앱 위에 표시 권한은 필요 없습니다.
+
+> “설정을 열고 배터리 잔량을 확인해 줘”라고 말해 보세요.
+
+<div align="center">
+<img src="../assets/android-guide-light.png" alt="첫 실행 안내 (简体中文)" width="220" />
+<img src="../assets/android-microphone-dark.png" alt="마이크 권한 안내 (简体中文)" width="220" />
+<br />
+<sub>첫 실행 안내 · 마이크 권한 안내 (简体中文)<br />Android 16 에뮬레이터 · 테스트 버전, 대기 중</sub>
+</div>
+
+세션 중에는 음성과 화면이 클라우드로 전송됩니다. 마이크를 음소거해도 화면 공유는 계속됩니다. 공유를 중지하려면 세션을 종료하세요.
+
+<a id="desktop-app"></a>
+
+## 컴퓨터에서 휴대폰 제어하기
+
+디버깅을 켜고 USB 또는 무선 ADB로 연결하거나 에뮬레이터를 선택하세요. 로그인 없이 로컬에서 화면을 미리 볼 수 있습니다. 온라인으로 음성이나 텍스트 명령을 보내려면 Skydive를 사용할 수 있는 ChatGPT 유료 계정으로 로그인하세요.
+
+> Android 앱과 데스크톱 앱에서 **Fastest** 모드는 **ChatGPT Pro Max** 사용자만 선택할 수 있습니다. 사용 한도에서 차감되는 양은 기본 모드의 최대 약 **10배**에 이를 수 있습니다.
+
+### 기기 탐색 및 로컬 미리보기 · 로그인 불필요
+
+로그인 없이 USB, 무선 ADB, 에뮬레이터 기기를 탐색하고 로컬에서 화면을 미리 볼 수 있으며, 계정 사용 한도를 차감하지 않습니다. 음성 및 텍스트 제어는 ChatGPT에 로그인해야 사용할 수 있습니다. 아래의 시뮬레이션 온볼딩 데모와 달리, 여기의 화면은 로컬 테스트 빌드에서 촬영한 실제 로그아웃 상태 화면입니다(클우드 세션이나 최종 서명된 릴리스 빌드가 아닙니다).
+
+<div align="center">
+<img src="../assets/desktop-prelogin-devices-light.png" alt="로그아웃 상태의 기기 탐색 화면. USB 안드로이드 폰과 에뮬레이터 목록을 표시하며 ChatGPT 로그인 전에도 로컬 미리보기 가능(중국어 간체 UI)" width="880" height="598" loading="lazy" decoding="async" />
+<br />
+<sub>로그아웃 상태의 기기 탐색 · USB 폰 및 에뮬레이터 목록, 라이트 테마(중국어 간체 UI)</sub>
 </div>
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.svg" />
-  <img src="../assets/hero.svg" alt="skyphone — 안드로이드 폰에서 만나는 Skydive. 무트랜스코딩 H.264 WebRTC로 ChatGPT Skydive의 음성·텍스트 제어를 안드로이드와 iPhone에 연결하는 Rust CLI 앱." width="1200" />
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/desktop-prelogin-preview-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/desktop-prelogin-preview-light.png" />
+  <img src="../assets/desktop-prelogin-preview-light.png" alt="OPPO PHY110(Android 16, USB) 실기 계산기를 보여주는 로그아웃 상태 로컬 미리보기 실제 캡처. 실제 프레임 레이트와 비트레이트 지표를 표시하며 음성·텍스트 제어는 ChatGPT 로그인 필요(라이트: 영어, 다크: 중국어 UI)" width="880" height="598" loading="lazy" decoding="async" />
 </picture>
+<br />
+<sub>실기 로그아웃 로컬 미리보기 · OPPO PHY110 USB 계산기(라이트: 11 fps · 4.0 Mbps, 영어 UI · 다크: 1 fps · 4.0 Mbps, 중국어 UI) · 한도 차감 없음, 로컬 테스트 빌드(fps·비트레이트는 캡처 시점의 순간 값이며 지속 성능을 보장하지 않음)</sub>
 </div>
+
+### 첫 실행 가이드 · 인터랙티브 데모
+
+데스크톱 앱을 처음 실행하면 건너뛸 수 있는 파티클 로고 인트로에 이어 3단계 가이드가 표시됩니다(설정의 ‘온볼딩 가이드 다시 보기’에서 언제든 다시 재생할 수 있습니다).
+
+1. **휴폰 연결** — USB, 무선 ADB 또는 에뮬레이터로 연결하고 로그인 전에도 로컬에서 화면을 미리 볼 수 있습니다.
+2. **말하거나 명령 입력** — 예시 명령을 실행하고 에이전트 작업 타임라인에서 시뮬레이션된 각 단계를 확인하세요.
+3. **언제든 중지** — **중지** 버튼이나 `Esc` 키로 즉시 멈추고, `⌘,`(Windows는 `Ctrl+,`)로 언제든 설정을 열 수 있습니다.
+
+> [!NOTE]
+> **교육용 데모 안내:** 아래 화면은 데스크톱 앱에 내장된 온볼딩 가이드로, 시뮬레이션된 휴폰과 작업 타임라인을 보여줍니다. ChatGPT Skydive 클라우드 세션이나 실제 기기 실행 결과를 증명하는 자료가 **아닙니다**.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/particle-intro-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/particle-intro-light.png" />
+  <img src="../assets/onboarding/particle-intro-light.png" alt="데스크톱 첫 실행 가이드의 파티클 로고 인트로(중국어 간체 UI)" width="880" height="597" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>파티클 로고 인트로 · 라이트 및 다크 테마(중국어 간체 UI)</sub>
+</div>
+
+<details>
+<summary>3단계 데모 스크린샷 보기 · 라이트 및 다크 테마(영어 / 중국어 / 독일어 UI)</summary>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/desktop-onboarding-step1-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/desktop-onboarding-step1-light.png" />
+  <img src="../assets/onboarding/desktop-onboarding-step1-light.png" alt="1단계: 휴폰 연결 — 시뮬레이션된 기기 감지 및 미리보기(다크: 영어, 라이트: 중국어)" width="880" height="597" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>1 · 휴폰 연결 · 시뮬레이션된 기기 감지 및 미리보기(다크: 영어 · 라이트: 중국어)</sub>
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/desktop-onboarding-step2-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/guide-step2-command.png" />
+  <img src="../assets/onboarding/guide-step2-command.png" alt="2단계: 말하거나 명령 입력 — 시뮬레이션된 에이전트 작업 타임라인(다크: 영어, 라이트: 중국어)" width="880" height="597" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>2 · 말하거나 명령 입력 · 시뮬레이션된 작업 타임라인(다크: 영어 · 라이트: 중국어)</sub>
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/desktop-onboarding-step3-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/guide-step3-narrow-de.png" />
+  <img src="../assets/onboarding/guide-step3-narrow-de.png" alt="3단계: 언제든 중지 — 좁은 창에서의 즉시 중지 및 설정(다크: 영어, 라이트: 독일어)" width="880" height="620" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>3 · 언제든 중지 · Esc 즉시 중지 및 설정 단축키(다크: 영어 · 라이트: 독일어, 좁은 창)</sub>
+</div>
+
+</details>
+
+<a id="downloads"></a>
+
+### 다운로드 · v0.3.0
+
+- **Mac · Apple Silicon** [`skyphone_0.3.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_aarch64.dmg) · [`skyphone_0.3.0_aarch64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_aarch64.app.tar.gz)
+- **Mac · Intel** [`skyphone_0.3.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64.dmg) · [`skyphone_0.3.0_x64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64.app.tar.gz)
+- **Windows · x64** [`skyphone_0.3.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64-setup.exe) · [`skyphone_0.3.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64_en-US.msi)
+- **CLI · Mac** [`skyphone-v0.3.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-aarch64-apple-darwin.tar.gz) · [`skyphone-v0.3.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-x86_64-apple-darwin.tar.gz)
+- **CLI · Windows** [`skyphone-v0.3.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-x86_64-pc-windows-msvc.zip)
+- **CLI · Linux** [`skyphone-v0.3.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-x86_64-unknown-linux-gnu.tar.gz)
+
+[GitHub Releases](https://github.com/qybaihe/skyphone/releases/tag/v0.3.0) · [SHA256SUMS.txt](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/SHA256SUMS.txt) · [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
+
+<details>
+<summary>🖥️ 데스크톱 앱 (macOS / Windows) · Node.js 22+</summary>
+
+저장소 루트에서 실행 · Rust 1.85+ · Node.js 22+
+
+```bash
+cd app && npm ci && npm run build
+# app/
+npm run build:app
+```
+
+</details>
+
+<a id="quick-start"></a>
+
+## 컴퓨터용 CLI
+
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-MIT-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+
+**사전 준비:** `adb`, `libopus` + `pkg-config`(소스에서 빌드할 때 필요, Rust **1.85+** 포함), USB 디버깅이 켜진 안드로이드 기기 또는 에뮬레이터, 그리고 **유효한 ChatGPT 유료 구독(Plus / Pro / ProMax)**.
 
 <a id="one-sentence-setup"></a>
 
@@ -38,55 +168,11 @@ https://github.com/qybaihe/skyphone 을 설치하고 시작해 줘(CLI와 Agent 
 >
 > **승인된 용도로만 사용하세요:** 확인 프롬프트, 앱 허용 목록, 요청 속도 제한 없이 ADB로 화면을 미러링할 수 있으면 모델이 바로 조작할 수 있으므로, 본인 소유 또는 권한을 받은 기기와 계정에서만 실행하고 `Ctrl+C` / `skyphone stop`으로 언제든 중단하세요.
 
-<table>
-<tr>
-<td width="33%" valign="top">
-
-### ⚡ 무트랜스코딩 WebRTC
-
-`scrcpy-server` v5.1(SHA-256 검증 자동 다운로드)이 휴폰의 하드웨어 MediaCodec에서 H.264를 한 번만 인코딩합니다. `skyphone`은 Annex-B 스트림을 그대로 RTP(`STAP-A` / `FU-A` / `AP`)로 패킷화하여 실측 **CPU 약 2%**, **17–24 fps**로 동작하며, SDP 검증 기반 H.265 자동 대체을 지원합니다.
-
-</td>
-<td width="33%" valign="top">
-
-### 🎯 원자적 좌표 매핑, 어떤 화면이든 대응
-
-해상도를 하드코딩하지 않습니다. `wm size`에서 16px 정렬 프레임(`--max-long-edge 1056`)으로 스케일링하고 원자적 3계층 스냅샷(**논리 좌표 → 인코딩 영상 → 물리 픽셀**)으로 매핑합니다. 세로·가로 회전과 접이식 디스플레이 전환을 즉시 따라가며, 격리된 `scid`와 포트로 여러 대의 폰을 동시에 제어할 수 있습니다.
-
-</td>
-<td width="33%" valign="top">
-
-### 🤖 에이전트 중심 설계
-
-`skyphone skill install`과 `skyphone mcp install` 한 번이면 Codex, Claude Code, Cursor 연동이 끝납니다. 에이전트는 `skyphone doctor --json`(실행 가능한 `fix` 명령어 포함)으로 스스로 진단하고, `run --once`로 제한된 작업을 수행하거나 `up --daemon`으로 백그라운드에 상주합니다.
-
-</td>
-</tr>
-</table>
-
----
-
-<a id="quick-start"></a>
-
-## 🚀 빠른 시작
-
-**사전 준비:** `adb`, `libopus` + `pkg-config`(소스에서 빌드할 때 필요, Rust **1.85+** 포함), USB 디버깅이 켜진 안드로이드 기기 또는 에뮬레이터, 그리고 **유효한 ChatGPT 유료 구독(Plus / Pro / ProMax)**.
-
 ### 1. 설치
 
-**방법 A — 사전 빌드된 v0.2.0 바이너리 다운로드** ([전체 릴리스 및 `SHA256SUMS.txt`](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)):
+[↓ 다운로드](#downloads)
 
-| 플랫폼 | 데스크톱 앱(메뉴 막대 / 트레이 + 실시간 미리보기) | 단일 파일 CLI |
-| :--- | :--- | :--- |
-| **macOS (Apple Silicon)** | [`skyphone_0.2.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.app.tar.gz) | [`skyphone-v0.2.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-aarch64-apple-darwin.tar.gz) *(iOS 지원 포함)* |
-| **macOS (Intel)** | [`skyphone_0.2.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.app.tar.gz) | [`skyphone-v0.2.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-apple-darwin.tar.gz) *(iOS 지원 포함)* |
-| **Windows (x64)** | [`skyphone_0.2.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64_en-US.msi) · [`skyphone_0.2.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64-setup.exe) | [`skyphone-v0.2.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-pc-windows-msvc.zip) |
-| **Linux (x64)** | — | [`skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz) |
-
-> [!NOTE]
-> v0.2.0 빌드는 아직 코드 서명 및 공증(notarization)이 적용되지 않았습니다. macOS에서는 처음 실행할 때 `skyphone.app`을 우클릭하여 **열기**를 선택하거나 `xattr -dr com.apple.quarantine /Applications/skyphone.app`을 실행하세요. Windows에서 SmartScreen 경고가 나타나면 **추가 정보 → 실행**을 클릭하세요. 안드로이드 제어를 위해서는 `PATH`에 `adb`([Android Platform Tools](https://developer.android.com/tools/releases/platform-tools))가 설치되어 있어야 합니다.
-
-**방법 B — 소스에서 직접 빌드** (Rust **1.85+**):
+**소스에서 직접 빌드** (Rust **1.85+**):
 
 ```bash
 # macOS 시스템 의존성
@@ -169,42 +255,6 @@ skyphone devices --displays --json
 
 ---
 
-<a id="desktop-app"></a>
-
-## 🖥️ 데스크톱 앱 (macOS / Windows)
-
-터미널 대신 화면으로 확인하고 싶다면 네이티브 데스크톱 앱을 사용해 보세요 — 메뉴 막대 / 트레이 아이콘과 실시간 폰 미리보기를 함께 제공하며, ChatGPT 로그인 후 USB·무선 ADB·에뮬레이터로 연결해 말하거나 텍스트를 입력하면 Skydive의 조작을 실시간으로 볼 수 있습니다. **[데스크톱 앱 v0.2.0 다운로드](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)**
-
-<div align="center">
-<table>
-<tr>
-<td width="33%" align="center">
-
-<img src="../assets/app-signin.png" alt="ChatGPT 로그인 및 Codex CLI 가져오기를 지원하는 로그인 화면" width="280" />
-
-<sub><b>1. 로그인</b><br />ChatGPT OAuth 또는 Codex CLI 가져오기</sub>
-
-</td>
-<td width="33%" align="center">
-
-<img src="../assets/app-idle.png" alt="USB, 무선 ADB 및 iOS 시뮬레이터 기기를 자동으로 검색하는 대기 화면" width="280" />
-
-<sub><b>2. 기기 연결</b><br />USB·무선 ADB·iOS 자동 감지</sub>
-
-</td>
-<td width="33%" align="center">
-
-<img src="../assets/app-connected.png" alt="실시간 폰 화면 미리보기와 음성·텍스트 입력을 제공하는 skyphone 데스크톱 앱" width="280" />
-
-<sub><b>3. 실시간 제어</b><br />음성·텍스트 입력과 실시간 미리보기</sub>
-
-</td>
-</tr>
-</table>
-</div>
-
----
-
 <a id="use-with-ai-agents"></a>
 
 ## 🤖 AI 에이전트와 함께 사용하기
@@ -254,7 +304,19 @@ skyphone doctor --json
 
 <a id="how-skyphone-works"></a>
 
-## ⚙️ skyphone 작동 원리
+## ⚙️ skyphone 작동 원리 · CLI
+
+**⚡ 무트랜스코딩 WebRTC**
+
+`scrcpy-server` v5.1(SHA-256 검증 자동 다운로드)이 휴폰의 하드웨어 MediaCodec에서 H.264를 한 번만 인코딩합니다. `skyphone`은 Annex-B 스트림을 그대로 RTP(`STAP-A` / `FU-A` / `AP`)로 패킷화하여 실측 **CPU 약 2%**, **17–24 fps**로 동작하며, SDP 검증 기반 H.265 자동 대체을 지원합니다.
+
+**🎯 원자적 좌표 매핑, 어떤 화면이든 대응**
+
+해상도를 하드코딩하지 않습니다. `wm size`에서 16px 정렬 프레임(`--max-long-edge 1056`)으로 스케일링하고 원자적 3계층 스냅샷(**논리 좌표 → 인코딩 영상 → 물리 픽셀**)으로 매핑합니다. 세로·가로 회전과 접이식 디스플레이 전환을 즉시 따라가며, 격리된 `scid`와 포트로 여러 대의 폰을 동시에 제어할 수 있습니다.
+
+**🤖 에이전트 중심 설계**
+
+`skyphone skill install`과 `skyphone mcp install` 한 번이면 Codex, Claude Code, Cursor 연동이 끝납니다. 에이전트는 `skyphone doctor --json`(실행 가능한 `fix` 명령어 포함)으로 스스로 진단하고, `run --once`로 제한된 작업을 수행하거나 `up --daemon`으로 백그라운드에 상주합니다.
 
 ```mermaid
 flowchart LR
@@ -345,7 +407,7 @@ flowchart LR
 
 ## 📱 iOS 시뮬레이터 및 기기 지원
 
-`--features ios`로 빌드하거나(해당 기능이 포함된 macOS v0.2.0 CLI를 다운로드필도 됨; 부드러운 MJPEG 디코딩과 OpenH264 인코딩을 위해 컴파일 시 `--release` 권장) 부팅된 시뮬레이터에서 WebDriverAgent를 실행하세요(`CODE_SIGNING_ALLOWED=NO`, Apple ID 불필요):
+`--features ios`로 빌드하거나(해당 기능이 포함된 macOS CLI를 다운로드할 수도 있음; 부드러운 MJPEG 디코딩과 OpenH264 인코딩을 위해 컴파일 시 `--release` 권장) 부팅된 시뮬레이터에서 WebDriverAgent를 실행하세요(`CODE_SIGNING_ALLOWED=NO`, Apple ID 불필요):
 
 ```bash
 # macOS에서 OpenH264 C++ 소스가 시스템 헤더를 찾을 수 있도록 SDKROOT 설정
@@ -495,7 +557,9 @@ cargo test --all-targets
 
 ChatGPT와 Skydive는 OpenAI의 상표입니다.
 
-[MIT 라이선스](../../LICENSE) 또는 [Apache License 2.0](../../LICENSE) 중 선택할 수 있는 듀얼 라이선스로 제공됩니다. Copyright skyphone contributors.
+Skyphone 자체 코드에는 [MIT 라이선스](../../LICENSE)가 적용됩니다. [타사 구성 요소와 자료](../../LICENSES/README.md)에는 각각의 원래 라이선스가 적용됩니다.
+
+Copyright skyphone contributors
 
 ## ⭐ Star 히스토리
 

@@ -3977,8 +3977,8 @@ html.js-reveal [data-reveal].is-revealed {
   }
 
   .app-tour-top {
-    padding: 12px;
-    gap: 10px;
+    padding: 10px 8px;
+    gap: 8px;
   }
 
   .app-tour-dots-win {
@@ -3994,11 +3994,14 @@ html.js-reveal [data-reveal].is-revealed {
 
   .app-tab {
     flex-direction: column;
+    min-width: 0;
     gap: 2px;
-    padding: 7px 5px;
-    font-size: 0.72rem;
+    padding: 7px 4px;
+    font-size: 0.68rem;
     text-align: center;
     white-space: normal;
+    hyphens: auto;
+    overflow-wrap: break-word;
     line-height: 1.25;
   }
 
