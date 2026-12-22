@@ -56,7 +56,9 @@ class ReleaseTest(unittest.TestCase):
             notes = next(a for a in args if a.startswith("body="))
             self.assertEqual(len(self.assets), 12)
             base = f"https://github.com/owner/project/releases/download/{self.tag}/"
-            self.assertIn(base + self.apk, notes.splitlines()[0])
+            self.assertIn(base + self.apk, notes)
+            self.assertIn("One-Sentence Setup", notes.splitlines()[0])
+            self.assertLess(notes.index("One-Sentence Setup"), notes.index(base + self.apk))
             for asset in self.assets:
                 self.assertIn(base + asset["name"], notes)
             self.public = True
