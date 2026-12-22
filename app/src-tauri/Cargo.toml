@@ -1,11 +1,11 @@
 [package]
 name = "skyphone-app"
-version = "0.2.0"
+version = "0.3.0"
 description = "skyphone desktop app — Talk to your phone"
 homepage = "https://skyphone.dev"
 edition = "2021"
 rust-version = "1.85"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 
 [lib]
 name = "skyphone_app_lib"
@@ -16,6 +16,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 anyhow = "1"
+async-trait = "0.1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 bytes = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 openh264 = "0.9"

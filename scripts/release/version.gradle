@@ -1,0 +1,13 @@
+// Apply the repository version only for distribution builds.
+beforeProject { p ->
+    p.plugins.withId('com.android.application') {
+        p.androidComponents.finalizeDsl { dsl ->
+            def version = new groovy.json.JsonSlurper().parse(p.rootProject.file('../app/package.json')).version
+            def (major, minor, patch) = version.tokenize('.').collect { it.toInteger() }
+            assert minor < 100 && patch < 100
+            dsl.defaultConfig.versionName = version
+            dsl.defaultConfig.versionCode = major * 10000 + minor * 100 + patch
+        }
+        p.android.sourceSets.release.assets.srcDir(p.layout.buildDirectory.dir('release-source'))
+    }
+}

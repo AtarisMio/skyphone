@@ -2,3 +2,9 @@
 /.wrangler/
 .DS_Store
 *.log
+/skyphone-v*-android.apk
+/release-assets/
+/release-raw/
+*.p12
+*.jks
+*.keystore

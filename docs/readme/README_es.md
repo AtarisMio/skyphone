@@ -6,22 +6,152 @@
 
 # skyphone
 
-### **ChatGPT Skydive → tu teléfono Android. Entra voz o texto, salen toques en milisegundos.**
+**Controla tu Android por voz con ChatGPT Skydive**
 
-**Una app CLI escrita en Rust: H.264 codificado por hardware directo por WebRTC sin transcodificación, control adaptativo a la resolución para teléfonos Android, emuladores y iPhone, y configuración en un clic de MCP &amp; Skill para agentes de IA.**
+No necesitas ordenador, USB, ADB ni aplicación de escritorio.
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/Versi%C3%B3n-v0.2.0-2563eb?style=for-the-badge&logo=github&logoColor=white)](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) [![License](https://img.shields.io/badge/Licencia-MIT_%2F_Apache--2.0-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+**[Descargar para Android (APK)](#android)** · v0.3.0
 
-**[🌐 Sitio web oficial](https://skyphone.dev) · [⬇️ Descargar v0.2.0](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0) · [💬 Discusiones](https://github.com/qybaihe/skyphone/discussions) · [Configuración en una frase](#one-sentence-setup) · [Inicio rápido](#quick-start) · [Aplicación de escritorio](#desktop-app) · [Agentes de IA](#use-with-ai-agents) · [📖 Referencia de comandos](#command-reference) · [FAQ](#faq)**
+[🌐 Sitio web oficial](https://skyphone.dev) · [💬 Discusiones](https://github.com/qybaihe/skyphone/discussions) · [Aplicación de escritorio](#desktop-app) · [CLI · Inicio rápido](#quick-start) · [Configuración en una frase](#one-sentence-setup) · [Agentes de IA](#use-with-ai-agents) · [📖 Referencia de comandos](#command-reference) · [FAQ](#faq)
 
+</div>
+
+<a id="android"></a>
+
+## Solo con el móvil
+
+**Android 13+** · [skyphone-v0.3.0-android.apk](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-android.apk)
+
+En Android 13 o superior, el APK firmado funciona de forma independiente sin ordenador, USB ni ADB. **El inicio de sesión de ChatGPT dentro de la app de Android aún no está abierto en v0.3.0** (los nuevos inicios muestran un aviso; los dispositivos con una sesión `auth.json` local válida pueden continuar). Activa el servicio de accesibilidad, autoriza el micrófono y permite compartir la pantalla en cada sesión. La voz es la opción predeterminada y no hace falta permiso de superposición.
+
+> Prueba a decir «Abre Ajustes y comprueba la batería».
+
+<div align="center">
+<img src="../assets/android-guide-light.png" alt="Guía inicial (简体中文)" width="220" />
+<img src="../assets/android-microphone-dark.png" alt="Permiso del micrófono (简体中文)" width="220" />
+<br />
+<sub>Guía inicial · Permiso del micrófono (简体中文)<br />Emulador de Android 16 · versión de prueba sin sesión activa</sub>
+</div>
+
+Durante la sesión se envían el audio y la pantalla a la nube. Al silenciar el micrófono se sigue compartiendo la pantalla. Finaliza la sesión para dejar de compartirla.
+
+<a id="desktop-app"></a>
+
+## Desde el ordenador
+
+Activa la depuración y conecta el móvil por USB o ADB inalámbrico, o elige un emulador. Puedes ver la pantalla en local sin iniciar sesión. Para enviar órdenes de voz o texto en línea, inicia sesión con una cuenta de pago de ChatGPT con acceso a Skydive.
+
+> En las aplicaciones de Android y de escritorio, solo los usuarios de **ChatGPT Pro Max** pueden elegir **Fastest**. Este modo puede consumir hasta unas **10 veces** la cuota del modo predeterminado.
+
+### Detección de dispositivos y vista previa local · Sin iniciar sesión
+
+Detecta dispositivos por USB, ADB inalámbrico y emuladores, y previsualiza la pantalla en local antes de iniciar sesión sin consumir cuota de ChatGPT. El control por voz y texto permanece bloqueado hasta que inicies sesión con ChatGPT. A diferencia de la guía simulada de más abajo, estas son capturas reales sin iniciar sesión de una compilación local de prueba (no una sesión en la nube ni una versión firmada final).
+
+<div align="center">
+<img src="../assets/desktop-prelogin-devices-light.png" alt="Detección de dispositivos sin iniciar sesión con un teléfono Android por USB y un emulador Android; vista previa local disponible antes de entrar en ChatGPT (interfaz en 简体中文)" width="880" height="598" loading="lazy" decoding="async" />
+<br />
+<sub>Detección de dispositivos sin iniciar sesión · lista de teléfono USB y emulador, tema claro (interfaz en 简体中文)</sub>
 </div>
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.svg" />
-  <img src="../assets/hero.svg" alt="skyphone — Skydive en tu teléfono Android. Una app CLI escrita en Rust que lleva el control por voz y texto de ChatGPT Skydive a Android y iPhone mediante WebRTC H.264 sin transcodificación." width="1200" />
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/desktop-prelogin-preview-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/desktop-prelogin-preview-light.png" />
+  <img src="../assets/desktop-prelogin-preview-light.png" alt="Vista previa local real sin iniciar sesión de un OPPO PHY110 (Android 16, USB) con la calculadora y métricas reales de FPS y tasa de bits; el control por voz y texto requiere iniciar sesión en ChatGPT (claro: English, oscuro: 简体中文 UI)" width="880" height="598" loading="lazy" decoding="async" />
 </picture>
+<br />
+<sub>Vista previa local real sin iniciar sesión · calculadora en OPPO PHY110 por USB (claro: 11 fps · 4.0 Mbps, English · oscuro: 1 fps · 4.0 Mbps, 简体中文) — sin consumo de cuota, compilación local de prueba; fps y bitrate son valores instantáneos en el momento de la captura, no de rendimiento sostenido</sub>
 </div>
+
+### Guía inicial · Demostración interactiva
+
+Al abrir la aplicación de escritorio por primera vez, verás una animación de partículas que puedes omitir seguida de una guía de tres pasos (puedes repetirla en Ajustes con «Volver a ver la guía»):
+
+1. **Conecta tu teléfono** — previsualiza la pantalla en local por USB, ADB inalámbrico o un emulador, incluso antes de iniciar sesión.
+2. **Di o escribe un comando** — prueba una instrucción de ejemplo y observa cada acción simulada en la actividad del agente.
+3. **Detén cuando quieras** — interrumpe al instante con **Detener** o `Esc` y abre los Ajustes en cualquier momento con `⌘,` (`Ctrl+,` en Windows).
+
+> [!NOTE]
+> **Solo demostración didáctica:** Estas pantallas muestran la guía integrada de la aplicación de escritorio con un teléfono y una actividad simulados. **No** son prueba de sesiones en la nube de ChatGPT Skydive ni de ejecución en un dispositivo real.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/particle-intro-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/particle-intro-light.png" />
+  <img src="../assets/onboarding/particle-intro-light.png" alt="Animación de partículas de la guía inicial de escritorio (interfaz en 简体中文)" width="880" height="597" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>Animación de partículas · temas claro y oscuro (interfaz en 简体中文)</sub>
+</div>
+
+<details>
+<summary>Capturas de la demostración en 3 pasos · temas claro y oscuro (interfaz en English / 简体中文 / Deutsch)</summary>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/desktop-onboarding-step1-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/desktop-onboarding-step1-light.png" />
+  <img src="../assets/onboarding/desktop-onboarding-step1-light.png" alt="Paso 1: Conecta tu teléfono — detección y vista previa simuladas (oscuro: English, claro: 简体中文)" width="880" height="597" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>1 · Conecta tu teléfono · detección y vista previa simuladas (oscuro: English · claro: 简体中文)</sub>
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/desktop-onboarding-step2-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/guide-step2-command.png" />
+  <img src="../assets/onboarding/guide-step2-command.png" alt="Paso 2: Di o escribe un comando — actividad del agente simulada (oscuro: English, claro: 简体中文)" width="880" height="597" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>2 · Di o escribe un comando · actividad del agente simulada (oscuro: English · claro: 简体中文)</sub>
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/onboarding/desktop-onboarding-step3-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="../assets/onboarding/guide-step3-narrow-de.png" />
+  <img src="../assets/onboarding/guide-step3-narrow-de.png" alt="Paso 3: Detén cuando quieras — parada inmediata y Ajustes en una ventana estrecha (oscuro: English, claro: Deutsch)" width="880" height="620" loading="lazy" decoding="async" />
+</picture>
+<br />
+<sub>3 · Detén cuando quieras · parada con Esc y atajo de Ajustes (oscuro: English · claro: Deutsch, ventana estrecha)</sub>
+</div>
+
+</details>
+
+<a id="downloads"></a>
+
+### Descargas · v0.3.0
+
+- **Mac · Apple Silicon** [`skyphone_0.3.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_aarch64.dmg) · [`skyphone_0.3.0_aarch64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_aarch64.app.tar.gz)
+- **Mac · Intel** [`skyphone_0.3.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64.dmg) · [`skyphone_0.3.0_x64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64.app.tar.gz)
+- **Windows · x64** [`skyphone_0.3.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64-setup.exe) · [`skyphone_0.3.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone_0.3.0_x64_en-US.msi)
+- **CLI · Mac** [`skyphone-v0.3.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-aarch64-apple-darwin.tar.gz) · [`skyphone-v0.3.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-x86_64-apple-darwin.tar.gz)
+- **CLI · Windows** [`skyphone-v0.3.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-x86_64-pc-windows-msvc.zip)
+- **CLI · Linux** [`skyphone-v0.3.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/skyphone-v0.3.0-x86_64-unknown-linux-gnu.tar.gz)
+
+[GitHub Releases](https://github.com/qybaihe/skyphone/releases/tag/v0.3.0) · [SHA256SUMS.txt](https://github.com/qybaihe/skyphone/releases/download/v0.3.0/SHA256SUMS.txt) · [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
+
+<details>
+<summary>🖥️ Aplicación de escritorio (macOS y Windows) · Node.js 22+</summary>
+
+Desde la raíz del repositorio · Rust 1.85+ · Node.js 22+
+
+```bash
+cd app && npm ci && npm run build
+# app/
+npm run build:app
+```
+
+</details>
+
+<a id="quick-start"></a>
+
+## CLI para ordenador
+
+[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/Licencia-MIT-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits)
+
+**Requisitos previos:** `adb`, `libopus` + `pkg-config` (al compilar desde el código fuente; Rust **1.85+**), un dispositivo o emulador Android con depuración USB activada y una **suscripción de pago activa de ChatGPT (Plus, Pro o ProMax)**.
 
 <a id="one-sentence-setup"></a>
 
@@ -38,55 +168,11 @@ Configura e inicia https://github.com/qybaihe/skyphone (instala el CLI junto con
 >
 > **Solo para uso autorizado:** Sin confirmaciones, listas blancas de apps ni límites de frecuencia: si ADB puede reflejar la pantalla, el modelo puede manejarla; ejecútalo solo en dispositivos y cuentas propios o autorizados y detenlo en cualquier momento con `Ctrl+C` / `skyphone stop`.
 
-<table>
-<tr>
-<td width="33%" valign="top">
-
-### ⚡ WebRTC sin transcodificación
-
-`scrcpy-server` v5.1 (descarga automática verificada con SHA-256) codifica H.264 una sola vez en el MediaCodec hardware del teléfono. `skyphone` empaqueta Annex-B directamente en RTP (`STAP-A` / `FU-A` / `AP`) con un **~2 % de CPU** y **17–24 fps** medidos, con respaldo H.265 verificado por SDP.
-
-</td>
-<td width="33%" valign="top">
-
-### 🎯 Geometría atómica para cualquier pantalla
-
-Sin resoluciones fijas. Los flujos escalan desde `wm size` a fotogramas alineados a 16 px (`--max-long-edge 1056`) mediante una instantánea atómica de 3 capas (**Lógico → Vídeo → Píxel**). Cambia en caliente entre vertical, horizontal y pantallas plegables, o controla varios teléfonos a la vez con `scid` y puertos aislados.
-
-</td>
-<td width="33%" valign="top">
-
-### 🤖 Pensado para agentes desde el inicio
-
-`skyphone skill install` y `skyphone mcp install` conectan Codex, Claude Code y Cursor en un solo paso. Los agentes se autodiagnostican con `skyphone doctor --json` (comandos `fix` ejecutables), ejecutan tareas acotadas con `run --once` o quedan residentes con `up --daemon`.
-
-</td>
-</tr>
-</table>
-
----
-
-<a id="quick-start"></a>
-
-## 🚀 Inicio rápido
-
-**Requisitos previos:** `adb`, `libopus` + `pkg-config` (al compilar desde el código fuente; Rust **1.85+**), un dispositivo o emulador Android con depuración USB activada y una **suscripción de pago activa de ChatGPT (Plus, Pro o ProMax)**.
-
 ### 1. Instalación
 
-**Opción A — Descargar binarios precompilados v0.2.0** ([todas las versiones y `SHA256SUMS.txt`](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)):
+[↓ Descargas](#downloads)
 
-| Plataforma | App de escritorio (barra de menús / bandeja + vista previa en vivo) | CLI de un solo archivo |
-| :--- | :--- | :--- |
-| **macOS (Apple Silicon)** | [`skyphone_0.2.0_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_aarch64.app.tar.gz) | [`skyphone-v0.2.0-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-aarch64-apple-darwin.tar.gz) *(incluye soporte de iOS)* |
-| **macOS (Intel)** | [`skyphone_0.2.0_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.dmg) · [`.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64.app.tar.gz) | [`skyphone-v0.2.0-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-apple-darwin.tar.gz) *(incluye soporte de iOS)* |
-| **Windows (x64)** | [`skyphone_0.2.0_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64_en-US.msi) · [`skyphone_0.2.0_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone_0.2.0_x64-setup.exe) | [`skyphone-v0.2.0-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-pc-windows-msvc.zip) |
-| **Linux (x64)** | — | [`skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.2.0/skyphone-v0.2.0-x86_64-unknown-linux-gnu.tar.gz) |
-
-> [!NOTE]
-> Las compilaciones v0.2.0 aún no están firmadas ni notarizadas. En macOS, haz clic derecho en `skyphone.app` → **Abrir** la primera vez (o ejecuta `xattr -dr com.apple.quarantine /Applications/skyphone.app`). En Windows, haz clic en **Más información → Ejecutar de todas formas** si aparece SmartScreen. El control de Android requiere `adb` ([Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)) en tu `PATH`.
-
-**Opción B — Compilar desde el código fuente** (Rust **1.85+**):
+**Compilar desde el código fuente** (Rust **1.85+**):
 
 ```bash
 # Dependencias del sistema en macOS
@@ -169,42 +255,6 @@ skyphone devices --displays --json
 
 ---
 
-<a id="desktop-app"></a>
-
-## 🖥️ Aplicación de escritorio (macOS y Windows)
-
-¿Prefieres una ventana visual al terminal? La aplicación nativa combina un icono en la barra de menús / bandeja del sistema con una vista previa del teléfono en tiempo real — inicia sesión con ChatGPT, conecta por USB, ADB inalámbrico o emulador, y habla o escribe para ver cómo Skydive controla tu pantalla. **[Descargar aplicación de escritorio v0.2.0](https://github.com/qybaihe/skyphone/releases/tag/v0.2.0)**
-
-<div align="center">
-<table>
-<tr>
-<td width="33%" align="center">
-
-<img src="../assets/app-signin.png" alt="Pantalla de inicio de sesión con ChatGPT OAuth e importación desde Codex CLI" width="280" />
-
-<sub><b>1. Inicia sesión</b><br />ChatGPT OAuth o importación de Codex CLI</sub>
-
-</td>
-<td width="33%" align="center">
-
-<img src="../assets/app-idle.png" alt="Búsqueda automática de dispositivos USB, ADB inalámbrico e iOS Simulator" width="280" />
-
-<sub><b>2. Conecta</b><br />Detección automática de USB, ADB inalámbrico e iOS</sub>
-
-</td>
-<td width="33%" align="center">
-
-<img src="../assets/app-connected.png" alt="Aplicación skyphone con vista previa del teléfono en vivo y controles de voz y texto" width="280" />
-
-<sub><b>3. Control en vivo</b><br />Voz o texto con vista previa en tiempo real</sub>
-
-</td>
-</tr>
-</table>
-</div>
-
----
-
 <a id="use-with-ai-agents"></a>
 
 ## 🤖 Uso con agentes de IA
@@ -254,7 +304,19 @@ Después pídelo con naturalidad — por ejemplo: *"Conéctate a mi teléfono y 
 
 <a id="how-skyphone-works"></a>
 
-## ⚙️ Cómo funciona skyphone
+## ⚙️ Cómo funciona skyphone · CLI
+
+**⚡ WebRTC sin transcodificación**
+
+`scrcpy-server` v5.1 (descarga automática verificada con SHA-256) codifica H.264 una sola vez en el MediaCodec hardware del teléfono. `skyphone` empaqueta Annex-B directamente en RTP (`STAP-A` / `FU-A` / `AP`) con un **~2 % de CPU** y **17–24 fps** medidos, con respaldo H.265 verificado por SDP.
+
+**🎯 Geometría atómica para cualquier pantalla**
+
+Sin resoluciones fijas. Los flujos escalan desde `wm size` a fotogramas alineados a 16 px (`--max-long-edge 1056`) mediante una instantánea atómica de 3 capas (**Lógico → Vídeo → Píxel**). Cambia en caliente entre vertical, horizontal y pantallas plegables, o controla varios teléfonos a la vez con `scid` y puertos aislados.
+
+**🤖 Pensado para agentes desde el inicio**
+
+`skyphone skill install` y `skyphone mcp install` conectan Codex, Claude Code y Cursor en un solo paso. Los agentes se autodiagnostican con `skyphone doctor --json` (comandos `fix` ejecutables), ejecutan tareas acotadas con `run --once` o quedan residentes con `up --daemon`.
 
 ```mermaid
 flowchart LR
@@ -345,7 +407,7 @@ Combínalo con `--reasoning low|medium|high|xhigh` (por defecto `low`) para ajus
 
 ## 📱 Soporte para simulador y dispositivos iOS
 
-Compila con `--features ios` (o descarga el CLI v0.2.0 para macOS, que ya lo incluye; usa `--release` al compilar para una decodificación MJPEG y codificación OpenH264 fluidas) y ejecuta WebDriverAgent en un simulador iniciado (`CODE_SIGNING_ALLOWED=NO`, no requiere Apple ID):
+Compila con `--features ios` (o descarga el CLI para macOS, que ya lo incluye; usa `--release` al compilar para una decodificación MJPEG y codificación OpenH264 fluidas) y ejecuta WebDriverAgent en un simulador iniciado (`CODE_SIGNING_ALLOWED=NO`, no requiere Apple ID):
 
 ```bash
 # En macOS, define SDKROOT para que el C++ de OpenH264 encuentre las cabeceras del sistema
@@ -495,7 +557,9 @@ Los recursos de marca están en [`docs/assets/logo.svg`](../../docs/assets/logo.
 
 ChatGPT y Skydive son marcas comerciales de OpenAI.
 
-Doble licencia a tu elección bajo la [Licencia MIT](../../LICENSE) o la [Licencia Apache, Versión 2.0](../../LICENSE). Copyright skyphone contributors.
+El código propio de Skyphone se distribuye bajo la [licencia MIT](../../LICENSE). Los [componentes y recursos de terceros](../../LICENSES/README.md) conservan sus licencias originales.
+
+Copyright skyphone contributors
 
 ## ⭐ Historial de estrellas
 

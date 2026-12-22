@@ -2,6 +2,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Composer } from "@/components/composer";
 import { NoticeBanner } from "@/components/notice-banner";
+import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { PhoneStage } from "@/components/phone-stage";
 import { SessionPanel } from "@/components/session-panel";
@@ -29,6 +30,18 @@ export function App() {
   const [fatalError, setFatalError] = React.useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = React.useState(params.get("panel") === "settings");
   const [langMenuOpen, setLangMenuOpen] = React.useState(params.get("langmenu") === "open");
+  const [guideSession, setGuideSession] = React.useState(0);
+  const [guideDismissed, setGuideDismissed] = React.useState(false);
+  const [guideInitialStep, setGuideInitialStep] = React.useState<number | undefined>(() => {
+    const raw = params.get("guide");
+    return raw === "1" || raw === "2" || raw === "3" ? Number(raw) - 1 : undefined;
+  });
+  const introFreeze = React.useMemo(() => {
+    const raw = params.get("introFreeze");
+    if (raw === null) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : null;
+  }, [params]);
   const [dismissedNoticeKey, setDismissedNoticeKey] = React.useState<string | null>(null);
   const [retryingControl, setRetryingControl] = React.useState(false);
   const [systemDark, setSystemDark] = React.useState(() => resolveDark("system"));
@@ -69,6 +82,10 @@ export function App() {
     const prev = stateRef.current;
     stateRef.current = next;
     setState(next);
+    if (!prev && next.view.is_live && next.view.settings.speed === "ultrafast") {
+      toast.info(next.view.settings.speed_hint);
+    }
+    if (prev?.view.notice?.key !== next.view.notice?.key) setDismissedNoticeKey(null);
 
     rendererRef.current?.syncDevice(
       next.snapshot.active_device?.id ?? null,
@@ -79,7 +96,8 @@ export function App() {
       prevPhaseRef.current &&
       prevPhaseRef.current !== "error" &&
       next.view.phase === "error" &&
-      next.snapshot.error
+      next.snapshot.error &&
+      next.view.notice?.action_command !== "use_default"
     ) {
       toast.error(localizeError(next.snapshot.error, next.i18n));
     }
@@ -121,6 +139,14 @@ export function App() {
 
   const themePref = state?.view.settings.theme ?? params.get("theme") ?? "light";
   const isDark = themePref === "system" ? systemDark : themePref === "dark";
+  const showGuide = Boolean(
+    state &&
+      !guideDismissed &&
+      (!state.snapshot.preferences.onboarding_completed ||
+        guideSession > 0 ||
+        params.get("guide") !== null ||
+        introFreeze !== null),
+  );
 
   React.useEffect(() => {
     const root = document.documentElement;
@@ -180,6 +206,21 @@ export function App() {
     await runCommand("refresh_devices");
   }, [runCommand]);
 
+  const handleConnectDevice = React.useCallback(async () => {
+    const current = stateRef.current;
+    await runCommand("connect_device", {
+      deviceId: current?.snapshot.selected_device ?? null,
+    });
+  }, [runCommand]);
+
+  const handleStartAction = React.useCallback(() => {
+    if (stateRef.current?.view.onboarding.start_action === "start_oauth") {
+      void runCommand("start_oauth");
+    } else {
+      void handleConnectDevice();
+    }
+  }, [runCommand, handleConnectDevice]);
+
   const handleRetrySession = React.useCallback(async () => {
     setDismissedNoticeKey(null);
     const current = stateRef.current;
@@ -198,12 +239,28 @@ export function App() {
       if (command === "start_oauth") void runCommand("start_oauth");
       else if (command === "logout") void runCommand("logout");
       else if (command === "refresh_devices") void handleRefreshDevices();
+      else if (command === "use_default") void handleUpdatePreferences({ speed: "default" });
       else if (command === "retry_session") void handleRetrySession();
     },
-    [runCommand, handleRefreshDevices, handleRetrySession],
+    [runCommand, handleRefreshDevices, handleRetrySession, handleUpdatePreferences],
   );
 
+  const handleCompleteGuide = React.useCallback(async () => {
+    setGuideDismissed(true);
+    setGuideInitialStep(undefined);
+    const next = await runCommand<DesktopState>("set_onboarding_completed", { completed: true });
+    if (next) applyState(next);
+  }, [runCommand, applyState]);
+
+  const handleReplayGuide = React.useCallback(() => {
+    setSettingsOpen(false);
+    setGuideInitialStep(undefined);
+    setGuideDismissed(false);
+    setGuideSession((n) => n + 1);
+  }, []);
+
   React.useEffect(() => {
+    if (showGuide) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key === ",") {
@@ -220,7 +277,7 @@ export function App() {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [runCommand, settingsOpen]);
+  }, [runCommand, settingsOpen, showGuide]);
 
   if (!state) {
     return (
@@ -291,7 +348,7 @@ export function App() {
               <SessionPanel
                 state={state}
                 retrying={retryingControl}
-                onRetryPreview={() => void handleRetrySession()}
+                onPreviewAction={handleNoticeAction}
               />
             ) : (
               <OnboardingPanel
@@ -304,7 +361,9 @@ export function App() {
                 }}
                 onRefreshDevices={() => void handleRefreshDevices()}
                 onSelectDevice={(id) => void runCommand("select_device", { deviceId: id })}
-                onConnect={() => void handleRetrySession()}
+                onPreview={() => void handleConnectDevice()}
+                onStartAction={handleStartAction}
+                onUseDefault={() => void handleUpdatePreferences({ speed: "default" })}
               />
             )}
           </aside>
@@ -314,6 +373,7 @@ export function App() {
           state={state}
           isMac={isMac}
           inputRef={inputRef}
+          onRequestAuth={() => void runCommand("start_oauth")}
           onSend={async (text) => {
             const res = await runCommand("send_instruction", { text });
             if (res !== undefined || bridge.isMock) {
@@ -339,7 +399,20 @@ export function App() {
             setSettingsOpen(false);
             void runCommand("logout");
           }}
+          onReplayGuide={handleReplayGuide}
         />
+
+        {showGuide && (
+          <OnboardingFlow
+            key={guideSession}
+            i18n={state.i18n}
+            dark={isDark}
+            isMac={isMac}
+            initialStep={guideInitialStep}
+            freezeIntroProgress={introFreeze}
+            onComplete={() => void handleCompleteGuide()}
+          />
+        )}
 
         <Toaster theme={isDark ? "dark" : "light"} />
       </div>

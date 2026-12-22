@@ -255,11 +255,11 @@
   const appWindowTitle = document.getElementById('app-window-title');
 
   const APP_STATE_KEYS = {
-    connected: ['app.winConnected', 'app.capConnectedTitle', 'app.capConnectedDesc'],
-    signin: ['app.winSignin', 'app.capSigninTitle', 'app.capSigninDesc'],
-    idle: ['app.winIdle', 'app.capIdleTitle', 'app.capIdleDesc'],
+    devices: ['app.winDevices', 'app.capDevicesTitle', 'app.capDevicesDesc'],
+    preview: ['app.winPreview', 'app.capPreviewTitle', 'app.capPreviewDesc'],
+    dark: ['app.winDark', 'app.capDarkTitle', 'app.capDarkDesc'],
   };
-  let currentAppState = 'connected';
+  let currentAppState = 'devices';
 
   function renderAppStateCaption() {
     const keys = APP_STATE_KEYS[currentAppState];

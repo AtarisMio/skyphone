@@ -1,0 +1,195 @@
+name: Pre-release native verify
+
+on:
+  push:
+    branches:
+      - tmp/prerelease-verify-b77285b
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+
+concurrency:
+  group: prerelease-verify-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  linux-cli:
+    name: Linux x86_64 CLI build, test & package smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libopus-dev libasound2-dev libudev-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: prerelease-cli-linux-x64
+
+      - name: Lint and test natively on Linux
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Build and package Linux CLI
+        run: |
+          cargo build --release --locked --target x86_64-unknown-linux-gnu
+          mkdir -p dist
+          VERSION="v$(python3 -c 'import json; print(json.load(open("app/package.json"))["version"])')"
+          cp target/x86_64-unknown-linux-gnu/release/skyphone dist/
+          cp -R LICENSE LICENSES README.md dist/
+          scripts/release/archive.sh "skyphone-${VERSION}-x86_64-unknown-linux-gnu.tar.gz" dist skyphone LICENSE LICENSES README.md
+          python3 -B scripts/release/notices.py "skyphone-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+
+      - name: Smoke-test extracted Linux CLI
+        run: |
+          set -euo pipefail
+          pkg_version="$(python3 -c 'import json; print(json.load(open("app/package.json"))["version"])')"
+          archive="skyphone-v${pkg_version}-x86_64-unknown-linux-gnu.tar.gz"
+          extract_dir="$(mktemp -d)"
+          tar -xzf "$archive" -C "$extract_dir"
+          test -x "$extract_dir/skyphone"
+          got="$("$extract_dir/skyphone" --version)"
+          test "$got" = "skyphone ${pkg_version}"
+          "$extract_dir/skyphone" --help >/dev/null
+          if ldd "$extract_dir/skyphone" | grep -q "not found"; then
+            ldd "$extract_dir/skyphone"
+            exit 1
+          fi
+
+      - name: Upload private run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prerelease-cli-linux-x64
+          path: skyphone-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-native:
+    name: Windows x86_64 CLI & MSI/NSIS build, test & package smoke
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Preserve original notice bytes
+        shell: bash
+        run: git archive HEAD LICENSE LICENSES | tar -xf -
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: prerelease-windows-x64
+
+      - name: Lint and test natively on Windows
+        shell: pwsh
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Build and package Windows CLI
+        shell: pwsh
+        run: |
+          cargo build --release --locked --target x86_64-pc-windows-msvc
+          $version = "v" + (Get-Content app/package.json -Raw | ConvertFrom-Json).version
+          $zip = "skyphone-$version-x86_64-pc-windows-msvc.zip"
+          Compress-Archive -Path "target/x86_64-pc-windows-msvc/release/skyphone.exe", "LICENSE", "LICENSES", "README.md" -DestinationPath $zip -Force
+          python -B scripts/release/notices.py "$zip"
+
+      - name: Smoke-test extracted Windows CLI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pkgVersion = (Get-Content app/package.json -Raw | ConvertFrom-Json).version
+          $zip = "skyphone-v$pkgVersion-x86_64-pc-windows-msvc.zip"
+          $extractDir = Join-Path $env:RUNNER_TEMP "cli-verify"
+          Expand-Archive -Path $zip -DestinationPath $extractDir -Force
+          $got = & "$extractDir\skyphone.exe" --version
+          if ($LASTEXITCODE -ne 0 -or "$got".Trim() -ne "skyphone $pkgVersion") {
+            throw "Unexpected Windows CLI --version: '$got' (exit $LASTEXITCODE)"
+          }
+          & "$extractDir\skyphone.exe" --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Windows CLI --help exited with $LASTEXITCODE" }
+
+      - name: Build frontend UI assets
+        working-directory: app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Build Tauri Windows MSI and NSIS bundles
+        working-directory: app
+        run: npx tauri build --ci --target x86_64-pc-windows-msvc --bundles msi,nsis
+
+      - name: Verify Windows installer notices
+        shell: pwsh
+        run: |
+          $bundle = "app/src-tauri/target/x86_64-pc-windows-msvc/release/bundle"
+          python -B scripts/release/notices.py "$bundle/msi/*.msi" "$bundle/nsis/*.exe"
+
+      - name: Verify extracted MSI and NSIS executable version and architecture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pkgVersion = (Get-Content app/package.json -Raw | ConvertFrom-Json).version
+          $bundle = "app/src-tauri/target/x86_64-pc-windows-msvc/release/bundle"
+          $msi = Get-ChildItem "$bundle/msi/*.msi" | Select-Object -First 1
+          $nsis = Get-ChildItem "$bundle/nsis/*.exe" | Select-Object -First 1
+          $msiDir = Join-Path $env:RUNNER_TEMP "msi-verify"
+          $nsisDir = Join-Path $env:RUNNER_TEMP "nsis-verify"
+          $msiFull = $msi.FullName
+          $proc = Start-Process msiexec.exe -ArgumentList @("/a", "`"$msiFull`"", "/qn", "TARGETDIR=`"$msiDir`"") -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "msiexec extraction failed: $($proc.ExitCode)" }
+          & 7z x -y "-o$nsisDir" $nsis.FullName | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z NSIS extraction failed: $LASTEXITCODE" }
+          foreach ($dir in @($msiDir, $nsisDir)) {
+            $exe = Get-ChildItem $dir -Recurse -Filter "skyphone-app.exe" | Select-Object -First 1
+            if (-not $exe) { throw "Missing skyphone-app.exe in $dir" }
+            $fv = "$($exe.VersionInfo.FileVersion)"
+            if (-not $fv.StartsWith($pkgVersion)) { throw "Unexpected FileVersion '$fv' in $($exe.FullName)" }
+            $bytes = [System.IO.File]::ReadAllBytes($exe.FullName)
+            $peOffset = [System.BitConverter]::ToInt32($bytes, 0x3C)
+            $machine = [System.BitConverter]::ToUInt16($bytes, $peOffset + 4)
+            if ($machine -ne 0x8664) { throw "Expected x86_64 PE machine 0x8664 in $($exe.FullName)" }
+            Write-Host "Verified $($exe.FullName): FileVersion=$fv machine=0x8664"
+          }
+
+      - name: Upload private run artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: prerelease-windows-x64
+          path: |
+            skyphone-*.zip
+            app/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            app/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 7

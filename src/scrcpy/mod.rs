@@ -11,9 +11,9 @@ use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 use anyhow::{bail, Context, Result};
-use futures_util::StreamExt;
 use rand::Rng;
 use sha2::{Digest, Sha256};
+use tempfile::NamedTempFile;
 use tokio::io::AsyncBufReadExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::process::Child;
@@ -194,12 +194,16 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 fn verify_server_file(path: &Path) -> Result<u64> {
+    verify_hash(path, SCRCPY_SERVER_SHA256)
+}
+
+fn verify_hash(path: &Path, expected: &str) -> Result<u64> {
     let bytes = std::fs::read(path)
         .with_context(|| format!("failed to read scrcpy-server at {}", path.display()))?;
     let actual = sha256_hex(&bytes);
-    if actual != SCRCPY_SERVER_SHA256 {
+    if actual != expected {
         bail!(
-            "scrcpy-server SHA-256 mismatch at {}: expected {SCRCPY_SERVER_SHA256}, got {actual}",
+            "scrcpy-server SHA-256 mismatch at {}: expected {expected}, got {actual}",
             path.display()
         );
     }
@@ -271,17 +275,29 @@ async fn download_server(dest: &Path) -> Result<()> {
     if !resp.status().is_success() {
         bail!("scrcpy-server download failed with HTTP {}", resp.status());
     }
-    let tmp = dest.with_extension(format!("part-{}", std::process::id()));
-    let mut file = std::fs::File::create(&tmp)?;
-    let mut stream = resp.bytes_stream();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk?;
-        file.write_all(&chunk)?;
+    // Each request owns its staging file, including concurrent requests in one process.
+    let dir = dest.parent().context("missing scrcpy cache directory")?;
+    let tmp = NamedTempFile::new_in(dir)?;
+    install_server(resp, tmp, dest, SCRCPY_SERVER_SHA256).await
+}
+
+async fn install_server(
+    mut resp: reqwest::Response,
+    mut tmp: NamedTempFile,
+    dest: &Path,
+    expected: &str,
+) -> Result<()> {
+    while let Some(chunk) = resp.chunk().await? {
+        tmp.write_all(&chunk)?;
     }
-    file.sync_all()?;
-    drop(file);
-    verify_server_file(&tmp)?;
-    std::fs::rename(&tmp, dest)?;
+    tmp.as_file().sync_all()?;
+    verify_hash(tmp.path(), expected)?;
+    // Another request may already have published a valid copy while we streamed.
+    if verify_hash(dest, expected).is_ok() {
+        return Ok(());
+    }
+    // PersistError owns the staging file. Drop it here even if the caller keeps the error.
+    tmp.persist(dest).map_err(|e| e.error)?;
     Ok(())
 }
 
@@ -707,6 +723,101 @@ async fn try_start_scrcpy_with_source(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn response(body: impl Into<reqwest::Body>) -> reqwest::Response {
+        axum::http::Response::new(body.into()).into()
+    }
+
+    #[tokio::test]
+    async fn failed_downloads_clean_only_their_own_files_and_allow_retry() {
+        use std::fs;
+        use std::io::{Error, ErrorKind};
+
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("scrcpy-server-v5.1");
+        let other = dir.path().join("scrcpy-server-v5.part-123");
+        fs::write(&dest, b"valid").unwrap();
+        fs::write(&other, b"another process").unwrap();
+        let hash = sha256_hex(b"valid");
+        let check = || {
+            assert_eq!(fs::read(&dest).unwrap(), b"valid");
+            assert_eq!(fs::read(&other).unwrap(), b"another process");
+            assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+        };
+        let stage = || NamedTempFile::new_in(dir.path()).unwrap();
+
+        for kind in [ErrorKind::UnexpectedEof, ErrorKind::ConnectionReset] {
+            let stream = futures_util::stream::iter([Ok("val"), Err(Error::from(kind))]);
+            let resp = response(reqwest::Body::wrap_stream(stream));
+            let err = install_server(resp, stage(), &dest, &hash)
+                .await
+                .unwrap_err();
+            assert!(err.is::<reqwest::Error>());
+            check();
+        }
+        let err = install_server(response("wrong"), stage(), &dest, &hash)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("SHA-256 mismatch"));
+        check();
+
+        // Force an actual write failure without filling or changing the host filesystem.
+        let mut readonly = stage();
+        *readonly.as_file_mut() = fs::File::open(readonly.path()).unwrap();
+        let err = install_server(response("valid"), readonly, &dest, &hash)
+            .await
+            .unwrap_err();
+        assert!(err.is::<Error>());
+        check();
+
+        let err = install_server(response("valid"), stage(), dir.path(), &hash)
+            .await
+            .unwrap_err();
+        assert!(err.is::<Error>());
+        check();
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let original = fs::metadata(&dest).unwrap().ino();
+            install_server(response("valid"), stage(), &dest, &hash)
+                .await
+                .unwrap();
+            assert_eq!(fs::metadata(&dest).unwrap().ino(), original);
+            check();
+        }
+        fs::write(&dest, b"bad").unwrap();
+        install_server(response("valid"), stage(), &dest, &hash)
+            .await
+            .unwrap();
+        check();
+    }
+
+    #[tokio::test]
+    async fn cancelling_partial_download_preserves_concurrent_success() {
+        use futures_util::{stream, StreamExt};
+
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("server");
+        let hash = sha256_hex(b"valid");
+        let tmp = NamedTempFile::new_in(dir.path()).unwrap();
+        let partial = tmp.path().to_owned();
+        let stream = stream::iter([Ok::<_, std::io::Error>("val")]).chain(stream::pending());
+        let resp = response(reqwest::Body::wrap_stream(stream));
+        let mut first = Box::pin(install_server(resp, tmp, &dest, &hash));
+        assert!(futures_util::poll!(&mut first).is_pending());
+        assert_eq!(std::fs::read(&partial).unwrap(), b"val");
+        assert!(!dest.exists());
+
+        let second = NamedTempFile::new_in(dir.path()).unwrap();
+        install_server(response("valid"), second, &dest, &hash)
+            .await
+            .unwrap();
+        assert!(partial.exists());
+        drop(first);
+        assert!(!partial.exists());
+        assert_eq!(std::fs::read(&dest).unwrap(), b"valid");
+    }
 
     #[test]
     fn socket_name_and_server_command() {

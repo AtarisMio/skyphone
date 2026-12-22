@@ -1,6 +1,7 @@
 mod config;
 mod devices;
 mod error;
+mod fastest;
 #[cfg(test)]
 mod fixture;
 mod preview;
@@ -148,8 +149,12 @@ async fn set_voice(
 }
 
 #[tauri::command]
-fn select_device(device_id: Option<String>, ctrl: tauri::State<'_, Arc<AppController>>) {
-    ctrl.select_device(device_id);
+async fn select_device(
+    device_id: Option<String>,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<(), AppError> {
+    Arc::clone(&ctrl).select_device(device_id).await;
+    Ok(())
 }
 
 #[tauri::command]
@@ -158,6 +163,14 @@ async fn update_preferences(
     ctrl: tauri::State<'_, Arc<AppController>>,
 ) -> Result<DesktopState, AppError> {
     Arc::clone(&ctrl).update_preferences(prefs).await
+}
+
+#[tauri::command]
+fn set_onboarding_completed(
+    completed: bool,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<DesktopState, AppError> {
+    ctrl.set_onboarding_completed(completed)
 }
 
 #[tauri::command]
@@ -206,6 +219,7 @@ pub fn run() {
             set_voice,
             select_device,
             update_preferences,
+            set_onboarding_completed,
             refresh_devices,
             hide_to_tray,
         ])

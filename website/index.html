@@ -41,9 +41,9 @@
   <link rel="mask-icon" href="assets/logo-mark.svg?v=20261221-a" color="#0a0a0a" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20261221-a" />
 
-  <link rel="stylesheet" href="styles.css?v=20261221c" />
-  <script src="i18n.js?v=20261221c" defer></script>
-  <script src="app.js?v=20261221c" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261222a" />
+  <script src="i18n.js?v=20261222c" defer></script>
+  <script src="app.js?v=20261222a" defer></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"skyphone","url":"https://skyphone.dev/","description":"A CLI app written in Rust that brings ChatGPT Skydive voice and text control to any Android phone, emulator, or iPhone over zero-transcode H.264 WebRTC.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/qybaihe/skyphone","downloadUrl":"https://github.com/qybaihe/skyphone/releases","programmingLanguage":"Rust","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
@@ -601,53 +601,53 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted" data-
         <div class="section-head">
           <span class="eyebrow" data-i18n="app.eyebrow">DESKTOP APP · MACOS &amp; WINDOWS</span>
           <h2 data-i18n-html="app.title">Talk to your phone. <br /><span class="text-gradient">Watch it happen.</span></h2>
-          <p data-i18n="app.lead">A native menu-bar / tray app built with Tauri and Rust. Sign in once, plug in any Android phone, emulator, or iOS Simulator, and watch ChatGPT Skydive tap, swipe, and type in a live preview.</p>
+          <p data-i18n="app.lead">A native menu-bar / tray app built with Tauri and Rust. Discover devices and preview your screen locally without signing in — then sign in with ChatGPT to let Skydive tap, swipe, and type by voice or text.</p>
         </div>
 
         <div class="app-tour glass-panel" data-reveal>
           <div class="app-tour-top">
             <div class="window-dots app-tour-dots-win" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="app-tour-tabs" role="tablist" aria-label="Desktop app states" data-i18n-aria-label="app.tabsAria">
-              <button type="button" role="tab" class="app-tab is-active" id="app-tab-connected" aria-selected="true" aria-controls="app-panel-connected" data-app-tab="connected">
+            <div class="app-tour-tabs" role="tablist" aria-label="Desktop app preview states" data-i18n-aria-label="app.tabsAria">
+              <button type="button" role="tab" class="app-tab is-active" id="app-tab-devices" aria-selected="true" aria-controls="app-panel-devices" data-app-tab="devices">
                 <span class="app-tab-step">01</span>
-                <span data-i18n="app.tabConnected">Live control</span>
+                <span data-i18n="app.tabDevices">Device discovery</span>
               </button>
-              <button type="button" role="tab" class="app-tab" id="app-tab-signin" aria-selected="false" aria-controls="app-panel-signin" data-app-tab="signin" tabindex="-1">
+              <button type="button" role="tab" class="app-tab" id="app-tab-preview" aria-selected="false" aria-controls="app-panel-preview" data-app-tab="preview" tabindex="-1">
                 <span class="app-tab-step">02</span>
-                <span data-i18n="app.tabSignin">One-click sign in</span>
+                <span data-i18n="app.tabPreview">No-sign-in preview</span>
               </button>
-              <button type="button" role="tab" class="app-tab" id="app-tab-idle" aria-selected="false" aria-controls="app-panel-idle" data-app-tab="idle" tabindex="-1">
+              <button type="button" role="tab" class="app-tab" id="app-tab-dark" aria-selected="false" aria-controls="app-panel-dark" data-app-tab="dark" tabindex="-1">
                 <span class="app-tab-step">03</span>
-                <span data-i18n="app.tabIdle">Device discovery</span>
+                <span data-i18n="app.tabDark">Dark preview</span>
               </button>
             </div>
-            <span class="app-tour-title mono" id="app-window-title" data-i18n="app.winConnected">skyphone — Live device preview</span>
+            <span class="app-tour-title mono" id="app-window-title" data-i18n="app.winDevices">skyphone — Device discovery (signed out)</span>
             <span class="badge badge--cyan app-tour-badge" data-i18n="app.badge">ZERO-TRANSCODE H.264</span>
           </div>
 
           <figure class="app-showcase-main">
             <div class="app-panels">
-              <div class="app-panel is-active" id="app-panel-connected" role="tabpanel" aria-labelledby="app-tab-connected" data-app-panel="connected">
-                <img src="assets/app-connected.png?v=20261221-a" alt="skyphone desktop app connected to a phone with a live screen preview, frame rate and bitrate telemetry, and voice or text input controls" data-i18n-alt="app.altConnected" width="1200" height="923" loading="lazy" decoding="async" />
+              <div class="app-panel is-active" id="app-panel-devices" role="tabpanel" aria-labelledby="app-tab-devices" data-app-panel="devices">
+                <img src="assets/desktop-prelogin-devices-light.png?v=20261222-a" alt="Signed-out skyphone desktop app listing a USB Android phone and an Android emulator, with local preview available before ChatGPT sign-in (简体中文 UI)" data-i18n-alt="app.altDevices" width="1120" height="761" loading="lazy" decoding="async" />
               </div>
-              <div class="app-panel" id="app-panel-signin" role="tabpanel" aria-labelledby="app-tab-signin" data-app-panel="signin" hidden>
-                <img src="assets/app-signin.png?v=20261221-a" alt="skyphone desktop app sign-in screen with Sign in with ChatGPT and Import from Codex CLI options" data-i18n-alt="app.altSignin" width="1200" height="923" decoding="async" />
+              <div class="app-panel" id="app-panel-preview" role="tabpanel" aria-labelledby="app-tab-preview" data-app-panel="preview" hidden>
+                <img src="assets/desktop-prelogin-preview-light.png?v=20261222-b" alt="Real signed-out skyphone desktop app previewing an OPPO PHY110 (Android 16, USB) Calculator in light theme with 11 fps, 4.0 Mbps, 480x1056 telemetry and ChatGPT sign-in prompt for control (English UI)" data-i18n-alt="app.altPreview" width="1120" height="761" loading="lazy" decoding="async" />
               </div>
-              <div class="app-panel" id="app-panel-idle" role="tabpanel" aria-labelledby="app-tab-idle" data-app-panel="idle" hidden>
-                <img src="assets/app-idle.png?v=20261221-a" alt="skyphone desktop app scanning for Android phones over USB or wireless ADB and iOS Simulator devices" data-i18n-alt="app.altIdle" width="1200" height="923" decoding="async" />
+              <div class="app-panel" id="app-panel-dark" role="tabpanel" aria-labelledby="app-tab-dark" data-app-panel="dark" hidden>
+                <img src="assets/desktop-prelogin-preview-dark.png?v=20261222-b" alt="Real signed-out skyphone desktop app previewing an OPPO PHY110 (Android 16, USB) Calculator in dark theme with 1 fps, 4.0 Mbps, 480x1056 telemetry and ChatGPT sign-in prompt for control (简体中文 UI)" data-i18n-alt="app.altDark" width="1120" height="761" loading="lazy" decoding="async" />
               </div>
             </div>
           </figure>
 
           <div class="app-tour-caption" aria-live="polite">
             <div class="app-tour-copy">
-              <h3 id="app-caption-title" data-i18n="app.capConnectedTitle">Real-time screen, voice &amp; text in one window</h3>
-              <p id="app-caption-desc" data-i18n="app.capConnectedDesc">Watch ChatGPT Skydive tap, swipe, and type with live FPS and bitrate telemetry — speak naturally or type an instruction anytime.</p>
+              <h3 id="app-caption-title" data-i18n="app.capDevicesTitle">Discover devices before signing in</h3>
+              <p id="app-caption-desc" data-i18n="app.capDevicesDesc">Scan USB, wireless ADB, and emulator devices while signed out and open a local preview right away — sign-in is only needed for voice and text control. (简体中文 UI)</p>
             </div>
             <div class="app-tour-dots" aria-hidden="true">
-              <span class="is-active" data-app-dot="connected"></span>
-              <span data-app-dot="signin"></span>
-              <span data-app-dot="idle"></span>
+              <span class="is-active" data-app-dot="devices"></span>
+              <span data-app-dot="preview"></span>
+              <span data-app-dot="dark"></span>
             </div>
           </div>
         </div>
@@ -658,9 +658,9 @@ skyphone connect <span class="c-accent">mumu</span>  <span class="c-muted" data-
             <span data-i18n-html="app.ctaDesc">Apple Silicon &amp; Intel <code>.dmg</code> · Windows x64 <code>.msi</code> / <code>.exe</code> · Works with ChatGPT Plus, Pro &amp; ProMax</span>
           </div>
           <div class="app-showcase-actions">
-            <a class="btn btn--primary" href="https://github.com/qybaihe/skyphone/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">
+            <a class="btn btn--primary" href="https://github.com/qybaihe/skyphone/releases/latest" target="_blank" rel="noopener noreferrer">
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-              <span data-i18n="app.ctaDownload">Download Desktop App v0.1.0</span>
+              <span data-i18n="app.ctaDownload">Download latest desktop app</span>
             </a>
             <a class="btn btn--glass" href="#download">
               <span data-i18n="app.ctaAll">All installers</span>
@@ -1118,7 +1118,7 @@ cd skyphone &amp;&amp; cargo install --path .</code></pre>
             <strong data-i18n="footer.colProject">Project</strong>
             <a href="https://github.com/qybaihe/skyphone" target="_blank" rel="noopener noreferrer">GitHub</a>
             <a href="https://github.com/qybaihe/skyphone/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer.releases">Releases</a>
-            <a href="https://github.com/qybaihe/skyphone/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT OR Apache-2.0</a>
+            <a href="https://github.com/qybaihe/skyphone/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a>
           </div>
           <div>
             <strong data-i18n="footer.colExplore">Explore</strong>
@@ -1136,7 +1136,7 @@ cd skyphone &amp;&amp; cargo install --path .</code></pre>
       </div>
 
       <div class="footer-bottom">
-        <span data-i18n-html="footer.copyright">Dual-licensed under <strong>MIT OR Apache-2.0</strong> · Copyright skyphone contributors</span>
+        <span data-i18n-html="footer.copyright"><strong>MIT</strong> · Copyright skyphone contributors</span>
         <span data-i18n-html="footer.built"><a href="https://skyphone.dev">skyphone.dev</a> · Built in Rust · Zero-transcode WebRTC</span>
       </div>
 

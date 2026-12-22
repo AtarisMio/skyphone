@@ -62,8 +62,9 @@
     },
     "empty": {
       "signedOut": {
-        "title": "サインインして開始",
-        "sub": "スマホの画面がここに表示されます"
+        "title": "スマホを接続してプレビュー",
+        "sub": "サインイン不要でローカルプレビュー、サインインで音声・文字操作が可能",
+        "readySub": "ローカルプレビュー、またはサインインして操作"
       },
       "idle": {
         "title": "スマホの接続を待っています",
@@ -76,6 +77,7 @@
       "connecting": {
         "title": "{name} に接続中…",
         "sub": "映像ブリッジと Skydive セッションを起動中",
+        "previewSub": "ローカル映像プレビューを開始中…",
         "loader": "ストリームを開始中…"
       },
       "preview": {
@@ -93,7 +95,7 @@
   "onboarding": {
     "signedOut": {
       "title": "声や文字でスマホを操作。",
-      "sub": "3 つの簡単なステップで、タップ・スワイプ・入力を Skydive に任せられます。"
+      "sub": "サインインなしで画面をプレビュー。サインインすればタップ・スワイプ・入力を任せられます。"
     },
     "idle": {
       "title": "スマホを接続しましょう。",
@@ -111,7 +113,7 @@
       "account": {
         "signedOut": {
           "title": "ChatGPT にサインイン",
-          "desc": "既存の ChatGPT アカウントで Skydive に接続します。"
+          "desc": "サインインが必要なのは音声・文字操作のみ。ローカルプレビューはクォータを消費しません。"
         },
         "signedIn": {
           "title": "ChatGPT にサインイン済み",
@@ -137,8 +139,11 @@
         "locked": "サインインしてスマホを接続すると開始できます。",
         "noDevice": "オンラインのスマホを待っています…",
         "ready": "{name} からストリーミングできます。",
+        "previewReady": "{name} はオンラインです。ローカルプレビューまたはサインインして操作できます。",
         "auto": "スマホを 1 台接続すると自動的に接続します。",
         "button": "セッション開始",
+        "previewButton": "画面をプレビュー",
+        "signInButton": "サインインしてセッション開始",
         "retry": "接続を再試行",
         "connecting": "接続中…"
       }
@@ -173,6 +178,10 @@
       "preview": {
         "title": "ローカルプレビュー",
         "sub": "画面を表示できます。音声とテキスト操作は利用できません。"
+      },
+      "previewSignedOut": {
+        "title": "ローカルプレビュー中",
+        "sub": "ChatGPT にサインインすると音声・文字で操作できます"
       }
     },
     "previewRetry": "リモート操作を再試行",
@@ -206,6 +215,10 @@
       "preview": {
         "title": "ローカルプレビュー表示中",
         "sub": "リモート操作が再接続されると操作履歴が表示されます。"
+      },
+      "previewSignedOut": {
+        "title": "ローカルプレビューはクォータを消費しません",
+        "sub": "ChatGPT にサインインすると音声・テキスト指示を送れます。"
       }
     },
     "action": {
@@ -238,7 +251,8 @@
       "live": "スマホへの指示を入力…",
       "voice": "聞き取り中… テキストでも指示できます…",
       "offline": "スマホを接続すると指示を送れます…",
-      "preview": "ローカルプレビューのみ"
+      "preview": "ローカルプレビューのみ",
+      "signedOut": "ChatGPT にサインインして音声・文字で操作…"
     },
     "send": "指示を送信",
     "stop": "停止",
@@ -250,6 +264,7 @@
     },
     "voiceOnTitle": "{mic} · クリックして音声をミュート",
     "voiceOffTitle": "{mic} · クリックして音声操作を開始",
+    "voiceSignInTitle": "音声操作には ChatGPT へのサインインが必要です",
     "quick": {
       "wechat": {
         "label": "WeChat を開く",
@@ -294,7 +309,9 @@
       "ultrafast": "超高速"
     },
     "speedDefaultHint": "遅延とクォータのバランスに優れたモード（sd-fast）。",
-    "speedUltraHint": "最小遅延（sd-ultrafast）。クォータ消費は最大 10 倍。",
+    "speedUltraHint": "ChatGPT Pro Max 専用です。利用枠を最大約 10 倍消費する場合があります。",
+    "fastestUnverified": "利用資格は未確認です。開始時に再確認します。",
+    "useDefault": "標準に戻す",
     "reasoning": "推論レベル",
     "reasoningOptions": {
       "low": "低",
@@ -309,7 +326,9 @@
     "micIosDisabled": "iOS デバイスではスマホのマイクを利用できません",
     "autoConnect": "デバイスが 1 台のとき自動接続",
     "accountSection": "アカウント",
-    "signOut": "サインアウト"
+    "signOut": "サインアウト",
+    "replayGuide": "オンボーディングを再表示",
+    "replayGuideHint": "パーティクル演出と3ステップのガイドをもう一度再生します。"
   },
   "toast": {
     "sent": "スマホに送信しました",
@@ -331,6 +350,10 @@
       "title": "プレビューのみ",
       "body": "リモート操作は利用できません。画面の表示を続けるか再試行できます。"
     },
+    "previewSignedOut": {
+      "title": "ローカルプレビュー中",
+      "body": "ChatGPT にサインインすると音声・文字で操作できます。ローカルプレビューはクォータを消費しません。"
+    },
     "retry": "再接続",
     "switchAccount": "アカウントを切り替え",
     "signInAgain": "再度サインイン",
@@ -341,6 +364,14 @@
     "auth_expired": {
       "title": "ChatGPT セッションが期限切れです",
       "body": "再度サインインして Skydive のライブ操作を再開してください。"
+    },
+    "fastest_required": {
+      "title": "現在のプランではこのモードを利用できません",
+      "body": "ChatGPT Pro Max 専用です。利用枠を最大約 10 倍消費する場合があります。"
+    },
+    "fastest_unknown": {
+      "title": "プランを確認できません。再ログインするか、標準に戻してください。",
+      "body": "ChatGPT Pro Max 専用です。利用枠を最大約 10 倍消費する場合があります。"
     },
     "plan_required": {
       "title": "有料の ChatGPT プランが必要です",
@@ -373,6 +404,10 @@
     "unauthorized": {
       "title": "スマホで USB デバッグを許可してください",
       "body": "Android のロックを解除し、USB デバッグのダイアログで「許可」をタップして再読み込みしてください。"
+    },
+    "offline": {
+      "title": "デバイスがオフラインです",
+      "body": "ケーブルを接続し直すか画面を点灯してから再読み込みしてください。"
     },
     "adb_missing": {
       "title": "Android ツール（adb）が見つかりません",
@@ -439,7 +474,8 @@
       "streamInterrupted": "ストリーム中断 · 再接続中…",
       "streamRestored": "ストリームが復旧しました",
       "streamConnected": "ライブストリームに接続しました",
-      "previewOnly": "ローカルプレビューのみ · {reason}"
+      "previewOnly": "ローカルプレビューのみ · {reason}",
+      "localPreview": "ローカルプレビュー接続済み · サインインで操作可能"
     },
     "tray": {
       "show": "skyphone を表示",
@@ -454,6 +490,82 @@
       "minutes": "{ts} · あと{count}分",
       "hours": "{ts} · あと{count}時間",
       "days": "{ts} · あと{count}日"
+    }
+  },
+  "guide": {
+    "hello": "こんにちは、Skyphone",
+    "tagline": "話しかけるか入力するだけで、スマホがあなたの代わりに操作します。",
+    "skipIntro": "スキップ",
+    "skip": "スキップ",
+    "back": "戻る",
+    "next": "次へ",
+    "finish": "はじめる",
+    "stepLabel": "{current} / {total}",
+    "demoBadge": "インタラクティブデモ",
+    "steps": {
+      "connect": {
+        "title": "スマホを接続",
+        "desc": "USB・Wi-Fi・シミュレーターで接続すると、スマホの画面がリアルタイムで表示されます。",
+        "action": "デモのスマホを接続",
+        "replay": "接続を再現",
+        "searching": "デバイスを検出中…",
+        "found": "スマホが接続されました",
+        "streaming": "ライブプレビュー",
+        "waiting": "スマホを待機中",
+        "hint": "サインイン前でも、まずローカルプレビューで画面を確認できます。",
+        "deviceName": "Pixel 9 Pro",
+        "deviceDetail": "Android 15 · USB"
+      },
+      "command": {
+        "title": "話すか入力するだけ",
+        "desc": "自然な言葉で指示すると、Skydive がタップ・スワイプ・入力を順番に実行します。",
+        "placeholder": "スマホへの指示を入力…",
+        "send": "指示を送信",
+        "tryLabel": "サンプル指示を試す",
+        "samples": {
+          "settings": "設定を開いて",
+          "wechat": "WeChatで未読メッセージを確認して"
+        },
+        "voice": "音声入力をシミュレート",
+        "listening": "聞き取り中…",
+        "timelineTitle": "エージェントの操作履歴",
+        "timelineEmpty": "上の指示を送信すると、各ステップのデモ操作がここに表示されます。",
+        "running": "スマホを操作中…",
+        "steps": {
+          "understand": "指示を理解しました",
+          "launchSettings": "設定アプリを開きました",
+          "tapDisplay": "「画面と明るさ」をタップ",
+          "launchWechat": "WeChat を開きました",
+          "tapUnread": "未読の会話を開きました",
+          "customTap": "対象の要素をタップしました",
+          "done": "タスクが完了しました"
+        }
+      },
+      "stop": {
+        "title": "いつでも停止",
+        "desc": "操作の主導権は常にあなたに。実行中のタスクを即座に停止したり、設定を開いたりできます。",
+        "running": "Skydive がスマホを操作中…",
+        "stopped": "即座に停止しました。操作権があなたに戻りました。",
+        "idle": "デモタスクを開始できます",
+        "stopButton": "停止",
+        "runDemo": "デモタスクを開始",
+        "stopHint": "「停止」をクリックするか Esc キーですぐに中断できます。",
+        "settingsHint": "いつでも設定を開けます。",
+        "openSettings": "{shortcut} を試す",
+        "settingsTitle": "設定",
+        "settingsSubtitle": "速度・推論レベル・マイク・テーマ・言語",
+        "settingsToast": "{shortcut} で設定を開きました"
+      }
+    },
+    "phone": {
+      "messages": "メッセージ",
+      "settings": "設定",
+      "camera": "カメラ",
+      "photos": "写真",
+      "unread": "未読 {count} 件",
+      "display": "画面と明るさ",
+      "battery": "バッテリー",
+      "network": "Wi-Fiとネットワーク"
     }
   }
 }

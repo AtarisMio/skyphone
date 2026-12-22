@@ -141,6 +141,8 @@ pub struct TelemetrySnapshot {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppSnapshot {
+    #[serde(skip)]
+    pub fastest_plan: crate::fastest::Plan,
     pub phase: AppPhase,
     pub auth: AuthSnapshot,
     pub devices: Vec<DeviceSummary>,
@@ -169,6 +171,30 @@ pub struct AppSnapshot {
     pub tray_title: String,
 }
 
+impl AppSnapshot {
+    /// Foreground device polling never depends on ChatGPT sign-in.
+    pub fn can_scan_devices(&self) -> bool {
+        true
+    }
+
+    pub fn preview_target(&self) -> Option<&DeviceSummary> {
+        self.selected_device
+            .as_ref()
+            .and_then(|id| self.devices.iter().find(|d| &d.id == id && d.is_online()))
+            .or_else(|| self.devices.iter().find(|d| d.is_online()))
+    }
+
+    /// Local scrcpy/iOS preview requires only an online device, never a ChatGPT account.
+    pub fn can_preview(&self) -> bool {
+        !self.phase.is_session_active() && self.preview_target().is_some()
+    }
+
+    /// Remote Skydive control requires both sign-in and an established remote stream.
+    pub fn can_control_remote(&self) -> bool {
+        self.auth.signed_in && matches!(self.phase, AppPhase::Streaming | AppPhase::Controlling)
+    }
+}
+
 pub fn now_epoch_ms() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -177,6 +203,7 @@ pub fn now_epoch_ms() -> f64 {
 }
 
 pub struct AppCore {
+    fastest_status: crate::fastest::Status,
     auth_file: PathBuf,
     config_path: PathBuf,
     bundle: LocaleBundle,
@@ -202,6 +229,7 @@ impl AppCore {
         let prefs = load_preferences(&config_path);
         let bundle = LocaleBundle::new(prefs.language.as_deref());
         let mut core = Self {
+            fastest_status: Default::default(),
             auth_file,
             config_path,
             bundle,
@@ -227,7 +255,8 @@ impl AppCore {
     }
 
     pub fn desktop_state(&self) -> DesktopState {
-        let snapshot = self.snapshot.clone();
+        let mut snapshot = self.snapshot.clone();
+        snapshot.fastest_plan = self.fastest_status.displayed();
         let view = derive_view(&snapshot, &self.bundle, now_epoch_ms());
         DesktopState {
             snapshot,
@@ -274,9 +303,49 @@ impl AppCore {
         }
     }
 
+    fn clear_fastest_error(&mut self) {
+        if matches!(
+            self.snapshot.error_kind.as_deref(),
+            Some("fastest_required" | "fastest_unknown")
+        ) {
+            if self.snapshot.phase == AppPhase::PreviewOnly {
+                self.snapshot.error = None;
+                self.snapshot.error_kind = None;
+            } else {
+                self.on_session_ended(None);
+            }
+        }
+    }
+
+    pub fn begin_plan_check(&mut self) -> Option<(u64, skyphone::auth::AuthCredentials)> {
+        if !self.snapshot.auth.signed_in
+            || self.snapshot.preferences.speed != "ultrafast"
+            || !matches!(self.snapshot.phase, AppPhase::Idle | AppPhase::DeviceFound)
+        {
+            return None;
+        }
+        let generation = self.fastest_status.begin()?;
+        let creds = skyphone::auth::load_credentials(&self.auth_file).ok()?;
+        Some((generation, creds))
+    }
+
+    pub fn finish_plan_check(&mut self, generation: u64, plan: crate::fastest::Plan) {
+        self.refresh_auth();
+        self.fastest_status.finish(generation, plan);
+    }
+
     pub fn refresh_auth(&mut self) {
+        let previous_account = self.snapshot.auth.account_id.clone();
         let status = inspect_status(&self.auth_file, now_unix_secs());
         let codex_available = existing_codex_auth_file().is_some();
+        self.fastest_status.sync(match &status {
+            AuthStatus::SignedIn { creds, .. }
+                if self.snapshot.preferences.speed == "ultrafast" =>
+            {
+                Some(creds)
+            }
+            _ => None,
+        });
         self.snapshot.auth = match status {
             AuthStatus::SignedIn {
                 creds,
@@ -310,7 +379,12 @@ impl AppCore {
                 }
             }
         };
-        if !self.snapshot.auth.signed_in && !self.snapshot.phase.is_session_active() {
+        if self.snapshot.auth.account_id != previous_account {
+            self.clear_fastest_error();
+        }
+        if !self.snapshot.auth.signed_in
+            && matches!(self.snapshot.phase, AppPhase::Idle | AppPhase::DeviceFound)
+        {
             self.snapshot.phase = AppPhase::SignedOut;
         } else if self.snapshot.auth.signed_in && self.snapshot.phase == AppPhase::SignedOut {
             self.snapshot.phase = if self.snapshot.devices.is_empty() {
@@ -393,8 +467,9 @@ impl AppCore {
             .collect();
     }
 
-    /// Applies a fresh device poll. Returns a device to auto-connect when signed in and exactly
-    /// one eligible device is online.
+    /// Applies a fresh device poll. Returns a device to auto-connect when exactly one eligible
+    /// device is online and auto-connect is enabled (local preview when signed out, full session
+    /// when signed in).
     pub fn apply_devices(&mut self, mut devices: Vec<DeviceSummary>) -> Option<DeviceSummary> {
         for d in &mut devices {
             if d.name.trim().is_empty() {
@@ -423,12 +498,19 @@ impl AppCore {
             self.snapshot.selected_device = first_online;
         }
 
+        let idle_phase = if self.snapshot.auth.signed_in {
+            AppPhase::DeviceFound
+        } else {
+            AppPhase::SignedOut
+        };
         let mut auto_target = None;
         if !self.snapshot.phase.is_session_active() {
-            if !self.snapshot.auth.signed_in {
-                self.snapshot.phase = AppPhase::SignedOut;
-            } else if self.snapshot.devices.is_empty() {
-                self.snapshot.phase = AppPhase::Idle;
+            if self.snapshot.devices.is_empty() {
+                self.snapshot.phase = if self.snapshot.auth.signed_in {
+                    AppPhase::Idle
+                } else {
+                    AppPhase::SignedOut
+                };
                 self.snapshot.error = None;
                 self.snapshot.error_kind = None;
             } else if self.snapshot.phase != AppPhase::Error
@@ -436,7 +518,7 @@ impl AppCore {
             {
                 self.snapshot.error = None;
                 self.snapshot.error_kind = None;
-                self.snapshot.phase = AppPhase::DeviceFound;
+                self.snapshot.phase = idle_phase;
                 let mut online = self.snapshot.devices.iter().filter(|d| d.is_online());
                 let only = online.next();
                 if self.snapshot.preferences.auto_connect
@@ -457,11 +539,6 @@ impl AppCore {
     }
 
     pub fn begin_connect(&mut self, device: &DeviceSummary) -> Result<(), AppError> {
-        if !self.snapshot.auth.signed_in {
-            self.snapshot.phase = AppPhase::SignedOut;
-            self.sync_labels();
-            return Err(AppError::new("auth_required"));
-        }
         if !device.is_online() {
             let err = if device.status == "unauthorized" {
                 AppError::new("unauthorized")
@@ -494,6 +571,17 @@ impl AppCore {
         );
         self.sync_labels();
         Ok(())
+    }
+
+    pub fn enter_local_preview(&mut self) {
+        if self.snapshot.active_device.is_some() {
+            self.snapshot.phase = AppPhase::PreviewOnly;
+            self.snapshot.error = None;
+            self.snapshot.error_kind = None;
+            self.snapshot.voice_enabled = false;
+            self.push_log_key("status.log.localPreview", &[]);
+            self.sync_labels();
+        }
     }
 
     pub fn preview_only(&mut self, error: AppError) {
@@ -637,6 +725,14 @@ impl AppCore {
         self.sync_labels();
     }
 
+    pub fn set_onboarding_completed(&mut self, completed: bool) -> Result<(), AppError> {
+        let mut prefs = self.snapshot.preferences.clone();
+        prefs.onboarding_completed = completed;
+        save_preferences(&self.config_path, &prefs)?;
+        self.snapshot.preferences = prefs;
+        Ok(())
+    }
+
     pub fn set_preferences(&mut self, prefs: Preferences) -> Result<(), AppError> {
         let mut prefs = prefs.validate()?;
         let mic = MicSource::parse_opt(&prefs.mic).unwrap_or_default();
@@ -651,7 +747,15 @@ impl AppCore {
         save_preferences(&self.config_path, &prefs)?;
         let prev_locale = self.bundle.locale.clone();
         self.bundle = LocaleBundle::new(prefs.language.as_deref());
+        let speed_changed = self.snapshot.preferences.speed != prefs.speed;
         self.snapshot.preferences = prefs;
+        if speed_changed && self.snapshot.preferences.speed == "ultrafast" {
+            self.refresh_auth();
+        }
+        if self.snapshot.preferences.speed == "default" {
+            self.fastest_status.sync(None);
+            self.clear_fastest_error();
+        }
         if self.bundle.locale != prev_locale {
             for d in &mut self.snapshot.devices {
                 d.detail = d.localized_detail(&self.bundle.locale);
@@ -715,7 +819,21 @@ pub fn compute_status_line(s: &AppSnapshot, bundle: &LocaleBundle) -> String {
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| bundle.t("status.phoneFallback"));
     match s.phase {
-        AppPhase::SignedOut => bundle.t("status.signedOut"),
+        AppPhase::SignedOut => {
+            if s.devices.len() == 1 {
+                bundle.format(
+                    "status.ready",
+                    &params(&[("name", &short_device_name(&s.devices[0].name))]),
+                )
+            } else if !s.devices.is_empty() {
+                bundle.format(
+                    "status.devicesFound",
+                    &params(&[("count", &s.devices.len().to_string())]),
+                )
+            } else {
+                bundle.t("status.signedOut")
+            }
+        }
         AppPhase::Idle => bundle.t("status.idle"),
         AppPhase::DeviceFound => {
             if s.devices.len() == 1 {
@@ -855,6 +973,56 @@ mod tests {
         core.snapshot.auth.is_paid = true;
         core.snapshot.phase = AppPhase::Idle;
         core
+    }
+
+    #[test]
+    fn restored_fastest_has_a_warning_and_can_return_to_default_after_auto_start_fails() {
+        let mut core = signed_in_core();
+        let prefs = Preferences {
+            speed: "sd-ultrafast".into(),
+            ..Preferences::default()
+        };
+        save_preferences(&core.config_path, &prefs).unwrap();
+        core.snapshot.preferences = load_preferences(&core.config_path);
+        assert_eq!(core.snapshot.preferences.speed, "ultrafast");
+        assert!(core
+            .desktop_state()
+            .view
+            .onboarding
+            .subtitle
+            .contains("ChatGPT Pro Max"));
+        let dev = sample_device("one", "Phone");
+        assert!(core.apply_devices(vec![dev.clone()]).is_some());
+        core.begin_connect(&dev).unwrap();
+        core.on_session_ended(Some(AppError::new("fastest_required")));
+        assert!(core.apply_devices(vec![dev]).is_none());
+        let notice = core.desktop_state().view.notice.unwrap();
+        assert_eq!(notice.action_command.as_deref(), Some("use_default"));
+        core.set_preferences(Preferences::default()).unwrap();
+        assert!(core.desktop_state().view.notice.is_none());
+        assert_eq!(core.snapshot.phase, AppPhase::DeviceFound);
+    }
+
+    #[test]
+    fn failed_upgrade_and_default_selection_keep_preview_alive() {
+        let mut core = signed_in_core();
+        core.snapshot.preferences.speed = "ultrafast".into();
+        let dev = sample_device("preview", "Phone");
+        core.begin_connect(&dev).unwrap();
+        core.preview_only(AppError::new("fastest_required"));
+        assert_eq!(
+            core.desktop_state()
+                .view
+                .notice
+                .unwrap()
+                .action_command
+                .as_deref(),
+            Some("use_default")
+        );
+        core.set_preferences(Preferences::default()).unwrap();
+        assert_eq!(core.snapshot.phase, AppPhase::PreviewOnly);
+        assert_eq!(core.snapshot.active_device.unwrap().id, dev.id);
+        assert!(core.snapshot.error.is_none());
     }
 
     #[test]
@@ -1028,11 +1196,66 @@ mod tests {
     }
 
     #[test]
-    fn connect_requires_sign_in() {
+    fn signed_out_single_online_device_autoconnects_into_local_preview_only() {
         let mut core = test_core(PathBuf::from("/nonexistent/auth.json"));
-        let dev = sample_device("usb-1", "PHY110");
-        assert!(core.begin_connect(&dev).is_err());
+        let dev = sample_device("emulator-5590", "Pixel 8");
+        assert!(core.snapshot().can_scan_devices());
+        assert!(!core.snapshot().can_preview());
+        assert!(!core.snapshot().can_control_remote());
+
+        let target = core.apply_devices(vec![dev.clone()]);
+        assert_eq!(target, Some(dev.clone()));
         assert_eq!(core.snapshot().phase, AppPhase::SignedOut);
+        assert!(core.snapshot().can_preview());
+        assert!(!core.snapshot().can_control_remote());
+
+        core.begin_connect(&dev).unwrap();
+        assert_eq!(core.snapshot().phase, AppPhase::Connecting);
+        core.enter_local_preview();
+        assert_eq!(core.snapshot().phase, AppPhase::PreviewOnly);
+        assert!(core.snapshot().error.is_none());
+        assert!(!core.snapshot().can_preview());
+        assert!(!core.snapshot().can_control_remote());
+        assert_eq!(core.apply_devices(vec![dev.clone()]), None);
+
+        core.suppress_autoconnect_current();
+        core.on_session_ended(None);
+        assert_eq!(core.snapshot().phase, AppPhase::SignedOut);
+        assert_eq!(core.apply_devices(vec![dev]), None);
+    }
+
+    #[test]
+    fn signed_out_multiple_devices_allow_selected_preview_without_remote_control() {
+        let mut core = test_core(PathBuf::from("/nonexistent/auth.json"));
+        let phone = sample_device("usb-1", "PHY110");
+        let emu = sample_device("emulator-5590", "Pixel 8");
+        assert_eq!(core.apply_devices(vec![phone, emu.clone()]), None);
+        assert_eq!(core.snapshot().phase, AppPhase::SignedOut);
+        assert!(core.snapshot().can_preview());
+        assert!(!core.snapshot().can_control_remote());
+
+        core.select_device(Some(emu.id.clone()));
+        core.begin_connect(&emu).unwrap();
+        core.enter_local_preview();
+        let view = core.desktop_state().view;
+        assert!(view.is_preview_only);
+        assert!(!view.can_control_remote);
+        assert!(view.auth_required);
+    }
+
+    #[test]
+    fn signed_out_unauthorized_device_preserves_error_across_auth_refresh() {
+        let mut core = test_core(PathBuf::from("/nonexistent/auth.json"));
+        let mut unauth = sample_device("usb-unauth", "Pixel 9");
+        unauth.status = "unauthorized".to_owned();
+        assert_eq!(core.apply_devices(vec![unauth.clone()]), None);
+        assert!(!core.snapshot().can_preview());
+
+        let err = core.begin_connect(&unauth).unwrap_err();
+        assert_eq!(err.code, "unauthorized");
+        assert_eq!(core.snapshot().phase, AppPhase::Error);
+        core.refresh_auth();
+        assert_eq!(core.snapshot().phase, AppPhase::Error);
     }
 
     #[test]
@@ -1167,5 +1390,33 @@ mod tests {
         let err = core.begin_connect(&unauth).unwrap_err();
         assert_eq!(err.code, "unauthorized");
         assert_eq!(core.snapshot().error_kind.as_deref(), Some("unauthorized"));
+    }
+
+    #[test]
+    fn onboarding_completion_persists_and_preserves_other_preferences() {
+        let dir = tempfile::tempdir().unwrap();
+        let auth_file = dir.path().join("auth.json");
+        let cfg = dir.path().join("config.json");
+        let mut core = AppCore::with_config_path(auth_file.clone(), cfg.clone());
+        assert!(!core.desktop_state().view.settings.onboarding_completed);
+
+        let mut prefs = core.snapshot().preferences;
+        prefs.theme = "dark".to_owned();
+        prefs.language = Some("ja".to_owned());
+        core.set_preferences(prefs).unwrap();
+
+        core.set_onboarding_completed(true).unwrap();
+        let state = core.desktop_state();
+        assert!(state.snapshot.preferences.onboarding_completed);
+        assert!(state.view.settings.onboarding_completed);
+        assert_eq!(state.snapshot.preferences.theme, "dark");
+        assert_eq!(state.i18n.locale, "ja");
+
+        let mut core = AppCore::with_config_path(auth_file, cfg);
+        assert!(core.snapshot().preferences.onboarding_completed);
+        assert_eq!(core.snapshot().preferences.theme, "dark");
+
+        core.set_onboarding_completed(false).unwrap();
+        assert!(!core.desktop_state().view.settings.onboarding_completed);
     }
 }

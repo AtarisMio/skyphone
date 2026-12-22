@@ -5,9 +5,32 @@ name: Release
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      draft_id:
+        description: Existing draft ID containing only the locally signed APK (empty for build only)
+        type: string
+      apk_sha256:
+        description: SHA-256 from local sign and device acceptance
+        type: string
+      login_disabled:
+        description: Required true only while android-login.sha256 is UNAPPROVED (in-app Android sign-in disabled)
+        type: boolean
+        default: false
+      domain_verified:
+        description: Production domain and OS App Link verified for this APK
+        type: boolean
+        default: false
+      user_authorized:
+        description: Real browser consent and account sign-in verified on a clean install
+        type: boolean
+        default: false
+      session_verified:
+        description: Live Skydive session and control verified without imported credentials
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CMAKE_POLICY_VERSION_MINIMUM: "3.5"
@@ -17,6 +40,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build offline or check the production registration before publication
+        env:
+          DRAFT_ID: ${{ inputs.draft_id }}
+          ANDROID_PUBLIC_CLIENT_ID: ${{ vars.ANDROID_PUBLIC_CLIENT_ID }}
+          ANDROID_PUBLIC_REDIRECT: ${{ vars.ANDROID_PUBLIC_REDIRECT }}
+        run: |
+          if [[ -n "$DRAFT_ID" ]]; then
+            python3 -B scripts/release/android_login.py build
+          else
+            scripts/release/android.sh build
+          fi
+      - run: python3 -B -m unittest discover -s scripts/release
+
   cli:
     name: CLI (${{ matrix.name }})
     strategy:
@@ -43,6 +91,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Preserve original notice bytes on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git archive HEAD LICENSE LICENSES | tar -xf -
+
       - name: Install system dependencies (Ubuntu)
         if: runner.os == 'Linux'
         run: |
@@ -64,6 +117,10 @@ jobs:
         with:
           key: cli-${{ matrix.target }}
 
+      - name: Exercise release archives with the runner's tar
+        if: runner.os != 'Windows'
+        run: python3 -B -m unittest discover -s scripts/release -p test_notices.py
+
       - name: Build skyphone CLI (Unix)
         if: runner.os != 'Windows'
         run: |
@@ -75,8 +132,9 @@ jobs:
           mkdir -p dist
           VERSION="${GITHUB_REF_NAME:-dev}"
           cp "target/${{ matrix.target }}/release/skyphone" dist/
-          cp LICENSE README.md dist/
-          tar -czf "skyphone-${VERSION}-${{ matrix.target }}.tar.gz" -C dist skyphone LICENSE README.md
+          cp -R LICENSE LICENSES README.md dist/
+          scripts/release/archive.sh "skyphone-${VERSION}-${{ matrix.target }}.tar.gz" dist skyphone LICENSE LICENSES README.md
+          python3 scripts/release/notices.py "skyphone-${VERSION}-${{ matrix.target }}.tar.gz"
 
       - name: Build skyphone CLI (Windows)
         if: runner.os == 'Windows'
@@ -85,7 +143,8 @@ jobs:
           cargo build --release --locked --target ${{ matrix.target }}
           $version = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "dev" }
           $zip = "skyphone-$version-${{ matrix.target }}.zip"
-          Compress-Archive -Path "target/${{ matrix.target }}/release/skyphone.exe", "LICENSE", "README.md" -DestinationPath $zip -Force
+          Compress-Archive -Path "target/${{ matrix.target }}/release/skyphone.exe", "LICENSE", "LICENSES", "README.md" -DestinationPath $zip -Force
+          python scripts/release/notices.py "$zip"
 
       - name: Upload CLI artifact
         uses: actions/upload-artifact@v4
@@ -118,6 +177,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Preserve original notice bytes on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git archive HEAD LICENSE LICENSES | tar -xf -
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -170,8 +234,15 @@ jobs:
           if [ "${{ matrix.target }}" = "x86_64-apple-darwin" ]; then
             ARCH="x64"
           fi
-          COPYFILE_DISABLE=1 tar -czf "$BUNDLE_DIR/skyphone_${VERSION}_${ARCH}.app.tar.gz" -C "$BUNDLE_DIR" "$APP_NAME"
-          ls -lh "$BUNDLE_DIR"/*.app.tar.gz
+          scripts/release/archive.sh "$BUNDLE_DIR/skyphone_${VERSION}_${ARCH}.app.tar.gz" "$BUNDLE_DIR" "$APP_NAME"
+          python3 scripts/release/notices.py "$BUNDLE_DIR/*.app.tar.gz" "${BUNDLE_DIR%/macos}/dmg/*.dmg"
+
+      - name: Verify Windows installer notices
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bundle = "app/src-tauri/target/${{ matrix.target }}/release/bundle"
+          python scripts/release/notices.py "$bundle/msi/*.msi" "$bundle/nsis/*.exe"
 
       - name: Upload macOS bundles
         if: runner.os == 'macOS'
@@ -196,37 +267,33 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [cli, desktop]
+    name: Verify signed APK and publish complete draft
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && inputs.draft_id != ''
+    needs: [tests, android, cli, desktop]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
-      - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;36.0.0"
+      - uses: actions/download-artifact@v4
         with:
           path: release-raw
-          merge-multiple: true
-
-      - name: Flatten bundles and generate SHA-256 checksums
-        run: |
-          mkdir -p release-assets
-          find release-raw -type f -exec cp {} release-assets/ \;
-          cd release-assets
-          ls -lh
-          shasum -a 256 *.tar.gz *.zip *.dmg *.msi *.exe > SHA256SUMS.txt
-
-      - name: Create draft GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: skyphone ${{ github.ref_name }}
-          draft: true
-          prerelease: false
-          generate_release_notes: true
-          files: |
-            release-assets/*.tar.gz
-            release-assets/*.zip
-            release-assets/*.dmg
-            release-assets/*.msi
-            release-assets/*.exe
-            release-assets/SHA256SUMS.txt
+      - name: Check every file before making the draft public
+        env:
+          ANDROID_LOGIN_DISABLED: ${{ inputs.login_disabled }}
+          DOMAIN_VERIFIED: ${{ inputs.domain_verified }}
+          USER_AUTHORIZED: ${{ inputs.user_authorized }}
+          SESSION_VERIFIED: ${{ inputs.session_verified }}
+          ANDROID_PUBLIC_CLIENT_ID: ${{ vars.ANDROID_PUBLIC_CLIENT_ID }}
+          ANDROID_PUBLIC_REDIRECT: ${{ vars.ANDROID_PUBLIC_REDIRECT }}
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ inputs.draft_id }}
+          APK_SHA256: ${{ inputs.apk_sha256 }}
+        run: python3 -B scripts/release/publish.py

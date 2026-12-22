@@ -24,18 +24,23 @@ pub struct SkillInstallEntry {
     pub outcome: SkillInstallOutcome,
 }
 
-pub fn codex_home_for(home: &Path) -> PathBuf {
-    env::var_os("CODEX_HOME")
+// Unit tests install into a temporary home. Do not follow the host IDE's
+// overrides outside it. CLI integration tests exercise the actual environment.
+fn agent_home_override(key: &str) -> Option<PathBuf> {
+    if cfg!(test) {
+        return None;
+    }
+    env::var_os(key)
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".codex"))
+}
+
+pub fn codex_home_for(home: &Path) -> PathBuf {
+    agent_home_override("CODEX_HOME").unwrap_or_else(|| home.join(".codex"))
 }
 
 pub fn claude_home_for(home: &Path) -> PathBuf {
-    env::var_os("CLAUDE_CONFIG_DIR")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".claude"))
+    agent_home_override("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home.join(".claude"))
 }
 
 pub fn agent_root_for(agent: SkillAgent, home: &Path) -> Option<PathBuf> {

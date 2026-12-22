@@ -27,7 +27,9 @@ interface OnboardingPanelProps {
   onImportCodex: () => void;
   onRefreshDevices: () => void;
   onSelectDevice: (id: string) => void;
-  onConnect: () => void;
+  onPreview: () => void;
+  onStartAction: () => void;
+  onUseDefault: () => void;
 }
 
 function StepShell({
@@ -36,12 +38,14 @@ function StepShell({
   children,
   trailing,
   dataTestId,
+  keepDescription = false,
 }: {
   index: number;
   step: StepView;
   children?: React.ReactNode;
   trailing?: React.ReactNode;
   dataTestId: string;
+  keepDescription?: boolean;
 }) {
   return (
     <SpotlightCard
@@ -69,7 +73,10 @@ function StepShell({
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-[12.5px] font-semibold leading-snug text-foreground">{step.title}</div>
-          <div className="step-desc mt-0.5 break-words text-[11px] leading-relaxed text-muted-foreground">
+          <div className={cn(
+            "mt-0.5 break-words text-[11px] leading-relaxed text-muted-foreground",
+            !keepDescription && "step-desc",
+          )}>
             {step.desc}
           </div>
         </div>
@@ -87,7 +94,9 @@ export function OnboardingPanel({
   onImportCodex,
   onRefreshDevices,
   onSelectDevice,
-  onConnect,
+  onPreview,
+  onStartAction,
+  onUseDefault,
 }: OnboardingPanelProps) {
   const { onboarding } = state.view;
   const t = (key: string) => translate(state.i18n, key);
@@ -106,10 +115,16 @@ export function OnboardingPanel({
       <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
         <StepShell
           dataTestId="step-account"
+          keepDescription={onboarding.show_default}
           index={1}
           step={onboarding.account}
           trailing={
-            onboarding.account_done ? (
+            onboarding.show_default ? (
+              <Button id="account-use-default" variant="secondary" size="sm"
+                className="h-6 shrink-0 px-2 text-[11px]" onClick={onUseDefault}>
+                {t("settings.useDefault")}
+              </Button>
+            ) : onboarding.account_done && onboarding.account.state !== "warning" ? (
               <CheckCircle2 className="h-4 w-4 shrink-0 text-foreground" />
             ) : undefined
           }
@@ -262,23 +277,44 @@ export function OnboardingPanel({
         </StepShell>
 
         <StepShell dataTestId="step-start" index={3} step={onboarding.start}>
-          <ShimmerButton
-            id="connect-btn"
-            className="w-full"
-            disabled={onboarding.start_disabled}
-            onClick={onConnect}
-          >
-            {state.view.phase === "error" ? (
-              <RotateCw className="h-3.5 w-3.5" />
-            ) : (
-              <Play className="h-3.5 w-3.5 fill-current" />
-            )}
-            <span className="truncate">
-              {state.view.phase === "error"
-                ? t("onboarding.step.start.retry")
-                : t("onboarding.step.start.button")}
-            </span>
-          </ShimmerButton>
+          {state.view.auth_required ? (
+            <>
+              <ShimmerButton
+                id="preview-btn"
+                className="w-full"
+                disabled={!onboarding.can_preview}
+                onClick={onPreview}
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span className="truncate">{onboarding.preview_label}</span>
+              </ShimmerButton>
+              <Button
+                id="connect-btn"
+                variant="outline"
+                size="sm"
+                className="h-7 w-full gap-1.5 text-[11.5px] font-medium"
+                disabled={onboarding.start_disabled}
+                onClick={onStartAction}
+              >
+                <Sparkles className="h-3 w-3" />
+                <span className="truncate">{onboarding.start_label}</span>
+              </Button>
+            </>
+          ) : (
+            <ShimmerButton
+              id="connect-btn"
+              className="w-full"
+              disabled={onboarding.start_disabled}
+              onClick={onStartAction}
+            >
+              {state.view.phase === "error" ? (
+                <RotateCw className="h-3.5 w-3.5" />
+              ) : (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              )}
+              <span className="truncate">{onboarding.start_label}</span>
+            </ShimmerButton>
+          )}
         </StepShell>
       </ol>
     </div>
