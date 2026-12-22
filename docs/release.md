@@ -5,7 +5,7 @@ Use the same reviewed commit for the Android APK, six desktop files, four CLI ar
 ## Acceptance before tagging
 
 - Confirm the version in both Cargo manifests and locks, npm manifest and lock, and Tauri config. Run `python3 -B -m unittest discover -s scripts/release`. The release Gradle init script derives Android versionName from npm and versionCode as major × 10000 + minor × 100 + patch (0.3.0 → 300). Use minor and patch below 100. A normal development build keeps its own defaults.
-- Review all localized README links, screenshots, platform requirements and both languages in `scripts/release/notes.md`. Check the first link is the standalone APK. Confirm Android permission and account instructions against the final build.
+- Review all localized README links, screenshots, platform requirements and both languages in `scripts/release/notes.md`. Check the primary link is the computer one-sentence setup, followed by the standalone Android APK. Confirm Android permission and account instructions against the final build.
 - On both Android and desktop, verify that Fastest is restricted to ChatGPT Pro Max and that the usage warning (up to about 10× the default) appears before selection. Confirm both languages in the release notes match the tested behavior.
 - Check the approved license declaration against the final LICENSE and required notices in desktop, Android, CLI archives and release notes before tagging.
 - Run full CI and a build-only Release workflow on the candidate. Verify desktop preview before login, particle onboarding, sign-in and end-to-end control on OPPO. Test all target installers and CLI archives.
