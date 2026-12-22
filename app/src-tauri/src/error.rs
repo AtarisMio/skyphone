@@ -146,6 +146,8 @@ pub fn sanitize_detail(raw: &str) -> String {
         .collect()
 }
 
+impl std::error::Error for AppError {}
+
 impl fmt::Display for AppError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(detail) = &self.detail {

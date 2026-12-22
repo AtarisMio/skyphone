@@ -38,6 +38,7 @@ export interface Preferences {
   mic: string;
   language: string | null;
   theme: string;
+  onboarding_completed: boolean;
 }
 
 export interface DeviceSummary {
@@ -95,7 +96,7 @@ export interface NoticeView {
   title: string;
   body: string;
   action_label: string | null;
-  action_command: "start_oauth" | "logout" | "refresh_devices" | "retry_session" | null;
+  action_command: "start_oauth" | "logout" | "refresh_devices" | "retry_session" | "use_default" | null;
 }
 
 export interface StepView {
@@ -131,6 +132,10 @@ export interface ViewModel {
   is_session: boolean;
   is_preview_only: boolean;
   has_active_device: boolean;
+  can_scan: boolean;
+  can_preview: boolean;
+  can_control_remote: boolean;
+  auth_required: boolean;
   toolbar: {
     device_label: string;
     platform: string | null;
@@ -158,6 +163,7 @@ export interface ViewModel {
     subtitle: string;
     account: StepView;
     account_done: boolean;
+    show_default: boolean;
     show_auth_actions: boolean;
     show_reauth: boolean;
     oauth_waiting: boolean;
@@ -169,6 +175,10 @@ export interface ViewModel {
     device: StepView;
     start: StepView;
     start_disabled: boolean;
+    start_action: "start_oauth" | "connect_device";
+    start_label: string;
+    can_preview: boolean;
+    preview_label: string;
     devices: DeviceView[];
     refreshing: boolean;
   };
@@ -189,10 +199,14 @@ export interface ViewModel {
     empty_sub: string;
     logs: string;
     preview_only: boolean;
+    preview_action_label: string | null;
+    preview_action_command: "start_oauth" | "retry_session" | null;
+    preview_variant: "info" | "warning";
   };
   composer: {
     can_type: boolean;
     disabled: boolean;
+    auth_required: boolean;
     placeholder: string;
     voice_active: boolean;
     voice_disabled: boolean;
@@ -209,6 +223,7 @@ export interface ViewModel {
     reasoning: string;
     mic: string;
     auto_connect: boolean;
+    onboarding_completed: boolean;
     speed_hint: string;
     mic_hint: string;
     phone_mic_disabled: boolean;

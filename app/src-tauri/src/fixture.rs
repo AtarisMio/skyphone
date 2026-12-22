@@ -20,7 +20,7 @@ const FIXED_NOW_MS: f64 = 1_800_000_000_000.0;
 
 fn android_device() -> DeviceSummary {
     DeviceSummary {
-        id: "cd198c0".to_owned(),
+        id: "device-serial".to_owned(),
         platform: "android".to_owned(),
         name: "PHY110".to_owned(),
         detail: "Android 15 · USB".to_owned(),
@@ -39,13 +39,28 @@ fn localize_devices(devices: &mut [DeviceSummary], bundle: &LocaleBundle) {
     }
 }
 
+fn unauthorized_device() -> DeviceSummary {
+    DeviceSummary {
+        id: "R58M-unauth".to_owned(),
+        platform: "android".to_owned(),
+        name: "Pixel 9 Pro".to_owned(),
+        status: "unauthorized".to_owned(),
+        connection: "usb".to_owned(),
+        ..DeviceSummary::default()
+    }
+}
+
 fn build_state(scenario: &str, bundle: &LocaleBundle) -> crate::view::DesktopState {
-    let signed_out = scenario == "signed_out" || scenario == "waiting";
+    let signed_out = scenario.starts_with("signed_out") || scenario == "waiting";
     let mut prefs = Preferences {
         language: Some(bundle.locale.clone()),
+        onboarding_completed: scenario != "guide",
         ..Preferences::default()
     };
-    if scenario == "ultrafast" {
+    if matches!(
+        scenario,
+        "ultrafast" | "fastest_max" | "fastest_unverified" | "fastest_required" | "fastest_unknown"
+    ) {
         prefs.speed = "ultrafast".to_owned();
         prefs.reasoning = "high".to_owned();
     }
@@ -72,24 +87,22 @@ fn build_state(scenario: &str, bundle: &LocaleBundle) -> crate::view::DesktopSta
             oauth_waiting: scenario == "waiting",
             ..AuthSnapshot::default()
         },
+        fastest_plan: match scenario {
+            "ultrafast" | "fastest_required" => crate::fastest::Plan::Other("pro".into()),
+            "fastest_max" => crate::fastest::Plan::Max,
+            _ => crate::fastest::Plan::Unknown,
+        },
         preferences: prefs,
         ..AppSnapshot::default()
     };
 
     if matches!(
         scenario,
-        "devices" | "acting" | "connected" | "voice" | "reconnecting"
+        "devices" | "signed_out_devices" | "acting" | "connected" | "voice" | "reconnecting"
     ) {
         let mut devices = vec![
             android_device(),
-            DeviceSummary {
-                id: "R58M-unauth".to_owned(),
-                platform: "android".to_owned(),
-                name: "Pixel 9 Pro".to_owned(),
-                status: "unauthorized".to_owned(),
-                connection: "usb".to_owned(),
-                ..DeviceSummary::default()
-            },
+            unauthorized_device(),
             DeviceSummary {
                 id: "ios-sim-1".to_owned(),
                 platform: "ios".to_owned(),
@@ -105,13 +118,42 @@ fn build_state(scenario: &str, bundle: &LocaleBundle) -> crate::view::DesktopSta
         ];
         localize_devices(&mut devices, bundle);
         snap.devices = devices;
-        snap.selected_device = Some("cd198c0".to_owned());
-        snap.phase = AppPhase::DeviceFound;
+        snap.selected_device = Some("device-serial".to_owned());
+        snap.phase = if signed_out {
+            AppPhase::SignedOut
+        } else {
+            AppPhase::DeviceFound
+        };
     }
 
     match scenario {
-        "connecting" | "preview_only" | "error_403" | "error_401" | "connected" | "acting"
-        | "voice" | "reconnecting" | "landscape" => {
+        "signed_out_unauthorized" => {
+            let mut dev = unauthorized_device();
+            dev.detail = dev.localized_detail(&bundle.locale);
+            snap.devices = vec![dev.clone()];
+            snap.selected_device = Some(dev.id.clone());
+            snap.phase = AppPhase::SignedOut;
+        }
+        "signed_out_preview" => {
+            let mut dev = android_device();
+            dev.detail = dev.localized_detail(&bundle.locale);
+            snap.devices = vec![dev.clone()];
+            snap.selected_device = Some(dev.id.clone());
+            snap.active_device = Some(dev);
+            snap.phase = AppPhase::PreviewOnly;
+            snap.telemetry = TelemetrySnapshot {
+                fps: 24.0,
+                bitrate_kbps: 4000,
+                rtt_ms: None,
+                width: 480,
+                height: 1056,
+                actions_executed: 0,
+                frames_received: 96,
+            };
+            snap.activity_log = vec![bundle.t("status.log.localPreview")];
+        }
+        "fastest_required" | "fastest_unknown" | "connecting" | "preview_only" | "error_403"
+        | "error_401" | "connected" | "acting" | "voice" | "reconnecting" | "landscape" => {
             let mut dev = android_device();
             if scenario == "landscape" {
                 dev.width = 1056;
@@ -121,6 +163,13 @@ fn build_state(scenario: &str, bundle: &LocaleBundle) -> crate::view::DesktopSta
             snap.devices = vec![dev.clone()];
             snap.selected_device = Some(dev.id.clone());
             snap.phase = match scenario {
+                "fastest_required" | "fastest_unknown" => {
+                    if scenario == "fastest_unknown" {
+                        snap.auth.plan = None;
+                    }
+                    snap.error = Some(AppError::new(scenario));
+                    AppPhase::Error
+                }
                 "connecting" => AppPhase::Connecting,
                 "preview_only" => AppPhase::PreviewOnly,
                 "error_403" | "error_401" => AppPhase::Error,
@@ -209,9 +258,18 @@ fn write_ui_preview_fixture_when_requested() {
     let mut catalogs = BTreeMap::new();
     let mut scenarios: BTreeMap<String, BTreeMap<String, serde_json::Value>> = BTreeMap::new();
     let names = [
+        "guide",
         "signed_out",
+        "signed_out_devices",
+        "signed_out_unauthorized",
+        "signed_out_preview",
         "waiting",
         "idle",
+        "ultrafast",
+        "fastest_max",
+        "fastest_unverified",
+        "fastest_required",
+        "fastest_unknown",
         "devices",
         "connecting",
         "connected",
