@@ -444,6 +444,24 @@ struct LoopbackState {
     audio_rtp_packets: Arc<Mutex<usize>>,
 }
 
+fn on_dc_close(dc: &RTCDataChannel) -> mpsc::UnboundedReceiver<()> {
+    let (close_tx, close_rx) = mpsc::unbounded_channel();
+    dc.on_close(Box::new(move || {
+        let close_tx = close_tx.clone();
+        Box::pin(async move {
+            let _ = close_tx.send(());
+        })
+    }));
+    close_rx
+}
+
+async fn wait_client_close(close_rx: &mut mpsc::UnboundedReceiver<()>, dc: &RTCDataChannel) {
+    if dc.ready_state() == webrtc::data_channel::data_channel_state::RTCDataChannelState::Closed {
+        return;
+    }
+    let _ = tokio::time::timeout(Duration::from_secs(10), close_rx.recv()).await;
+}
+
 async fn webrtc_answerer(offer_sdp: String, state: LoopbackState) -> Result<String, String> {
     webrtc_answerer_mode(offer_sdp, state, false).await
 }
@@ -510,6 +528,7 @@ async fn webrtc_answerer_mode(
 
     tokio::spawn(async move {
         let Some(dc) = dc_rx.recv().await else { return };
+        let mut close_rx = on_dc_close(&dc);
         let (open_tx, mut open_rx) = mpsc::unbounded_channel::<()>();
         dc.on_open(Box::new(move || {
             let open_tx = open_tx.clone();
@@ -577,13 +596,13 @@ async fn webrtc_answerer_mode(
                 {
                     *state.received_ack.lock().await = Some(ack2);
                 }
-                tokio::time::sleep(Duration::from_millis(300)).await;
-                state.done.notify_waiters();
+                wait_client_close(&mut close_rx, &dc).await;
+                state.done.notify_one();
             } else {
                 tokio::time::sleep(Duration::from_millis(500)).await;
                 let _ = dc.send_text(json!({"type":"closed"}).to_string()).await;
-                tokio::time::sleep(Duration::from_millis(200)).await;
-                state.done.notify_waiters();
+                wait_client_close(&mut close_rx, &dc).await;
+                state.done.notify_one();
             }
         }
         let _ = pc.close().await;
@@ -672,6 +691,9 @@ async fn full_webrtc_loopback_streams_video_audio_and_acks_commands() {
     .await
     .expect("loopback timed out")
     .expect("session failed");
+    tokio::time::timeout(Duration::from_secs(10), lb.done.notified())
+        .await
+        .expect("loopback mock server did not finish");
 
     assert_eq!(summary.stop_reason, "server_closed");
     assert_eq!((summary.video_width, summary.video_height), (480, 1056));
@@ -866,6 +888,9 @@ async fn scrcpy_drop_reconnects_with_backoff_preserving_webrtc_session() {
     .await
     .expect("reconnect test timed out")
     .expect("session failed");
+    tokio::time::timeout(Duration::from_secs(10), lb.done.notified())
+        .await
+        .expect("reconnect mock server did not finish");
 
     assert_eq!(summary.session_id.as_deref(), Some("sess-reconnect"));
     assert_eq!(summary.stop_reason, "computer_stop");
@@ -1257,6 +1282,7 @@ impl H264OnlyEndpoint {
         let script = self.script;
         tokio::spawn(async move {
             let Some(dc) = dc_rx.recv().await else { return };
+            let mut close_rx = on_dc_close(&dc);
             let (open_tx, mut open_rx) = mpsc::unbounded_channel::<()>();
             dc.on_open(Box::new(move || {
                 let open_tx = open_tx.clone();
@@ -1302,11 +1328,12 @@ impl H264OnlyEndpoint {
                     });
                     let _ = dc.send_text(stop.to_string()).await;
                     let _ = tokio::time::timeout(Duration::from_secs(3), ack_rx.recv()).await;
+                    wait_client_close(&mut close_rx, &dc).await;
                 }
                 (EndpointScript::CloseFirstThenHold, 0) => {
                     tokio::time::sleep(Duration::from_millis(8_200)).await;
                     let _ = dc.send_text(json!({"type":"closed"}).to_string()).await;
-                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    wait_client_close(&mut close_rx, &dc).await;
                 }
                 _ => {
                     tokio::time::sleep(Duration::from_secs(12)).await;
@@ -1712,14 +1739,17 @@ async fn streaming_previews_are_not_acked_and_model_is_sent_in_handshake() {
 
     let seen_models = Arc::new(Mutex::new(Vec::<Option<String>>::new()));
     let seen_acks = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let server_done = Arc::new(Notify::new());
     let app = Router::new().route(
         "/realtime/sd",
         post({
             let seen_models = Arc::clone(&seen_models);
             let seen_acks = Arc::clone(&seen_acks);
+            let server_done = Arc::clone(&server_done);
             move |Json(body): Json<Value>| {
                 let seen_models = Arc::clone(&seen_models);
                 let seen_acks = Arc::clone(&seen_acks);
+                let server_done = Arc::clone(&server_done);
                 async move {
                     seen_models
                         .lock()
@@ -1768,6 +1798,7 @@ async fn streaming_previews_are_not_acked_and_model_is_sent_in_handshake() {
                     let sdp = pc.local_description().await.unwrap().sdp;
                     tokio::spawn(async move {
                         let Some(dc) = dc_rx.recv().await else { return };
+                        let mut close_rx = on_dc_close(&dc);
                         let (open_tx, mut open_rx) = mpsc::unbounded_channel::<()>();
                         dc.on_open(Box::new(move || {
                             let open_tx = open_tx.clone();
@@ -1808,8 +1839,9 @@ async fn streaming_previews_are_not_acked_and_model_is_sent_in_handshake() {
                         {
                             seen_acks.lock().await.push(ack);
                         }
-                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        wait_client_close(&mut close_rx, &dc).await;
                         let _ = pc.close().await;
+                        server_done.notify_one();
                     });
                     (
                         StatusCode::CREATED,
@@ -1845,6 +1877,9 @@ async fn streaming_previews_are_not_acked_and_model_is_sent_in_handshake() {
     .await
     .expect("preview test timed out")
     .expect("preview session failed");
+    tokio::time::timeout(Duration::from_secs(10), server_done.notified())
+        .await
+        .expect("preview mock server did not finish");
 
     assert_eq!(summary.stop_reason, "computer_stop");
     assert_eq!(
@@ -1901,6 +1936,9 @@ async fn http_proxy_bypasses_loopback_without_no_proxy_and_session_succeeds() {
             "no_proxy",
             "HTTP_PROXY",
             "http_proxy",
+            "https_proxy",
+            "ALL_PROXY",
+            "all_proxy",
         ]);
 
         let client = skyphone::http::build_http_client().unwrap();
@@ -1937,7 +1975,14 @@ async fn http_proxy_bypasses_loopback_without_no_proxy_and_session_succeeds() {
             ("HTTPS_PROXY", format!("http://{proxy_addr}")),
             ("NO_PROXY", "non-loopback.skyphone.test".to_owned()),
         ])
-        .remove(&["no_proxy", "HTTP_PROXY", "http_proxy"]);
+        .remove(&[
+            "no_proxy",
+            "HTTP_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "ALL_PROXY",
+            "all_proxy",
+        ]);
         let client = skyphone::http::build_http_client().unwrap();
         let r = client
             .get(format!("http://127.0.0.1:{probe_port}/ping"))
@@ -1961,7 +2006,15 @@ async fn http_proxy_bypasses_loopback_without_no_proxy_and_session_succeeds() {
         ),
         ("HTTPS_PROXY", format!("http://{proxy_addr}")),
     ])
-    .remove(&["NO_PROXY", "no_proxy", "HTTP_PROXY", "http_proxy"]);
+    .remove(&[
+        "NO_PROXY",
+        "no_proxy",
+        "HTTP_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "ALL_PROXY",
+        "all_proxy",
+    ]);
     let cached = tmp.path().join("home/.skyphone/bin/scrcpy-server-v5.1");
     if !seed_scrcpy_cache(real_home.as_deref(), &cached) {
         eprintln!("skipping proxied loopback session test: no scrcpy-server binary cached");
@@ -2016,6 +2069,9 @@ async fn http_proxy_bypasses_loopback_without_no_proxy_and_session_succeeds() {
     .await
     .expect("proxied loopback session timed out")
     .expect("proxied loopback session failed");
+    tokio::time::timeout(Duration::from_secs(10), lb.done.notified())
+        .await
+        .expect("proxied loopback mock server did not finish");
 
     assert_eq!(summary.stop_reason, "server_closed");
     assert_eq!(proxy_hits.load(std::sync::atomic::Ordering::SeqCst), 1);
