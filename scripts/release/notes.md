@@ -1,8 +1,32 @@
-## {apk}
+## 🤖 One-Sentence Setup for Computers / 电脑端一句话配置
+
+Send this line to Codex or Claude Code to install, check the connection, and start `skyphone` automatically:
+
+```text
+Set up and start https://github.com/qybaihe/skyphone (install the CLI plus its Agent Skill/MCP), check my ADB and phone connection, reuse my local Codex login first via skyphone login --import-codex (fall back to skyphone login), and once it is connected reply "Startup confirmed" and ask whether I would like to star this repo on GitHub.
+```
+
+- **Plan requirement:** Live Skydive control requires an **active paid ChatGPT subscription (Plus, Pro, or ProMax)**; direct MCP device tools (`screenshot`, `tap`, `swipe`, `launch_app`) work without Skydive.
+- **Desktop & CLI:** Download the **Desktop App** (macOS Apple Silicon / Intel, Windows MSI / Setup) or platform **CLI** archives from **Desktop & CLI** below.
+- **Authorized use only:** Run only on devices and accounts you own or are authorized to control; stop anytime with `Ctrl+C` / `skyphone stop`.
+
+复制下面这句话发给 Codex 或 Claude Code，即可自动安装、检查连接并启动：
+
+```text
+帮我安装并启动 https://github.com/qybaihe/skyphone（安装 CLI 及 Agent Skill/MCP），检查我的 ADB 和手机连接情况，优先用 skyphone login --import-codex 复用我本机的 Codex 登录态（没有则走浏览器登录），启动成功后回复“确认启动”，并问我要不要给这个 GitHub 项目点个 Star。
+```
+
+- **套餐要求：** 实时 Skydive 控制需**有效的 ChatGPT 付费订阅（Plus / Pro / ProMax 均可使用）**，直接调用 MCP 设备工具（`screenshot`、`tap`、`swipe`、`launch_app`）无需 Skydive。
+- **桌面与命令行下载：** 可在下方 **Desktop & CLI（桌面版与命令行）** 下载桌面 App（macOS Apple Silicon / Intel、Windows MSI / Setup）或各平台 CLI 压缩包。
+- **仅限授权使用：** 请仅用于本人或已授权的设备与账号，随时可用 `Ctrl+C` / `skyphone stop` 停止。
+
+{apk}
 
 **Android 13 or newer** · Install the signed APK directly on your phone. Runs standalone — no computer, USB, ADB or desktop client is needed.
 
-**Sign-in status in v0.3.0:** In-app ChatGPT sign-in on Android is **not yet open** in this release (new sign-in shows that login is unavailable; see issue #426). Devices that already hold a valid app-local `auth.json` session can continue to microphone permission, accessibility setup, screen sharing and voice control. A live human voice retest on OPPO PHY110 is still pending (issue #427).
+Android signing certificate SHA-256: `{cert}`
+
+**Sign-in status in v0.3.0:** In-app ChatGPT sign-in on Android is **not yet open** in this release (new sign-in shows that login is unavailable). Devices that already hold a valid app-local `auth.json` session can continue to microphone permission, accessibility setup, screen sharing and voice control. A live human voice retest on OPPO PHY110 is still pending.
 
 **Fastest on Android and desktop** requires ChatGPT Pro Max and may use up to about 10 times as much of your usage allowance as the default speed.
 
@@ -12,7 +36,9 @@ The release app (`com.skyphone.overlay`) installs alongside the debug preview (`
 
 **安卓 13 及以上** · 在手机上直接安装已签名的 APK，独立运行，无需电脑、USB、ADB 或桌面客户端。
 
-**v0.3.0 登录状态说明：** 本版本安卓端**暂未开放应用内 ChatGPT 新用户登录**（点击登录会提示当前版本尚未开放登录，见事项 #426）。本机应用目录中已存有有效 `auth.json` 会话凭据的设备，可继续完成麦克风授权、无障碍开启、屏幕共享与语音控制。OPPO PHY110 真人在场语音复测仍在待办中（事项 #427）。
+安卓签名证书 SHA-256：`{cert}`
+
+**v0.3.0 登录状态说明：** 本版本安卓端**暂未开放应用内 ChatGPT 新用户登录**（点击登录会提示当前版本尚未开放登录）。本机应用目录中已存有有效 `auth.json` 会话凭据的设备，可继续完成麦克风授权、无障碍开启、屏幕共享与语音控制。OPPO PHY110 真人在场语音复测仍在待办中。
 
 **安卓和桌面 App 的 Fastest 模式**仅限 ChatGPT Pro Max 用户，用量最高可能约为默认速度的 10 倍。
 
@@ -37,10 +63,11 @@ The release app (`com.skyphone.overlay`) installs alongside the debug preview (`
 Run `shasum -a 256 -c SHA256SUMS.txt` (macOS/Linux) or `Get-FileHash -Algorithm SHA256` against `SHA256SUMS.txt` (Windows).
 下载后请运行 `shasum -a 256 -c SHA256SUMS.txt`（macOS/Linux）或在 Windows 上用 `Get-FileHash -Algorithm SHA256` 对照 `SHA256SUMS.txt` 校验。
 
-Android certificate / 安卓签名证书 SHA-256 `{cert}`
 
 Source / 源码 `{sha}`
 
 Skyphone is distributed under the MIT License. Third-party components retain their respective terms. See `LICENSE` and `LICENSES/` in each package.
 
 Skyphone 采用 MIT 许可证。第三方组件保留各自的许可条款，详见每个分发包内的 `LICENSE` 和 `LICENSES/`。
+
+
