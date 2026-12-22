@@ -1,11 +1,11 @@
 [package]
 name = "skyphone"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.85"
 description = "Control any Android phone or emulator in real time with ChatGPT Skydive using voice or text"
 homepage = "https://skyphone.dev"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 
 [features]
 default = []
@@ -32,15 +32,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 sys-locale = "0.3"
+tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 uuid = { version = "1", features = ["v4"] }
 webrtc = "0.17.4"
-
-[dev-dependencies]
-tempfile = "3"
 
 [profile.release]
 lto = "thin"

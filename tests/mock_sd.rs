@@ -26,6 +26,14 @@ impl EnvGuard {
         }
         Self(saved)
     }
+
+    fn remove(mut self, keys: &[&'static str]) -> Self {
+        for k in keys {
+            self.0.push((*k, std::env::var(k).ok()));
+            std::env::remove_var(k);
+        }
+        self
+    }
 }
 
 impl Drop for EnvGuard {
@@ -179,7 +187,7 @@ elif args[0] == "shell" and "__POWER__" in args[1]:
 elif args[0] == "shell" and "__STAYAWAKE__" in args[1]:
     print("__STAYAWAKE__\n0\n__TIMEOUT__\n60000")
 elif args[0] == "shell" and "__SF__" in args[1]:
-    print("__SF__\nDisplay 4630946994637926275 (HWC display 0): port=131\n__DISPLAY__\n    mBaseDisplayInfo=DisplayInfo{\"内置屏幕\", displayId 0, displayGroupId 0, real 1440 x 3168, state ON, app 1440 x 3168, density 640 (515.154 x 509.286) dpi, uniqueId \"local:4630946994637926275\"}")
+    print("__SF__\nDisplay 1000000000000000001 (HWC display 0): port=131\n__DISPLAY__\n    mBaseDisplayInfo=DisplayInfo{\"内置屏幕\", displayId 0, displayGroupId 0, real 1440 x 3168, state ON, app 1440 x 3168, density 640 (515.154 x 509.286) dpi, uniqueId \"local:1000000000000000001\"}")
 elif args[0] == "shell" and "__K0__" in args[1]:
     print("__K0__\nOPPO\n__K1__\nPHY110\n__K2__\n\n__K3__\n\n__K4__\n16.0\n__K5__\n\n__K6__\n\n__K7__\n\n__K8__")
 elif args[0] == "get-state":
@@ -1530,7 +1538,9 @@ async fn h264_only_sdp_watchdog_restarts_h264_and_rebuild_stays_h264() {
         run_session(SessionOptions {
             text: Some("Wait for video".to_owned()),
             once: false,
-            max_duration: Some(10.0),
+            // The mock closes after 8.2s. Allow time for ICE teardown,
+            // the 500ms retry delay and video on the second connection.
+            max_duration: Some(14.0),
             reconnect_policy: skyphone::reconnect::ReconnectPolicy::Always,
             max_retries: 3,
             adaptive_bitrate: false,
@@ -1832,4 +1842,297 @@ async fn streaming_previews_are_not_acked_and_model_is_sent_in_handshake() {
         .map(|r| r["command_id"].as_str().unwrap())
         .collect();
     assert_eq!(ids, vec!["real_text", "real_stop"]);
+}
+
+#[tokio::test]
+async fn http_proxy_bypasses_loopback_without_no_proxy_and_session_succeeds() {
+    let _serial = ENV_LOCK.lock().await;
+    let real_home = std::env::var("HOME").ok();
+    let tmp = tempfile::tempdir().unwrap();
+
+    let proxy_hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let proxy_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let proxy_addr = proxy_listener.local_addr().unwrap();
+    let hits_bg = Arc::clone(&proxy_hits);
+    tokio::spawn(async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        while let Ok((mut sock, _)) = proxy_listener.accept().await {
+            hits_bg.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let mut buf = [0u8; 1024];
+            let _ = sock.read(&mut buf).await;
+            let _ = sock
+                .write_all(
+                    b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .await;
+        }
+    });
+
+    let probe_app = Router::new().route("/ping", axum::routing::get(|| async { "pong" }));
+    let probe_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let probe_port = probe_listener.local_addr().unwrap().port();
+    tokio::spawn(async move { axum::serve(probe_listener, probe_app).await.unwrap() });
+
+    {
+        let _env = EnvGuard::set(&[("HTTPS_PROXY", format!("http://{proxy_addr}"))]).remove(&[
+            "NO_PROXY",
+            "no_proxy",
+            "HTTP_PROXY",
+            "http_proxy",
+        ]);
+
+        let client = skyphone::http::build_http_client().unwrap();
+        let r1 = client
+            .get(format!("http://127.0.0.1:{probe_port}/ping"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r1.status(), StatusCode::OK);
+        let r2 = client
+            .get(format!("http://localhost:{probe_port}/ping"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r2.status(), StatusCode::OK);
+        assert_eq!(
+            proxy_hits.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "loopback must not go through proxy when NO_PROXY is unset"
+        );
+
+        let r3 = client
+            .get("http://non-loopback.skyphone.test/ping")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r3.status(), StatusCode::BAD_GATEWAY);
+        assert_eq!(proxy_hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    // Custom NO_PROXY entries are preserved alongside implicit loopback exclusions.
+    {
+        let _env = EnvGuard::set(&[
+            ("HTTPS_PROXY", format!("http://{proxy_addr}")),
+            ("NO_PROXY", "non-loopback.skyphone.test".to_owned()),
+        ])
+        .remove(&["no_proxy", "HTTP_PROXY", "http_proxy"]);
+        let client = skyphone::http::build_http_client().unwrap();
+        let r = client
+            .get(format!("http://127.0.0.1:{probe_port}/ping"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), StatusCode::OK);
+        assert_eq!(proxy_hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    // End-to-end WebRTC loopback session with HTTPS_PROXY set and NO_PROXY unset.
+    let (adb, state_dir) = write_fake_adb_awake(tmp.path());
+    let _env = EnvGuard::set(&[
+        (
+            "FAKE_ADB_STATE_DIR",
+            state_dir.to_string_lossy().into_owned(),
+        ),
+        (
+            "HOME",
+            tmp.path().join("home").to_string_lossy().into_owned(),
+        ),
+        ("HTTPS_PROXY", format!("http://{proxy_addr}")),
+    ])
+    .remove(&["NO_PROXY", "no_proxy", "HTTP_PROXY", "http_proxy"]);
+    let cached = tmp.path().join("home/.skyphone/bin/scrcpy-server-v5.1");
+    if !seed_scrcpy_cache(real_home.as_deref(), &cached) {
+        eprintln!("skipping proxied loopback session test: no scrcpy-server binary cached");
+        return;
+    }
+    spawn_fake_scrcpy_server(&state_dir);
+
+    let lb = LoopbackState {
+        done: Arc::new(Notify::new()),
+        received_ack: Arc::new(Mutex::new(None)),
+        video_rtp_packets: Arc::new(Mutex::new(0)),
+        audio_rtp_packets: Arc::new(Mutex::new(0)),
+    };
+    let app = Router::new().route(
+        "/realtime/sd",
+        post({
+            let lb = lb.clone();
+            move |Json(body): Json<Value>| {
+                let lb = lb.clone();
+                async move {
+                    let offer = body["transport"]["sdp"].as_str().unwrap().to_owned();
+                    match webrtc_answerer(offer, lb).await {
+                        Ok(sdp) => (
+                            StatusCode::CREATED,
+                            Json(json!({"session":{"id":"sess-proxied-loop"},"transport":{"sdp":sdp}})),
+                        ),
+                        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"err": e}))),
+                    }
+                }
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let sd_url = format!("http://{}/realtime/sd", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let auth_file = tmp.path().join("auth.json");
+    save_credentials(&auth_file, &test_creds()).unwrap();
+    let summary = tokio::time::timeout(
+        Duration::from_secs(15),
+        run_session(SessionOptions {
+            text: Some("Tap the button".to_owned()),
+            ..SessionOptions::for_device(
+                adb,
+                "fake-serial",
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
+        }),
+    )
+    .await
+    .expect("proxied loopback session timed out")
+    .expect("proxied loopback session failed");
+
+    assert_eq!(summary.stop_reason, "server_closed");
+    assert_eq!(proxy_hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert!(lb.received_ack.lock().await.is_some());
+}
+
+#[tokio::test]
+async fn ice_unreachable_candidates_fail_fast_with_readable_error_and_cleanup() {
+    let _serial = ENV_LOCK.lock().await;
+    let real_home = std::env::var("HOME").ok();
+    let tmp = tempfile::tempdir().unwrap();
+    let (adb, state_dir) = write_fake_adb_awake(tmp.path());
+    let _env = EnvGuard::set(&[
+        (
+            "FAKE_ADB_STATE_DIR",
+            state_dir.to_string_lossy().into_owned(),
+        ),
+        (
+            "HOME",
+            tmp.path().join("home").to_string_lossy().into_owned(),
+        ),
+        ("NO_PROXY", "127.0.0.1,localhost".to_owned()),
+    ]);
+    let cached = tmp.path().join("home/.skyphone/bin/scrcpy-server-v5.1");
+    if !seed_scrcpy_cache(real_home.as_deref(), &cached) {
+        eprintln!("skipping ICE failure test: no scrcpy-server binary cached");
+        return;
+    }
+    spawn_fake_scrcpy_server(&state_dir);
+
+    let app = Router::new().route(
+        "/realtime/sd",
+        post(|Json(body): Json<Value>| async move {
+            let offer = body["transport"]["sdp"].as_str().unwrap().to_owned();
+            let mut m = skyphone::media::webrtc::configure_media_engine_for_codec(
+                skyphone::scrcpy::VideoCodec::H264,
+            )
+            .unwrap();
+            let mut reg = Registry::new();
+            reg = register_default_interceptors(reg, &mut m).unwrap();
+            let api = APIBuilder::new()
+                .with_media_engine(m)
+                .with_interceptor_registry(reg)
+                .build();
+            let pc = Arc::new(
+                api.new_peer_connection(RTCConfiguration::default())
+                    .await
+                    .unwrap(),
+            );
+            pc.set_remote_description(
+                webrtc::peer_connection::sdp::session_description::RTCSessionDescription::offer(
+                    offer,
+                )
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+            let answer = pc.create_answer(None).await.unwrap();
+            let mut gather = pc.gathering_complete_promise().await;
+            pc.set_local_description(answer).await.unwrap();
+            let _ = tokio::time::timeout(Duration::from_secs(2), gather.recv()).await;
+            let sdp = pc.local_description().await.unwrap().sdp;
+            let _ = pc.close().await;
+            let mut port = 41000u16;
+            let blackhole = sdp
+                .lines()
+                .map(|line| {
+                    if line.starts_with("a=candidate:") {
+                        let parts: Vec<&str> = line.split_whitespace().collect();
+                        if parts.len() >= 8 {
+                            port += 1;
+                            format!(
+                                "{} {} {} {} 192.0.2.1 {} {}",
+                                parts[0],
+                                parts[1],
+                                parts[2],
+                                parts[3],
+                                port,
+                                parts[6..].join(" ")
+                            )
+                        } else {
+                            line.to_owned()
+                        }
+                    } else {
+                        line.to_owned()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\r\n");
+            (
+                StatusCode::CREATED,
+                Json(json!({"session":{"id":"ice-unreachable"},"transport":{"sdp":blackhole}})),
+            )
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let sd_url = format!("http://{}/realtime/sd", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let auth_file = tmp.path().join("auth.json");
+    save_credentials(&auth_file, &test_creds()).unwrap();
+
+    let started = std::time::Instant::now();
+    let err = tokio::time::timeout(
+        Duration::from_secs(25),
+        run_session(SessionOptions {
+            text: Some("connect".to_owned()),
+            max_duration: Some(45.0),
+            reconnect_policy: skyphone::reconnect::ReconnectPolicy::Never,
+            adaptive_bitrate: false,
+            ..SessionOptions::for_device(
+                adb,
+                "fake-serial",
+                ScrcpyConfig::default(),
+                auth_file,
+                sd_url,
+            )
+        }),
+    )
+    .await
+    .expect("ICE failure must not hang until max_duration")
+    .expect_err("unreachable ICE candidates must surface an error");
+
+    let elapsed = started.elapsed();
+    let msg = err.to_string();
+    assert!(msg.contains("ICE/UDP"), "unexpected error: {msg}");
+    assert!(msg.contains("HTTPS_PROXY"), "unexpected error: {msg}");
+    assert!(
+        elapsed < Duration::from_secs(20),
+        "ICE failure should fail fast (~12s + <=2s close), took {elapsed:?}"
+    );
+
+    let events = std::fs::read_to_string(state_dir.join("events.log")).unwrap();
+    assert!(
+        events.contains("remove tcp:"),
+        "missing forward cleanup: {events}"
+    );
+    assert!(
+        events.contains("kill_remote"),
+        "missing remote kill: {events}"
+    );
 }

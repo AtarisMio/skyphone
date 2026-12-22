@@ -35,6 +35,7 @@ struct AppState {
     mic: MicSource,
     registry: SessionRegistry,
     device_locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
+    shutdown_rx: tokio::sync::watch::Receiver<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -76,6 +77,7 @@ pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String
             .map(ConnectionKind::from_serial)
             .unwrap_or(ConnectionKind::Usb),
     );
+    let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
     let state = AppState {
         adb,
         default_serial: args.device,
@@ -100,6 +102,7 @@ pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String
         mic: args.mic,
         registry: SessionRegistry::new(),
         device_locks: Arc::new(Mutex::new(HashMap::new())),
+        shutdown_rx,
     };
     let app = Router::new()
         .route(
@@ -109,13 +112,21 @@ pub async fn serve(adb: Adb, args: ServeArgs, auth_file: PathBuf, sd_url: String
         .route("/v1/sessions", get(list_sessions))
         .route("/v1/tasks", post(handle_task))
         .route("/stop", post(handle_stop))
-        .with_state(state);
+        .with_state(state.clone());
     let listener = tokio::net::TcpListener::bind(args.addr).await?;
     println!(
         "skyphone serve listening on http://{}",
         listener.local_addr()?
     );
-    axum::serve(listener, app).await?;
+    let shutdown = crate::signal::shutdown_future().await?;
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            let kind = shutdown.await;
+            tracing::info!("received {kind:?}; shutting down HTTP server");
+            shutdown_tx.send_replace(true);
+            state.registry.stop(None).await;
+        })
+        .await?;
     Ok(())
 }
 
@@ -179,7 +190,16 @@ async fn handle_task(
             .or_insert_with(|| Arc::new(Mutex::new(())))
             .clone()
     };
-    let _guard = dev_lock.lock().await;
+    let mut shutdown_rx = state.shutdown_rx.clone();
+    let _guard = tokio::select! {
+        _ = shutdown_rx.wait_for(|stop| *stop) => {
+            return Err((
+                StatusCode::SERVICE_UNAVAILABLE,
+                "server is shutting down".to_owned(),
+            ));
+        }
+        guard = dev_lock.lock() => guard,
+    };
 
     let mut scrcpy = state.scrcpy;
     let tier = StreamTier::default_for(ConnectionKind::from_serial(&serial));
@@ -191,6 +211,9 @@ async fn handle_task(
     let (ctx, crx) = tokio::sync::watch::channel(None);
     let (itx, _irx) = tokio::sync::mpsc::unbounded_channel();
     let summary_slot = Arc::new(Mutex::new(SessionSummary::default()));
+    if *state.shutdown_rx.borrow() {
+        stx.send_replace(true);
+    }
     state
         .registry
         .insert(

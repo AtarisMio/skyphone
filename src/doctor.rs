@@ -212,12 +212,20 @@ pub fn adb_install_command() -> &'static str {
 }
 
 pub fn sanitize_proxy_url(raw: &str) -> String {
-    if let Some((scheme, rest)) = raw.split_once("://") {
-        if let Some((_, host)) = rest.rsplit_once('@') {
-            return format!("{scheme}://[redacted]@{host}");
-        }
-    }
-    raw.to_owned()
+    // Only show the origin. Proxy paths and query strings can carry tokens.
+    let Ok(url) = reqwest::Url::parse(raw) else {
+        return "[redacted]".to_owned();
+    };
+    let Some(host) = url.host_str() else {
+        return "[redacted]".to_owned();
+    };
+    let userinfo = if url.username().is_empty() && url.password().is_none() {
+        ""
+    } else {
+        "[redacted]@"
+    };
+    let port = url.port().map(|p| format!(":{p}")).unwrap_or_default();
+    format!("{}://{userinfo}{host}{port}", url.scheme())
 }
 
 pub fn binary_check() -> DoctorCheck {
@@ -458,6 +466,29 @@ pub fn scrcpy_forward_entries(entries: &[ForwardEntry]) -> Vec<ForwardEntry> {
         .cloned()
         .collect()
 }
+
+/// `adb forward --list` returns forwards for every attached device regardless of `-s`.
+pub fn scrcpy_forward_entries_for_serial(
+    entries: &[ForwardEntry],
+    serial: &str,
+) -> Vec<ForwardEntry> {
+    entries
+        .iter()
+        .filter(|e| e.serial == serial && e.remote.starts_with("localabstract:scrcpy_"))
+        .cloned()
+        .collect()
+}
+
+pub(crate) fn forward_list_has_port(output: &str, serial: &str, port: u16) -> bool {
+    let needle = format!("tcp:{port}");
+    parse_forward_list(output)
+        .iter()
+        .any(|e| e.serial == serial && e.local == needle)
+}
+
+const SCRCPY_PID_PROBE_SCRIPT: &str =
+    "for p in $(pidof app_process app_process32 app_process64 2>/dev/null); do \
+     grep -a -q 'com.genymobile.scrcpy.Server' /proc/$p/cmdline 2>/dev/null && echo $p; done; true";
 
 pub async fn probe_emulator_ports() -> Vec<EmulatorHit> {
     const CANDIDATES: &[(&str, u16)] = &[
@@ -746,7 +777,7 @@ pub async fn cleanup_device_residue(adb: &Adb, serial: &str) -> (Vec<String>, Ve
          grep -a -q 'com.genymobile.scrcpy.Server' /proc/$p/cmdline 2>/dev/null && kill -9 $p 2>/dev/null; done; true";
     let _ = adb.shell(serial, kill_script).await;
     if let Ok(out) = adb.output(&["-s", serial, "forward", "--list"]).await {
-        for entry in scrcpy_forward_entries(&parse_forward_list(&out)) {
+        for entry in scrcpy_forward_entries_for_serial(&parse_forward_list(&out), serial) {
             let _ = adb
                 .output(&["-s", serial, "forward", "--remove", &entry.local])
                 .await;
@@ -757,10 +788,7 @@ pub async fn cleanup_device_residue(adb: &Adb, serial: &str) -> (Vec<String>, Ve
 
 async fn probe_device_residue(adb: &Adb, serial: &str) -> (Vec<String>, Vec<ForwardEntry>) {
     let pids = adb
-        .shell(
-            serial,
-            "pidof app_process app_process32 app_process64 2>/dev/null || true",
-        )
+        .shell(serial, SCRCPY_PID_PROBE_SCRIPT)
         .await
         .unwrap_or_default()
         .split_whitespace()
@@ -769,7 +797,7 @@ async fn probe_device_residue(adb: &Adb, serial: &str) -> (Vec<String>, Vec<Forw
     let forwards = adb
         .output(&["-s", serial, "forward", "--list"])
         .await
-        .map(|out| scrcpy_forward_entries(&parse_forward_list(&out)))
+        .map(|out| scrcpy_forward_entries_for_serial(&parse_forward_list(&out), serial))
         .unwrap_or_default();
     (pids, forwards)
 }
@@ -1040,6 +1068,15 @@ mod tests {
         assert!(!proxied.message.contains("user:pass"));
         assert!(proxied.message.contains("[redacted]@127.0.0.1:7890"));
 
+        for proxy in [
+            "http://user:secret@localhost:7890/secret?token=secret#secret",
+            "user:secret@localhost:7890",
+            "secret",
+        ] {
+            let check = classify_network_check(Some(proxy), true);
+            assert!(!serde_json::to_string(&check).unwrap().contains("secret"));
+        }
+
         let missing = classify_scrcpy_check(Err("missing".into()), false);
         assert_eq!(missing.status, CheckStatus::Warn);
         assert_eq!(missing.fix.as_deref(), Some("skyphone doctor --prefetch"));
@@ -1090,7 +1127,7 @@ mod tests {
     #[test]
     fn parses_forwards_and_classifies_device_residue_and_lock() {
         let parsed = parse_forward_list(
-            "cd198c0 tcp:50123 localabstract:scrcpy_00000001\ncd198c0 tcp:50200 tcp:8080\n\n",
+            "usb-device-1 tcp:50123 localabstract:scrcpy_00000001\nusb-device-1 tcp:50200 tcp:8080\n\n",
         );
         assert_eq!(parsed.len(), 2);
         let scrcpy = scrcpy_forward_entries(&parsed);
@@ -1098,15 +1135,15 @@ mod tests {
         assert_eq!(scrcpy[0].local, "tcp:50123");
 
         let leftover =
-            classify_device_state("cd198c0", None, &["1234".into()], &scrcpy, None, false);
+            classify_device_state("usb-device-1", None, &["1234".into()], &scrcpy, None, false);
         assert_eq!(leftover.status, CheckStatus::Warn);
         assert_eq!(
             leftover.fix.as_deref(),
-            Some("skyphone doctor --fix --device cd198c0")
+            Some("skyphone doctor --fix --device usb-device-1")
         );
 
         let locked = classify_device_state(
-            "cd198c0",
+            "usb-device-1",
             Some(ScreenState {
                 wakefulness: Wakefulness::Awake,
                 display_on: true,
@@ -1120,13 +1157,19 @@ mod tests {
         assert_eq!(locked.status, CheckStatus::Warn);
         assert!(locked.message.contains("locked"));
 
-        let managed =
-            classify_device_state("cd198c0", None, &["1234".into()], &scrcpy, Some(99), false);
+        let managed = classify_device_state(
+            "usb-device-1",
+            None,
+            &["1234".into()],
+            &scrcpy,
+            Some(99),
+            false,
+        );
         assert_eq!(managed.status, CheckStatus::Ok);
         assert!(managed.message.contains("pid 99"));
 
         let clean = classify_device_state(
-            "cd198c0",
+            "usb-device-1",
             Some(ScreenState {
                 wakefulness: Wakefulness::Awake,
                 display_on: true,
@@ -1167,11 +1210,11 @@ mod tests {
         let script = r#"#!/bin/sh
 case "$*" in
   *"start-server"*) exit 0 ;;
-  *"devices -l"*) printf "List of devices attached\ncd198c0 device product:PHY110 model:PHY110\n" ;;
+  *"devices -l"*) printf "List of devices attached\nusb-device-1 device product:PHY110 model:PHY110\n" ;;
   *"__BRAND__"*) printf "__BRAND__\nOPPO\n__MODEL__\nPHY110\n__ANDROID__\n15\n__SIZE__\nPhysical size: 1440x3168\n__DENSITY__\nPhysical density: 640\n" ;;
   *"__POWER__"*) printf "__POWER__\nmWakefulness=Awake\nDisplay Power: state=ON\n__LOCK__\nisKeyguardShowing=false\n" ;;
   *"pidof"*) printf "" ;;
-  *"forward --list"*) printf "cd198c0 tcp:50123 localabstract:scrcpy_deadbeef\n" ;;
+  *"forward --list"*) printf "usb-device-1 tcp:50123 localabstract:scrcpy_deadbeef\n" ;;
   *"forward --remove"*) exit 0 ;;
   *) exit 0 ;;
 esac
@@ -1210,6 +1253,119 @@ esac
             .find(|c| c.id == "device_state")
             .unwrap();
         assert_eq!(state.detail.as_ref().unwrap()["fix_applied"], true);
+    }
+
+    #[test]
+    fn forward_filters_scope_to_requested_serial() {
+        let raw = "emulator-5596 tcp:64441 localabstract:scrcpy_4d06bdee\n\
+                   usb-device-1 tcp:50123 localabstract:scrcpy_deadbeef\n\
+                   usb-device-1 tcp:50200 tcp:8080\n";
+        let parsed = parse_forward_list(raw);
+        let for_oppo = scrcpy_forward_entries_for_serial(&parsed, "usb-device-1");
+        assert_eq!(for_oppo.len(), 1);
+        assert_eq!(for_oppo[0].serial, "usb-device-1");
+        assert_eq!(for_oppo[0].local, "tcp:50123");
+
+        let for_emu = scrcpy_forward_entries_for_serial(&parsed, "emulator-5596");
+        assert_eq!(for_emu.len(), 1);
+        assert_eq!(for_emu[0].local, "tcp:64441");
+
+        assert!(forward_list_has_port(raw, "usb-device-1", 50123));
+        assert!(!forward_list_has_port(raw, "emulator-5596", 50123));
+        assert!(!forward_list_has_port(raw, "usb-device-1", 64441));
+        assert!(forward_list_has_port(
+            "usb-device-1 tcp:50123 tcp:50123\n",
+            "usb-device-1",
+            50123
+        ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn doctor_ignores_other_devices_forwards_and_cleanup_preserves_them() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let auth_file = home.join(".skyphone").join("auth.json");
+        crate::auth::save_credentials(
+            &auth_file,
+            &sample_creds(Some("pro"), now_unix_secs() + 3600, true),
+        )
+        .unwrap();
+
+        let removed_log = home.join("removed.log");
+        let probe_log = home.join("probe.log");
+        let fake_adb = home.join("fake-adb");
+        let script = format!(
+            r#"#!/bin/sh
+case "$*" in
+  *"start-server"*) exit 0 ;;
+  *"devices -l"*) printf "List of devices attached\nusb-device-1 device product:PHY110 model:PHY110\nemulator-5596 device product:emu\n" ;;
+  *"__BRAND__"*) printf "__BRAND__\nOPPO\n__MODEL__\nPHY110\n__ANDROID__\n16\n__SIZE__\nPhysical size: 1440x3168\n__DENSITY__\nPhysical density: 640\n" ;;
+  *"__POWER__"*) printf "__POWER__\nmWakefulness=Awake\nDisplay Power: state=ON\n__LOCK__\nisKeyguardShowing=false\n" ;;
+  *"forward --list"*)
+    if [ -f "{removed}" ] && grep -q "tcp:50123" "{removed}"; then
+      printf "emulator-5596 tcp:64441 localabstract:scrcpy_4d06bdee\n"
+    else
+      printf "emulator-5596 tcp:64441 localabstract:scrcpy_4d06bdee\nusb-device-1 tcp:50123 localabstract:scrcpy_deadbeef\n"
+    fi
+    ;;
+  *"forward --remove"*)
+    echo "$*" >> "{removed}"
+    ;;
+  *"pidof app_process"*)
+    echo "$*" >> "{probe}"
+    if [ "$1" = "-s" ] && [ "$2" = "emulator-5596" ]; then
+      printf "4242\n"
+    fi
+    ;;
+  *) exit 0 ;;
+esac
+"#,
+            removed = removed_log.display(),
+            probe = probe_log.display(),
+        );
+        std::fs::write(&fake_adb, script).unwrap();
+        std::fs::set_permissions(&fake_adb, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let mut opts = DoctorOptions::isolated_for_home(home);
+        opts.adb_override = Some(fake_adb.clone());
+        opts.proxy = Some("http://127.0.0.1:7890".into());
+
+        // Targeting emulator-5596 must not attribute usb-device-1's forward to it.
+        opts.device = Some("emulator-5596".into());
+        let report = run_doctor(&opts).await;
+        let state = report
+            .checks
+            .iter()
+            .find(|c| c.id == "device_state")
+            .unwrap();
+        let fwds = state.detail.as_ref().unwrap()["leftover_forwards"]
+            .as_array()
+            .unwrap();
+        assert_eq!(fwds.len(), 1);
+        assert!(fwds[0].as_str().unwrap().contains("tcp:64441"));
+
+        // Cleanup for usb-device-1 must remove only usb-device-1's forward, never emulator-5596's.
+        let adb = Adb::new(fake_adb);
+        let (_pids, remaining) = cleanup_device_residue(&adb, "usb-device-1").await;
+        assert!(
+            remaining.is_empty(),
+            "usb-device-1 should be clean: {remaining:?}"
+        );
+        let removed = std::fs::read_to_string(&removed_log).unwrap();
+        assert!(removed.contains("tcp:50123"), "removed: {removed}");
+        assert!(
+            !removed.contains("tcp:64441"),
+            "must never remove another device's forward: {removed}"
+        );
+
+        let probes = std::fs::read_to_string(&probe_log).unwrap();
+        assert!(
+            probes.contains("com.genymobile.scrcpy.Server"),
+            "PID probe must filter for scrcpy-server cmdline: {probes}"
+        );
     }
 
     #[tokio::test]

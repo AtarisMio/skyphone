@@ -139,13 +139,28 @@ pub struct EncodedVideoFrame {
 }
 
 /// Optional callbacks for embedders (e.g. the Tauri desktop app) without changing CLI behavior.
+#[async_trait::async_trait]
 pub trait SessionObserver: Send + Sync {
+    /// Check the actual model and credential pair before each remote handshake, including retries.
+    async fn authorize_model(
+        &self,
+        _url: &str,
+        _model: &str,
+        _creds: &crate::auth::AuthCredentials,
+    ) -> anyhow::Result<Option<reqwest::Client>> {
+        Ok(None)
+    }
     fn on_phase(&self, _phase: SessionPhase) {}
     /// Embedders can keep the local stream and signal a manual handshake retry.
     fn on_handshake_failed(
         &self,
         _error: &handshake::SkydiveError,
     ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        None
+    }
+    /// Called when a quota-free local preview stream is attached before any Skydive handshake.
+    /// The returned receiver upgrades the open stream to a full remote session when signalled.
+    fn on_local_preview(&self) -> Option<tokio::sync::oneshot::Receiver<()>> {
         None
     }
     fn on_telemetry(&self, _telemetry: &SessionTelemetry) {}
@@ -952,6 +967,249 @@ pub async fn run_nav_action(
     Ok(())
 }
 
+enum LocalPreviewOutcome {
+    Stopped(u64),
+    Upgrade,
+}
+
+/// Streams local scrcpy H.264 frames to the observer without credentials, WebRTC, or Skydive.
+/// Upgrades in place to `run_session_supervisor` only after the observer signals retry.
+pub async fn run_local_preview(mut opts: SessionOptions) -> Result<SessionSummary> {
+    if let Some(obs) = &opts.observer {
+        obs.on_phase(SessionPhase::Connecting);
+    }
+    let info = opts
+        .adb
+        .device_info(&opts.serial, opts.scrcpy.max_long_edge)
+        .await?;
+    let device_name = if info.model.trim().is_empty() || info.model == "unknown" {
+        if info.brand.trim().is_empty() || info.brand == "unknown" {
+            opts.serial.clone()
+        } else {
+            info.brand.clone()
+        }
+    } else {
+        info.model.clone()
+    };
+    let (est_w, est_h) = info
+        .size
+        .effective()
+        .map(|(w, h)| compute_stream_size(w, h, opts.scrcpy.max_long_edge))
+        .unwrap_or((480, 1056));
+    let geometry = opts
+        .shared_geometry
+        .clone()
+        .unwrap_or_else(|| GeometryTracker::new(GeometrySnapshot::passthrough(est_w, est_h)));
+    let physical_size = info.size.effective().unwrap_or((1440, 3168));
+    let rom = opts.adb.rom_family(&opts.serial).await.unwrap_or_else(|_| {
+        crate::adapt::detect_rom_family(&[("ro.product.brand".to_owned(), info.brand.clone())])
+    });
+    let rom_hint = crate::adapt::rom_input_hint_for(rom);
+
+    let shared_video = SharedVideo::new();
+    shared_video.set_observer(opts.observer.clone());
+    let auto_display = opts.scrcpy.display_id.is_none();
+    let mut cfg = opts.scrcpy;
+    cfg.phone_audio = false;
+    cfg.phone_mic = false;
+    let mut codec_policy = CodecPolicy::new(opts.scrcpy.video_codec, opts.codec_fallback);
+    let (mut stream, initial_screen) = open_stream_attached(
+        &opts.adb,
+        &opts.serial,
+        &mut cfg,
+        auto_display,
+        &codec_policy,
+        &geometry,
+        &shared_video,
+        opts.secure_hint,
+        opts.restore_display_sleep,
+    )
+    .await?;
+
+    let creds = loop {
+        let Some(retry) = opts
+            .observer
+            .as_ref()
+            .and_then(|obs| obs.on_local_preview())
+        else {
+            stream.guard.cleanup().await;
+            anyhow::bail!("local preview requires an observer");
+        };
+        match wait_for_local_preview(&opts, &shared_video, &geometry, &cfg, &device_name, retry)
+            .await
+        {
+            Ok(LocalPreviewOutcome::Stopped(frames)) => {
+                stream.guard.cleanup().await;
+                let snap = geometry.load();
+                return Ok(SessionSummary {
+                    session_id: None,
+                    video_width: snap.video_w,
+                    video_height: snap.video_h,
+                    frames_received: frames,
+                    actions_executed: 0,
+                    stop_reason: "stopped".to_owned(),
+                });
+            }
+            Ok(LocalPreviewOutcome::Upgrade) => {
+                if let Some(obs) = &opts.observer {
+                    obs.on_phase(SessionPhase::Connecting);
+                }
+                match ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await {
+                    Ok(creds) => break creds,
+                    Err(_) => {
+                        if let Some(obs) = &opts.observer {
+                            let _ = obs.on_handshake_failed(&handshake::SkydiveError::Unauthorized);
+                        }
+                    }
+                }
+            }
+            Err(e) => {
+                stream.guard.cleanup().await;
+                return Err(e);
+            }
+        }
+    };
+
+    let mut reconnect = ReconnectMachine::new(opts.reconnect_policy, opts.max_retries);
+    let mut adaptive = AdaptiveBitrate::new(
+        StreamTier {
+            bitrate: cfg.bitrate,
+            fps: cfg.fps,
+        },
+        opts.adaptive_bitrate,
+    );
+    let result = run_session_supervisor(
+        &mut opts,
+        &creds,
+        &mut stream,
+        &mut cfg,
+        &mut codec_policy,
+        auto_display,
+        &geometry,
+        &shared_video,
+        &rom_hint,
+        initial_screen,
+        &mut reconnect,
+        &mut adaptive,
+        physical_size,
+        &device_name,
+    )
+    .await;
+    stream.guard.cleanup().await;
+    result
+}
+
+async fn wait_for_local_preview(
+    opts: &SessionOptions,
+    shared_video: &SharedVideo,
+    geometry: &GeometryTracker,
+    cfg: &ScrcpyConfig,
+    device_name: &str,
+    retry: tokio::sync::oneshot::Receiver<()>,
+) -> Result<LocalPreviewOutcome> {
+    let sigterm = crate::signal::sigterm_future()
+        .await
+        .context("failed to install SIGTERM handler")?;
+    tokio::pin!(sigterm);
+    wait_for_local_preview_until(
+        opts,
+        shared_video,
+        geometry,
+        cfg,
+        device_name,
+        retry,
+        async {
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = &mut sigterm => {}
+            }
+        },
+    )
+    .await
+}
+
+async fn wait_for_local_preview_until<F: std::future::Future<Output = ()>>(
+    opts: &SessionOptions,
+    shared_video: &SharedVideo,
+    geometry: &GeometryTracker,
+    cfg: &ScrcpyConfig,
+    device_name: &str,
+    retry: tokio::sync::oneshot::Receiver<()>,
+    interrupt: F,
+) -> Result<LocalPreviewOutcome> {
+    let mut stop = opts.stop_rx.clone();
+    tokio::pin!(interrupt);
+    let mut telemetry_tick = tokio::time::interval(Duration::from_secs(1));
+    telemetry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    telemetry_tick.tick().await;
+    let mut last_at = Instant::now();
+    let mut last_frames = 0u64;
+    tokio::pin!(retry);
+    loop {
+        tokio::select! {
+            biased;
+            _ = async {
+                match stop.as_mut() {
+                    Some(rx) => {
+                        let _ = rx.wait_for(|s| *s).await;
+                    }
+                    None => std::future::pending::<()>().await,
+                }
+            } => {
+                let frames = shared_video.feed.lock().await.frame_count;
+                return Ok(LocalPreviewOutcome::Stopped(frames));
+            }
+            _ = &mut interrupt => {
+                tracing::info!("local preview received SIGINT/SIGTERM; cleaning up");
+                let frames = shared_video.feed.lock().await.frame_count;
+                return Ok(LocalPreviewOutcome::Stopped(frames));
+            }
+            res = &mut retry => {
+                if res.is_ok() {
+                    return Ok(LocalPreviewOutcome::Upgrade);
+                }
+                let frames = shared_video.feed.lock().await.frame_count;
+                return Ok(LocalPreviewOutcome::Stopped(frames));
+            }
+            _ = async {
+                loop {
+                    let changed = shared_video.notify.notified();
+                    if shared_video.is_eof() { break; }
+                    changed.await;
+                }
+            } => {
+                anyhow::bail!("Phone video stream ended. Reconnect your device.");
+            }
+            _ = telemetry_tick.tick() => {
+                let now = Instant::now();
+                let total_frames = shared_video.feed.lock().await.frame_count;
+                let elapsed = now.saturating_duration_since(last_at).as_secs_f64();
+                let fps = if elapsed > 0.05 {
+                    total_frames.saturating_sub(last_frames) as f64 / elapsed
+                } else {
+                    0.0
+                };
+                last_at = now;
+                last_frames = total_frames;
+                if let Some(obs) = &opts.observer {
+                    let snap = geometry.load();
+                    obs.on_telemetry(&SessionTelemetry {
+                        phase: SessionPhase::Connecting,
+                        device_name: device_name.to_owned(),
+                        fps,
+                        bitrate_kbps: cfg.bitrate / 1000,
+                        rtt_ms: None,
+                        width: snap.video_w,
+                        height: snap.video_h,
+                        actions_executed: 0,
+                        frames_received: total_frames,
+                    });
+                }
+            }
+        }
+    }
+}
+
 pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
     if let Some(obs) = &opts.observer {
         obs.on_phase(SessionPhase::Connecting);
@@ -1240,14 +1498,20 @@ fn spawn_phone_audio_task(
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PreviewRetryOutcome {
+    Retry,
+    Stop(SessionShutdown),
+}
+
 async fn wait_for_preview_retry(
     video: &SharedVideo,
-    stop: &mut tokio::sync::watch::Receiver<bool>,
+    shutdown: &mut ShutdownWatch<'_>,
     retry: tokio::sync::oneshot::Receiver<()>,
-) -> Result<bool> {
+) -> Result<PreviewRetryOutcome> {
     tokio::select! {
         biased;
-        _ = stop.wait_for(|stop| *stop) => Ok(false),
+        signal = shutdown.wait() => Ok(PreviewRetryOutcome::Stop(signal)),
         _ = async {
             loop {
                 let changed = video.notify.notified();
@@ -1255,7 +1519,128 @@ async fn wait_for_preview_retry(
                 changed.await;
             }
         } => anyhow::bail!("Phone video stream ended. Reconnect your device."),
-        result = retry => Ok(result.is_ok()),
+        result = retry => Ok(if result.is_ok() {
+            PreviewRetryOutcome::Retry
+        } else {
+            PreviewRetryOutcome::Stop(SessionShutdown::StopRequested)
+        }),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SessionShutdown {
+    SigInt,
+    SigTerm,
+    StopRequested,
+}
+
+impl SessionShutdown {
+    fn stop_reason(self) -> &'static str {
+        match self {
+            Self::SigInt => "sigint",
+            Self::SigTerm => "sigterm",
+            Self::StopRequested => "stopped",
+        }
+    }
+
+    fn log_message(self) -> &'static str {
+        match self {
+            Self::SigInt => "received SIGINT; shutting down",
+            Self::SigTerm => "received SIGTERM; shutting down",
+            Self::StopRequested => "stop requested; shutting down",
+        }
+    }
+}
+
+struct ShutdownWatch<'a> {
+    stop_rx: &'a mut Option<tokio::sync::watch::Receiver<bool>>,
+    sigint: std::pin::Pin<Box<dyn std::future::Future<Output = std::io::Result<()>> + Send + 'a>>,
+    sigterm: std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>>,
+}
+
+impl<'a> ShutdownWatch<'a> {
+    async fn new(stop_rx: &'a mut Option<tokio::sync::watch::Receiver<bool>>) -> Result<Self> {
+        use std::future::Future;
+
+        // `ctrl_c()` installs its OS listener on first poll; poll once up front so
+        // Ctrl+C is handled before the first bridge loop (handshake and retry waits).
+        let mut sigint = Box::pin(tokio::signal::ctrl_c());
+        std::future::poll_fn(|cx| {
+            let _ = sigint.as_mut().poll(cx);
+            std::task::Poll::Ready(())
+        })
+        .await;
+        let sigterm = Box::pin(
+            crate::signal::sigterm_future()
+                .await
+                .context("failed to install SIGTERM handler")?,
+        );
+        Ok(Self {
+            stop_rx,
+            sigint,
+            sigterm,
+        })
+    }
+
+    fn requested(&self) -> Option<SessionShutdown> {
+        match self.stop_rx.as_ref() {
+            Some(rx) if *rx.borrow() => Some(SessionShutdown::StopRequested),
+            _ => None,
+        }
+    }
+
+    async fn wait(&mut self) -> SessionShutdown {
+        if let Some(reason) = self.requested() {
+            return reason;
+        }
+        let stop_rx = &mut *self.stop_rx;
+        let sigint = &mut self.sigint;
+        let sigterm = &mut self.sigterm;
+        tokio::select! {
+            _ = sigint => SessionShutdown::SigInt,
+            _ = sigterm => SessionShutdown::SigTerm,
+            _ = async {
+                match stop_rx {
+                    Some(rx) => {
+                        let _ = rx.wait_for(|stop| *stop).await;
+                    }
+                    None => std::future::pending::<()>().await,
+                }
+            } => SessionShutdown::StopRequested,
+        }
+    }
+
+    async fn sleep(&mut self, duration: Duration) -> std::result::Result<(), SessionShutdown> {
+        tokio::select! {
+            reason = self.wait() => Err(reason),
+            _ = tokio::time::sleep(duration) => Ok(()),
+        }
+    }
+
+    async fn run<T>(
+        &mut self,
+        fut: impl std::future::Future<Output = T>,
+    ) -> std::result::Result<T, SessionShutdown> {
+        tokio::select! {
+            reason = self.wait() => Err(reason),
+            out = fut => Ok(out),
+        }
+    }
+
+    #[cfg(test)]
+    fn for_test(
+        stop_rx: &'a mut Option<tokio::sync::watch::Receiver<bool>>,
+        sigint: impl std::future::Future<Output = ()> + Send + 'a,
+        sigterm: impl std::future::Future<Output = ()> + Send + 'a,
+    ) -> Self {
+        Self {
+            stop_rx,
+            sigint: Box::pin(async move {
+                sigint.await;
+                Ok(())
+            }),
+            sigterm: Box::pin(sigterm),
+        }
     }
 }
 
@@ -1289,10 +1674,7 @@ async fn run_session_supervisor(
     )));
     let mut input_watchdog = crate::adapt::InputWatchdog::default();
     let mut pending_paste: Option<(Instant, u64)> = None;
-    let sigterm = crate::signal::sigterm_future()
-        .await
-        .context("failed to install SIGTERM handler")?;
-    tokio::pin!(sigterm);
+    let mut shutdown = ShutdownWatch::new(&mut stop_rx).await?;
     let http_client = crate::http::build_http_client()?;
     let started_at = tokio::time::Instant::now();
     let actions_executed = AtomicU64::new(0);
@@ -1343,6 +1725,11 @@ async fn run_session_supervisor(
     }
 
     'session: loop {
+        if let Some(signal) = shutdown.requested() {
+            tracing::info!("{}", signal.log_message());
+            stop_reason.set(signal.stop_reason());
+            break 'session;
+        }
         if let Some(max_secs) = opts.max_duration {
             if started_at.elapsed().as_secs_f64() >= max_secs.max(0.1) {
                 stop_reason.set("max_duration");
@@ -1375,6 +1762,8 @@ async fn run_session_supervisor(
 
         let (peer, offer_sdp) = create_peer_and_offer_with_codec(cfg.video_codec).await?;
         let stop_notify = Arc::new(Notify::new());
+        let peer_dropped = Arc::new(AtomicBool::new(false));
+        let ice_failed = Arc::new(AtomicBool::new(false));
         let (dc_msg_tx, mut dc_msg_rx) = mpsc::unbounded_channel::<String>();
 
         peer.data_channel.on_open(Box::new(move || {
@@ -1397,14 +1786,22 @@ async fn run_session_supervisor(
         }));
         peer.pc.on_peer_connection_state_change(Box::new({
             let stop_notify = Arc::clone(&stop_notify);
+            let peer_dropped = Arc::clone(&peer_dropped);
+            let ice_failed = Arc::clone(&ice_failed);
             move |state| {
                 let stop_notify = Arc::clone(&stop_notify);
+                let peer_dropped = Arc::clone(&peer_dropped);
+                let ice_failed = Arc::clone(&ice_failed);
                 Box::pin(async move {
                     tracing::info!("WebRTC peer connection state: {state}");
                     if matches!(
                         state,
                         RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
                     ) {
+                        if state == RTCPeerConnectionState::Failed {
+                            ice_failed.store(true, Ordering::SeqCst);
+                        }
+                        peer_dropped.store(true, Ordering::SeqCst);
                         stop_notify.notify_waiters();
                     }
                 })
@@ -1419,33 +1816,59 @@ async fn run_session_supervisor(
                 Box::pin(async move {})
             }));
 
-        let hs = match create_session_with_config(
-            &http_client,
-            &opts.sd_url,
-            creds,
-            &offer_sdp,
-            &SessionConfig {
-                platform: opts.platform.clone(),
-                reasoning_effort: opts.reasoning.clone(),
-                model: Some(session_model.clone()),
-            },
-        )
-        .await
+        let session_client = if let Some(observer) = &opts.observer {
+            match shutdown
+                .run(observer.authorize_model(&opts.sd_url, &session_model, creds))
+                .await
+            {
+                Ok(client) => client?,
+                Err(signal) => {
+                    close_peer_bounded(&peer.pc).await;
+                    tracing::info!("{}", signal.log_message());
+                    stop_reason.set(signal.stop_reason());
+                    break 'session;
+                }
+            }
+        } else {
+            None
+        };
+        let hs = match shutdown
+            .run(create_session_with_config(
+                session_client.as_ref().unwrap_or(&http_client),
+                &opts.sd_url,
+                creds,
+                &offer_sdp,
+                &SessionConfig {
+                    platform: opts.platform.clone(),
+                    reasoning_effort: opts.reasoning.clone(),
+                    model: Some(session_model.clone()),
+                },
+            ))
+            .await
         {
-            Ok(hs) => hs,
-            Err(e) => {
-                let _ = peer.pc.close().await;
+            Ok(Ok(hs)) => hs,
+            Ok(Err(e)) => {
+                close_peer_bounded(&peer.pc).await;
                 // Never keep a phone microphone open for a view-only session.
-                if cfg.video_codec == VideoCodec::H264 && !cfg.audio_enabled() {
-                    if let (Some(obs), Some(stop)) = (&opts.observer, &mut stop_rx) {
+                if cfg.video_codec == VideoCodec::H264
+                    && !cfg.audio_enabled()
+                    && shutdown.stop_rx.is_some()
+                {
+                    if let Some(obs) = &opts.observer {
                         if let Some(retry) = obs.on_handshake_failed(&e) {
-                            if wait_for_preview_retry(shared_video, stop, retry).await? {
-                                obs.on_phase(SessionPhase::Connecting);
-                                current_phase = SessionPhase::Connecting;
-                                continue 'session;
+                            match wait_for_preview_retry(shared_video, &mut shutdown, retry).await?
+                            {
+                                PreviewRetryOutcome::Retry => {
+                                    obs.on_phase(SessionPhase::Connecting);
+                                    current_phase = SessionPhase::Connecting;
+                                    continue 'session;
+                                }
+                                PreviewRetryOutcome::Stop(signal) => {
+                                    tracing::info!("{}", signal.log_message());
+                                    stop_reason.set(signal.stop_reason());
+                                    break 'session;
+                                }
                             }
-                            stop_reason.set("stopped");
-                            break 'session;
                         }
                     }
                 }
@@ -1455,11 +1878,21 @@ async fn run_session_supervisor(
                         tracing::warn!(
                             "Skydive handshake failed ({e}); retrying full session in {delay:?} (attempt {attempt})"
                         );
-                        tokio::time::sleep(delay).await;
+                        if let Err(signal) = shutdown.sleep(delay).await {
+                            tracing::info!("{}", signal.log_message());
+                            stop_reason.set(signal.stop_reason());
+                            break 'session;
+                        }
                         continue 'session;
                     }
                     _ => return Err(anyhow::anyhow!("{e}")),
                 }
+            }
+            Err(signal) => {
+                close_peer_bounded(&peer.pc).await;
+                tracing::info!("{}", signal.log_message());
+                stop_reason.set(signal.stop_reason());
+                break 'session;
             }
         };
         let session_id = hs.session.id.clone();
@@ -1486,7 +1919,7 @@ async fn run_session_supervisor(
             .apply_answer_with_codec(&hs.transport.sdp, cfg.video_codec)
             .await
         {
-            let _ = peer.pc.close().await;
+            close_peer_bounded(&peer.pc).await;
             if codec_policy.should_retry_as_h264(cfg.video_codec, &hs.transport.sdp) {
                 tracing::warn!(
                     "remote SDP answer did not negotiate H.265 ({e}); recovering with H.264"
@@ -1510,7 +1943,11 @@ async fn run_session_supervisor(
                     Ok(sc) => {
                         screen = sc;
                         reattach_phone_audio(&mut phone_audio_task, &phone_audio_active, stream);
-                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        if let Err(signal) = shutdown.sleep(Duration::from_millis(300)).await {
+                            tracing::info!("{}", signal.log_message());
+                            stop_reason.set(signal.stop_reason());
+                            break 'session;
+                        }
                         continue 'session;
                     }
                     Err(reopen_err) => {
@@ -1611,7 +2048,7 @@ async fn run_session_supervisor(
                                 && instruction_rx.is_none()
                                 && voice_rx.is_none()
                             {
-                                let _ = peer.pc.close().await;
+                                close_peer_bounded(&peer.pc).await;
                                 video_task.abort();
                                 return Err(e);
                             }
@@ -1642,7 +2079,7 @@ async fn run_session_supervisor(
                             && instruction_rx.is_none()
                             && voice_rx.is_none()
                         {
-                            let _ = peer.pc.close().await;
+                            close_peer_bounded(&peer.pc).await;
                             video_task.abort();
                             return Err(err);
                         }
@@ -1763,44 +2200,20 @@ async fn run_session_supervisor(
         let mut exit_all = false;
         let mut reconnect_session = false;
         let mut codec_rebuild = false;
+        let mut session_established = false;
+        let mut initial_ice_failure = false;
 
         'bridge: loop {
             tokio::select! {
-                _ = tokio::signal::ctrl_c() => {
-                    tracing::info!("received SIGINT; shutting down");
-                    stop_reason.set("sigint");
-                    exit_all = true;
-                    break 'bridge;
-                }
-                _ = &mut sigterm => {
-                    tracing::info!("received SIGTERM; shutting down");
-                    stop_reason.set("sigterm");
+                signal = shutdown.wait() => {
+                    tracing::info!("{}", signal.log_message());
+                    stop_reason.set(signal.stop_reason());
                     exit_all = true;
                     break 'bridge;
                 }
                 _ = &mut deadline_sleep => {
                     tracing::info!("max-duration reached; shutting down");
                     stop_reason.set("max_duration");
-                    exit_all = true;
-                    break 'bridge;
-                }
-                _ = async {
-                    match stop_rx.as_mut() {
-                        Some(rx) => {
-                            loop {
-                                if *rx.borrow_and_update() {
-                                    return;
-                                }
-                                if rx.changed().await.is_err() {
-                                    std::future::pending::<()>().await;
-                                }
-                            }
-                        }
-                        None => std::future::pending::<()>().await,
-                    }
-                } => {
-                    tracing::info!("stop requested; shutting down");
-                    stop_reason.set("stopped");
                     exit_all = true;
                     break 'bridge;
                 }
@@ -1877,8 +2290,23 @@ async fn run_session_supervisor(
                         }
                     }
                 }
-                _ = stop_notify.notified() => {
-                    tracing::warn!("WebRTC peer connection dropped");
+                _ = async {
+                    loop {
+                        let notified = stop_notify.notified();
+                        if peer_dropped.load(Ordering::SeqCst) {
+                            return;
+                        }
+                        notified.await;
+                    }
+                } => {
+                    if ice_failed.load(Ordering::SeqCst) {
+                        initial_ice_failure = !session_established;
+                        let msg = ice_failure_message();
+                        tracing::warn!("{msg}");
+                        eprintln!("Error: {msg}");
+                    } else {
+                        tracing::warn!("WebRTC peer connection dropped");
+                    }
                     reconnect_session = true;
                     break 'bridge;
                 }
@@ -1890,6 +2318,7 @@ async fn run_session_supervisor(
                     let event = ServerEvent::parse(&raw)?;
                     match event {
                         ServerEvent::SessionCreated(v) => {
+                            session_established = true;
                             reconnect.on_connected();
                             set_phase(SessionPhase::Streaming, &mut current_phase);
                             tracing::info!("event session.created: {}", summarize_session(&v));
@@ -2193,7 +2622,7 @@ async fn run_session_supervisor(
                             if let Some(port) = stream.guard.port() {
                                 if let Ok(fwds) = opts.adb.output(&["-s", &opts.serial, "forward", "--list"]).await {
                                     let needle = format!("tcp:{port}");
-                                    let present = fwds.lines().any(|l| l.split_whitespace().any(|c| c == needle));
+                                    let present = crate::doctor::forward_list_has_port(&fwds, &opts.serial, port);
                                     if !present {
                                         println!("adb forward {needle} lost; reconnecting scrcpy...");
                                         if let Ok(sc) = reopen_scrcpy_preserving_session(opts, stream, cfg, auto_display, &executor, geometry, shared_video, codec_policy).await {
@@ -2266,7 +2695,12 @@ async fn run_session_supervisor(
                                 attempt,
                                 reconnect.max_attempts
                             );
-                            tokio::time::sleep(delay).await;
+                            if let Err(signal) = shutdown.sleep(delay).await {
+                                tracing::info!("{}", signal.log_message());
+                                stop_reason.set(signal.stop_reason());
+                                exit_all = true;
+                                break 'bridge;
+                            }
                             if ConnectionKind::from_serial(&opts.serial) == ConnectionKind::Wireless {
                                 let state = opts.adb.get_state(&opts.serial).await.unwrap_or_default();
                                 if state != "device" {
@@ -2309,13 +2743,17 @@ async fn run_session_supervisor(
             };
             let _ = tokio::time::timeout(Duration::from_millis(500), flush_dc).await;
         }
-        let _ = peer.pc.close().await;
+        close_peer_bounded(&peer.pc).await;
 
         if exit_all {
             break 'session;
         }
         if codec_rebuild {
-            tokio::time::sleep(Duration::from_millis(200)).await;
+            if let Err(signal) = shutdown.sleep(Duration::from_millis(200)).await {
+                tracing::info!("{}", signal.log_message());
+                stop_reason.set(signal.stop_reason());
+                break 'session;
+            }
             continue 'session;
         }
         if reconnect_session {
@@ -2328,10 +2766,17 @@ async fn run_session_supervisor(
                         attempt,
                         reconnect.max_attempts
                     );
-                    tokio::time::sleep(delay).await;
+                    if let Err(signal) = shutdown.sleep(delay).await {
+                        tracing::info!("{}", signal.log_message());
+                        stop_reason.set(signal.stop_reason());
+                        break 'session;
+                    }
                     continue 'session;
                 }
                 _ => {
+                    if initial_ice_failure {
+                        return Err(anyhow::anyhow!(ice_failure_message()));
+                    }
                     stop_reason.set("session_closed");
                     break 'session;
                 }
@@ -2352,6 +2797,27 @@ async fn run_session_supervisor(
         actions_executed: actions_executed.load(Ordering::SeqCst),
         stop_reason: stop_reason.get(),
     })
+}
+
+pub(crate) const PEER_CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+
+pub(crate) fn ice_failure_message() -> &'static str {
+    "WebRTC connection failed (ICE/UDP unreachable): the Skydive HTTPS handshake succeeded, \
+     but the WebRTC media channel could not connect. HTTP proxies (HTTPS_PROXY/HTTP_PROXY) \
+     only carry HTTPS signaling, not WebRTC UDP media; check firewall, VPN, or UDP network \
+     restrictions. (WebRTC 音视频通道连接失败：HTTPS 握手成功，但 UDP/ICE 不可达；\
+     HTTP 代理不转发 WebRTC UDP 流量，请检查防火墙、VPN 或 UDP 网络限制。)"
+}
+
+async fn close_peer_bounded(pc: &webrtc::peer_connection::RTCPeerConnection) {
+    match tokio::time::timeout(PEER_CLOSE_TIMEOUT, pc.close()).await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => tracing::debug!("peer close returned error: {e}"),
+        Err(_) => tracing::warn!(
+            "timed out closing WebRTC peer connection after {:?}; continuing teardown",
+            PEER_CLOSE_TIMEOUT
+        ),
+    }
 }
 
 fn summarize_session(v: &serde_json::Value) -> String {
@@ -2400,18 +2866,193 @@ mod tests {
     #[tokio::test]
     async fn local_preview_only_retries_on_request_and_prioritizes_stop() {
         let video = SharedVideo::new();
-        let (stop_tx, mut stop) = tokio::sync::watch::channel(false);
+        let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+        let mut stop_rx = Some(stop_rx);
+        let (_sigint_tx, sigint_rx) = tokio::sync::oneshot::channel::<()>();
+        let mut shutdown = ShutdownWatch::for_test(
+            &mut stop_rx,
+            async move {
+                let _ = sigint_rx.await;
+            },
+            std::future::pending(),
+        );
         let (tx, rx) = tokio::sync::oneshot::channel();
         tx.send(()).unwrap();
-        assert!(wait_for_preview_retry(&video, &mut stop, rx).await.unwrap());
+        assert_eq!(
+            wait_for_preview_retry(&video, &mut shutdown, rx)
+                .await
+                .unwrap(),
+            PreviewRetryOutcome::Retry
+        );
         let (tx, rx) = tokio::sync::oneshot::channel();
         stop_tx.send_replace(true);
         tx.send(()).unwrap();
-        assert!(!wait_for_preview_retry(&video, &mut stop, rx).await.unwrap());
+        assert_eq!(
+            wait_for_preview_retry(&video, &mut shutdown, rx)
+                .await
+                .unwrap(),
+            PreviewRetryOutcome::Stop(SessionShutdown::StopRequested)
+        );
         stop_tx.send_replace(false);
         let (_tx, rx) = tokio::sync::oneshot::channel();
         video.eof.store(true, Ordering::SeqCst);
-        assert!(wait_for_preview_retry(&video, &mut stop, rx).await.is_err());
+        assert!(wait_for_preview_retry(&video, &mut shutdown, rx)
+            .await
+            .is_err());
+    }
+
+    #[tokio::test]
+    async fn preview_retry_after_handshake_failure_honors_sigint_and_sigterm() {
+        for expect_sigint in [true, false] {
+            let video = SharedVideo::new();
+            video.feed.lock().await.frame_count = 9;
+            let (_stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+            let mut stop_rx = Some(stop_rx);
+            let (sigint_tx, sigint_rx) = tokio::sync::oneshot::channel::<()>();
+            let (sigterm_tx, sigterm_rx) = tokio::sync::oneshot::channel::<()>();
+            let (retry_tx, retry_rx) = tokio::sync::oneshot::channel::<()>();
+            let wait = tokio::spawn(async move {
+                let mut shutdown = ShutdownWatch::for_test(
+                    &mut stop_rx,
+                    async move {
+                        let _ = sigint_rx.await;
+                    },
+                    async move {
+                        let _ = sigterm_rx.await;
+                    },
+                );
+                wait_for_preview_retry(&video, &mut shutdown, retry_rx).await
+            });
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            if expect_sigint {
+                sigint_tx.send(()).unwrap();
+            } else {
+                sigterm_tx.send(()).unwrap();
+            }
+            retry_tx.send(()).unwrap();
+            let outcome = tokio::time::timeout(Duration::from_secs(2), wait)
+                .await
+                .expect("preview retry must exit on signal")
+                .unwrap()
+                .unwrap();
+            let expected = if expect_sigint {
+                SessionShutdown::SigInt
+            } else {
+                SessionShutdown::SigTerm
+            };
+            assert_eq!(outcome, PreviewRetryOutcome::Stop(expected));
+        }
+    }
+
+    #[tokio::test]
+    async fn prelogin_local_preview_upgrades_without_credentials_and_stops_cleanly() {
+        struct TelemetryProbe(Arc<AtomicU64>);
+        impl SessionObserver for TelemetryProbe {
+            fn on_telemetry(&self, _telemetry: &SessionTelemetry) {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+
+        let video = SharedVideo::new();
+        let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
+        let ticks = Arc::new(AtomicU64::new(0));
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+        let mut opts = SessionOptions::for_device(
+            Adb::new(PathBuf::from("/bin/true")),
+            "emulator-5590",
+            ScrcpyConfig::default(),
+            PathBuf::from("/nonexistent/prelogin-auth.json"),
+            "http://127.0.0.1:1",
+        );
+        opts.stop_rx = Some(stop_rx);
+        opts.observer = Some(Arc::new(TelemetryProbe(Arc::clone(&ticks))));
+
+        let (upgrade_tx, upgrade_rx) = tokio::sync::oneshot::channel();
+        let wait = tokio::spawn({
+            let video = Arc::clone(&video);
+            let geometry = Arc::clone(&geometry);
+            async move {
+                wait_for_local_preview(
+                    &opts,
+                    &video,
+                    &geometry,
+                    &opts.scrcpy,
+                    "Pixel 8",
+                    upgrade_rx,
+                )
+                .await
+            }
+        });
+        tokio::time::sleep(Duration::from_millis(1_100)).await;
+        assert!(ticks.load(Ordering::SeqCst) >= 1);
+        upgrade_tx.send(()).unwrap();
+        assert!(matches!(
+            wait.await.unwrap().unwrap(),
+            LocalPreviewOutcome::Upgrade
+        ));
+
+        let video = SharedVideo::new();
+        video.feed.lock().await.frame_count = 42;
+        let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+        let mut opts = SessionOptions::for_device(
+            Adb::new(PathBuf::from("/bin/true")),
+            "emulator-5590",
+            ScrcpyConfig::default(),
+            PathBuf::from("/nonexistent/prelogin-auth.json"),
+            "http://127.0.0.1:1",
+        );
+        opts.stop_rx = Some(stop_rx);
+        let (retry_tx, retry_rx) = tokio::sync::oneshot::channel();
+        stop_tx.send_replace(true);
+        retry_tx.send(()).unwrap();
+        match wait_for_local_preview(&opts, &video, &geometry, &opts.scrcpy, "Pixel 8", retry_rx)
+            .await
+            .unwrap()
+        {
+            LocalPreviewOutcome::Stopped(frames) => assert_eq!(frames, 42),
+            LocalPreviewOutcome::Upgrade => panic!("stop must win over upgrade"),
+        }
+    }
+
+    #[tokio::test]
+    async fn local_preview_exits_cleanly_on_signal_interrupt_instead_of_leaking_stream() {
+        let video = SharedVideo::new();
+        video.feed.lock().await.frame_count = 7;
+        let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
+        let opts = SessionOptions::for_device(
+            Adb::new(PathBuf::from("/bin/true")),
+            "emulator-5590",
+            ScrcpyConfig::default(),
+            PathBuf::from("/nonexistent/prelogin-auth.json"),
+            "http://127.0.0.1:1",
+        );
+        let (_retry_tx, retry_rx) = tokio::sync::oneshot::channel();
+        let (sig_tx, sig_rx) = tokio::sync::oneshot::channel::<()>();
+        let wait = tokio::spawn(async move {
+            wait_for_local_preview_until(
+                &opts,
+                &video,
+                &geometry,
+                &opts.scrcpy,
+                "PHY110",
+                retry_rx,
+                async move {
+                    let _ = sig_rx.await;
+                },
+            )
+            .await
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        sig_tx.send(()).unwrap();
+        let outcome = tokio::time::timeout(Duration::from_secs(2), wait)
+            .await
+            .expect("local preview must exit on SIGINT/SIGTERM")
+            .unwrap()
+            .unwrap();
+        match outcome {
+            LocalPreviewOutcome::Stopped(frames) => assert_eq!(frames, 7),
+            LocalPreviewOutcome::Upgrade => panic!("signal must stop local preview"),
+        }
     }
 
     #[test]
@@ -2696,6 +3337,39 @@ mod tests {
             explicit_h265.codec_for_offer(VideoCodec::H265),
             VideoCodec::H264
         );
+    }
+
+    #[tokio::test]
+    async fn peer_drop_signal_fired_before_wait_is_not_lost() {
+        let stop_notify = Arc::new(Notify::new());
+        let peer_dropped = Arc::new(AtomicBool::new(false));
+
+        // Simulate on_peer_connection_state_change firing while the bridge loop is busy
+        // in a watchdog tick (no Notified future registered yet).
+        peer_dropped.store(true, Ordering::SeqCst);
+        stop_notify.notify_waiters();
+
+        let wait = async {
+            loop {
+                let notified = stop_notify.notified();
+                if peer_dropped.load(Ordering::SeqCst) {
+                    return;
+                }
+                notified.await;
+            }
+        };
+        tokio::time::timeout(Duration::from_millis(100), wait)
+            .await
+            .expect("peer drop signal must not be lost when notified before select! polls");
+    }
+
+    #[test]
+    fn ice_failure_message_explains_udp_and_proxy_limits() {
+        let msg = ice_failure_message();
+        assert!(msg.contains("ICE/UDP"));
+        assert!(msg.contains("HTTPS_PROXY"));
+        assert!(msg.contains("UDP"));
+        assert!(msg.contains("WebRTC 音视频通道连接失败"));
     }
 
     #[test]

@@ -1190,10 +1190,21 @@ pub async fn refresh_credentials(
     creds: &AuthCredentials,
     token_url: &str,
 ) -> Result<AuthCredentials> {
+    let client = crate::http::build_http_client()?;
+    let updated = request_refreshed_credentials(&client, creds, token_url).await?;
+    save_credentials(auth_file, &updated)?;
+    Ok(updated)
+}
+
+/// Refresh without writing, so an embedder can check for a concurrent account change.
+pub async fn request_refreshed_credentials(
+    client: &reqwest::Client,
+    creds: &AuthCredentials,
+    token_url: &str,
+) -> Result<AuthCredentials> {
     let refresh_token = creds.refresh_token.as_deref().context(
         "credentials expired and no refresh_token is available; run `skyphone login --force`",
     )?;
-    let client = crate::http::build_http_client()?;
     let resp = client
         .post(token_url)
         .form(&[
@@ -1211,9 +1222,7 @@ pub async fn refresh_credentials(
         );
     }
     let token_resp: TokenResponse = resp.json().await.context("invalid refresh response")?;
-    let updated = credentials_from_token_response(token_resp, Some(creds))?;
-    save_credentials(auth_file, &updated)?;
-    Ok(updated)
+    credentials_from_token_response(token_resp, Some(creds))
 }
 
 pub async fn ensure_valid_credentials(

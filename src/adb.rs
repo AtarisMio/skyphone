@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use serde::Serialize;
+use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 use crate::geometry::{compute_stream_size, DEFAULT_MAX_LONG_EDGE};
@@ -291,11 +292,42 @@ impl Adb {
 
     pub async fn pair(&self, endpoint: &str, code: &str) -> Result<String> {
         validate_host_port(endpoint)?;
-        if code.trim().is_empty() {
+        let code = code.trim();
+        if code.is_empty() {
             bail!("pairing code must not be empty");
         }
-        let out = self.output(&["pair", endpoint, code.trim()]).await?;
-        let text = out.trim().to_owned();
+        // adb prompts on stdin when the code is omitted. Keep it out of argv
+        // and the generic command error context, including on timeout.
+        let mut child = self
+            .command()
+            .args(["pair", endpoint])
+            .env_remove("SKYPHONE_PAIR_CODE")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .context("failed to start adb pair")?;
+        let out = tokio::time::timeout(Duration::from_secs(20), async move {
+            let mut stdin = child.stdin.take().context("missing adb pair stdin")?;
+            stdin.write_all(format!("{code}\n").as_bytes()).await?;
+            drop(stdin);
+            Ok::<_, anyhow::Error>(child.wait_with_output().await?)
+        })
+        .await
+        .with_context(|| format!("adb pair {endpoint} timed out"))??;
+        let sanitize = |bytes: &[u8]| {
+            String::from_utf8_lossy(bytes)
+                .trim()
+                .replace(code, "[redacted]")
+        };
+        if !out.status.success() {
+            bail!(
+                "adb pair {endpoint} failed ({}): {}",
+                out.status,
+                sanitize(&out.stderr)
+            );
+        }
+        let text = sanitize(&out.stdout);
         if !text.to_ascii_lowercase().contains("success") {
             bail!("adb pair {endpoint} failed: {text}");
         }
@@ -642,11 +674,14 @@ mod tests {
         assert_eq!(d.effective(), Some(480));
 
         let out = "List of devices attached\n\
-                   cd198c0  device usb:34603008X product:PHY110 model:PHY110 device:OP565FL1\n\
+                   usb-device-1  device usb:0 product:PHY110 model:PHY110 device:generic\n\
                    emulator-5554 offline\n\
                    abc123 unauthorized\n\
                    127.0.0.1:5555 device product:emu\n\n";
-        assert_eq!(parse_adb_devices(out), vec!["cd198c0", "127.0.0.1:5555"]);
+        assert_eq!(
+            parse_adb_devices(out),
+            vec!["usb-device-1", "127.0.0.1:5555"]
+        );
     }
 }
 
@@ -657,10 +692,10 @@ mod phase1_tests {
     #[test]
     fn parses_phy110_and_foldable_displays() {
         let phy110_disp = r#"    mDisplayId=0
-    mBaseDisplayInfo=DisplayInfo{"内置屏幕", displayId 0, displayGroupId 0, FLAG_SECURE, real 1440 x 3168, largest app 1440 x 3168, smallest app 1440 x 3168, rotation 0, state OFF, committedState OFF, type INTERNAL, uniqueId "local:4630946994637926275", app 1440 x 3168, density 640 (515.154 x 509.286) dpi, layerStack 0}
-    mOverrideDisplayInfo=DisplayInfo{"内置屏幕", displayId 0, displayGroupId 0, real 1440 x 3168, largest app 3168 x 3168, smallest app 1440 x 1440, rotation 0, state OFF, committedState ON, type INTERNAL, uniqueId "local:4630946994637926275", app 1440 x 3168, density 640 (515.154 x 509.286) dpi, layerStack 0}"#;
+    mBaseDisplayInfo=DisplayInfo{"内置屏幕", displayId 0, displayGroupId 0, FLAG_SECURE, real 1440 x 3168, largest app 1440 x 3168, smallest app 1440 x 3168, rotation 0, state OFF, committedState OFF, type INTERNAL, uniqueId "local:1000000000000000001", app 1440 x 3168, density 640 (515.154 x 509.286) dpi, layerStack 0}
+    mOverrideDisplayInfo=DisplayInfo{"内置屏幕", displayId 0, displayGroupId 0, real 1440 x 3168, largest app 3168 x 3168, smallest app 1440 x 1440, rotation 0, state OFF, committedState ON, type INTERNAL, uniqueId "local:1000000000000000001", app 1440 x 3168, density 640 (515.154 x 509.286) dpi, layerStack 0}"#;
         let phy110_sf =
-            r#"Display 4630946994637926275 (HWC display 0): port=131 pnpId=QCM displayName="""#;
+            r#"Display 1000000000000000001 (HWC display 0): port=131 pnpId=QCM displayName="""#;
         let list = parse_displays(phy110_disp, phy110_sf);
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].id, 0);
@@ -669,7 +704,7 @@ mod phase1_tests {
         assert_eq!(list[0].density, 640);
         assert_eq!(list[0].state, "ON");
         assert!(list[0].is_default);
-        assert_eq!(list[0].physical_id.as_deref(), Some("4630946994637926275"));
+        assert_eq!(list[0].physical_id.as_deref(), Some("1000000000000000001"));
 
         let fold_dump = r#"    mBaseDisplayInfo=DisplayInfo{"Cover screen", displayId 0, real 1080 x 2520, state OFF, app 1080 x 2520, density 480 (420.0 x 420.0) dpi, uniqueId "local:100"}
     mBaseDisplayInfo=DisplayInfo{"Inner screen", displayId 1, real 2208 x 1768, state ON, app 2208 x 1768, density 420 (380.0 x 380.0) dpi, uniqueId "local:101"}"#;

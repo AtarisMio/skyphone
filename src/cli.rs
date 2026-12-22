@@ -74,7 +74,7 @@ pub struct OpenArgs {
     pub app: String,
 
     /// Device serial (auto-selected when exactly one device is online)
-    #[arg(long, short = 'd')]
+    #[arg(long, short = 'd', visible_short_alias = 's')]
     pub device: Option<String>,
 }
 
@@ -131,7 +131,7 @@ pub struct DoctorArgs {
     pub json: bool,
 
     /// Target a specific device serial for device-state checks
-    #[arg(long, short = 'd')]
+    #[arg(long, short = 'd', visible_short_alias = 's')]
     pub device: Option<String>,
 
     /// Download and verify scrcpy-server into the local cache if missing
@@ -147,7 +147,7 @@ pub struct DoctorArgs {
 #[allow(clippy::struct_excessive_bools)]
 pub struct UpArgs {
     /// Device serial (auto-selected when exactly one device is online)
-    #[arg(long, short = 'd')]
+    #[arg(long, short = 'd', visible_short_alias = 's')]
     pub device: Option<String>,
 
     /// Text instruction to send once the session is ready
@@ -210,7 +210,7 @@ pub struct UpArgs {
 #[derive(Debug, clap::Args)]
 pub struct StatusArgs {
     /// Show only this device serial
-    #[arg(long, short = 'd')]
+    #[arg(long, short = 'd', visible_short_alias = 's')]
     pub device: Option<String>,
 
     /// Output background session status as JSON
@@ -221,7 +221,7 @@ pub struct StatusArgs {
 #[derive(Debug, clap::Args)]
 pub struct StopArgs {
     /// Stop the background session for this device serial
-    #[arg(long, short = 'd', conflicts_with = "all")]
+    #[arg(long, short = 'd', visible_short_alias = 's', conflicts_with = "all")]
     pub device: Option<String>,
 
     /// Stop all background sessions
@@ -274,7 +274,7 @@ pub struct PairArgs {
     pub endpoint: String,
 
     /// 6-digit pairing code (prompted without echo when omitted)
-    #[arg(long, env = "SKYPHONE_PAIR_CODE")]
+    #[arg(long, env = "SKYPHONE_PAIR_CODE", hide_env_values = true)]
     pub code: Option<String>,
 
     /// Also connect to <ip:connect_port> after pairing succeeds
@@ -304,7 +304,7 @@ pub struct NavArgs {
     pub action: NavAction,
 
     /// Device serial (auto-selected when exactly one device is online)
-    #[arg(long, short = 'd')]
+    #[arg(long, short = 'd', visible_short_alias = 's')]
     pub device: Option<String>,
 
     /// Logical display ID to target
@@ -508,7 +508,7 @@ impl ReasoningEffort {
 #[derive(Debug, clap::Args)]
 pub struct RunArgs {
     /// Device serial(s); repeat `--device A --device B` to control multiple devices concurrently
-    #[arg(long, short = 'd')]
+    #[arg(long, short = 'd', visible_short_alias = 's')]
     pub device: Option<Vec<String>>,
 
     /// Target an iOS simulator or physical iPhone (`--features ios`, WebDriverAgent required for touch)
@@ -516,7 +516,7 @@ pub struct RunArgs {
     pub ios: bool,
 
     /// WebDriverAgent HTTP base URL for iOS control (defaults to SKYPHONE_WDA_URL or http://127.0.0.1:8100)
-    #[arg(long, env = "SKYPHONE_WDA_URL")]
+    #[arg(long, env = "SKYPHONE_WDA_URL", hide_env_values = true)]
     pub wda_url: Option<String>,
 
     /// Text instruction to send once the session is ready
@@ -623,7 +623,7 @@ pub struct ServeArgs {
     pub addr: SocketAddr,
 
     /// Device serial (auto-selected when exactly one device is online)
-    #[arg(long, short = 'd')]
+    #[arg(long, short = 'd', visible_short_alias = 's')]
     pub device: Option<String>,
 
     /// Target long edge in pixels for the video stream
@@ -750,7 +750,7 @@ mod tests {
             "/tmp/custom-auth.json",
             "run",
             "--device",
-            "cd198c0",
+            "usb-device-1",
             "--text",
             "open settings",
             "--voice",
@@ -767,7 +767,7 @@ mod tests {
         assert_eq!(cli.auth_file, Some(PathBuf::from("/tmp/custom-auth.json")));
         match cli.command {
             Command::Run(r) => {
-                assert_eq!(r.device, Some(vec!["cd198c0".to_owned()]));
+                assert_eq!(r.device, Some(vec!["usb-device-1".to_owned()]));
                 assert_eq!(r.text.as_deref(), Some("open settings"));
                 assert!(r.voice);
                 assert_eq!(r.max_long_edge, 1056);
@@ -904,7 +904,7 @@ mod phase1_tests {
             "nav",
             "recents",
             "--device",
-            "cd198c0",
+            "usb-device-1",
             "--display",
             "1",
         ])
@@ -1009,7 +1009,8 @@ mod phase2_tests {
             })
         ));
 
-        let cli = Cli::try_parse_from(["skyphone", "open", "微信", "--device", "cd198c0"]).unwrap();
+        let cli =
+            Cli::try_parse_from(["skyphone", "open", "微信", "--device", "usb-device-1"]).unwrap();
         assert!(matches!(cli.command, Command::Open(OpenArgs { app, .. }) if app == "微信"));
 
         let cli = Cli::try_parse_from([
@@ -1230,5 +1231,52 @@ mod mic_cli_tests {
         assert_eq!(MicSource::parse_opt(" phone "), Some(MicSource::Phone));
         assert_eq!(MicSource::parse_opt("COMPUTER"), Some(MicSource::Computer));
         assert_eq!(MicSource::parse_opt("headset"), None);
+    }
+}
+
+#[cfg(test)]
+mod device_alias_tests {
+    use super::*;
+
+    #[test]
+    fn device_flag_accepts_adb_style_short_s_across_subcommands() {
+        let cli =
+            Cli::try_parse_from(["skyphone", "run", "-s", "usb-device-1", "--dry-run"]).unwrap();
+        let Command::Run(r) = cli.command else {
+            panic!("expected run");
+        };
+        assert_eq!(r.device, Some(vec!["usb-device-1".to_owned()]));
+
+        let cli = Cli::try_parse_from(["skyphone", "run", "-s", "A", "-s", "B"]).unwrap();
+        let Command::Run(r) = cli.command else {
+            panic!("expected run");
+        };
+        assert_eq!(r.device, Some(vec!["A".to_owned(), "B".to_owned()]));
+
+        for sub in ["doctor", "up", "serve", "status", "stop"] {
+            let cli = Cli::try_parse_from(["skyphone", sub, "-s", "usb-device-1"]).unwrap();
+            let got = match cli.command {
+                Command::Doctor(a) => a.device,
+                Command::Up(a) => a.device,
+                Command::Serve(a) => a.device,
+                Command::Status(a) => a.device,
+                Command::Stop(a) => a.device,
+                _ => panic!("unexpected subcommand {sub}"),
+            };
+            assert_eq!(got.as_deref(), Some("usb-device-1"), "subcommand {sub}");
+        }
+
+        let cli =
+            Cli::try_parse_from(["skyphone", "open", "settings", "-s", "usb-device-1"]).unwrap();
+        let Command::Open(a) = cli.command else {
+            panic!("expected open");
+        };
+        assert_eq!(a.device.as_deref(), Some("usb-device-1"));
+
+        let cli = Cli::try_parse_from(["skyphone", "nav", "home", "-s", "usb-device-1"]).unwrap();
+        let Command::Nav(a) = cli.command else {
+            panic!("expected nav");
+        };
+        assert_eq!(a.device.as_deref(), Some("usb-device-1"));
     }
 }

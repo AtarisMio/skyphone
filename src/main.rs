@@ -36,7 +36,7 @@ async fn main() -> ExitCode {
         )
     });
     // MCP stdio and machine-readable --json/--print outputs must keep stdout free of log lines.
-    let machine_stdout = std::env::args().any(|a| a == "mcp" || a == "--json" || a == "--print");
+    let machine_stdout = std::env::args_os().any(|a| a == "mcp" || a == "--json" || a == "--print");
     let subscriber = tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_target(false)

@@ -210,7 +210,7 @@ async fn browser_login_runs_full_pkce_callback_against_mock_oauth() {
     let mock = MockOAuthState::new("pro", Some("browser@example.com"));
     let base = start_mock_oauth(mock.clone()).await;
     let tmp = tempfile::tempdir().unwrap();
-    let auth_file = tmp.path().join("home/.skyphone/auth.json");
+    let auth_file = tmp.path().join("home").join(".skyphone").join("auth.json");
     let cfg = OAuthConfig {
         authorize_url: format!("{base}/authorize"),
         token_url: format!("{base}/token"),
@@ -418,9 +418,11 @@ async fn manual_login_exchanges_pasted_url_or_query_and_rejects_wrong_state() {
     assert_eq!(mock.token_requests.lock().await.len(), 2);
 }
 
-fn skyphone_bin() -> Command {
+fn skyphone_bin(home: &Path) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_skyphone"));
-    cmd.env_remove("HTTP_PROXY")
+    cmd.env("HOME", home)
+        .env("USERPROFILE", home)
+        .env_remove("HTTP_PROXY")
         .env_remove("HTTPS_PROXY")
         .env_remove("http_proxy")
         .env_remove("https_proxy")
@@ -439,6 +441,20 @@ fn read_until(haystack: &mut Vec<u8>, reader: &mut impl Read, needle: &str) {
     }
 }
 
+fn printed_path_line<'a>(stdout: &'a str, label: &str) -> &'a Path {
+    let line = stdout
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with(label))
+        .unwrap_or_else(|| panic!("missing '{label}' line in CLI output"));
+    let raw = line[label.len()..].trim();
+    let raw = raw
+        .strip_suffix(" (permissions 0600)")
+        .or_else(|| raw.strip_suffix(" (not found)"))
+        .unwrap_or(raw);
+    Path::new(raw)
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     let mock = MockOAuthState::new("plus", Some("cli-user@example.com"));
@@ -446,10 +462,9 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     let tmp = tempfile::tempdir().unwrap();
     let home = tmp.path().join("home");
     std::fs::create_dir_all(home.join(".codex")).unwrap();
-    let auth_file = home.join(".skyphone/auth.json");
+    let auth_file = home.join(".skyphone").join("auth.json");
 
-    let mut child = skyphone_bin()
-        .env("HOME", &home)
+    let mut child = skyphone_bin(&home)
         .args([
             "login",
             "--manual",
@@ -505,24 +520,26 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     assert!(full_stdout.contains("Signed in to skyphone."));
     assert!(full_stdout.contains("Email: cli-user@example.com"));
     assert!(full_stdout.contains("Plan: plus"));
-    assert!(full_stdout.contains(&auth_file.display().to_string()));
+    assert!(
+        auth_file.is_file(),
+        "credentials must be saved in isolated home"
+    );
+    assert!(
+        printed_path_line(&full_stdout, "Saved to: ") == auth_file.as_path(),
+        "Saved to: path must match the isolated auth file"
+    );
     assert!(!full_stdout.contains(PAID_PLAN_NOTICE));
     assert!(!full_stdout.contains(MOCK_ACCESS_SECRET));
     assert!(!full_stdout.contains(MOCK_REFRESH_SECRET));
 
-    let again = skyphone_bin()
-        .env("HOME", &home)
-        .arg("login")
-        .output()
-        .unwrap();
+    let again = skyphone_bin(&home).arg("login").output().unwrap();
     assert!(again.status.success());
     let again_stdout = String::from_utf8_lossy(&again.stdout);
     assert!(again_stdout.contains("Already signed in."));
     assert!(again_stdout.contains("--force"));
     assert!(!again_stdout.contains("Opening your browser"));
 
-    let status = skyphone_bin()
-        .env("HOME", &home)
+    let status = skyphone_bin(&home)
         .args(["login", "--status"])
         .output()
         .unwrap();
@@ -532,15 +549,17 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     assert!(status_stdout.contains("Plan: plus"));
     assert!(status_stdout.contains("cli-user@example.com"));
     assert!(status_stdout.contains("Expires:"));
-    assert!(status_stdout.contains(&auth_file.display().to_string()));
+    assert_eq!(
+        printed_path_line(&status_stdout, "Credentials: "),
+        auth_file.as_path()
+    );
     assert!(!status_stdout.contains(PAID_PLAN_NOTICE));
     assert!(!status_stdout.contains(MOCK_ACCESS_SECRET));
     assert!(!status_stdout.contains(MOCK_REFRESH_SECRET));
 
-    let external: PathBuf = home.join(".codex/auth.json");
+    let external: PathBuf = home.join(".codex").join("auth.json");
     std::fs::write(&external, r#"{"tokens":{"access_token":"keep-me"}}"#).unwrap();
-    let refused = skyphone_bin()
-        .env("HOME", &home)
+    let refused = skyphone_bin(&home)
         .args(["logout", "--auth-file", external.to_str().unwrap()])
         .output()
         .unwrap();
@@ -563,8 +582,7 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     .unwrap();
 
     std::fs::remove_file(&auth_file).unwrap();
-    let run_unauth = skyphone_bin()
-        .env("HOME", &home)
+    let run_unauth = skyphone_bin(&home)
         .args(["run", "--once", "--text", "hi"])
         .output()
         .unwrap();
@@ -574,20 +592,15 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     assert!(run_err.contains("skyphone login --manual"));
     assert!(run_err.contains("skyphone login --import-codex"));
     assert!(run_err.contains("Found "));
-    assert!(run_err.contains(".codex/auth.json"));
+    assert!(run_err.contains(&Path::new(".codex").join("auth.json").display().to_string()));
 
-    let serve_unauth = skyphone_bin()
-        .env("HOME", &home)
-        .arg("serve")
-        .output()
-        .unwrap();
+    let serve_unauth = skyphone_bin(&home).arg("serve").output().unwrap();
     assert!(!serve_unauth.status.success());
     let serve_err = String::from_utf8_lossy(&serve_unauth.stderr);
     assert!(serve_err.contains("skyphone login --manual"));
     assert!(serve_err.contains("skyphone login --import-codex"));
 
-    let signed_out = skyphone_bin()
-        .env("HOME", &home)
+    let signed_out = skyphone_bin(&home)
         .args(["login", "--status"])
         .output()
         .unwrap();
@@ -596,8 +609,7 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     assert!(signed_out_stdout.contains("Signed in: no"));
     assert!(signed_out_stdout.contains("skyphone login"));
 
-    let imported = skyphone_bin()
-        .env("HOME", &home)
+    let imported = skyphone_bin(&home)
         .args(["login", "--import-codex"])
         .output()
         .unwrap();
@@ -614,17 +626,12 @@ async fn cli_manual_login_status_force_logout_and_guidance_end_to_end() {
     assert!(!imported_stdout.contains("codex-refresh-secret"));
     assert!(external.exists());
 
-    let logged_out = skyphone_bin()
-        .env("HOME", &home)
-        .arg("logout")
-        .output()
-        .unwrap();
+    let logged_out = skyphone_bin(&home).arg("logout").output().unwrap();
     assert!(logged_out.status.success());
     assert!(!auth_file.exists());
     assert!(external.exists());
 
-    let mcp_unauth = skyphone_bin()
-        .env("HOME", &home)
+    let mcp_unauth = skyphone_bin(&home)
         .arg("mcp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
