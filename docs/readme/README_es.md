@@ -60,6 +60,10 @@ En el conversor de unidades de la calculadora, prueba a decir «Rodea el icono d
 
 En las sesiones desde el ordenador, este gestiona el inicio de sesión, la captura de pantalla y el micrófono. El móvil recibe las instrucciones de dibujo por una conexión ADB temporal. El control habitual sigue disponible con un APK anterior o sin el APK.
 
+### Desplazamiento en Android
+
+En cada desplazamiento normal, el dedo recorre como máximo el 55 % de cada eje y frena antes de levantarse. Para avanzar más, pide un deslizamiento rápido. Si los nuevos fotogramas no muestran movimiento, la aplicación autónoma de Android puede repetir el gesto una sola vez con un recorrido menor. En el ordenador, activa esta función para sesiones H.264 con `cargo build --features visual-scroll`.
+
 <a id="desktop-app"></a>
 
 ## Desde el ordenador

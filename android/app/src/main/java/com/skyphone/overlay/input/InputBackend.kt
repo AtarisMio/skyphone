@@ -36,6 +36,8 @@ object InputStatus {
 interface InputBackend {
     suspend fun tap(x: Float, y: Float, durationMs: Long = 60L): Boolean
     suspend fun swipe(points: List<Pair<Float, Float>>, durationMs: Long): Boolean
+    suspend fun scroll(points: List<Pair<Float, Float>>, durationMs: Long): Boolean =
+        swipe(points, durationMs)
     suspend fun pinch(cx: Float, cy: Float, startHalfSpan: Float, endHalfSpan: Float, durationMs: Long = 260L): Boolean
     fun globalBack(): Boolean
     fun globalHome(): Boolean

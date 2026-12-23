@@ -60,6 +60,10 @@ Try “Circle the temperature icon and highlight the length row. Explain the dif
 
 For a computer session, connect the phone and start Skyphone as usual. The computer handles sign-in, screen capture and microphone input. The phone receives drawing instructions over a temporary ADB connection. A missing or older APK leaves ordinary control available.
 
+### Scrolling on Android
+
+Ordinary scrolls slow down before release and travel at most 55% of the screen on each axis. Ask for a fast swipe to go farther. The standalone Android app uses screen feedback to try one shorter scroll if fresh frames show no movement. For H.264 sessions on a computer, opt in with `cargo build --features visual-scroll`.
+
 <a id="desktop-app"></a>
 
 ## From your computer

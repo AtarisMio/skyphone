@@ -19,9 +19,31 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import com.skyphone.overlay.OverlayLog
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.math.abs
+
+// Once a continuing stroke is submitted, wait for its callback and lift even
+// if the session is cancelled. Bound both waits in case Android loses a callback.
+internal suspend fun completeScrollStroke(
+    durationMs: Long,
+    move: suspend () -> Boolean,
+    release: suspend () -> Boolean,
+): Boolean {
+    currentCoroutineContext().ensureActive()
+    return withContext(NonCancellable) {
+        val moved = withTimeoutOrNull(durationMs + 500L) { move() }
+        // A rejected or system-cancelled move has no pointer to continue.
+        if (moved == false) return@withContext false
+        val lifted = withTimeoutOrNull(600L) { release() }
+        moved == true && lifted == true
+    }
+}
 
 class SkyAccessibilityService : AccessibilityService(), InputBackend {
 
@@ -84,6 +106,25 @@ class SkyAccessibilityService : AccessibilityService(), InputBackend {
         }
         val stroke = GestureDescription.StrokeDescription(path, 0L, durationMs)
         return dispatchStrokes(listOf(stroke), "swipe(pts=${points.size},${durationMs}ms)")
+    }
+
+    // Accessibility paths run at constant velocity. Continue the same finger
+    // at the endpoint so Android sees a stationary release instead of a fling.
+    override suspend fun scroll(points: List<Pair<Float, Float>>, durationMs: Long): Boolean {
+        if (points.size < 2) return false
+        val path = Path().apply {
+            moveTo(points.first().first, points.first().second)
+            for (i in 1 until points.size) lineTo(points[i].first, points[i].second)
+        }
+        val move = GestureDescription.StrokeDescription(path, 0L, durationMs, true)
+        val end = points.last()
+        val rest = Path().apply { moveTo(end.first, end.second) }
+        val up = move.continueStroke(rest, 0L, 85L, false)
+        return completeScrollStroke(
+            durationMs,
+            move = { dispatchStrokes(listOf(move), "scroll.move") },
+            release = { dispatchStrokes(listOf(up), "scroll.release") },
+        )
     }
 
     override suspend fun pinch(cx: Float, cy: Float, startHalfSpan: Float, endHalfSpan: Float, durationMs: Long): Boolean {

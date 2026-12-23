@@ -458,14 +458,6 @@ fn resolve_hotkey_injection(name: &str, held: &[&'static str]) -> Result<KeyInje
 enum ControlMsg {
     Packets(Vec<Vec<u8>>),
     Touch(TouchAction, u32, u32, u32, u32),
-    Scroll {
-        x: f64,
-        y: f64,
-        dx: f64,
-        dy: f64,
-        screen_w: u32,
-        screen_h: u32,
-    },
     PasteText {
         text: String,
         restore_clipboard: bool,
@@ -627,37 +619,6 @@ impl ControlHandle {
                         let pkt = encode_touch(action, x, y, w, h);
                         writer.write_all(&pkt).await
                     }
-                    ControlMsg::Scroll {
-                        x,
-                        y,
-                        dx,
-                        dy,
-                        screen_w,
-                        screen_h,
-                    } => {
-                        let mut r = Ok(());
-                        for i in 0..=10 {
-                            let t = i as f64 / 10.0;
-                            let ix = (x - dx * t).round().clamp(0.0, (screen_w - 1) as f64) as u32;
-                            let iy = (y - dy * t).round().clamp(0.0, (screen_h - 1) as f64) as u32;
-                            let action = if i == 0 {
-                                TouchAction::Down
-                            } else if i == 10 {
-                                TouchAction::Up
-                            } else {
-                                TouchAction::Move
-                            };
-                            let pkt = encode_touch(action, ix, iy, screen_w, screen_h);
-                            if let Err(e) = writer.write_all(&pkt).await {
-                                r = Err(e);
-                                break;
-                            }
-                            if i < 10 {
-                                tokio::time::sleep(Duration::from_millis(15)).await;
-                            }
-                        }
-                        r
-                    }
                     ControlMsg::PasteText {
                         text,
                         restore_clipboard,
@@ -817,6 +778,22 @@ impl ControlHandle {
         ]));
         let _ = self.tx.send(ControlMsg::Flush(done_tx));
         let _ = tokio::time::timeout(Duration::from_millis(400), done_rx).await;
+    }
+
+    /// Return true once the writer reaches the scroll. A preceding sleep or
+    /// long press can outlast the feedback budget without cancelling the input.
+    pub(crate) async fn finish_motion(&self) -> Result<bool> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(ControlMsg::Flush(tx))
+            .context("control channel closed")?;
+        match tokio::time::timeout(Duration::from_millis(1800), rx).await {
+            Ok(flushed) => {
+                flushed.context("control channel closed before flush")?;
+                Ok(true)
+            }
+            Err(_) => Ok(false),
+        }
     }
 
     pub async fn run_gesture_sequence(
@@ -1107,6 +1084,7 @@ pub struct ActionExecutor {
     edge_drag: EdgeDragState,
     held_modifiers: Vec<&'static str>,
     modifiers_held_since: Option<Instant>,
+    drag_start: Option<(u32, u32)>,
     pub cursor: CursorState,
 }
 
@@ -1133,6 +1111,7 @@ impl ActionExecutor {
             edge_drag: EdgeDragState::None,
             held_modifiers: Vec::new(),
             modifiers_held_since: None,
+            drag_start: None,
             cursor,
         }
     }
@@ -1248,6 +1227,7 @@ impl ActionExecutor {
         self.apply_opt_coords(x, y);
         let (vx, vy) = snap.map_point(self.cursor.wire_x, self.cursor.wire_y);
         self.cursor.dragging = true;
+        self.drag_start = Some((vx, vy));
         let near_edge = self.cursor.wire_x <= snap.wire_w as f64 * 0.04
             || self.cursor.wire_x >= snap.wire_w as f64 * 0.96
             || self.cursor.wire_y <= snap.wire_h as f64 * 0.05
@@ -1279,6 +1259,10 @@ impl ActionExecutor {
 
     pub fn control_handle(&self) -> ControlHandle {
         self.control.clone()
+    }
+
+    pub(crate) fn snapshot(&self) -> crate::geometry::GeometrySnapshot {
+        self.geometry.load()
     }
 
     pub fn cursor_video_pos(&self) -> (u32, u32) {
@@ -1439,6 +1423,27 @@ impl ActionExecutor {
                         }
                         EdgeDragState::Injected => {}
                         EdgeDragState::None => {
+                            // An initial network stall can make a fast swipe look like
+                            // a slow drag. Let the finger come to rest based on travel,
+                            // independent of the time since DOWN. Preserve the endpoint.
+                            if let Some((sx, sy)) = self.drag_start.take() {
+                                let dx = vx.abs_diff(sx) as f64 / snap.video_w.max(1) as f64;
+                                let dy = vy.abs_diff(sy) as f64 / snap.video_h.max(1) as f64;
+                                if dx.max(dy) > 0.10 && dx.min(dy) < 0.2 * dx.max(dy) {
+                                    for _ in 0..3 {
+                                        self.tx_send(ControlMsg::Sleep(Duration::from_millis(36)))
+                                            .map_err(|e| e.to_string())?;
+                                        self.tx_send(ControlMsg::Touch(
+                                            TouchAction::Move,
+                                            vx,
+                                            vy,
+                                            snap.video_w,
+                                            snap.video_h,
+                                        ))
+                                        .map_err(|e| e.to_string())?;
+                                    }
+                                }
+                            }
                             self.control
                                 .tx
                                 .send(ControlMsg::Touch(
@@ -1475,17 +1480,17 @@ impl ActionExecutor {
                     .and_then(|v| v.0)
                     .unwrap_or(0.0);
                 let (sdx, sdy) = snap.map_delta(raw_dx, raw_dy);
-                self.control
-                    .tx
-                    .send(ControlMsg::Scroll {
-                        x: vx as f64,
-                        y: vy as f64,
-                        dx: sdx,
-                        dy: sdy,
+                let steps =
+                    crate::gestures::scroll_steps(vx, vy, sdx, sdy, snap.video_w, snap.video_h);
+                if !steps.is_empty() {
+                    self.tx_send(ControlMsg::GestureSequence {
+                        steps,
                         screen_w: snap.video_w,
                         screen_h: snap.video_h,
+                        done: None,
                     })
                     .map_err(|e| e.to_string())?;
+                }
             }
             ComputerCommand::Sleep { ms } => {
                 let ms = ms.unwrap_or(0.0).clamp(0.0, 30_000.0);
@@ -2209,6 +2214,67 @@ mod action_executor_tests {
     use super::*;
 
     #[tokio::test]
+    async fn dropped_motion_flush_is_still_an_error() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let ctrl = ControlHandle {
+            tx,
+            last_keyframe_ms: Default::default(),
+        };
+        let (result, _) = tokio::join!(ctrl.finish_motion(), async {
+            let Some(ControlMsg::Flush(done)) = rx.recv().await else {
+                panic!("expected flush")
+            };
+            drop(done);
+        });
+        assert!(result.is_err());
+    }
+
+    #[tokio::test]
+    async fn delayed_drag_with_batched_moves_releases_at_rest() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let ctrl = ControlHandle {
+            tx,
+            last_keyframe_ms: Default::default(),
+        };
+        let geometry =
+            GeometryTracker::new(crate::geometry::GeometrySnapshot::passthrough(460, 1056));
+        let mut ex = ActionExecutor::new(ctrl, geometry);
+        let abs = Coord::Scalar;
+        ex.execute(&ComputerCommand::Drag {
+            x: Some(abs(150.)),
+            y: Some(abs(440.)),
+        })
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(480)).await;
+        for x in [250., 400.] {
+            ex.execute(&ComputerCommand::Move {
+                x: abs(x),
+                y: abs(440.),
+            })
+            .unwrap();
+        }
+        ex.execute(&ComputerCommand::Release {
+            key: None,
+            button: None,
+        })
+        .unwrap();
+        let mut rest = Duration::ZERO;
+        let mut released = false;
+        while let Ok(msg) = rx.try_recv() {
+            match msg {
+                ControlMsg::Sleep(delay) => rest += delay,
+                ControlMsg::Touch(TouchAction::Move, 400, 440, ..) => (),
+                ControlMsg::Touch(TouchAction::Up, 400, 440, ..) => {
+                    assert!(rest >= Duration::from_millis(90));
+                    released = true;
+                }
+                _ => rest = Duration::ZERO,
+            }
+        }
+        assert!(released);
+    }
+
+    #[tokio::test]
     async fn right_click_injects_long_press_and_scroll_honors_explicit_coords() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -2263,7 +2329,7 @@ mod action_executor_tests {
         })
         .unwrap();
 
-        tokio::time::sleep(Duration::from_millis(850)).await;
+        assert!(keepalive.finish_motion().await.unwrap());
         ex.execute(&ComputerCommand::Click {
             button: Some("left".to_owned()),
             x: None,
@@ -2279,23 +2345,24 @@ mod action_executor_tests {
             .unwrap()
             .unwrap();
 
-        assert_eq!(
-            touches.len(),
-            15,
-            "11 scroll + 2 long-press + 2 tap: {touches:?}"
-        );
+        let count = crate::gestures::scroll_steps(120, 800, 0., 200., 480, 1056).len();
+        assert_eq!(touches.len(), count + 4);
         // Scroll must start at explicit (120, 800), not stale cursor (10, 20).
         assert_eq!(
             (touches[0].1, touches[0].2, touches[0].3),
             (ACTION_DOWN, 120, 800)
         );
         assert_eq!(
-            (touches[10].1, touches[10].2, touches[10].3),
+            (
+                touches[count - 1].1,
+                touches[count - 1].2,
+                touches[count - 1].3
+            ),
             (ACTION_UP, 120, 600)
         );
         // Right-click must hold for >=600ms between DOWN and UP at (300, 400).
-        let (down_t, down_a, dx, dy, _, _) = touches[11];
-        let (up_t, up_a, ux, uy, _, _) = touches[12];
+        let (down_t, down_a, dx, dy, _, _) = touches[count];
+        let (up_t, up_a, ux, uy, _, _) = touches[count + 1];
         assert_eq!((down_a, dx, dy), (ACTION_DOWN, 300, 400));
         assert_eq!((up_a, ux, uy), (ACTION_UP, 300, 400));
         assert!(
@@ -2306,11 +2373,19 @@ mod action_executor_tests {
         );
         // Subsequent cursor click reuses clamped right-click position.
         assert_eq!(
-            (touches[13].1, touches[13].2, touches[13].3),
+            (
+                touches[count + 2].1,
+                touches[count + 2].2,
+                touches[count + 2].3
+            ),
             (ACTION_DOWN, 300, 400)
         );
         assert_eq!(
-            (touches[14].1, touches[14].2, touches[14].3),
+            (
+                touches[count + 3].1,
+                touches[count + 3].2,
+                touches[count + 3].3
+            ),
             (ACTION_UP, 300, 400)
         );
     }
