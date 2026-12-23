@@ -19,6 +19,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Display
 import com.skyphone.overlay.MainActivity
 import com.skyphone.overlay.OverlayLog
@@ -33,6 +34,7 @@ import com.skyphone.overlay.net.RefreshOutcome
 import com.skyphone.overlay.net.SignIn
 import com.skyphone.overlay.net.SkydiveApi
 import com.skyphone.overlay.net.SkydiveHttpException
+import com.skyphone.overlay.ui.SessionOverlay
 import com.skyphone.overlay.ui.SessionStatus
 import com.skyphone.overlay.ui.active
 import com.skyphone.overlay.R
@@ -104,6 +106,9 @@ class OverlayService : Service() {
     private var sampled = false
     private var created = false
     private var opened = 0L
+    private var startedAt = 0L
+    private var overlay: SessionOverlay? = null
+    val overlayVisible get() = overlay != null
     private var permissions = 0L
     private var recovery = ReconnectPolicy()
     private var watchdog: Job? = null
@@ -182,6 +187,25 @@ class OverlayService : Service() {
         setStatus(status)
     }
 
+    fun refreshOverlay() {
+        if (!status.active || !Settings.canDrawOverlays(this)) {
+            dismissOverlay()
+        } else if (overlay == null) {
+            overlay = SessionOverlay.show(this, startedAt) { stopSession("user_stop") }
+            val prefs = getSharedPreferences("skyphone_prefs", Context.MODE_PRIVATE)
+            setReplyTransparency(prefs.getInt(SessionOverlay.REPLY_TRANSPARENCY, 0))
+        }
+    }
+
+    fun setReplyTransparency(percent: Int) {
+        overlay?.setReplyTransparency(percent)
+    }
+
+    private fun dismissOverlay() {
+        runCatching { overlay?.dismiss() }.onFailure { OverlayLog.e("移除会话悬浮窗失败", it) }
+        overlay = null
+    }
+
     private fun fail(message: String, reason: String = "interrupted") {
         failure = message
         stopSession(reason)
@@ -219,7 +243,9 @@ class OverlayService : Service() {
         audio?.start()
         val proxyUrl = prefs.getString("http_proxy", "").orEmpty()
 
+        startedAt = SystemClock.elapsedRealtime()
         setStatus(SessionStatus.CONNECTING)
+        refreshOverlay()
         OverlayLog.i("Starting session model=$model")
 
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -269,7 +295,7 @@ class OverlayService : Service() {
         }
         executor = CommandExecutor(
             context = this,
-            overlayBoundsProvider = { null },
+            overlayBoundsProvider = { overlay?.bounds() },
             onAfterAction = { cap.nudgeFrame() },
             onStopCommand = {
                 OverlayLog.i("Received computer.stop from model")
@@ -307,7 +333,7 @@ class OverlayService : Service() {
                         accountRejected = true
                         return@launch fail("登录已失效，请重新登录")
                     }
-                    rtc.connect(creds, proxyUrl, model)
+                    rtc.connect(creds, proxyUrl, model, showReplies = overlayVisible)
                 } catch (e: Exception) {
                     if (rtcClient !== rtc || e is kotlinx.coroutines.CancellationException) return@launch
                     OverlayLog.e("Skydive 建联失败", e)
@@ -427,6 +453,7 @@ class OverlayService : Service() {
     }
 
     private fun onRtcEvent(event: RtcEvent) {
+        overlay?.onEvent(event)
         when (event) {
             RtcEvent.ChannelOpen -> Unit
             RtcEvent.AudioFailure -> fail("音频不可用，请检查麦克风和耳机")
@@ -458,7 +485,7 @@ class OverlayService : Service() {
                 "CONNECTED", "COMPLETED" -> recovery.network(true, SystemClock.elapsedRealtime())
             }
             RtcEvent.ChannelLost -> retry()
-            is RtcEvent.InputAccepted, is RtcEvent.Info -> Unit
+            is RtcEvent.InputAccepted, is RtcEvent.Info, is RtcEvent.DisplayUpdate -> Unit
             is RtcEvent.ServerError -> fail(if (event.code == "rate_limit_exceeded")
                 "额度不足，请稍后重试" else "服务异常，请重试")
             RtcEvent.ServerClosed -> fail("会话已结束")
@@ -532,6 +559,7 @@ class OverlayService : Service() {
                 val geo = Geometry.current(this@OverlayService)
                 if (geo.rotation != currentRotation) {
                     currentRotation = geo.rotation
+                    overlay?.reposition()
                     OverlayLog.i(
                         "Display rotation changed -> ${geo.rotation}; " +
                             "physical=${geo.physW}x${geo.physH} video=${geo.videoW}x${geo.videoH}",
@@ -558,6 +586,7 @@ class OverlayService : Service() {
 
     fun stopSession(reason: String) {
         OverlayLog.i("Stopping session reason=$reason")
+        dismissOverlay()
         recovery.stop()
         lastStopReason = reason
         healthGuard.stop()
