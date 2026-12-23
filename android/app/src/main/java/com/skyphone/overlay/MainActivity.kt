@@ -19,6 +19,7 @@ import com.skyphone.overlay.input.ROOT_MODE
 import com.skyphone.overlay.input.RootInputConnection
 import com.skyphone.overlay.input.RootInputException
 import com.skyphone.overlay.input.SkyAccessibilityService
+import com.skyphone.overlay.lsposed.LsposedIntegration
 import com.skyphone.overlay.net.AuthManager
 import com.skyphone.overlay.net.FastestAccess
 import com.skyphone.overlay.net.RefreshOutcome
@@ -99,6 +100,11 @@ class MainActivity : Activity() {
         scope.launch {
             OverlayService.changes.collect {
                 if (resumed && page == Page.HOME && rendered != step()) show(Page.HOME)
+            }
+        }
+        scope.launch {
+            LsposedIntegration.service.collect {
+                if (resumed && rootMode && page == Page.SETTINGS) show(Page.SETTINGS)
             }
         }
     }
