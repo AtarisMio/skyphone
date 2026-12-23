@@ -27,6 +27,10 @@ import com.skyphone.overlay.OverlayLog
 import com.skyphone.overlay.capture.Geometry
 import com.skyphone.overlay.capture.ProjectionCapturer
 import com.skyphone.overlay.input.CommandExecutor
+import com.skyphone.overlay.input.ROOT_MODE
+import com.skyphone.overlay.input.RootInputBackend
+import com.skyphone.overlay.input.RootInputConnection
+import com.skyphone.overlay.input.RootInputException
 import com.skyphone.overlay.input.SkyAccessibilityService
 import com.skyphone.overlay.net.AuthManager
 import com.skyphone.overlay.net.Credentials
@@ -119,6 +123,8 @@ class OverlayService : Service() {
     private var rtcClient: SkydiveRtcClient? = null
     private var marks: MarkWindow? = null
     private var executor: CommandExecutor? = null
+    private var rootInput: RootInputConnection? = null
+    private var startupJob: Job? = null
     private var sessionJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var displayListener: DisplayManager.DisplayListener? = null
@@ -174,17 +180,24 @@ class OverlayService : Service() {
             ACTION_START_SESSION -> if (!status.active) {
                 opened = intent.getLongExtra("opened", SystemClock.elapsedRealtime())
                 permissions = intent.getLongExtra("permissions", 0)
-                runCatching {
-                    val data = requireNotNull(intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java))
-                    val code = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
-                    require(code == Activity.RESULT_OK)
-                    startForeground(NOTIF_ID, buildNotification("连接中"),
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-                    startSession(code, data, intent.getStringExtra(FastestAccess.RECEIPT))
-                }.onFailure {
-                    OverlayLog.e("Voice start failed", it)
-                    fail("请检查麦克风、音频占用和共享权限")
+                startupJob = scope.launch {
+                    try {
+                        val data = requireNotNull(intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java))
+                        val code = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
+                        require(code == Activity.RESULT_OK)
+                        startForeground(NOTIF_ID, buildNotification("连接中"),
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                        setStatus(SessionStatus.CONNECTING)
+                        startSession(code, data, intent.getStringExtra(FastestAccess.RECEIPT))
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: RootInputException) {
+                        fail(e.message.orEmpty(), "root_unavailable")
+                    } catch (e: Exception) {
+                        OverlayLog.e("Voice start failed", e)
+                        fail("请检查麦克风、音频占用和共享权限")
+                    }
                 }
             }
             else -> stopSelf()
@@ -231,7 +244,7 @@ class OverlayService : Service() {
         runCatching { nm.notify(NOTIF_ID, buildNotification(if (muted) "已静音" else next.label)) }
     }
 
-    private fun startSession(resultCode: Int, data: Intent, receipt: String?) {
+    private suspend fun startSession(resultCode: Int, data: Intent, receipt: String?) {
         recovery = ReconnectPolicy()
         accountRejected = false
         failure = ""
@@ -245,7 +258,6 @@ class OverlayService : Service() {
             return fail("请重新连接账号")
         }
         var creds: Credentials = loaded
-        if (SkyAccessibilityService.instance == null) return fail("请开启无障碍服务")
         val prefs = getSharedPreferences("skyphone_prefs", Context.MODE_PRIVATE)
         val model = SkydiveApi.resolveModel(prefs.getString("speed_tier", "default"))
         if (model == SkydiveApi.ULTRAFAST_MODEL) {
@@ -253,12 +265,19 @@ class OverlayService : Service() {
                 return fail("Fastest 资格已失效，请重新检查或切回 Default")
             }
         } else if (receipt != null) return fail("档位已变更，请重新开始")
+        val root = if (prefs.getBoolean(ROOT_MODE, false)) {
+            val connection = RootInputConnection.open(packageCodePath)
+            rootInput = connection
+            RootInputBackend(this, connection)
+        } else {
+            if (SkyAccessibilityService.instance == null) return fail("请开启无障碍服务")
+            null
+        }
         audio = VoiceAudio(this) { fail("音频被占用，请结束通话后重试") }
         audio?.start()
         val proxyUrl = prefs.getString("http_proxy", "").orEmpty()
 
-        setStatus(SessionStatus.CONNECTING)
-        OverlayLog.i("Starting session model=$model")
+        OverlayLog.i("Starting session model=$model input=${if (root != null) "root" else "accessibility"}")
 
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val projection = runCatching { mpm.getMediaProjection(resultCode, data) }
@@ -291,7 +310,7 @@ class OverlayService : Service() {
         rtcClient = rtc
         val (helper, observer) = rtc.createCapturerObserver()
         val densityDpi = resources.displayMetrics.densityDpi
-        val cap = ProjectionCapturer(projection, densityDpi)
+        val cap = ProjectionCapturer(projection, densityDpi, rootMode = root != null)
         cap.initialize(helper, applicationContext, observer)
         capturer = cap
 
@@ -302,12 +321,13 @@ class OverlayService : Service() {
         registerRotationMonitor()
 
         healthGuard.reset()
-        SkyAccessibilityService.onConnectionChanged = {
+        if (root == null) SkyAccessibilityService.onConnectionChanged = {
             handler.post { if (rtcClient === rtc) checkAccessibilityHealth(SystemClock.elapsedRealtime()) }
         }
         executor = CommandExecutor(
             context = this,
             overlayBoundsProvider = { overlay?.bounds() },
+            backendProvider = { root ?: SkyAccessibilityService.instance },
             onAfterAction = { cap.nudgeFrame() },
             onStopCommand = {
                 OverlayLog.i("Received computer.stop from model")
@@ -372,7 +392,11 @@ class OverlayService : Service() {
                 if (getSystemService(android.media.AudioManager::class.java).isMicrophoneMute) {
                     return@launch fail("麦克风已被系统关闭，请开启后重试", "mic_muted")
                 }
-                checkAccessibilityHealth(SystemClock.elapsedRealtime())
+                if (root == null) {
+                    checkAccessibilityHealth(SystemClock.elapsedRealtime())
+                } else if (rootInput?.connected != true) {
+                    return@launch fail("Root 输入已断开，请检查授权后重试", "root_disconnected")
+                }
                 if (rtcClient !== rtc) return@launch
                 when (recovery.tick(SystemClock.elapsedRealtime(), network.activeNetwork != null)) {
                     ReconnectPolicy.Action.CONNECT -> connect()
@@ -529,6 +553,9 @@ class OverlayService : Service() {
             ex.executeBatch(updates, receivedAtMs)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
+        } catch (e: RootInputException) {
+            if (rtcClient === rtc) fail(e.message.orEmpty(), "root_disconnected")
+            return
         } catch (e: Exception) {
             if (rtcClient === rtc) fail("操作中断，请重试")
             return
@@ -614,12 +641,17 @@ class OverlayService : Service() {
         dismissOverlay()
         recovery.stop()
         lastStopReason = reason
+        startupJob?.cancel()
+        startupJob = null
         healthGuard.stop()
         if (SkyAccessibilityService.onConnectionChanged != null) {
             SkyAccessibilityService.onConnectionChanged = null
         }
-        commandJob?.cancel()
+        val command = commandJob
         commandJob = null
+        command?.cancel()
+        rootInput?.closeAfter(command)
+        rootInput = null
         while (commandChannel.tryReceive().isSuccess) { /* Drop commands for the stopped session. */ }
         sessionJob?.cancel()
         sessionJob = null
