@@ -23,9 +23,12 @@ import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicLong
 
+internal const val ROOT_PROJECTION_NAME = "skyphone-root-overlay"
+
 class ProjectionCapturer(
     private val mediaProjection: MediaProjection,
     private val densityDpi: Int,
+    private val rootMode: Boolean,
 ) : VideoCapturer {
 
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
@@ -109,7 +112,7 @@ class ProjectionCapturer(
         val surf = Surface(helper.surfaceTexture)
         surface = surf
         virtualDisplay = mediaProjection.createVirtualDisplay(
-            "skyphone-overlay",
+            if (rootMode) ROOT_PROJECTION_NAME else "skyphone-overlay",
             w,
             h,
             densityDpi,
