@@ -106,7 +106,6 @@ class OverlayService : Service() {
     private var sampled = false
     private var created = false
     private var opened = 0L
-    private var startedAt = 0L
     private var overlay: SessionOverlay? = null
     val overlayVisible get() = overlay != null
     private var permissions = 0L
@@ -191,7 +190,8 @@ class OverlayService : Service() {
         if (!status.active || !Settings.canDrawOverlays(this)) {
             dismissOverlay()
         } else if (overlay == null) {
-            overlay = SessionOverlay.show(this, startedAt) { stopSession("user_stop") }
+            overlay = SessionOverlay.show(this) { stopSession("user_stop") }
+            recovery.firstReadyAt?.let { overlay?.startTimer(it) }
             val prefs = getSharedPreferences("skyphone_prefs", Context.MODE_PRIVATE)
             setReplyTransparency(prefs.getInt(SessionOverlay.REPLY_TRANSPARENCY, 0))
         }
@@ -243,7 +243,6 @@ class OverlayService : Service() {
         audio?.start()
         val proxyUrl = prefs.getString("http_proxy", "").orEmpty()
 
-        startedAt = SystemClock.elapsedRealtime()
         setStatus(SessionStatus.CONNECTING)
         refreshOverlay()
         OverlayLog.i("Starting session model=$model")
@@ -395,8 +394,10 @@ class OverlayService : Service() {
 
     private fun ready() {
         if (!created || !sampled || status != SessionStatus.CONNECTING) return
-        recovery.ready(SystemClock.elapsedRealtime())
-        val elapsed = SystemClock.elapsedRealtime() - opened
+        val now = SystemClock.elapsedRealtime()
+        val firstReadyAt = recovery.ready(now)
+        overlay?.startTimer(firstReadyAt)
+        val elapsed = now - opened
         OverlayLog.i("voice readyMs=$elapsed permissionsMs=$permissions netStartMs=${elapsed - permissions}")
         setStatus(SessionStatus.CONNECTED)
     }
