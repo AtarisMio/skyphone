@@ -1,8 +1,11 @@
 package com.skyphone.overlay
 
+import android.view.MotionEvent
 import com.skyphone.overlay.input.RootEvent
+import com.skyphone.overlay.input.RootInputBackend
 import com.skyphone.overlay.input.RootInputConnection
 import com.skyphone.overlay.input.RootInputException
+import com.skyphone.overlay.input.RootInputMain
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -10,14 +13,18 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -83,15 +90,81 @@ class RootInputConnectionTest {
     }
 
     @Test
-    fun `open sends acknowledgements and close destroys process`() = runBlocking {
+    fun `idle helper gets EOF and exits without being killed`() = runBlocking {
         val process = FakeProcess(RootEvent.READY, 1, 0)
         val connection = RootInputConnection.open("/apk") { process }
         assertTrue(connection.connected)
         assertTrue(connection.send(RootEvent.Key(3, 1)))
         assertFalse(connection.send(RootEvent.Touch(0, 10f, 20f)))
-        connection.close()
-        assertTrue(process.destroyed)
+        connection.closeAfter(null)
+        assertNotNull(process.bytesAtEof)
+        assertFalse(process.isAlive)
+        assertFalse(process.destroyed.isCompleted)
         assertFalse(connection.connected)
+    }
+
+    @Test
+    fun `session stop sends cancel before EOF during a long press`() = runBlocking {
+        val process = FakeProcess(RootEvent.READY, 1, 1)
+        val connection = RootInputConnection.open("/apk") { process }
+        val holding = CompletableDeferred<Unit>()
+        val backend = RootInputBackend(
+            send = connection::send,
+            screenWidth = { 1080 },
+            now = { 0L },
+            sleep = { holding.complete(Unit); awaitCancellation() },
+        )
+        val command = launch { backend.tap(30f, 40f, 10_000) }
+        withTimeout(2_000) { holding.await() }
+        command.cancel()
+        connection.closeAfter(command)
+        assertNull(process.bytesAtEof)
+        command.join()
+
+        val sent = DataInputStream(ByteArrayInputStream(requireNotNull(process.bytesAtEof)))
+        assertEquals(RootEvent.Touch(MotionEvent.ACTION_DOWN, 30f, 40f), RootEvent.readFrom(sent))
+        assertEquals(RootEvent.Touch(MotionEvent.ACTION_CANCEL, 30f, 40f), RootEvent.readFrom(sent))
+        assertNull(RootEvent.readFrom(sent))
+    }
+
+    @Test
+    fun `destroy is a fallback when the helper ignores EOF`() = runBlocking {
+        val process = FakeProcess(RootEvent.READY, exitOnEof = false)
+        val connection = RootInputConnection.open("/apk") { process }
+        connection.close()
+        withTimeout(2_000) { process.destroyed.await() }
+        assertNotNull(process.bytesAtEof)
+        assertFalse(process.isAlive)
+    }
+
+    @Test
+    fun `event timeout keeps the original message and closes the pipe`() = runBlocking {
+        val process = FakeProcess(RootEvent.READY)
+        val connection = RootInputConnection.open("/apk", eventTimeoutMs = 25) { process }
+        val error = failureOf { connection.send(RootEvent.Key(3)) }
+        assertEquals("Root 响应超时，请检查授权后重试", error)
+        assertFalse(connection.connected)
+        assertNotNull(process.bytesAtEof)
+    }
+
+    @Test
+    fun `failed injection is acknowledged and later events still run`() {
+        val requests = ByteArrayOutputStream()
+        DataOutputStream(requests).use { out ->
+            RootEvent.Key(3).writeTo(out)
+            RootEvent.Key(4).writeTo(out)
+        }
+        val responses = ByteArrayOutputStream()
+        var cleanup = false
+        RootInputMain.serve(DataInputStream(ByteArrayInputStream(requests.toByteArray())), responses, {
+            cleanup = true
+            throw SecurityException("cancel rejected")
+        }) { event ->
+            if (event == RootEvent.Key(3)) throw SecurityException("injection rejected")
+            event == RootEvent.Key(4)
+        }
+        assertTrue(cleanup)
+        assertEquals(listOf(RootEvent.READY, 0, 1), responses.toByteArray().map { it.toInt() })
     }
 
     @Test
@@ -118,7 +191,8 @@ class RootInputConnectionTest {
         withTimeout(1_000) {
             job.cancelAndJoin()
         }
-        assertTrue(process.destroyed)
+        assertNotNull(process.bytesAtEof)
+        assertFalse(process.isAlive)
     }
 
     private suspend fun failureOf(block: suspend () -> Unit): String? =
@@ -129,22 +203,34 @@ class RootInputConnectionTest {
             e.message
         }
 
-    private class FakeProcess(vararg responses: Int, alive: Boolean = true, probed: CompletableDeferred<Unit>? = null) : Process() {
-        private val output = ByteArrayOutputStream()
+    private class FakeProcess(
+        vararg responses: Int,
+        alive: Boolean = true,
+        probed: CompletableDeferred<Unit>? = null,
+        exitOnEof: Boolean = true,
+    ) : Process() {
+        var bytesAtEof: ByteArray? = null
+            private set
+        private val output = object : ByteArrayOutputStream() {
+            override fun close() {
+                bytesAtEof = toByteArray()
+                if (exitOnEof) running = false
+            }
+        }
         private val input = ResponseStream(responses, probed)
         @Volatile private var running = alive
-        @Volatile var destroyed = false
-            private set
+        val destroyed = CompletableDeferred<Unit>()
 
         override fun getOutputStream(): OutputStream = output
         override fun getInputStream(): InputStream = input
         override fun getErrorStream(): InputStream = ByteArrayInputStream(ByteArray(0))
         override fun waitFor(): Int = 0
+        override fun waitFor(timeout: Long, unit: TimeUnit) = !running
         override fun exitValue(): Int = if (running) throw IllegalThreadStateException() else 0
         override fun isAlive(): Boolean = running
         override fun destroy() {
-            destroyed = true
             running = false
+            destroyed.complete(Unit)
         }
     }
 

@@ -603,9 +603,10 @@ class OverlayService : Service() {
         if (SkyAccessibilityService.onConnectionChanged != null) {
             SkyAccessibilityService.onConnectionChanged = null
         }
-        commandJob?.cancel()
+        val command = commandJob
         commandJob = null
-        rootInput?.close()
+        command?.cancel()
+        rootInput?.closeAfter(command)
         rootInput = null
         while (commandChannel.tryReceive().isSuccess) { /* Drop commands for the stopped session. */ }
         sessionJob?.cancel()

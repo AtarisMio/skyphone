@@ -148,4 +148,19 @@ class RootInputBackendTest {
         assertEquals(listOf(RootEvent.Paste("你好，Skyphone")), events)
         assertTrue(events.none { it is Key && it.code == KeyEvent.KEYCODE_PASTE })
     }
+
+    @Test
+    fun lineBreaksForceSinglePasteWithoutConsultingKeyMap() = runBlocking {
+        val sent = mutableListOf<RootEvent>()
+        val backend = RootInputBackend(
+            send = { sent.add(it); true },
+            screenWidth = { 1080 },
+            keyMap = { error("A line break must never be mapped to Enter") },
+        )
+        for (text in listOf("a\nb", "a\rb", "a\r\nb")) {
+            sent.clear()
+            assertEquals(InputStatus.CLIPBOARD_PASTE, backend.typeText(text))
+            assertEquals(listOf(RootEvent.Paste(text)), sent)
+        }
+    }
 }

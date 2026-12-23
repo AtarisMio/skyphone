@@ -1,8 +1,11 @@
 package com.skyphone.overlay.input
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
@@ -10,6 +13,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 internal const val ROOT_MODE = "root_mode"
 
@@ -71,23 +75,28 @@ internal sealed interface RootEvent {
 
 internal class RootInputException(message: String) : IOException(message)
 
-internal class RootInputConnection private constructor(private val process: Process) : Closeable {
+internal class RootInputConnection private constructor(
+    private val process: Process,
+    private val eventTimeoutMs: Long,
+) : Closeable {
     private val output = DataOutputStream(process.outputStream.buffered())
-    val connected get() = process.isAlive
+    @Volatile private var closed = false
+    val connected get() = !closed && process.isAlive
 
     // The command queue sends one event at a time. Finish reading its acknowledgement
     // before a cancellation can hand the connection to the next command.
     suspend fun send(event: RootEvent): Boolean = withContext(Dispatchers.IO + NonCancellable) {
         try {
-            if (!event.writeTo(output)) return@withContext false
+            if (closed || !event.writeTo(output)) return@withContext false
             output.flush()
-            when (response(5_000)) {
+            when (response(eventTimeoutMs)) {
                 1 -> true
                 0 -> false
                 else -> throw IOException()
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             close()
+            if (e is RootInputException) throw e
             throw RootInputException("Root 输入已断开，请检查授权后重试")
         }
     }
@@ -101,18 +110,34 @@ internal class RootInputConnection private constructor(private val process: Proc
         input.read()
     } ?: throw RootInputException("Root 响应超时，请检查授权后重试")
 
+    // A cancelled gesture still needs the pipe for ACTION_CANCEL in its finally block.
+    fun closeAfter(command: Job?) {
+        if (command == null) close() else command.invokeOnCompletion { close() }
+    }
+
     override fun close() {
-        process.destroy()
+        if (closed) return
+        closed = true
+        // EOF lets the helper release any remaining touch. Reap it off the main
+        // thread, independently of the service scope which is being cancelled.
+        runCatching { process.outputStream.close() }
+        if (process.isAlive) CoroutineScope(Dispatchers.IO).launch {
+            if (!process.waitFor(500, TimeUnit.MILLISECONDS)) process.destroy()
+        }
     }
 
     companion object {
         private const val AUTH_TIMEOUT = 25_000L
 
-        suspend fun open(apkPath: String, start: (String) -> Process = ::startHelper): RootInputConnection {
+        suspend fun open(
+            apkPath: String,
+            eventTimeoutMs: Long = 5_000L,
+            start: (String) -> Process = ::startHelper,
+        ): RootInputConnection {
             var connection: RootInputConnection? = null
             try {
                 return withContext(Dispatchers.IO) {
-                    val channel = RootInputConnection(start(apkPath))
+                    val channel = RootInputConnection(start(apkPath), eventTimeoutMs)
                     connection = channel
                     when (channel.response(AUTH_TIMEOUT)) {
                         RootEvent.READY -> channel

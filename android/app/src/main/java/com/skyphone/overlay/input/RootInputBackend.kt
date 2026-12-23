@@ -113,7 +113,8 @@ internal class RootInputBackend(
 
     override suspend fun typeText(text: String): String {
         if (text.isEmpty()) return InputStatus.EMPTY
-        val keys = keyMap(text)
+        // A mapped Enter can send a chat message before the remaining lines are typed.
+        val keys = if ('\r' in text || '\n' in text) null else keyMap(text)
         if (keys == null) {
             return if (send(RootEvent.Paste(text))) InputStatus.CLIPBOARD_PASTE else InputStatus.UNHANDLED
         }

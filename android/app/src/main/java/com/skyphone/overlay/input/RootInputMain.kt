@@ -13,6 +13,7 @@ import java.io.DataInputStream
 import java.io.FileDescriptor
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.OutputStream
 
 /** Entry point for app_process. The helper has no socket, Android component or shell command interface. */
 internal object RootInputMain {
@@ -29,22 +30,35 @@ internal object RootInputMain {
             output.write(RootEvent.UNAVAILABLE)
             return
         }
-        output.write(RootEvent.READY)
         val clipboard = RootClipboard()
+        serve(input, output, injector::cancelTouch) { event ->
+            when (event) {
+                is RootEvent.Key -> injector.press(event)
+                is RootEvent.Touch -> injector.touch(event)
+                is RootEvent.Paste -> clipboard.paste(event.text) {
+                    injector.press(RootEvent.Key(KeyEvent.KEYCODE_PASTE))
+                }
+            }
+        }
+    }
+
+    internal fun serve(
+        input: DataInputStream,
+        output: OutputStream,
+        cancelTouch: () -> Unit,
+        inject: (RootEvent) -> Boolean,
+    ) {
+        output.write(RootEvent.READY)
         try {
             while (true) {
                 val event = RootEvent.readFrom(input) ?: return
-                val ok = when (event) {
-                    is RootEvent.Key -> injector.press(event)
-                    is RootEvent.Touch -> injector.touch(event)
-                    is RootEvent.Paste -> clipboard.paste(event.text) {
-                        injector.press(RootEvent.Key(KeyEvent.KEYCODE_PASTE))
-                    }
-                }
+                // A vendor input service can reject one event by throwing. Keep
+                // the pipe synchronized with one acknowledgement per event.
+                val ok = runCatching { inject(event) }.getOrDefault(false)
                 output.write(if (ok) 1 else 0)
             }
         } finally {
-            injector.cancelTouch()
+            runCatching { cancelTouch() }
         }
     }
 }
