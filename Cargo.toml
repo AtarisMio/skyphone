@@ -9,6 +9,7 @@ license = "MIT"
 
 [features]
 default = []
+visual-scroll = ["dep:openh264"]
 ios = ["dep:image", "dep:openh264"]
 
 [dependencies]
