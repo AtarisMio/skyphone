@@ -4,6 +4,13 @@ package com.skyphone.overlay.marks;
 final class BoardMetrics {
     private BoardMetrics() {}
 
+    static final String REPLY_TRANSPARENCY = "reply_transparency";
+    static final int MAX_TRANSPARENCY = 70;
+
+    static float labelAlpha(float fade, int transparency) {
+        return fade * (100 - Math.max(0, Math.min(MAX_TRANSPARENCY, transparency))) / 100f;
+    }
+
     static float scale(float pixels, float wire) {
         return pixels / wire;
     }

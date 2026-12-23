@@ -34,7 +34,8 @@ class CommandExecutor internal constructor(
     private val wallClock: () -> Long = { System.currentTimeMillis() },
     private val sleeper: suspend (Long) -> Unit = { delay(it) },
     private val canDispatchPhysical: () -> Boolean = { true },
-    private val renderMark: ((String, JSONObject) -> Boolean)? = null,
+    // A null result means the annotation window is unavailable (for example, permission was revoked).
+    private val renderMark: (String, JSONObject) -> Boolean? = { _, _ -> null },
     private val frame: () -> ScrollSample? = { null },
 ) {
     constructor(
@@ -44,7 +45,7 @@ class CommandExecutor internal constructor(
         onAfterAction: () -> Unit = {},
         onStopCommand: () -> Unit = {},
         canDispatchPhysical: () -> Boolean = { true },
-        renderMark: ((String, JSONObject) -> Boolean)? = null,
+        renderMark: (String, JSONObject) -> Boolean? = { _, _ -> null },
         frame: () -> ScrollSample? = { null },
     ) : this(
         geometryProvider = { Geometry.current(context) },
@@ -128,8 +129,10 @@ class CommandExecutor internal constructor(
                     val type = u.command.optString("type")
                     when {
                         scrollInterrupted && !isTerminal(type) -> Outcome(false, "execution_failed", "scroll_interrupted")
-                        MarkProtocol.supports(type) && renderMark != null -> Outcome(renderMark(u.commandId, u.command))
-                        MarkProtocol.isDrawing(u.command) -> Outcome(false, "unsupported_drawing")
+                        MarkProtocol.isDrawing(u.command) -> {
+                            val rendered = if (MarkProtocol.supports(type)) renderMark(u.commandId, u.command) else null
+                            if (rendered != null) Outcome(rendered) else Outcome(false, "unsupported_drawing")
+                        }
                         else -> executeOne(u.command)
                     }
                 } catch (e: CancellationException) {
@@ -329,11 +332,7 @@ class CommandExecutor internal constructor(
                 updateCursorIfPresent(cmd, geo)
                 val px = geo.toPhysicalX(cursorVx.toFloat())
                 val py = geo.toPhysicalY(cursorVy.toFloat())
-                if (isOnOverlay(px, py)) {
-                    overlayClicksIgnored.incrementAndGet()
-                    OverlayLog.w("Ignored model click on overlay ball at video(${cursorVx.toInt()},${cursorVy.toInt()})")
-                    return Outcome(true, detail = "ignored_overlay")
-                }
+                if (isOnOverlay(px, py)) return ignoredOverlay("ignored_overlay")
                 val button = cmd.optString("button", "left").ifEmpty { "left" }
                 when (button.lowercase()) {
                     "right" -> {
@@ -362,10 +361,7 @@ class CommandExecutor internal constructor(
                 updateCursorIfPresent(cmd, geo)
                 val px = geo.toPhysicalX(cursorVx.toFloat())
                 val py = geo.toPhysicalY(cursorVy.toFloat())
-                if (isOnOverlay(px, py)) {
-                    overlayClicksIgnored.incrementAndGet()
-                    return Outcome(true, detail = "ignored_overlay_drag_start")
-                }
+                if (isOnOverlay(px, py)) return ignoredOverlay("ignored_overlay_drag_start")
                 dragging = true
                 dragPoints.clear()
                 dragPoints.add(px to py)
@@ -398,6 +394,7 @@ class CommandExecutor internal constructor(
                 val dy = (rawDy * geo.physH / geo.videoH).toFloat()
                 val plan = ScrollPlan.create(geo, sx, sy, dx, dy)
                     ?: return Outcome(true, detail = "scroll_noop")
+                if (isOnOverlay(plan.start.first, plan.start.second)) return ignoredOverlay("ignored_overlay_scroll")
                 val before = frame()
                 if (feedback.suppress(plan.direction, before)) {
                     return Outcome(false, "execution_failed", "scroll_blocked")
@@ -419,7 +416,12 @@ class CommandExecutor internal constructor(
                     maxOf(abs(dx) / geo.physW, abs(dy) / geo.physH) >= 0.12f &&
                     !scrollInterrupted && canDispatchPhysical() && geometryProvider() == geo && backendProvider() === service) {
                     val retry = ScrollPlan.create(geo, sx, sy, dx, dy, retry = true)
-                    if (retry == null || !service.scroll(listOf(retry.start, retry.end), retry.durationMs)) {
+                        ?: return Outcome(false, "gesture_cancelled")
+                    // The panel can move or expand while waiting for scroll feedback.
+                    if (isOnOverlay(retry.start.first, retry.start.second)) {
+                        return ignoredOverlay("ignored_overlay_scroll_retry", physical = true)
+                    }
+                    if (!service.scroll(listOf(retry.start, retry.end), retry.durationMs)) {
                         return Outcome(false, "gesture_cancelled")
                     }
                     val result = settle(current)
@@ -445,6 +447,8 @@ class CommandExecutor internal constructor(
                 val dyPx = (rawDy * geo.physH / geo.videoH).toFloat()
                 val dur = cmd.optLong("duration_ms", 160L).coerceIn(80L, 500L)
                 val pts = buildSwipePoints(sx, sy, sx - dxPx, sy - dyPx, geo, 9)
+                val (startX, startY) = pts.first()
+                if (isOnOverlay(startX, startY)) return ignoredOverlay("ignored_overlay_fling")
                 val ok = service.swipe(pts, dur)
                 Outcome(ok, if (ok) null else "gesture_cancelled", "fling ${dur}ms", ok)
             }
@@ -522,6 +526,7 @@ class CommandExecutor internal constructor(
                 updateCursorIfPresent(cmd, geo)
                 val px = geo.toPhysicalX(cursorVx.toFloat())
                 val py = geo.toPhysicalY(cursorVy.toFloat())
+                if (isOnOverlay(px, py)) return ignoredOverlay("ignored_overlay_long_press")
                 val dur = cmd.optLong("ms", 650L).coerceIn(100L, 10_000L)
                 val ok = service.tap(px, py, dur)
                 Outcome(ok, if (ok) null else "gesture_cancelled", "long_press ${dur}ms", ok)
@@ -533,7 +538,11 @@ class CommandExecutor internal constructor(
                 val cy = geo.toPhysicalY(cursorVy.toFloat())
                 val baseSpan = cmd.optDouble("span", geo.videoW * 0.25).toFloat() * geo.physW / geo.videoW
                 val factor = cmd.optDouble("scale", 1.6).coerceIn(0.2, 4.0).toFloat()
-                val ok = service.pinch(cx, cy, baseSpan.coerceAtLeast(32f), baseSpan * factor)
+                val startHalfSpan = baseSpan.coerceAtLeast(32f)
+                if (isOnOverlay(cx - startHalfSpan, cy) || isOnOverlay(cx + startHalfSpan, cy)) {
+                    return ignoredOverlay("ignored_overlay_pinch")
+                }
+                val ok = service.pinch(cx, cy, startHalfSpan, baseSpan * factor)
                 Outcome(ok, if (ok) null else "multi_stroke_failed", "pinch scale=$factor", ok)
             }
 
@@ -605,6 +614,11 @@ class CommandExecutor internal constructor(
 
     private fun isOnOverlay(px: Float, py: Float): Boolean =
         overlayBoundsProvider()?.contains(px, py) == true
+
+    private fun ignoredOverlay(detail: String, physical: Boolean = false): Outcome {
+        overlayClicksIgnored.incrementAndGet()
+        return Outcome(true, detail = detail, physical = physical)
+    }
 
     private fun buildSwipePoints(
         x0: Float,

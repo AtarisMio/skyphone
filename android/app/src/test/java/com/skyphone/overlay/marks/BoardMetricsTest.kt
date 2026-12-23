@@ -15,6 +15,13 @@ class BoardMetricsTest {
         assertEquals(920f, BoardMetrics.labelPosition(460f, sx, 20f, 920f), .01f)
     }
 
+    @Test fun replyTransparencyScalesTheExistingFadeAndKeepsTextVisible() {
+        assertEquals(1f, BoardMetrics.labelAlpha(1f, 0), 0f)
+        assertEquals(.6f, BoardMetrics.labelAlpha(1f, 40), 0f)
+        assertEquals(.15f, BoardMetrics.labelAlpha(.5f, 70), 0f)
+        assertEquals(.3f, BoardMetrics.labelAlpha(1f, 100), 0f)
+    }
+
     @Test fun expiryUsesBirthTimeLabelLengthAndUserOverride() {
         assertEquals(13_500L, BoardMetrics.expiresAt(1000, 0, false, 22))
         assertEquals(14_800L, BoardMetrics.expiresAt(1000, 0, true, 10))

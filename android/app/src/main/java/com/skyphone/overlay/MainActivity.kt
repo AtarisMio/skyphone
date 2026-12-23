@@ -15,6 +15,8 @@ import android.provider.Settings
 import android.view.*
 import android.view.ViewGroup.LayoutParams.*
 import android.widget.*
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.skyphone.overlay.input.ROOT_MODE
 import com.skyphone.overlay.input.RootInputConnection
 import com.skyphone.overlay.input.RootInputException
@@ -100,6 +102,7 @@ class MainActivity : Activity() {
         scope.launch {
             OverlayService.changes.collect {
                 if (resumed && page == Page.HOME && rendered != step()) show(Page.HOME)
+                if (resumed && page == Page.SETTINGS && !it.active) show(Page.SETTINGS)
             }
         }
         scope.launch {
@@ -192,6 +195,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        if (status.active) OverlayService.instance?.refreshOverlay()
         signIn.onResult = { success ->
             if (success) {
                 if (status.active) OverlayService.instance?.stopSession("account_login")
@@ -227,6 +231,11 @@ class MainActivity : Activity() {
             resumingVoice = false
             grant = null
             return
+        }
+        // Some overlay settings screens return without delivering an activity result.
+        if (waiting == Step.READY && resumingVoice) {
+            endPrompt()
+            if (!Settings.canDrawOverlays(this)) toast("悬浮窗未开启，可稍后在设置中开启")
         }
         if (waiting == Step.ACCESS || waiting == Step.MIC) {
             resumingVoice = if (waiting == Step.MIC) hasMic() else inputReady
@@ -362,6 +371,7 @@ class MainActivity : Activity() {
             put(heading, if (wide) 14 else 28)
             val detail = when {
                 current == Step.CONNECTING -> "连接完成后再说话"
+                status.active && OverlayService.instance?.overlayVisible == true -> "正在共享屏幕 · 可从悬浮窗停止"
                 status.active && !OverlayService.notificationsVisible(context) -> "通知已关闭，请回到这里停止共享"
                 status.active -> "正在共享屏幕 · 可从通知停止"
                 current == Step.MIC -> "仅在会话期间使用，可随时静音"
@@ -555,6 +565,8 @@ class MainActivity : Activity() {
                     prefs.edit().putBoolean("asked_notify", true).apply()
                     prompt(Step.READY)
                     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY)
+                } else if (!prefs.getBoolean("asked_overlay", false) && !Settings.canDrawOverlays(this)) {
+                    askOverlayPermission()
                 } else capture()
             }
         }
@@ -573,6 +585,32 @@ class MainActivity : Activity() {
     }
 
     fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    private fun askOverlayPermission() {
+        prompt(Step.READY)
+        AlertDialog.Builder(this)
+            .setTitle("允许显示在其他应用上层？")
+            .setMessage("切换应用后也能看到文字回复、屏幕标注和会话时长，并随时停止。共享整个屏幕时，这些内容也会出现在共享画面里。\n\n请在系统设置中选择 Skyphone，允许显示在其他应用上层。")
+            .setPositiveButton("去设置") { _, _ ->
+                prefs.edit { putBoolean("asked_overlay", true) }
+                if (openOverlaySettings()) resumingVoice = true
+                else {
+                    endPrompt()
+                    capture()
+                }
+            }
+            .setNegativeButton("暂不开启") { _, _ ->
+                prefs.edit { putBoolean("asked_overlay", true) }
+                endPrompt()
+                capture()
+            }
+            .setOnCancelListener { endPrompt() }
+            .show()
+    }
+
+    fun openOverlaySettings(): Boolean = runCatching {
+        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri()))
+    }.onFailure { toast("请在系统设置中开启 Skyphone 悬浮窗权限") }.isSuccess
 
     private fun capture() {
         if (capturing || status.active) return

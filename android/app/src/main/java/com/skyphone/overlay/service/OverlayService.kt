@@ -19,6 +19,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Display
 import com.skyphone.overlay.marks.MarkWindow
 import com.skyphone.overlay.MainActivity
@@ -38,6 +39,7 @@ import com.skyphone.overlay.net.RefreshOutcome
 import com.skyphone.overlay.net.SignIn
 import com.skyphone.overlay.net.SkydiveApi
 import com.skyphone.overlay.net.SkydiveHttpException
+import com.skyphone.overlay.ui.SessionOverlay
 import com.skyphone.overlay.ui.SessionStatus
 import com.skyphone.overlay.ui.active
 import com.skyphone.overlay.R
@@ -109,6 +111,8 @@ class OverlayService : Service() {
     private var sampled = false
     private var created = false
     private var opened = 0L
+    private val overlay get() = marks?.controls
+    val overlayVisible get() = overlay?.isAttachedToWindow == true
     private var permissions = 0L
     private var recovery = ReconnectPolicy()
     private var watchdog: Job? = null
@@ -204,9 +208,28 @@ class OverlayService : Service() {
     fun toggleMute() {
         if (!status.active || status == SessionStatus.CONNECTING) return
         muted = !muted
+        overlay?.setMuted(muted)
         rtcClient?.setMuted(muted)
         if (muted) rtcClient?.duck(false)
         setStatus(status)
+    }
+
+    fun refreshOverlay() {
+        val allowed = status.active && Settings.canDrawOverlays(this)
+        val prefs = getSharedPreferences("skyphone_prefs", MODE_PRIVATE)
+        val annotate = prefs.getBoolean("marks_text", true) || prefs.getBoolean("marks_shapes", true)
+        val controls = prefs.getBoolean(SessionOverlay.ENABLED, true)
+        if (!allowed || (!annotate && !controls)) return dismissOverlay()
+        if (marks?.attached == true && (overlay != null) == controls) return
+        dismissOverlay()
+        marks = if (controls) MarkWindow.open(this) { stopSession("user_stop") } else MarkWindow.open(this)
+        overlay?.setMuted(muted)
+        recovery.firstReadyAt?.let { overlay?.startTimer(it) }
+    }
+
+    private fun dismissOverlay() {
+        marks?.close()
+        marks = null
     }
 
     private fun fail(message: String, reason: String = "interrupted") {
@@ -278,9 +301,6 @@ class OverlayService : Service() {
             acquire(30 * 60 * 1000L)
         }
 
-        if (prefs.getBoolean("marks_text", true) || prefs.getBoolean("marks_shapes", true)) {
-            marks = MarkWindow.open(this)
-        }
         lateinit var rtc: SkydiveRtcClient
         rtc = SkydiveRtcClient(this) { event ->
             if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -306,7 +326,7 @@ class OverlayService : Service() {
         }
         executor = CommandExecutor(
             context = this,
-            overlayBoundsProvider = { null },
+            overlayBoundsProvider = { overlay?.bounds() },
             backendProvider = { root ?: SkyAccessibilityService.instance },
             onAfterAction = { cap.nudgeFrame() },
             onStopCommand = {
@@ -316,11 +336,12 @@ class OverlayService : Service() {
                 if (rtcClient === rtc && created && sampled) setStatus(SessionStatus.CONNECTED)
             },
             canDispatchPhysical = { healthGuard.canDispatchPhysical },
-            renderMark = marks?.let { it::ready },
+            renderMark = { id, command -> marks?.ready(id, command) },
             frame = { cap.scrollFrame },
         )
 
         fun connect() {
+            refreshOverlay()
             sessionJob = scope.launch {
                 try {
                     if (creds.isExpired()) {
@@ -347,7 +368,7 @@ class OverlayService : Service() {
                         accountRejected = true
                         return@launch fail("登录已失效，请重新登录")
                     }
-                    rtc.connect(creds, proxyUrl, model, marks = marks != null)
+                    rtc.connect(creds, proxyUrl, model, marks = marks?.annotationsEnabled == true)
                 } catch (e: Exception) {
                     if (rtcClient !== rtc || e is kotlinx.coroutines.CancellationException) return@launch
                     OverlayLog.e("Skydive 建联失败", e)
@@ -414,8 +435,10 @@ class OverlayService : Service() {
 
     private fun ready() {
         if (!created || !sampled || status != SessionStatus.CONNECTING) return
-        recovery.ready(SystemClock.elapsedRealtime())
-        val elapsed = SystemClock.elapsedRealtime() - opened
+        val now = SystemClock.elapsedRealtime()
+        val firstReadyAt = recovery.ready(now)
+        overlay?.startTimer(firstReadyAt)
+        val elapsed = now - opened
         OverlayLog.i("voice readyMs=$elapsed permissionsMs=$permissions netStartMs=${elapsed - permissions}")
         setStatus(SessionStatus.CONNECTED)
     }
@@ -615,6 +638,7 @@ class OverlayService : Service() {
 
     fun stopSession(reason: String) {
         OverlayLog.i("Stopping session reason=$reason")
+        dismissOverlay()
         recovery.stop()
         lastStopReason = reason
         startupJob?.cancel()
@@ -645,8 +669,6 @@ class OverlayService : Service() {
         runCatching { audio?.close() }
         audio = null
         executor = null
-        marks?.close()
-        marks = null
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
         wakeLock = null
         status = SessionStatus.DISCONNECTED
@@ -655,7 +677,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
-        if (status.active) stopSession("service_destroyed")
+        if (status.active) stopSession("service_destroyed") else dismissOverlay()
         scope.cancel()
         if (instance === this) {
             instance = null

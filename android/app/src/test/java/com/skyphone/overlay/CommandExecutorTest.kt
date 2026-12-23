@@ -8,6 +8,9 @@ import com.skyphone.overlay.input.InputStatus
 import com.skyphone.overlay.input.ScreenBounds
 import com.skyphone.overlay.input.ScrollFrame
 import com.skyphone.overlay.input.ScrollSample
+import com.skyphone.overlay.marks.MarkProtocol
+import com.skyphone.overlay.marks.MarkStream
+import com.skyphone.overlay.net.SkydiveApi
 import com.skyphone.overlay.webrtc.RemoteCommandUpdate
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -62,7 +65,7 @@ class CommandExecutorTest {
 
     private fun newExecutor(
         backendProvider: () -> InputBackend?,
-        overlayBounds: ScreenBounds? = null,
+        overlayBounds: () -> ScreenBounds? = { null },
         onAfterAction: () -> Unit = {},
         onStopCommand: () -> Unit = {},
         sleeper: suspend (Long) -> Unit = {},
@@ -72,7 +75,7 @@ class CommandExecutorTest {
         var now = 1_000L
         return CommandExecutor(
             geometryProvider = { geo },
-            overlayBoundsProvider = { overlayBounds },
+            overlayBoundsProvider = overlayBounds,
             backendProvider = backendProvider,
             appLauncher = { AppLauncher.NOT_FOUND },
             onAfterAction = onAfterAction,
@@ -342,7 +345,7 @@ class CommandExecutorTest {
         var afterActions = 0
         val ex = newExecutor(
             backendProvider = { backend },
-            overlayBounds = ScreenBounds(700, 1500, 760, 1560),
+            overlayBounds = { ScreenBounds(700, 1500, 760, 1560) },
             onAfterAction = { afterActions++ },
         )
         val batch = ex.executeBatch(
@@ -354,6 +357,124 @@ class CommandExecutorTest {
         assertTrue(backend.calls.isEmpty())
         assertEquals(0, batch.physicalActions)
         assertEquals(0, afterActions)
+    }
+
+    @Test
+    fun sessionControlsGuardInputWithoutChangingStreamedLabelNegotiation() = runBlocking {
+        val session = SkydiveApi.buildHandshakeBody("offer", marks = true).getJSONObject("session")
+        val computer = session.getJSONObject("computer")
+        assertEquals(MarkProtocol.types, computer.getJSONObject("drawing").getJSONArray("supported").toList())
+        assertEquals(listOf("label_text"), computer.getJSONArray("previews").toList())
+        assertTrue(session.getString("context").contains("computer.label"))
+        assertFalse(session.getString("context").contains("computer.ink"))
+
+        val stream = MarkStream()
+        stream.preview(JSONObject("""{"op":"begin","command_id":"a","command_type":"computer.label"}"""))
+        val draft = stream.preview(JSONObject("""{"op":"delta","command_id":"a","append":"你"}"""))!!
+        val rendered = mutableListOf<JSONObject>()
+        val backend = FakeBackend()
+        val executor = CommandExecutor(
+            geometryProvider = { geo },
+            overlayBoundsProvider = { ScreenBounds(700, 1500, 760, 1560) },
+            backendProvider = { backend },
+            elapsedClock = { 1L },
+            renderMark = { id, command -> rendered.add(stream.ready(id, command)!!) },
+        )
+        val batch = executor.executeBatch(listOf(
+            update("a", """{"type":"computer.label","text":"你好","at":[240,510]}"""),
+            update("b", """{"type":"computer.click","x":240,"y":510}"""),
+            update("c", """{"type":"computer.ink"}"""),
+            update("d", """{"type":"computer.clear"}"""),
+        ), 0L)
+        assertEquals(listOf("succeeded", "succeeded", "failed", "succeeded"), batch.results.map { it.getString("status") })
+        assertEquals("unsupported_drawing", batch.results[2].getString("code"))
+        assertEquals(listOf("a", "d"), rendered.map { it.getString("id") })
+        assertEquals(draft.getString("id"), rendered.first().getString("remove"))
+        assertEquals("你好", rendered.first().getJSONObject("cmd").getString("text"))
+        assertEquals(1L, executor.overlayClicksIgnored.get())
+        assertTrue(backend.calls.isEmpty())
+    }
+
+    @Test
+    fun touchGuardUsesTheActualStartOfEachGesture() = runBlocking {
+        val gestures = listOf(
+            update("hold", """{"type":"computer.long_press","x":240,"y":510,"ms":800}"""),
+            update("scroll", """{"type":"computer.scroll","x":240,"y":510,"dy":100}"""),
+            update("fling", """{"type":"computer.fling","x":240,"y":510,"dy":-200}"""),
+            update("pinch", """{"type":"computer.pinch","x":240,"y":510,"span":120}"""),
+        )
+        // Pinch starts at (360,1530) and (1080,1530), not at the cursor (720,1530).
+        val cases = listOf(
+            null to listOf("tap(720,1530,800)", "swipe(2,222)", "swipe(9,160)", "pinch"),
+            ScreenBounds(700, 1500, 760, 1560) to listOf("pinch"),
+            ScreenBounds(340, 1500, 380, 1560) to emptyList(),
+            ScreenBounds(1060, 1500, 1100, 1560) to emptyList(),
+        )
+        for ((bounds, expectedCalls) in cases) {
+            val backend = FakeBackend()
+            val ex = newExecutor(backendProvider = { backend }, overlayBounds = { bounds })
+            val updates = if (expectedCalls.isEmpty()) gestures.takeLast(1) else gestures
+            val batch = ex.executeBatch(updates, 0L)
+            assertTrue(batch.results.all { it.getString("status") == "succeeded" })
+            assertEquals(expectedCalls, backend.calls)
+            assertEquals(expectedCalls.size, batch.physicalActions)
+            assertEquals((updates.size - expectedCalls.size).toLong(), ex.overlayClicksIgnored.get())
+        }
+    }
+
+    @Test
+    fun scrollChecksTheClampedStartRatherThanTheRawCursor() = runBlocking {
+        val backend = FakeBackend()
+        // The cursor is at x=0, but the gesture starts 6% inside the 1440px screen.
+        val ex = newExecutor({ backend }, overlayBounds = { ScreenBounds(80, 1500, 100, 1560) })
+        val result = ex.executeBatch(
+            listOf(update("edge", """{"type":"computer.scroll","x":0,"y":510,"dy":200}""")), 0L,
+        )
+        assertEquals("succeeded", result.results.single().getString("status"))
+        assertEquals(0, result.physicalActions)
+        assertEquals(1L, ex.overlayClicksIgnored.get())
+        assertTrue(backend.calls.isEmpty())
+    }
+
+    @Test
+    fun scrollRetryRechecksThePanelAfterItExpands() = runBlocking {
+        val backend = FakeBackend()
+        val image = picture(18)
+        var seq = 0L
+        var panel = ScreenBounds(700, 1400, 760, 1480)
+        val ex = newExecutor(
+            { backend },
+            overlayBounds = { panel },
+            sleeper = { panel = ScreenBounds(700, 1400, 760, 1600) },
+            frame = { ScrollSample(++seq, image) },
+        )
+        val result = ex.executeBatch(
+            listOf(update("down", """{"type":"computer.scroll","x":240,"y":510,"dy":200}""")), 0L,
+        )
+        assertEquals("succeeded", result.results.single().getString("status"))
+        assertEquals(1, backend.calls.size)
+        assertEquals(1, result.physicalActions)
+        assertEquals(1L, ex.overlayClicksIgnored.get())
+    }
+
+    @Test
+    fun interruptedScrollDoesNotRenderTheRemainingCaption() = runBlocking {
+        val backend = FakeBackend()
+        val rendered = mutableListOf<String>()
+        val ex = CommandExecutor(
+            geometryProvider = { geo },
+            overlayBoundsProvider = { null },
+            backendProvider = { backend },
+            elapsedClock = { 1L },
+            renderMark = { id, _ -> rendered.add(id) },
+        )
+        backend.onSwipe = ex::interruptScroll
+        val result = ex.executeBatch(listOf(
+            update("scroll", """{"type":"computer.scroll","x":240,"y":510,"dy":200}"""),
+            update("caption", """{"type":"computer.label","text":"上一轮的字幕"}"""),
+        ), 0L)
+        assertEquals("failed", result.results.last().getString("status"))
+        assertTrue(rendered.isEmpty())
     }
 
     @Test
