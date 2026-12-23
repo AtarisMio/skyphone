@@ -1,6 +1,7 @@
 pub mod events;
 pub mod handshake;
 mod marks;
+mod motion;
 
 use std::io::IsTerminal;
 use std::path::PathBuf;
@@ -392,6 +393,7 @@ impl VideoFeed {
 }
 
 pub struct SharedVideo {
+    motion: motion::Monitor,
     feed: Mutex<VideoFeed>,
     notify: Notify,
     eof: AtomicBool,
@@ -403,6 +405,7 @@ pub struct SharedVideo {
 impl SharedVideo {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
+            motion: motion::Monitor::default(),
             feed: Mutex::new(VideoFeed::new()),
             notify: Notify::new(),
             eof: AtomicBool::new(false),
@@ -455,6 +458,7 @@ impl SharedVideo {
             feed.reset_encoder();
         }
         let gen = self.reader_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        self.motion.reset();
         spawn_video_reader(
             video,
             Arc::clone(self),
@@ -480,6 +484,8 @@ fn spawn_video_reader<R>(
 ) where
     R: tokio::io::AsyncRead + Unpin + Send + 'static,
 {
+    #[cfg(feature = "visual-scroll")]
+    let mut decode = (cfg.video_codec == VideoCodec::H264).then(|| shared.motion.decoder(gen));
     let default_dur = Duration::from_secs_f64(1.0 / cfg.fps.max(1) as f64);
     tokio::spawn(async move {
         loop {
@@ -587,6 +593,10 @@ fn spawn_video_reader<R>(
                         feed.latest = Some((prepared.clone(), dur));
                         feed.seq += 1;
                         drop(feed);
+                        #[cfg(feature = "visual-scroll")]
+                        if let Some(decoder) = decode.as_mut() {
+                            decoder(prepared.clone(), is_key, geometry.load().rotation_epoch);
+                        }
                         if let Some(obs) = shared.observer() {
                             obs.on_encoded_frame(EncodedVideoFrame {
                                 codec: cfg.video_codec,
@@ -1809,7 +1819,7 @@ async fn run_session_supervisor(
         let stop_notify = Arc::new(Notify::new());
         let peer_dropped = Arc::new(AtomicBool::new(false));
         let ice_failed = Arc::new(AtomicBool::new(false));
-        let (dc_msg_tx, mut dc_msg_rx) = mpsc::unbounded_channel::<String>();
+        let (dc_msg_tx, dc_msg_rx) = mpsc::unbounded_channel::<String>();
 
         peer.data_channel.on_open(Box::new(move || {
             Box::pin(async move {
@@ -2260,6 +2270,7 @@ async fn run_session_supervisor(
         let mut send_session_close = false;
         let mut reconnect_session = false;
         let mut codec_rebuild = false;
+        let mut inbox = motion::Inbox::new(dc_msg_rx, shared_video.motion.subscribe());
         let mut session_established = false;
         let mut initial_ice_failure = false;
 
@@ -2372,16 +2383,14 @@ async fn run_session_supervisor(
                     reconnect_session = true;
                     break 'bridge;
                 }
-                maybe_msg = dc_msg_rx.recv() => {
-                    let Some(raw) = maybe_msg else {
+                incoming = inbox.next() => {
+                    let Some((event, mut resume)) = incoming? else {
                         reconnect_session = true;
                         break 'bridge;
                     };
-                    let wire: serde_json::Value = serde_json::from_str(&raw)?;
-                    if let Some(board) = &mut board {
-                        board.preview(&wire, geometry.load()).await;
+                    if let (Some(board), Some(wire)) = (&mut board, &resume.preview) {
+                        board.preview(wire, geometry.load()).await;
                     }
-                    let event = ServerEvent::from_value(wire);
                     match event {
                         ServerEvent::SessionCreated(v) => {
                             session_established = true;
@@ -2414,10 +2423,12 @@ async fn run_session_supervisor(
                             if screen.locked {
                                 tracing::info!("executing commands on lock screen");
                             }
-                            let mut results = Vec::with_capacity(updates.len());
+                            let terminal = motion::terminal(&updates);
+                            let mut results = resume.results;
                             let mut stop_after_batch = false;
                             let mut hangup_after_batch = false;
-                            for u in updates {
+                            let mut updates = updates.into_iter();
+                            while let Some(u) = updates.next() {
                                 if !is_executable_op(&u.op) {
                                     tracing::debug!(
                                         "skipping non-ready computer.commands update op={} command_id={}",
@@ -2428,7 +2439,11 @@ async fn run_session_supervisor(
                                 }
                                 let cmd_type = command_type_name(&u.command);
                                 let cmd_summary = summarize_command(&u.command);
-                                let action_start = Instant::now();
+                                if !terminal && matches!(u.command, ComputerCommand::Scroll { .. }) && resume.completed.is_none() {
+                                    inbox.start_scroll(executor.clone(), batch_seq, u, updates, results);
+                                    continue 'bridge;
+                                }
+                                let action_start = resume.completed.as_ref().map_or_else(Instant::now, |(started, _)| *started);
                                 let ts = unix_millis_f64();
                                 let mut extra_timing = String::new();
                                 if hangup_after_batch {
@@ -2449,6 +2464,9 @@ async fn run_session_supervisor(
                                             Some(board) => board.draw(payload, &u.command_id, geometry.load()).await,
                                             None => Err("unsupported_drawing".to_string()),
                                         }
+                                    }
+                                    ComputerCommand::Scroll { .. } if !terminal => {
+                                        resume.completed.take().expect("scroll resumed").1
                                     }
                                     ComputerCommand::LaunchApp { app } => {
                                         crate::apps::launch_app(&opts.adb, &opts.serial, app)

@@ -9,6 +9,8 @@ import android.media.projection.MediaProjection
 import android.os.SystemClock
 import android.view.Surface
 import com.skyphone.overlay.OverlayLog
+import com.skyphone.overlay.input.ScrollFrame
+import com.skyphone.overlay.input.ScrollSample
 import org.webrtc.CapturerObserver
 import org.webrtc.ThreadUtils
 import org.webrtc.SurfaceTextureHelper
@@ -199,6 +201,35 @@ class ProjectionCapturer(
         surface = null
     }
 
+    @Volatile
+    var scrollFrame: ScrollSample? = null
+        private set
+
+    private var lastSample = 0L
+
+    // Downsample on the capture thread before reading back texture pixels.
+    private fun sample(frame: VideoFrame): ScrollFrame? {
+        val b = frame.buffer
+        val small = b.cropAndScale(0, 0, b.width, b.height, ScrollFrame.COLS + 4, ScrollFrame.ROWS + 12)
+        try {
+            val yuv = small.toI420() ?: return null
+            try {
+                val plane = yuv.dataY
+                val stride = yuv.strideY
+                val data = ByteArray(ScrollFrame.COLS * ScrollFrame.ROWS)
+                for (r in 0 until ScrollFrame.ROWS) {
+                    plane.position((r + 6) * stride + 2)
+                    plane.get(data, r * ScrollFrame.COLS, ScrollFrame.COLS)
+                }
+                return ScrollFrame(b.width, b.height, frame.rotation, data)
+            } finally {
+                yuv.release()
+            }
+        } finally {
+            small.release()
+        }
+    }
+
     private fun onNewFrame(frame: VideoFrame) {
         if (!capturing) return
         val nowMs = SystemClock.elapsedRealtime()
@@ -211,7 +242,7 @@ class ProjectionCapturer(
             framesDuplicated.incrementAndGet()
             return
         }
-        framesCaptured.incrementAndGet()
+        val sequence = framesCaptured.incrementAndGet()
         lastFrameAtMs = nowMs
         fpsWindowCount++
         if (nowMs - fpsWindowStart >= 5000) {
@@ -222,6 +253,10 @@ class ProjectionCapturer(
         }
         if (!throttle.tryAcquireDelivery(System.nanoTime())) {
             return
+        }
+        if (nowMs - lastSample >= 75) {
+            lastSample = nowMs
+            scrollFrame = runCatching { sample(frame) }.getOrNull()?.let { ScrollSample(sequence, it) }
         }
         framesDelivered.incrementAndGet()
         frame.retain()

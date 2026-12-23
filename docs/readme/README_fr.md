@@ -60,6 +60,10 @@ Dans le convertisseur de la calculatrice, essayez « Entoure l’icône de temp�
 
 Lors d’une session depuis l’ordinateur, celui-ci gère la connexion au compte, la capture d’écran et le microphone. Le téléphone reçoit les instructions de dessin via une connexion ADB temporaire. Les commandes habituelles restent disponibles avec un ancien APK ou sans APK.
 
+### Défilement sur Android
+
+Le défilement normal ralentit avant le lever du doigt et limite le trajet à 55 % de chaque dimension de l’écran. Pour aller plus loin, demandez un balayage rapide. Si les nouvelles images restent identiques, l’application Android autonome peut réessayer une seule fois avec un geste plus court. Sur ordinateur, activez cette fonction pour les sessions H.264 avec `cargo build --features visual-scroll`.
+
 <a id="desktop-app"></a>
 
 ## Depuis un ordinateur

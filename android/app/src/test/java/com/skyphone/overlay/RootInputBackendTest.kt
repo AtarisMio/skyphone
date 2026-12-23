@@ -95,6 +95,21 @@ class RootInputBackendTest {
     }
 
     @Test
+    fun boundedScrollRestsAtEndpointBeforeLifting() = runBlocking {
+        val start = clock
+        assertTrue(backend.scroll(listOf(500f to 1200f, 500f to 800f), 200L))
+        val path = events.filterIsInstance<Touch>()
+        assertEquals(200L + 85L, clock - start)
+        assertEquals(Touch(MotionEvent.ACTION_DOWN, 500f, 1200f), path.first())
+        val up = path.last()
+        assertEquals(MotionEvent.ACTION_UP, up.action)
+        assertEquals(500f, up.x)
+        assertEquals(800f, up.y, 0.01f)
+        val tail = path.dropLast(1).takeLastWhile { it.action == MotionEvent.ACTION_MOVE && it.x == up.x && it.y == up.y }
+        assertTrue(tail.size >= 2)
+    }
+
+    @Test
     fun interruptionCancelsLongPressInsteadOfTapping() = runBlocking {
         wait = { throw CancellationException() }
         val error = runCatching { backend.tap(5f, 7f, 10_000) }.exceptionOrNull()

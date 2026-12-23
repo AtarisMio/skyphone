@@ -60,6 +60,10 @@ Probieren Sie in der Einheitenumrechnung des Taschenrechners „Kreise das Tempe
 
 Bei einer Sitzung vom Computer aus übernimmt dieser Anmeldung, Bildschirmaufnahme und Mikrofoneingabe. Die Zeichenbefehle gelangen über eine temporäre ADB-Verbindung zum Smartphone. Die normale Steuerung funktioniert auch mit einer älteren APK oder ohne installierte APK.
 
+### Scrollen auf Android
+
+Beim normalen Scrollen legt der Finger je Achse höchstens 55 % der Bildschirmgröße zurück und bremst vor dem Abheben ab. Für größere Strecken kannst du um schnelles Wischen bitten. Zeigen neue Bilder keine Bewegung, versucht die eigenständige Android-App höchstens eine kürzere Geste. Auf dem Computer aktiviert `cargo build --features visual-scroll` die Bilderkennung für H.264-Sitzungen.
+
 <a id="desktop-app"></a>
 
 ## Vom Computer aus

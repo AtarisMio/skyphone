@@ -127,12 +127,17 @@ class OverlayService : Service() {
     private var currentRotation: Int = -1
 
     private sealed interface CommandWork {
-        data class Execute(val updates: List<RemoteCommandUpdate>, val receivedAtMs: Long) : CommandWork
+        data class Execute(
+            val updates: List<RemoteCommandUpdate>,
+            val receivedAtMs: Long,
+            val generation: Long,
+        ) : CommandWork
         data class Reject(val updates: List<RemoteCommandUpdate>, val code: String) : CommandWork
     }
 
     private val healthGuard = SessionHealthGuard()
     private var commandJob: Job? = null
+    private var scrollGeneration = 0L
     private val commandChannel = Channel<CommandWork>(Channel.UNLIMITED)
     private var resetStatus: Runnable? = null
 
@@ -145,7 +150,14 @@ class OverlayService : Service() {
             for (work in commandChannel) {
                 val job = launch {
                     when (work) {
-                        is CommandWork.Execute -> processBatch(work.updates, work.receivedAtMs)
+                        is CommandWork.Execute -> {
+                            if (work.generation != scrollGeneration &&
+                                work.updates.any { it.command.optString("type") == "computer.scroll" }) {
+                                rejectBatch(work.updates, "execution_failed")
+                            } else {
+                                processBatch(work.updates, work.receivedAtMs)
+                            }
+                        }
                         is CommandWork.Reject -> rejectBatch(work.updates, work.code)
                     }
                 }
@@ -305,6 +317,7 @@ class OverlayService : Service() {
             },
             canDispatchPhysical = { healthGuard.canDispatchPhysical },
             renderMark = marks?.let { it::ready },
+            frame = { cap.scrollFrame },
         )
 
         fun connect() {
@@ -478,8 +491,9 @@ class OverlayService : Service() {
                     val type = it.command.optString("type")
                     type == "computer.hangup" || type == "computer.stop"
                 }
+                if (hasSessionTerminal) interruptScroll()
                 val work = if (healthGuard.canDispatchPhysical || hasSessionTerminal) {
-                    CommandWork.Execute(event.updates, event.receivedAtMs)
+                    CommandWork.Execute(event.updates, event.receivedAtMs, scrollGeneration)
                 } else {
                     CommandWork.Reject(event.updates, SessionHealthGuard.ACCESSIBILITY_NOT_CONNECTED)
                 }
@@ -491,11 +505,17 @@ class OverlayService : Service() {
                 "CONNECTED", "COMPLETED" -> recovery.network(true, SystemClock.elapsedRealtime())
             }
             RtcEvent.ChannelLost -> retry()
-            is RtcEvent.InputAccepted, is RtcEvent.Info -> Unit
+            is RtcEvent.InputAccepted -> interruptScroll()
+            is RtcEvent.Info -> Unit
             is RtcEvent.ServerError -> fail(if (event.code == "rate_limit_exceeded")
                 "额度不足，请稍后重试" else "服务异常，请重试")
             RtcEvent.ServerClosed -> fail("会话已结束")
         }
+    }
+
+    private fun interruptScroll() {
+        scrollGeneration++
+        executor?.interruptScroll()
     }
 
     private suspend fun processBatch(updates: List<RemoteCommandUpdate>, receivedAtMs: Long) {

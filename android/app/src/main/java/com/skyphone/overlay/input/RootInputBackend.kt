@@ -32,6 +32,10 @@ internal class RootInputBackend(
     override suspend fun swipe(points: List<Pair<Float, Float>>, durationMs: Long) =
         gesture(points.map { (x, y) -> Touch(MotionEvent.ACTION_MOVE, x, y) }, durationMs)
 
+    // Hold the endpoint briefly before lifting so bounded scrolls do not fling.
+    override suspend fun scroll(points: List<Pair<Float, Float>>, durationMs: Long) =
+        gesture(points.map { (x, y) -> Touch(MotionEvent.ACTION_MOVE, x, y) }, durationMs, restMs = 85L)
+
     override suspend fun pinch(cx: Float, cy: Float, startHalfSpan: Float, endHalfSpan: Float, durationMs: Long): Boolean {
         val limit = min(cx, screenWidth() - 1f - cx)
         if (limit < 1f || !startHalfSpan.isFinite() || !endHalfSpan.isFinite()) return false
@@ -44,7 +48,7 @@ internal class RootInputBackend(
         return start != end && gesture(listOf(start, end), durationMs)
     }
 
-    private suspend fun gesture(path: List<Touch>, duration: Long): Boolean {
+    private suspend fun gesture(path: List<Touch>, duration: Long, restMs: Long = 0L): Boolean {
         val start = path.firstOrNull() ?: return false
         val began = now()
         var last = start.copy(action = MotionEvent.ACTION_DOWN, secondX = null)
@@ -77,6 +81,16 @@ internal class RootInputBackend(
                         val other = a.secondX?.let { lerp(it, requireNotNull(b.secondX)) }
                         if (!move(Touch(MotionEvent.ACTION_MOVE, lerp(a.x, b.x), lerp(a.y, b.y), other))) return false
                     }
+                }
+            }
+            if (restMs > 0 && segments > 0) {
+                val restBegan = now()
+                val restSteps = ceil(restMs / 16.0).toInt().coerceAtLeast(1)
+                for (j in 1..restSteps) {
+                    val due = restBegan + restMs * j / restSteps
+                    sleep((due - now()).coerceAtLeast(0))
+                    currentCoroutineContext().ensureActive()
+                    if (!move(last)) return false
                 }
             }
             if (last.secondX != null) {
