@@ -6,24 +6,26 @@
 
 # skyphone
 
-**电脑端一句话即可自动配置 —— 用 ChatGPT Skydive 语音操控安卓手机**
+**用 ChatGPT Skydive 通过语音或文字操控安卓手机和 iPhone。**
 
-**[🤖 电脑端一句话配置](#one-sentence-setup)** · **[下载安卓版 (APK)](#android)** · v0.3.1
+**[在 Mac 上使用 iOS](#ios-simulator-and-device-support)** · 连接 USB 即可免登录预览 iPhone 画面，配置 WebDriverAgent 后可点击、滑动。
+
+**[🤖 电脑端一句话配置](#one-sentence-setup)** · **[下载 Mac、Windows 和 Linux 版本](#downloads)** · v0.3.1
 
 安卓 13 及以上可独立运行，无需电脑、USB 或 ADB。
 
-[🌐 官方网站](https://skyphone.dev) · [💬 社区讨论](https://github.com/qybaihe/skyphone/discussions) · [一句话配置](#one-sentence-setup) · [安卓应用](#android) · [桌面应用](#desktop-app) · [下载](#downloads) · [CLI · 快速上手](#quick-start) · [接入 AI Agent](#use-with-ai-agents) · [📖 命令参考](#command-reference) · [常见问题](#faq)
+[🌐 上游网站](https://skyphone.dev) · [💬 上游讨论](https://github.com/qybaihe/skyphone/discussions) · [一句话配置](#one-sentence-setup) · [安卓应用](#android) · [桌面应用](#desktop-app) · [下载](#downloads) · [CLI · 快速上手](#quick-start) · [接入 AI Agent](#use-with-ai-agents) · [📖 命令参考](#command-reference) · [常见问题](#faq)
 
 </div>
 
 <a id="one-sentence-setup"></a>
 
-## 🤖 一句话交给 Agent 自动配置
+## 🤖 一句话交给 Agent 配置安卓设备
 
 复制下面这句话发给 Codex 或 Claude Code，即可自动安装、检查连接并启动：
 
 ```text
-帮我安装并启动 https://github.com/qybaihe/skyphone（安装 CLI 及 Agent Skill/MCP），检查我的 ADB 和手机连接情况，优先用 skyphone login --import-codex 复用我本机的 Codex 登录态（没有则走浏览器登录），启动成功后回复“确认启动”，并问我要不要给这个 GitHub 项目点个 Star。
+帮我安装并启动 https://github.com/AtarisMio/skyphone（安装 CLI 及 Agent Skill/MCP），检查我的 ADB 和手机连接情况，优先用 skyphone login --import-codex 复用我本机的 Codex 登录态（没有则走浏览器登录），启动成功后回复“确认启动”，并问我要不要给这个 GitHub 项目点个 Star。
 ```
 
 > [!IMPORTANT]
@@ -37,7 +39,7 @@
 
 ## 只用手机
 
-**Android 13+** · [skyphone-v0.3.1-android.apk](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-android.apk)
+**Android 13+** · [从源码构建安卓应用](../../android/README.md)。本仓库的自动构建不提供签名 APK。
 
 在 Android 13 及以上版本中，已签名的 APK 可独立运行，无需电脑、USB 或 ADB。**v0.3.1 起支持直接调起手机浏览器登录 ChatGPT，无需电脑**；已有有效会话的设备可继续正常使用。请开启无障碍服务、授权麦克风，并在每次会话时同意屏幕共享。默认使用语音，无需悬浮窗权限。
 
@@ -68,7 +70,7 @@
 
 ## 用电脑控制手机
 
-开启调试，通过 USB 或无线 ADB 连接手机，也可以选择模拟器。免登录即可在本地预览屏幕。要在线发送语音或文字指令，请联网并登录有 Skydive 使用权限的 ChatGPT 付费账号。
+安卓设备需开启调试，通过 USB 或无线 ADB 连接，也可以使用模拟器。在 Mac 上还可以[用 USB 连接 iPhone](#ios-simulator-and-device-support)。未登录时即可在本地预览屏幕。要在线发送语音或文字指令，请联网并登录有 Skydive 使用权限的 ChatGPT 付费账号。
 
 > 安卓和桌面应用中的 **Fastest** 模式仅支持 **ChatGPT Pro Max**，额度消耗最高可能约为默认模式的 **10 倍**。
 
@@ -152,14 +154,16 @@
 
 ## 下载 · v0.3.1
 
-- **Mac · Apple Silicon** [`skyphone_0.3.1_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_aarch64.dmg) · [`skyphone_0.3.1_aarch64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_aarch64.app.tar.gz)
-- **Mac · Intel** [`skyphone_0.3.1_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_x64.dmg) · [`skyphone_0.3.1_x64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_x64.app.tar.gz)
-- **Windows · x64** [`skyphone_0.3.1_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_x64-setup.exe) · [`skyphone_0.3.1_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_x64_en-US.msi)
-- **CLI · Mac** [`skyphone-v0.3.1-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-aarch64-apple-darwin.tar.gz) · [`skyphone-v0.3.1-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-x86_64-apple-darwin.tar.gz)
-- **CLI · Windows** [`skyphone-v0.3.1-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-x86_64-pc-windows-msvc.zip)
-- **CLI · Linux** [`skyphone-v0.3.1-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-x86_64-unknown-linux-gnu.tar.gz)
+[AtarisMio/skyphone](https://github.com/AtarisMio/skyphone) 会在 `feat/macos-iphone-usb` 分支更新时自动编译桌面端和 CLI。以下链接指向最近一次成功发布的构建。使用 iPhone 时，按 Mac 芯片选择 DMG 或 CLI，两者都已启用 iOS 支持。Mac 版使用本地签名，未经 Apple 公证。
 
-[GitHub Releases](https://github.com/qybaihe/skyphone/releases/tag/v0.3.1) · [SHA256SUMS.txt](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/SHA256SUMS.txt) · [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
+- **Mac · Apple Silicon** [`skyphone_0.3.1_aarch64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.dmg) · [`skyphone_0.3.1_aarch64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.app.tar.gz)
+- **Mac · Intel** [`skyphone_0.3.1_x64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.dmg) · [`skyphone_0.3.1_x64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.app.tar.gz)
+- **Windows · x64** [`skyphone_0.3.1_x64-setup.exe`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64-setup.exe) · [`skyphone_0.3.1_x64_en-US.msi`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64_en-US.msi)
+- **CLI · Mac** [`skyphone-v0.3.1-aarch64-apple-darwin.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone-v0.3.1-aarch64-apple-darwin.tar.gz) · [`skyphone-v0.3.1-x86_64-apple-darwin.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone-v0.3.1-x86_64-apple-darwin.tar.gz)
+- **CLI · Windows** [`skyphone-v0.3.1-x86_64-pc-windows-msvc.zip`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone-v0.3.1-x86_64-pc-windows-msvc.zip)
+- **CLI · Linux** [`skyphone-v0.3.1-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone-v0.3.1-x86_64-unknown-linux-gnu.tar.gz)
+
+[GitHub Releases](https://github.com/AtarisMio/skyphone/releases/latest) · [SHA256SUMS.txt](https://github.com/AtarisMio/skyphone/releases/latest/download/SHA256SUMS.txt) · [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
 
 <details>
 <summary>🖥️ 桌面应用（macOS / Windows） · Node.js 22+</summary>
@@ -178,9 +182,9 @@ npm run build:app
 
 ## 电脑端命令行
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![qybaihe/skyphone Trendshift #18 (2026-12-22)](https://img.shields.io/badge/Trendshift-%2318%20Today%20%C2%B7%202026--12--22-0284c7?style=for-the-badge&logo=github&logoColor=white)](https://trendshift.io/repositories/426851)
+[![CI](https://github.com/AtarisMio/skyphone/actions/workflows/release.yml/badge.svg)](https://github.com/AtarisMio/skyphone/actions/workflows/release.yml) [![License](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![qybaihe/skyphone Trendshift #18 (2026-12-22)](https://img.shields.io/badge/Trendshift-%2318%20Today%20%C2%B7%202026--12--22-0284c7?style=for-the-badge&logo=github&logoColor=white)](https://trendshift.io/repositories/426851)
 
-**环境准备：** `adb`、`libopus` + `pkg-config`（从源码编译时需要，且需 Rust **1.85+**）、一台已开启 USB 调试的安卓真机或模拟器，以及**有效的 ChatGPT 付费订阅（Plus / Pro / ProMax 均可使用）**。
+下方步骤适用于安卓设备，需安装 `adb` 并开启 USB 调试。iPhone 用户请看 [Mac 配置指南](#ios-simulator-and-device-support)。在线操控需要有 Skydive 权限的 ChatGPT 付费账号。
 
 使用 AI Agent？可直接使用上方的[一句话配置](#one-sentence-setup)，或按以下手动步骤操作。
 
@@ -198,7 +202,7 @@ brew install opus pkg-config android-platform-tools
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
 # 编译并安装单文件 CLI（加上 --features ios 可启用 iOS 支持）
-git clone https://github.com/qybaihe/skyphone.git
+git clone https://github.com/AtarisMio/skyphone.git
 cd skyphone
 cargo install --path .
 ```
@@ -396,6 +400,7 @@ flowchart LR
 | **安卓视频 CPU / 帧率** | **~2% CPU · 17–24 fps** | 硬件 H.264 直通，电脑端零视频解码 |
 | **安卓触控注入耗时** | **~2 ms** | 本地 scrcpy 控制 Socket 写入耗时 |
 | **安卓 · USB / 无线推流档位** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | 基于 RTCP 丢包率与 RTT 自适应码率（可用 `--no-adaptive-bitrate` 关闭） |
+| **[iPhone 12 USB 直采](#ios-simulator-and-device-support)** | **29.99 fps · 点击反馈中位数 262 ms** | iOS 17.6.1，本地 H.264 输出 480×1056，共 24 次点击 |
 | **iOS 模拟器链路** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 模拟器（`480×1056 @ 2 Mbps`，`--release` 构建），WDA MJPEG → OpenH264；W3C 点击 HTTP 往返约 0.58 s |
 | **自动化测试保障** | **单元、集成与模拟设备测试 · Ubuntu + macOS 双平台 CI** | `cargo fmt`、`cargo clippy -D warnings`、`cargo test`（[CI 工作流](../../.github/workflows/ci.yml)） |
 
@@ -407,7 +412,7 @@ flowchart LR
 
 | 功能特性 | 安卓真机（USB / 无线） | 安卓模拟器（MuMu / 雷电 / 夜神 / 蓝叠） | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
-| H.264 视频上行（`packetization-mode=1`） | **零转码直通**（`scrcpy` v5.1） | **零转码直通** | macOS USB → VideoToolbox / WDA MJPEG → OpenH264（**模拟器已实测**） |
+| H.264 视频上行（`packetization-mode=1`） | **零转码直通**（`scrcpy` v5.1） | **零转码直通** | Mac 上通过 USB 直采 → VideoToolbox，或 WDA MJPEG → OpenH264 |
 | H.265 / HEVC（`--video-codec h265`、`--no-codec-fallback`） | 支持 `--dry-run` 或 SDP 协商为 H.265 的端点；SDP 门控自动回退（`--no-codec-fallback` 可关闭） | 是 | 否 |
 | 分辨率 / 旋转 / 折叠屏自适应 | 支持（`--displays`、`--display` 自动跟随当前屏幕） | 是 | @2x/@3x UIKit 逻辑点映射，支持横竖屏 |
 | 点按、拖拽、滚动、手势、捏合、快滑 | 支持（32 字节多指 scrcpy 控制协议） | 是 | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
@@ -424,34 +429,41 @@ flowchart LR
 
 <a id="ios-simulator-and-device-support"></a>
 
-## 📱 iOS 模拟器与真机支持
+## 📱 iOS 真机与模拟器
 
-在 Mac 上用 `--features ios` 编译本分支。若要控制模拟器，在已启动的模拟器上运行 WebDriverAgent（WDA），设置 `CODE_SIGNING_ALLOWED=NO` 即可，无需 Apple ID。
+**先在 Mac 上预览 iPhone。** 用 USB 数据线连接一台已解锁的 iPhone，选择信任这台 Mac，按提示允许访问相机。Skyphone 通过 CoreMediaIO 和 AVFoundation 读取手机屏幕，用 VideoToolbox 编码 H.264。无需打开 QuickTime Player 或「iPhone 镜像」。
+
+未登录时可直接在桌面端选择 iPhone 预览，也可以在解压后的 [Mac CLI](#downloads) 目录中执行以下命令。两种方式都无需 WebDriverAgent（WDA）或 ChatGPT 账号。Mac 上需要有 Xcode 的 `devicectl`、`cfgutil` 或 `idevice_id` 之一来发现设备。
 
 ```bash
-# 在 macOS 上设置 SDKROOT，确保 OpenH264 的 C++ 源码能找到系统头文件
-export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
-cargo build --release --features ios
-
-# 无需 adb，列出已启动的 iOS 模拟器 / 设备
-./target/release/skyphone devices --platform ios
-
-# 单台 iPhone 真机离线检查 USB 画面，无需 WDA 或登录
-./target/release/skyphone run --ios --device "YOUR_IPHONE_UDID" --ios-video usb --dry-run
-
-# 离线测量 WDA MJPEG → OpenH264 视频编码链路性能
-./target/release/skyphone run --ios --ios-video wda --device "YOUR_SIMULATOR_UDID" --dry-run
-
-# 通过 WDA 实时操控 iOS（SKYPHONE_WDA_URL 或默认 http://127.0.0.1:8100）
-./target/release/skyphone run --ios --ios-video wda --device "YOUR_SIMULATOR_UDID" --wda-url http://127.0.0.1:8100 \
-  --text "打开设置并向下滚动" --once
-
-# 在 iOS 上快捷启动应用
-./target/release/skyphone open settings --device "YOUR_SIMULATOR_UDID"
+./skyphone devices --platform ios
+UDID='YOUR_IPHONE_UDID'  # 替换为上一步列出的真机标识
+./skyphone run --ios --device "$UDID" --ios-video usb --dry-run --dry-run-secs 10
 ```
 
-- **iOS 模拟器（已完成端到端实测）：** 已在 **iPhone 17 模拟器（iOS 27.2）** 上跑通完整链路 —— WDA MJPEG 采集 → OpenH264 Baseline Annex-B → WebRTC，三层坐标映射（`IosCoordMapper`：模型画面 → 编码像素 → UIKit 逻辑点），并通过 WDA W3C Actions 在 `com.apple.Preferences` 内完成点击与滚动。CI 中包含确定性的 mock-WDA + mock-Skydive WebRTC 集成测试（`tests/ios_simulator.rs`）。
-- **iPhone 真机 · 实验功能，尚未实机验证。** 用 USB 连接，解锁 iPhone，信任 Mac 并允许访问相机。桌面端未登录时无需 WDA 就能预览 USB 画面。控制仍需开启开发者模式并在同一台手机上运行已签名的 WDA。转发 `8100` 用于操作，只有使用 WDA MJPEG 时才需转发 `9100`。[USB 启动指南](../iphone-usb.md)
+确认输出中的 `source` 为 `usb_videotoolbox`，且帧数大于零。若从源码编译，请准备好 Xcode、Rust、`opus` 和 `pkg-config`。先在仓库根目录执行 `export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"` 和 `cargo build --locked --release --features ios`，再进入 `target/release` 目录执行示例。
+
+**再启用控制。** 在 iPhone 上开启开发者模式，在 Xcode 中配对，用自己的开发团队签名并在同一台手机上运行 `WebDriverAgentRunner` 测试。WDA 通过 XCTest 执行触摸操作。若尚未转发 WDA 端口，可用 `brew install libusbmuxd` 安装 `iproxy`，在另一终端用实际设备标识运行 `iproxy -u YOUR_IPHONE_UDID 8100:8100` 并保持运行。回到原终端，用有 Skydive 权限的账号启动在线会话。
+
+```bash
+curl -fsS http://127.0.0.1:8100/status
+./skyphone login
+./skyphone run --ios --device "$UDID" --ios-video usb \
+  --wda-url http://127.0.0.1:8100 --text "打开设置并向下滚动" --once
+```
+
+在线会话会把屏幕画面发到云端。把 `--text "打开设置并向下滚动" --once` 换成 `--voice` 还会发送 Mac 麦克风音频。按 `Ctrl+C` 停止会话。
+
+**模拟器与 WDA 视频。** 在已启动的模拟器上用 `CODE_SIGNING_ALLOWED=NO` 运行 WDA，执行 `./skyphone run --ios --device YOUR_SIMULATOR_UDID --ios-video wda --dry-run`。WDA 的 MJPEG 端口默认为 `9100`。真机仅在使用 WDA 采集视频时才需额外转发这个端口。
+
+**iPhone 12 真机实测。** 在同一台 iOS 17.6.1 设备上，每种默认配置测两轮，各 24 次竖屏单击。计时从 Mac 开始处理单击指令，到取得测试应用变色后的首个 H.264 视频包，不含模型决策、云端传输和屏幕渲染。
+
+| 默认配置 | 实测帧率 | 点击反馈 P50 | 点击反馈 P95 |
+| --- | ---: | ---: | ---: |
+| 原版 WDA 采集，目标 15 fps | 14.49 fps | 520 ms | 786 ms |
+| 本分支 USB 直采，目标 30 fps | 29.99 fps | 262 ms | 387 ms |
+
+本分支还会复用 WDA 会话，并在屏幕方向稳定时复用屏幕参数。[查看 USB 配置详解与相同目标帧率下的对照测试](../iphone-usb.md)
 
 ---
 

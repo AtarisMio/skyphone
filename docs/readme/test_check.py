@@ -39,12 +39,12 @@ class ReleaseCheck(unittest.TestCase):
             Image.new("RGB", (2, 2), (i, 0, 0)).save(pictures / f"{['android', 'desktop'][i // 2]}-{i}.png")
         self.page = self.root / "README.md"
         pages = [self.page, *(docs / f"README_{lang}.md" for lang in "de es fr ja ko ru zh".split())]
-        self.base = f"{check.REPO}/releases/download/v0.3.1/"
+        self.base = f"{check.REPO}/releases/latest/download/"
         for page in pages:
             prefix = "" if page == self.page else "../../"
             lines = [f"[lang]({prefix}{other.relative_to(self.root)})" for other in pages if page != other]
             lines += [f'[link]({url})' for url in ("https://skyphone.dev", "https://linux.do",
-                                                   check.REPO + "/discussions")]
+                                                   check.UPSTREAM + "/discussions")]
             lines += ['[setup](#one-sentence-setup) · [android](#android)']
             lines += [f'<a id="{key}"></a>' for key in ("one-sentence-setup", "android", "desktop-app", "downloads", "quick-start")]
             lines += [f"![image]({prefix}{img.relative_to(self.root)})" for img in pictures.iterdir()]
@@ -64,8 +64,8 @@ class ReleaseCheck(unittest.TestCase):
         self.run_check()
 
     def test_missing_and_wrong_version(self):
-        apk = self.assets / self.packages[0]
-        apk.rename(apk.with_name(apk.name.replace("0.3.1", "0.2.0")))
+        package = self.assets / self.packages[0]
+        package.rename(package.with_name(package.name.replace("0.3.1", "0.2.0")))
         self.run_check("0.2.0")
         self.sums.unlink()
         self.run_check("SHA256SUMS.txt")
@@ -82,13 +82,17 @@ class ReleaseCheck(unittest.TestCase):
 
     def test_duplicate_and_hidden_links(self):
         body = self.page.read_text()
-        apk = f"[file]({self.base}{self.packages[0]})"
-        self.page.write_text(body + "\n\n" + apk)
+        package = f"[file]({self.base}{self.packages[0]})"
+        self.page.write_text(body + "\n\n" + package)
         self.run_check("extra Counter")
-        self.page.write_text(body.replace(apk, f"`{apk}`"))
+        self.page.write_text(body.replace(package, f"`{package}`"))
         self.run_check("missing Counter")
-        self.page.write_text(body.replace(self.base, self.base.replace("0.3.1", "0.2.0")))
+        self.page.write_text(body.replace(self.base, self.base.replace("latest/download", "download/v0.2.0")))
         self.run_check("missing Counter")
+
+    def test_upstream_download(self):
+        self.page.write_text(self.page.read_text() + f"\n\n[old]({check.UPSTREAM}/releases/latest)")
+        self.run_check("upstream release link")
 
     def test_missing_desktop(self):
         self.page.write_text(self.page.read_text().replace("desktop-2.png", "android-0.png"))
@@ -107,7 +111,7 @@ class ReleaseCheck(unittest.TestCase):
 
     def test_offline_direct_and_index_links(self):
         body = self.page.read_text()
-        tag = f"[release]({check.REPO}/releases/tag/v0.3.1)"
+        tag = f"[release]({check.REPO}/releases/latest)"
         self.page.write_text(body + "\n\n" + tag)
         direct = subprocess.run([sys.executable, self.script, "0.3.1"], capture_output=True, text=True)
         self.assertNotEqual(direct.returncode, 0)  # other locales still lack the tag link

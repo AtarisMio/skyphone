@@ -1,4 +1,5 @@
-"""Check the full release inventory before uploading to a GitHub draft."""
+"""Stage and checksum signed releases or automated desktop builds."""
+import argparse
 import hashlib
 import json
 import os
@@ -35,11 +36,7 @@ def inventory(v):
     }
 
 
-def prepare(raw, out, repo, tag):
-    v = version()
-    if tag != f"v{v}":
-        raise ValueError("Tag and package versions disagree")
-    assets = inventory(v)
+def stage(raw, out, assets):
     files = [p for p in raw.rglob("*") if p.is_file()]
     if sorted(p.name for p in files) != sorted(assets):
         raise ValueError(f"Unexpected, duplicate or missing assets: {files}")
@@ -53,7 +50,20 @@ def prepare(raw, out, repo, tag):
         for name in assets:
             digest = hashlib.sha256((out / name).read_bytes()).hexdigest()
             print(digest, name, sep="  ", file=manifest)
-    assets[sums] = "SHA-256 checksums / 校验和"
+
+
+def stage_desktop(raw, out):
+    assets = inventory(version())
+    stage(raw, out, [name for name in assets if not name.endswith(".apk")])
+
+
+def prepare(raw, out, repo, tag):
+    v = version()
+    if tag != f"v{v}":
+        raise ValueError("Tag and package versions disagree")
+    assets = inventory(v)
+    stage(raw, out, assets)
+    assets["SHA256SUMS.txt"] = "SHA-256 checksums / 校验和"
     base = f"https://github.com/{repo}/releases/download/{tag}"
     links = [f"[{label}]({base}/{name})" for name, label in assets.items()]
     notes = Path("scripts/release/notes.md").read_text()
@@ -64,5 +74,10 @@ def prepare(raw, out, repo, tag):
 
 
 if __name__ == "__main__":
-    print(prepare(Path("release-raw"), Path("release-assets"),
-                  os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF_NAME"]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--desktop", action="store_true", help="package desktop apps and CLIs only")
+    raw, out = Path("release-raw"), Path("release-assets")
+    if parser.parse_args().desktop:
+        stage_desktop(raw, out)
+    else:
+        print(prepare(raw, out, os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF_NAME"]))

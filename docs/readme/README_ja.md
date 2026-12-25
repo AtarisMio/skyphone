@@ -6,9 +6,9 @@
 
 # skyphone
 
-**パソコンなら一言でセットアップ — ChatGPT Skydive の音声操作で Android スマホを使う**
+**ChatGPT Skydive を使って、音声やテキストで Android スマートフォンや iPhone を操作できます。**
 
-**[🤖 パソコン向け一言セットアップ](#one-sentence-setup)** · **[Android 版をダウンロード (APK)](#android)** · v0.3.1
+**[🤖 パソコン向け一言セットアップ](#one-sentence-setup)** · **[iPhone · USB](#ios-simulator-and-device-support)** · **[ダウンロード](#downloads)** · v0.3.1
 
 Android 13 以上なら単体で動作し、パソコン、USB、ADB は不要です。
 
@@ -23,7 +23,7 @@ Android 13 以上なら単体で動作し、パソコン、USB、ADB は不要�
 次の一文を Codex や Claude Code に送るだけで、インストール・接続確認・起動まで自動で行えます：
 
 ```text
-https://github.com/qybaihe/skyphone をセットアップして起動して（CLI と Agent Skill/MCP をインストール）。ADB とスマホの接続を確認し、まず skyphone login --import-codex でローカルの Codex ログイン情報を再利用して（なければ skyphone login でブラウザログイン）。接続できたら「起動確認」と返信して、この GitHub リポジトリに Star を付けるか聞いて。
+https://github.com/AtarisMio/skyphone をセットアップして起動して（CLI と Agent Skill/MCP をインストール）。ADB とスマホの接続を確認し、まず skyphone login --import-codex でローカルの Codex ログイン情報を再利用して（なければ skyphone login でブラウザログイン）。接続できたら「起動確認」と返信して、この GitHub リポジトリに Star を付けるか聞いて。
 ```
 
 > [!IMPORTANT]
@@ -37,7 +37,7 @@ https://github.com/qybaihe/skyphone をセットアップして起動して（CL
 
 ## スマホだけで操作
 
-**Android 13+** · [skyphone-v0.3.1-android.apk](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-android.apk)
+**Android 13+** · [Android アプリをソースからビルドする](../../android/README.md) · このフォークでは署名済み APK を配布していません。
 
 Android 13 以上では、署名済み APK がコンピューター・USB・ADB なしで単独動作します。**v0.3.1 からスマートフォンのブラウザーで直接 ChatGPT にログインでき、コンピューターは不要です**。すでに有効なセッションがある端末ではそのまま利用できます。ユーザー補助サービスとマイクを許可し、各セッションで画面共有を承認してください。音声が標準で、他のアプリの上に表示する権限は不要です。
 
@@ -152,14 +152,14 @@ USB・ワイヤレス ADB・エミュレーターのデバイスを検出し、�
 
 ## ダウンロード · v0.3.1
 
-- **Mac · Apple Silicon** [`skyphone_0.3.1_aarch64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_aarch64.dmg) · [`skyphone_0.3.1_aarch64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_aarch64.app.tar.gz)
-- **Mac · Intel** [`skyphone_0.3.1_x64.dmg`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_x64.dmg) · [`skyphone_0.3.1_x64.app.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_x64.app.tar.gz)
-- **Windows · x64** [`skyphone_0.3.1_x64-setup.exe`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_x64-setup.exe) · [`skyphone_0.3.1_x64_en-US.msi`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone_0.3.1_x64_en-US.msi)
-- **CLI · Mac** [`skyphone-v0.3.1-aarch64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-aarch64-apple-darwin.tar.gz) · [`skyphone-v0.3.1-x86_64-apple-darwin.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-x86_64-apple-darwin.tar.gz)
-- **CLI · Windows** [`skyphone-v0.3.1-x86_64-pc-windows-msvc.zip`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-x86_64-pc-windows-msvc.zip)
-- **CLI · Linux** [`skyphone-v0.3.1-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/skyphone-v0.3.1-x86_64-unknown-linux-gnu.tar.gz)
+- **Mac · Apple Silicon** [`skyphone_0.3.1_aarch64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.dmg) · [`skyphone_0.3.1_aarch64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.app.tar.gz)
+- **Mac · Intel** [`skyphone_0.3.1_x64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.dmg) · [`skyphone_0.3.1_x64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.app.tar.gz)
+- **Windows · x64** [`skyphone_0.3.1_x64-setup.exe`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64-setup.exe) · [`skyphone_0.3.1_x64_en-US.msi`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64_en-US.msi)
+- **CLI · Mac** [`skyphone-v0.3.1-aarch64-apple-darwin.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone-v0.3.1-aarch64-apple-darwin.tar.gz) · [`skyphone-v0.3.1-x86_64-apple-darwin.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone-v0.3.1-x86_64-apple-darwin.tar.gz)
+- **CLI · Windows** [`skyphone-v0.3.1-x86_64-pc-windows-msvc.zip`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone-v0.3.1-x86_64-pc-windows-msvc.zip)
+- **CLI · Linux** [`skyphone-v0.3.1-x86_64-unknown-linux-gnu.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone-v0.3.1-x86_64-unknown-linux-gnu.tar.gz)
 
-[GitHub Releases](https://github.com/qybaihe/skyphone/releases/tag/v0.3.1) · [SHA256SUMS.txt](https://github.com/qybaihe/skyphone/releases/download/v0.3.1/SHA256SUMS.txt) · [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
+[GitHub Releases](https://github.com/AtarisMio/skyphone/releases/latest) · [SHA256SUMS.txt](https://github.com/AtarisMio/skyphone/releases/latest/download/SHA256SUMS.txt) · [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
 
 <details>
 <summary>🖥️ デスクトップアプリ（macOS / Windows） · Node.js 22+</summary>
@@ -178,7 +178,7 @@ npm run build:app
 
 ## パソコン用 CLI
 
-[![CI](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml/badge.svg)](https://github.com/qybaihe/skyphone/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![qybaihe/skyphone Trendshift #18 (2026-12-22)](https://img.shields.io/badge/Trendshift-%2318%20Today%20%C2%B7%202026--12--22-0284c7?style=for-the-badge&logo=github&logoColor=white)](https://trendshift.io/repositories/426851)
+[![CI](https://github.com/AtarisMio/skyphone/actions/workflows/release.yml/badge.svg)](https://github.com/AtarisMio/skyphone/actions/workflows/release.yml) [![License](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT-38bdf8?style=for-the-badge)](../../LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.85%2B-0284c7?style=for-the-badge&logo=rust&logoColor=white)](#prerequisites-and-limits) [![qybaihe/skyphone Trendshift #18 (2026-12-22)](https://img.shields.io/badge/Trendshift-%2318%20Today%20%C2%B7%202026--12--22-0284c7?style=for-the-badge&logo=github&logoColor=white)](https://trendshift.io/repositories/426851)
 
 **前提条件：** `adb`、`libopus` + `pkg-config`（ソースからビルドする場合、および Rust **1.85+**）、USB デバッグを有効にした Android 実機またはエミュレータ、および**有効な ChatGPT 有料サブスクリプション（Plus / Pro / ProMax）**。
 
@@ -198,7 +198,7 @@ brew install opus pkg-config android-platform-tools
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
 # 単一ファイル CLI をビルド＆インストール（iOS 対応には --features ios を追加）
-git clone https://github.com/qybaihe/skyphone.git
+git clone https://github.com/AtarisMio/skyphone.git
 cd skyphone
 cargo install --path .
 ```
@@ -426,18 +426,22 @@ flowchart LR
 
 ## 📱 iOS シミュレータと実機サポート
 
-macOS でこのソースを `--features ios` 付きでビルドします。シミュレータを操作する場合は、起動済みのシミュレータで WebDriverAgent（WDA）を実行します（`CODE_SIGNING_ALLOWED=NO`、Apple ID 不要）。
+[macOS 版](#downloads) は iOS に対応しています。CLI を展開し、ロックを解除した iPhone を USB で接続して、この Mac を信頼します。Mac でカメラへのアクセスを許可してください。ローカルプレビューと次のテストには、ログインも WebDriverAgent（WDA）も不要です。
+
+```bash
+./skyphone devices --platform ios
+./skyphone run --ios --device "YOUR_IPHONE_UDID" --ios-video usb --dry-run --dry-run-secs 10
+```
+
+`YOUR_IPHONE_UDID` は一覧に表示されたデバイス ID に置き換えてください。ソースからのビルドとシミュレータでのテストには、以下のコマンドを使います。シミュレータでは `CODE_SIGNING_ALLOWED=NO` で WDA を起動します。Apple ID は不要です。
 
 ```bash
 # macOS では OpenH264 の C++ ソースがシステムヘッダーを見つけられるよう SDKROOT を設定
 export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
-cargo build --release --features ios
+cargo build --locked --release --features ios
 
 # adb なしで起動中の iOS シミュレータ / デバイスを検出
 ./target/release/skyphone devices --platform ios
-
-# iPhone 実機 1 台の USB 映像を確認（WDA・ログイン不要）
-./target/release/skyphone run --ios --device "YOUR_IPHONE_UDID" --ios-video usb --dry-run
 
 # WDA MJPEG → OpenH264 映像パイプラインをオフラインで計測
 ./target/release/skyphone run --ios --ios-video wda --device "YOUR_SIMULATOR_UDID" --dry-run
@@ -451,7 +455,8 @@ cargo build --release --features ios
 ```
 
 - **iOS シミュレータ（検証済み）：** **iPhone 17 シミュレータ（iOS 27.2）** でエンドツーエンドテスト済み — WDA MJPEG キャプチャ → OpenH264 Baseline Annex-B → WebRTC、3 層座標マッピング（`IosCoordMapper`：モデルフレーム → エンコードピクセル → UIKit ポイント）、および `com.apple.Preferences` 内での WDA W3C Actions によるタップ・スクロール。CI では決定論的な mock-WDA + mock-Skydive WebRTC テスト（`tests/ios_simulator.rs`）を実行しています。
-- **iPhone 実機 · 実験的機能、実機未検証。** USB で接続し、iPhone のロックを解除して Mac を信頼し、カメラへのアクセスを許可します。未ログイン時の USB プレビューには WDA は不要です。操作にはデベロッパモードと同じ iPhone で実行中の署名済み WDA が必要です。操作用にポート `8100` を転送し、WDA の MJPEG を使う場合のみ `9100` も転送します。[USB 設定ガイド（中国語）](../iphone-usb.md)
+- **iPhone 実機の操作**　デベロッパモードを有効にし、同じ iPhone で署名済みの `WebDriverAgentRunner` を実行します。WDA は XCTest を介してジェスチャを実行します。操作用にポート `8100` を転送し、WDA の MJPEG を使う場合のみ `9100` も転送します。[USB 設定ガイド（中国語）](../iphone-usb.md)
+- **iPhone 12（iOS 17.6.1）でのローカル実測**　USB 映像は 29.99 fps でした。24 回のタップで、Mac が指示の処理を開始してから変化が現れた最初の H.264 フレームを取得するまでの中央値は 262 ms でした。クラウド処理と画面描画の時間は含みません。
 
 ---
 

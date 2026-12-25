@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from android_login import fingerprint, source_registration
-from prepare import inventory, version
+from prepare import inventory, stage_desktop, version
 from publish import publish
 
 
@@ -47,6 +47,24 @@ class ReleaseTest(unittest.TestCase):
         self.env = dict(ANDROID_BROWSER_LOGIN="true",
                         GITHUB_REPOSITORY="owner/project", GITHUB_REF_NAME=self.tag,
                         GITHUB_SHA=self.sha, DRAFT_ID="123", APK_SHA256=self.assets[0]["digest"][7:])
+
+    def test_desktop_inventory_and_checksums(self):
+        out = Path("release-assets")
+        stage_desktop(self.raw, out)
+        names = list(inventory(self.version))[1:]
+        self.assertEqual({p.name for p in out.iterdir()}, {*names, "SHA256SUMS.txt"})
+        self.assertEqual((out / "SHA256SUMS.txt").read_text().splitlines(), [
+            f"{hashlib.sha256((out / name).read_bytes()).hexdigest()}  {name}" for name in names])
+
+    def test_desktop_rejects_incomplete_or_mixed_artifacts(self):
+        apk = self.raw / self.apk
+        apk.write_bytes(b"not a signed release")
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            stage_desktop(self.raw, Path("out"))
+        apk.unlink()
+        next(self.raw.glob("*.dmg")).unlink()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            stage_desktop(self.raw, Path("out"))
 
     def asset(self, name):
         content = name.encode() if name == self.apk else (Path("release-assets") / name).read_bytes()

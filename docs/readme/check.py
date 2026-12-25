@@ -16,14 +16,14 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-REPO = "https://github.com/qybaihe/skyphone"
+REPO = "https://github.com/AtarisMio/skyphone"
+UPSTREAM = "https://github.com/qybaihe/skyphone"
 SUMS = "SHA256SUMS.txt"
 
 
 def inventory(v):
     # Keep in checksum order, independently of the release packager.
     return [
-        f"skyphone-v{v}-android.apk",
         f"skyphone_{v}_aarch64.dmg",
         f"skyphone_{v}_aarch64.app.tar.gz",
         f"skyphone_{v}_x64.dmg",
@@ -114,7 +114,7 @@ def main():
     if args.assets:
         verify_assets(args.assets, packages)
     names = [*packages, SUMS]
-    downloads = Counter(f"{REPO}/releases/download/v{v}/{name}" for name in names)
+    downloads = Counter(f"{REPO}/releases/latest/download/{name}" for name in names)
     root = Path(__file__).resolve().parents[2]
     english = root / "README.md"
     pages = {english, *(root / "docs/readme").glob("README_*.md")}
@@ -150,7 +150,7 @@ def main():
         for url in links:
             if url.startswith("#"):
                 check(url[1:] in anchors, url)
-        check({"https://skyphone.dev", "https://linux.do", REPO + "/discussions"} <= set(refs.links),
+        check({"https://skyphone.dev", "https://linux.do", UPSTREAM + "/discussions"} <= set(refs.links),
               "missing community link")
         check(root / "docs/assets/logo.svg" in images, "missing logo")
         order = ("one-sentence-setup", "android", "desktop-app", "downloads", "quick-start")
@@ -164,19 +164,21 @@ def main():
         check(not re.search(r'(?:app-(?:connected|signin|idle)\.png|hero(?:-dark)?\.svg)', body),
               "old artwork")
         check(set(re.findall(r'skyphone[-_]v?(\d+\.\d+\.\d+)', body)) == {v}, "version mismatch")
+        check(not any(url.startswith(UPSTREAM + "/releases") for url in refs.links),
+              "upstream release link")
         release_links = Counter(url for url in refs.links if url.startswith(REPO + "/releases/"))
-        tag_count = release_links.pop(f"{REPO}/releases/tag/v{v}", 0)
+        latest_count = release_links.pop(f"{REPO}/releases/latest", 0)
         if args.released:
-            check(tag_count <= 1 and release_links == downloads,
+            check(latest_count <= 1 and release_links == downloads,
                   f"missing {downloads - release_links}, extra {release_links - downloads}")
             for platform in ("android", "desktop"):
                 screens = {path.stem.removesuffix("-dark").removesuffix("-light")
                            for path in images if path.name.startswith(platform + "-")}
                 check(len(screens) >= 2, f"expected two distinct {platform} screens")
-        elif release_links or tag_count:
+        elif release_links or latest_count:
             # Direct release links are checked offline without package hashes until
             # --released --assets is available.
-            check(tag_count == 1 and release_links == downloads,
+            check(latest_count == 1 and release_links == downloads,
                   f"missing {downloads - release_links}, extra {release_links - downloads}")
         else:
             check(REPO + "/releases" in refs.links, "use release index only")
