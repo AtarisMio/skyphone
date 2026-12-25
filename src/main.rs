@@ -28,6 +28,8 @@ use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    #[cfg(all(feature = "ios", target_os = "macos"))]
+    skyphone::ios::usb::dispatch_capture_worker();
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
         EnvFilter::new(
             "skyphone=info,webrtc=error,webrtc_ice=error,webrtc_sctp=error,webrtc_srtp=error,\
@@ -643,6 +645,7 @@ async fn run_ios_cli(
     let wda_url = args
         .wda_url
         .unwrap_or_else(skyphone::ios::discovery::default_wda_url);
+    let multiple = requested.len() > 1;
     let has_text = args.text.is_some();
     let tasks = requested.into_iter().map(|udid| {
         let dev = devices
@@ -651,14 +654,19 @@ async fn run_ios_cli(
             .cloned()
             .ok_or_else(|| anyhow::anyhow!("iOS device '{udid}' is not online"));
         let dev = dev?;
+        let video = dev.video_source(args.ios_video, &wda_url)?;
+        if multiple && !args.dry_run && video == skyphone::cli::IosVideo::Usb {
+            anyhow::bail!("Use one USB iPhone per session with its own --wda-url to keep video and touch on the same device");
+        }
         let opts = IosSessionOptions {
+            video,
             udid: dev.udid,
             is_simulator: dev.is_simulator,
             device_name: format!("{} ({})", dev.name, dev.model),
             wda_url: wda_url.clone(),
             mjpeg_url: None,
             max_long_edge: args.max_long_edge,
-            fps: args.fps.unwrap_or(15),
+            fps: args.fps.unwrap_or_else(|| video.default_fps()),
             bitrate: args.bitrate.unwrap_or(2_000_000),
             platform: args.platform.clone(),
             reasoning: args.reasoning.as_str().to_owned(),

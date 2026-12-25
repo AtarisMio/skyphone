@@ -7,13 +7,14 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use bytes::Bytes;
 use serde::Serialize;
-use tokio::sync::{mpsc, Mutex, Notify};
+use tokio::sync::{broadcast, mpsc, Mutex, Notify};
 use webrtc::media::Sample;
 use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
 use webrtc::rtp_transceiver::rtp_codec::RTPCodecType;
 
 use crate::adapter::AdapterFrame;
 use crate::auth::{ensure_valid_credentials, DEFAULT_TOKEN_URL};
+use crate::cli::IosVideo;
 use crate::geometry::{GeometrySnapshot, GeometryTracker};
 use crate::media::audio::{MicrophoneCapture, OpusVoipEncoder};
 use crate::media::webrtc::{create_peer_and_offer_with_codec, RtcpStats};
@@ -31,6 +32,7 @@ use super::video::{IosFrameSource, IosH264Encoder, IosStreamMetrics};
 use super::wda::WdaClient;
 
 pub struct IosSessionOptions {
+    pub video: IosVideo,
     pub udid: String,
     pub is_simulator: bool,
     pub device_name: String,
@@ -65,13 +67,14 @@ impl IosSessionOptions {
         sd_url: impl Into<String>,
     ) -> Self {
         Self {
+            video: IosVideo::Wda,
             udid: udid.into(),
             is_simulator,
             device_name: "iPhone".to_owned(),
             wda_url: super::discovery::default_wda_url(),
             mjpeg_url: None,
             max_long_edge: 1056,
-            fps: 15,
+            fps: IosVideo::Wda.default_fps(),
             bitrate: 2_000_000,
             platform: "macos".to_owned(),
             reasoning: "low".to_owned(),
@@ -96,6 +99,7 @@ impl IosSessionOptions {
 impl Clone for IosSessionOptions {
     fn clone(&self) -> Self {
         Self {
+            video: self.video,
             udid: self.udid.clone(),
             is_simulator: self.is_simulator,
             device_name: self.device_name.clone(),
@@ -127,6 +131,7 @@ impl Clone for IosSessionOptions {
 impl std::fmt::Debug for IosSessionOptions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("IosSessionOptions")
+            .field("video", &self.video)
             .field("udid", &self.udid)
             .field("is_simulator", &self.is_simulator)
             .field("device_name", &self.device_name)
@@ -155,47 +160,15 @@ pub struct IosDryRunReport {
     pub device_name: String,
     pub video_width: u32,
     pub video_height: u32,
-    pub points_width: f64,
-    pub points_height: f64,
-    pub scale: f64,
+    pub points_width: Option<f64>,
+    pub points_height: Option<f64>,
+    pub scale: Option<f64>,
     pub frames: u64,
     pub elapsed_secs: f64,
     pub fps: f64,
     pub avg_capture_ms: f64,
     pub avg_encode_ms: f64,
     pub source: String,
-}
-
-struct IosVideoFeed {
-    latest: Option<(Bytes, Duration)>,
-    last_idr: Option<Bytes>,
-    seq: u64,
-    frames: u64,
-}
-
-struct IosSharedVideo {
-    feed: Mutex<IosVideoFeed>,
-    notify: Notify,
-    force_seq: AtomicU64,
-    keyframe_requested: AtomicBool,
-    stop: AtomicBool,
-}
-
-impl IosSharedVideo {
-    fn new() -> Arc<Self> {
-        Arc::new(Self {
-            feed: Mutex::new(IosVideoFeed {
-                latest: None,
-                last_idr: None,
-                seq: 0,
-                frames: 0,
-            }),
-            notify: Notify::new(),
-            force_seq: AtomicU64::new(0),
-            keyframe_requested: AtomicBool::new(true),
-            stop: AtomicBool::new(false),
-        })
-    }
 }
 
 /// Resolves current screen geometry from WDA when reachable, otherwise from `simctl` PNG headers.
@@ -213,162 +186,228 @@ pub async fn probe_screen_geometry(
         if let Some((w, h)) = png_dimensions(&png) {
             let (pw, ph) = if w > h { (h, w) } else { (w, h) };
             let scale = infer_scale(pw, ph, "");
-            return Ok(IosScreenGeometry::portrait(pw, ph, scale));
+            let screen = IosScreenGeometry::portrait(pw, ph, scale);
+            return Ok(if w > h {
+                screen.with_orientation(super::IosOrientation::LandscapeLeft)
+            } else {
+                screen
+            });
         }
     }
-    anyhow::bail!(
-        "unable to determine iOS screen geometry for {udid}: WebDriverAgent at {} failed ({wda_err:#}) and simctl fallback failed",
-        wda.base_url
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn spawn_ios_video_pipeline(
-    shared: Arc<IosSharedVideo>,
-    geometry: Arc<GeometryTracker>,
-    screen: Arc<Mutex<IosScreenGeometry>>,
-    mut source: IosFrameSource,
-    wda: WdaClient,
-    max_long_edge: u32,
-    fps: u32,
-    bitrate: u32,
-    metrics: Arc<Mutex<IosStreamMetrics>>,
-    observer: Option<Arc<dyn crate::skydive::SessionObserver>>,
-    mut stop_rx: Option<tokio::sync::watch::Receiver<bool>>,
-) -> tokio::task::JoinHandle<Result<()>> {
-    tokio::spawn(async move {
-        let encode_cfg = (max_long_edge, fps, bitrate);
-        let mut encoder = tokio::task::spawn_blocking(move || {
-            IosH264Encoder::new(encode_cfg.0, encode_cfg.1, encode_cfg.2)
-        })
-        .await??;
-
-        while !shared.stop.load(Ordering::SeqCst) {
-            if stop_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update()) {
-                break;
-            }
-            let next = source.next_image();
-            tokio::pin!(next);
-            let stopped = stop_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update());
-            let image = async {
-                if stopped {
-                    return Ok(None);
-                }
-                match stop_rx.as_mut() {
-                    Some(rx) => {
-                        tokio::select! {
-                            res = &mut next => res,
-                            _ = rx.changed() => Ok(None),
-                        }
-                    }
-                    None => next.await,
-                }
-            };
-            let Some((img_bytes, capture_dur, source_name)) = image.await? else {
-                break;
-            };
-            if let Some(obs) = &observer {
-                obs.on_preview_image(&img_bytes, img_bytes.starts_with(&[0xFF, 0xD8]));
-            }
-            let force_idr = shared.keyframe_requested.swap(false, Ordering::SeqCst);
-            let t_enc = Instant::now();
-            let (returned_encoder, encode_res) = tokio::task::spawn_blocking(move || {
-                if force_idr {
-                    encoder.request_keyframe();
-                }
-                let res = encoder.encode_image(&img_bytes);
-                (encoder, res)
-            })
-            .await?;
-            encoder = returned_encoder;
-            let events = match encode_res {
-                Ok(events) => events,
-                Err(e) => {
-                    tracing::warn!("iOS frame encode failed: {e}");
-                    continue;
-                }
-            };
-            let encode_dur = t_enc.elapsed();
-            let frame_dur = Duration::from_secs_f64(1.0 / fps.max(1) as f64);
-
-            for ev in events {
-                match ev {
-                    AdapterFrame::StreamMeta { width, height } => {
-                        geometry.update_video_size(width, height);
-                        if let Ok(next_geo) = wda.screen_metrics().await {
-                            *screen.lock().await = next_geo;
-                        }
-                    }
-                    AdapterFrame::VideoConfig { .. } => {}
-                    AdapterFrame::VideoFrame { keyframe, data, .. } => {
-                        let mut feed = shared.feed.lock().await;
-                        if keyframe {
-                            feed.last_idr = Some(data.clone());
-                        }
-                        feed.latest = Some((data, frame_dur));
-                        feed.seq += 1;
-                        feed.frames += 1;
-                    }
-                    _ => {}
-                }
-            }
-            {
-                let mut m = metrics.lock().await;
-                m.frames_captured += 1;
-                m.frames_encoded += 1;
-                m.total_capture_ms += capture_dur.as_secs_f64() * 1000.0;
-                m.total_encode_ms += encode_dur.as_secs_f64() * 1000.0;
-                m.last_capture_ms = capture_dur.as_secs_f64() * 1000.0;
-                m.last_encode_ms = encode_dur.as_secs_f64() * 1000.0;
-                m.source = source_name.to_owned();
-            }
-            shared.notify.notify_waiters();
-        }
-        Ok(())
+    Err(wda_err).with_context(|| {
+        format!(
+            "Cannot read screen geometry for {udid}. Check WebDriverAgent at {}",
+            wda.base_url
+        )
     })
 }
 
-/// Measures live iOS capture + H.264 encode FPS and latency without contacting Skydive.
+struct VideoFrame {
+    size: (u32, u32),
+    data: Bytes,
+    keyframe: bool,
+    source: &'static str,
+    capture: Duration,
+    encode: Duration,
+}
+
+impl VideoFrame {
+    fn record(&self, metrics: &mut IosStreamMetrics) {
+        metrics.frames_captured += 1;
+        metrics.frames_encoded += 1;
+        metrics.last_capture_ms = self.capture.as_secs_f64() * 1000.0;
+        metrics.last_encode_ms = self.encode.as_secs_f64() * 1000.0;
+        metrics.total_capture_ms += metrics.last_capture_ms;
+        metrics.total_encode_ms += metrics.last_encode_ms;
+        metrics.source = self.source.to_owned();
+    }
+}
+
+enum VideoInput {
+    #[cfg(target_os = "macos")]
+    Usb(super::usb::UsbStream),
+    Wda {
+        source: IosFrameSource,
+        encoder: Option<Box<IosH264Encoder>>,
+    },
+}
+
+impl VideoInput {
+    fn start(opts: &IosSessionOptions, wda: &WdaClient) -> Result<Self> {
+        match opts.video {
+            #[cfg(target_os = "macos")]
+            IosVideo::Usb => Ok(Self::Usb(super::usb::UsbStream::start(opts)?)),
+            #[cfg(not(target_os = "macos"))]
+            IosVideo::Usb => anyhow::bail!("USB iPhone screen capture requires macOS"),
+            IosVideo::Wda => Ok(Self::Wda {
+                source: IosFrameSource::new(&opts.udid, opts.is_simulator, wda.clone(), opts.fps),
+                encoder: Some(Box::new(IosH264Encoder::new(
+                    opts.max_long_edge,
+                    opts.fps,
+                    opts.bitrate,
+                )?)),
+            }),
+        }
+    }
+
+    async fn next(
+        &mut self,
+        force_idr: bool,
+        observer: Option<&dyn crate::skydive::SessionObserver>,
+    ) -> Result<VideoFrame> {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::Usb(stream) => {
+                let started = Instant::now();
+                let frame = stream.next_frame(force_idr).await?;
+                let capture = started.elapsed();
+                if let Some(obs) = observer {
+                    obs.on_encoded_frame(crate::skydive::EncodedVideoFrame {
+                        codec: VideoCodec::H264,
+                        keyframe: frame.keyframe,
+                        data: frame.data.clone(),
+                    });
+                }
+                Ok(VideoFrame {
+                    size: frame.size,
+                    data: frame.data,
+                    keyframe: frame.keyframe,
+                    source: "usb_videotoolbox",
+                    capture,
+                    // The worker hands us encoded packets. No Rust re-encode.
+                    encode: Duration::ZERO,
+                })
+            }
+            Self::Wda { source, encoder } => loop {
+                let (image, capture, name) = source.next_image().await?.context("iOS video EOF")?;
+                if let Some(obs) = observer {
+                    obs.on_preview_image(&image, image.starts_with(&[0xff, 0xd8]));
+                }
+                let started = Instant::now();
+                let mut enc = encoder.take().unwrap();
+                let (returned, events) = tokio::task::spawn_blocking(move || {
+                    if force_idr {
+                        enc.request_keyframe();
+                    }
+                    let events = enc.encode_image(&image);
+                    (enc, events)
+                })
+                .await?;
+                let size = returned.current_size();
+                *encoder = Some(returned);
+                for event in events? {
+                    if let AdapterFrame::VideoFrame { keyframe, data, .. } = event {
+                        return Ok(VideoFrame {
+                            size: size.expect("encoded iOS frame without dimensions"),
+                            keyframe,
+                            data,
+                            source: name,
+                            capture,
+                            encode: started.elapsed(),
+                        });
+                    }
+                }
+                // OpenH264 may skip frames to stay within its bitrate target.
+            },
+        }
+    }
+}
+
+struct IosPipeline {
+    frames: broadcast::Sender<(Bytes, bool)>,
+    keyframe_requested: Arc<AtomicBool>,
+    geometry: Arc<GeometryTracker>,
+    metrics: Arc<Mutex<IosStreamMetrics>>,
+    task: tokio::task::JoinHandle<Result<()>>,
+}
+
+impl Drop for IosPipeline {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl IosPipeline {
+    async fn start(opts: &IosSessionOptions, wda: &WdaClient) -> Result<Self> {
+        let mut input = VideoInput::start(opts, wda)?;
+        let observer = opts.observer.clone();
+        // No remote session or input until the selected phone produces video.
+        let first = input.next(true, observer.as_deref()).await?;
+        let geometry =
+            GeometryTracker::new(GeometrySnapshot::passthrough(first.size.0, first.size.1));
+        // Keep H.264 reference frames in order, with a bounded latency budget.
+        let frames = broadcast::Sender::new(4);
+        let keyframe_requested = Arc::new(AtomicBool::new(false));
+        let metrics = Arc::new(Mutex::new(IosStreamMetrics::default()));
+        let task = {
+            let geometry = geometry.clone();
+            let frames = frames.clone();
+            let keyframe_requested = keyframe_requested.clone();
+            let metrics = metrics.clone();
+            tokio::spawn(async move {
+                let mut frame = first;
+                loop {
+                    let (w, h) = frame.size;
+                    let prev = geometry.load();
+                    if (prev.video_w, prev.video_h) != (w, h) {
+                        geometry.update_video_size(w, h);
+                    }
+                    frame.record(&mut *metrics.lock().await);
+                    // No WebRTC subscriber during local preview or handshake.
+                    let _ = frames.send((frame.data, frame.keyframe));
+                    let idr = keyframe_requested.swap(false, Ordering::Relaxed);
+                    frame = input.next(idr, observer.as_deref()).await?;
+                }
+            })
+        };
+        Ok(Self {
+            frames,
+            keyframe_requested,
+            geometry,
+            metrics,
+            task,
+        })
+    }
+}
+
+/// Measure capture locally. USB needs neither a WDA session nor an account.
 pub async fn dry_run_ios(opts: &IosSessionOptions, duration_secs: f64) -> Result<IosDryRunReport> {
-    let wda = WdaClient::new(&opts.wda_url, opts.mjpeg_url.clone()).with_video_tuning(opts.fps, 40);
-    let screen = probe_screen_geometry(&wda, &opts.udid, opts.is_simulator).await?;
-    let (vw, vh) = screen.stream_size(opts.max_long_edge);
-    let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(vw, vh));
-    let shared = IosSharedVideo::new();
-    let metrics = Arc::new(Mutex::new(IosStreamMetrics::default()));
-    let source = IosFrameSource::new(&opts.udid, opts.is_simulator, wda.clone(), opts.fps);
-    let pipeline = spawn_ios_video_pipeline(
-        Arc::clone(&shared),
-        geometry,
-        Arc::new(Mutex::new(screen)),
-        source,
-        wda,
-        opts.max_long_edge,
-        opts.fps,
-        opts.bitrate,
-        Arc::clone(&metrics),
-        None,
-        None,
+    anyhow::ensure!(
+        duration_secs.is_finite() && duration_secs > 0.0,
+        "invalid iOS dry-run duration"
     );
-    let secs = duration_secs.clamp(1.0, 30.0);
-    let t0 = Instant::now();
-    tokio::time::sleep(Duration::from_secs_f64(secs)).await;
-    shared.stop.store(true, Ordering::SeqCst);
-    pipeline.abort();
-    let elapsed = t0.elapsed().as_secs_f64();
-    let m = metrics.lock().await.clone();
-    let (pt_w, pt_h) = screen.oriented_points();
+    let wda = WdaClient::new(&opts.wda_url, opts.mjpeg_url.clone()).with_video_tuning(opts.fps, 40);
+    let screen = match opts.video {
+        IosVideo::Wda => Some(probe_screen_geometry(&wda, &opts.udid, opts.is_simulator).await?),
+        IosVideo::Usb => None,
+    };
+    let mut input = VideoInput::start(opts, &wda)?;
+    // Don't count the one-time camera permission prompt, discovery or warmup.
+    let mut size = input.next(true, None).await?.size;
+    let mut m = IosStreamMetrics::default();
+    let started = tokio::time::Instant::now();
+    let deadline = started + Duration::from_secs_f64(duration_secs.clamp(1.0, 30.0));
+    while let Ok(result) = tokio::time::timeout_at(deadline, input.next(false, None)).await {
+        let frame = result?;
+        size = frame.size;
+        frame.record(&mut m);
+    }
+    anyhow::ensure!(
+        m.frames_encoded > 0,
+        "no new frames received during iOS dry run"
+    );
+    let elapsed = started.elapsed().as_secs_f64();
     Ok(IosDryRunReport {
         udid: opts.udid.clone(),
         device_name: opts.device_name.clone(),
-        video_width: vw,
-        video_height: vh,
-        points_width: pt_w,
-        points_height: pt_h,
-        scale: screen.scale,
+        video_width: size.0,
+        video_height: size.1,
+        points_width: screen.map(|s| s.oriented_points().0),
+        points_height: screen.map(|s| s.oriented_points().1),
+        scale: screen.map(|s| s.scale),
         frames: m.frames_encoded,
         elapsed_secs: elapsed,
-        fps: m.frames_encoded as f64 / elapsed.max(0.001),
+        fps: m.frames_encoded as f64 / elapsed,
         avg_capture_ms: m.avg_capture_ms(),
         avg_encode_ms: m.avg_encode_ms(),
         source: m.source,
@@ -387,47 +426,31 @@ pub async fn run_local_ios_preview(mut opts: IosSessionOptions) -> Result<IosSes
         obs.on_phase(crate::skydive::SessionPhase::Connecting);
     }
     let wda = WdaClient::new(&opts.wda_url, opts.mjpeg_url.clone()).with_video_tuning(opts.fps, 40);
-    let screen_geo = probe_screen_geometry(&wda, &opts.udid, opts.is_simulator).await?;
-    let (vw, vh) = screen_geo.stream_size(opts.max_long_edge);
-    let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(vw, vh));
-    let shared = IosSharedVideo::new();
-    let metrics = Arc::new(Mutex::new(IosStreamMetrics::default()));
-    let screen = Arc::new(Mutex::new(screen_geo));
-    let source = IosFrameSource::new(&opts.udid, opts.is_simulator, wda.clone(), opts.fps);
-    let pipeline = spawn_ios_video_pipeline(
-        Arc::clone(&shared),
-        Arc::clone(&geometry),
-        Arc::clone(&screen),
-        source,
-        wda.clone(),
-        opts.max_long_edge,
-        opts.fps,
-        opts.bitrate,
-        Arc::clone(&metrics),
-        opts.observer.clone(),
-        opts.stop_rx.clone(),
-    );
-
+    let mut video = IosPipeline::start(&opts, &wda).await?;
     let creds = loop {
         let Some(retry) = opts
             .observer
             .as_ref()
             .and_then(|obs| obs.on_local_preview())
         else {
-            shared.stop.store(true, Ordering::SeqCst);
-            pipeline.abort();
             anyhow::bail!("local preview requires an observer");
         };
-        match wait_for_ios_local_preview(&opts, &metrics, vw, vh, retry).await {
-            Ok(IosPreviewOutcome::Stopped) => {
-                shared.stop.store(true, Ordering::SeqCst);
-                pipeline.abort();
-                let m = metrics.lock().await.clone();
+        let outcome = tokio::select! {
+            result = &mut video.task => {
+                result??;
+                anyhow::bail!("iOS video stream ended");
+            }
+            result = wait_for_ios_local_preview(&opts, &video.metrics, &video.geometry, retry) => result?,
+        };
+        match outcome {
+            IosPreviewOutcome::Stopped => {
+                let m = video.metrics.lock().await.clone();
+                let snap = video.geometry.load();
                 return Ok(IosSessionSummary {
                     base: SessionSummary {
                         session_id: None,
-                        video_width: vw,
-                        video_height: vh,
+                        video_width: snap.video_w,
+                        video_height: snap.video_h,
                         frames_received: m.frames_captured,
                         actions_executed: 0,
                         stop_reason: "stopped".to_owned(),
@@ -435,7 +458,7 @@ pub async fn run_local_ios_preview(mut opts: IosSessionOptions) -> Result<IosSes
                     metrics: m,
                 });
             }
-            Ok(IosPreviewOutcome::Upgrade) => {
+            IosPreviewOutcome::Upgrade => {
                 if let Some(obs) = &opts.observer {
                     obs.on_phase(crate::skydive::SessionPhase::Connecting);
                 }
@@ -450,32 +473,15 @@ pub async fn run_local_ios_preview(mut opts: IosSessionOptions) -> Result<IosSes
                     }
                 }
             }
-            Err(e) => {
-                shared.stop.store(true, Ordering::SeqCst);
-                pipeline.abort();
-                return Err(e);
-            }
         }
     };
-
-    let result = run_ios_bridge(
-        &mut opts, &creds, &wda, &geometry, &screen, &shared, &metrics,
-    )
-    .await;
-    shared.stop.store(true, Ordering::SeqCst);
-    pipeline.abort();
-
-    let mut summary = result?;
-    summary.metrics = metrics.lock().await.clone();
-    summary.base.frames_received = summary.metrics.frames_encoded;
-    Ok(summary)
+    run_ios_bridge(&mut opts, &creds, &wda, &mut video).await
 }
 
 async fn wait_for_ios_local_preview(
     opts: &IosSessionOptions,
-    metrics: &Arc<Mutex<IosStreamMetrics>>,
-    width: u32,
-    height: u32,
+    metrics: &Mutex<IosStreamMetrics>,
+    geometry: &GeometryTracker,
     retry: tokio::sync::oneshot::Receiver<()>,
 ) -> Result<IosPreviewOutcome> {
     let mut stop = opts.stop_rx.clone();
@@ -507,6 +513,7 @@ async fn wait_for_ios_local_preview(
             _ = telemetry_tick.tick() => {
                 if let Some(obs) = &opts.observer {
                     let frames = metrics.lock().await.frames_captured;
+                    let snap = geometry.load();
                     let elapsed = started.elapsed().as_secs_f64().max(0.001);
                     obs.on_telemetry(&crate::skydive::SessionTelemetry {
                         phase: crate::skydive::SessionPhase::Connecting,
@@ -514,8 +521,8 @@ async fn wait_for_ios_local_preview(
                         fps: frames as f64 / elapsed,
                         bitrate_kbps: opts.bitrate / 1000,
                         rtt_ms: None,
-                        width,
-                        height,
+                        width: snap.video_w,
+                        height: snap.video_h,
                         actions_executed: 0,
                         frames_received: frames,
                     });
@@ -531,75 +538,34 @@ pub async fn run_ios_session(mut opts: IosSessionOptions) -> Result<IosSessionSu
         obs.on_phase(crate::skydive::SessionPhase::Connecting);
     }
     let wda = WdaClient::new(&opts.wda_url, opts.mjpeg_url.clone()).with_video_tuning(opts.fps, 40);
-    let screen_geo = probe_screen_geometry(&wda, &opts.udid, opts.is_simulator).await?;
-    let (vw, vh) = screen_geo.stream_size(opts.max_long_edge);
-    let (pt_w, pt_h) = screen_geo.oriented_points();
-    let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(vw, vh));
-    println!(
-        "Connected to iOS device {} ({}): screen {}x{} px ({}x{} pt @{}x), stream {}x{}",
-        opts.udid,
-        opts.device_name,
-        screen_geo.oriented_physical().0,
-        screen_geo.oriented_physical().1,
-        pt_w,
-        pt_h,
-        screen_geo.scale,
-        vw,
-        vh
-    );
-
     let creds = ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await?;
-    let shared = IosSharedVideo::new();
-    let metrics = Arc::new(Mutex::new(IosStreamMetrics::default()));
-    let screen = Arc::new(Mutex::new(screen_geo));
-    let source = IosFrameSource::new(&opts.udid, opts.is_simulator, wda.clone(), opts.fps);
-    let pipeline = spawn_ios_video_pipeline(
-        Arc::clone(&shared),
-        Arc::clone(&geometry),
-        Arc::clone(&screen),
-        source,
-        wda.clone(),
-        opts.max_long_edge,
-        opts.fps,
-        opts.bitrate,
-        Arc::clone(&metrics),
-        opts.observer.clone(),
-        opts.stop_rx.clone(),
-    );
-
-    let result = run_ios_bridge(
-        &mut opts, &creds, &wda, &geometry, &screen, &shared, &metrics,
-    )
-    .await;
-    shared.stop.store(true, Ordering::SeqCst);
-    pipeline.abort();
-
-    let mut summary = result?;
-    summary.metrics = metrics.lock().await.clone();
-    summary.base.frames_received = summary.metrics.frames_encoded;
-    Ok(summary)
+    let mut video = IosPipeline::start(&opts, &wda).await?;
+    run_ios_bridge(&mut opts, &creds, &wda, &mut video).await
 }
 
 async fn run_ios_bridge(
     opts: &mut IosSessionOptions,
     creds: &crate::auth::AuthCredentials,
     wda: &WdaClient,
-    geometry: &Arc<GeometryTracker>,
-    screen: &Arc<Mutex<IosScreenGeometry>>,
-    shared: &Arc<IosSharedVideo>,
-    metrics: &Arc<Mutex<IosStreamMetrics>>,
+    video: &mut IosPipeline,
 ) -> Result<IosSessionSummary> {
+    let IosPipeline {
+        frames,
+        keyframe_requested,
+        geometry,
+        metrics,
+        task,
+    } = video;
     let transport = Arc::new(SessionTransport {
         udid: opts.udid.clone(),
         is_simulator: opts.is_simulator,
         wda: wda.clone(),
     });
-    let executor = Arc::new(Mutex::new(IosActionExecutor::new(
-        &opts.udid,
-        transport,
-        Arc::clone(geometry),
-        *screen.lock().await,
-    )));
+    // The first control session needs UIKit points. A standalone USB preview
+    // does not talk to XCTest, even as the phone rotates.
+    let mut screen_epoch = geometry.load().rotation_epoch;
+    let screen = probe_screen_geometry(wda, &opts.udid, opts.is_simulator).await?;
+    let mut executor = IosActionExecutor::new(&opts.udid, transport, Arc::clone(geometry), screen);
     let sigterm = crate::signal::sigterm_future()
         .await
         .context("failed to install SIGTERM handler")?;
@@ -701,11 +667,11 @@ async fn run_ios_bridge(
     for sender in peer.pc.get_senders().await {
         if let Some(track) = sender.track().await {
             if track.kind() == RTPCodecType::Video {
-                let kf_shared = Arc::clone(shared);
+                let request = Arc::clone(keyframe_requested);
                 peer.spawn_rtcp_keyframe_listener(
                     sender,
                     move || {
-                        kf_shared.keyframe_requested.store(true, Ordering::SeqCst);
+                        request.store(true, Ordering::Relaxed);
                     },
                     Arc::clone(&rtcp_stats),
                 );
@@ -715,46 +681,40 @@ async fn run_ios_bridge(
 
     let video_track = Arc::clone(&peer.video_track);
     let pc_for_video = Arc::clone(&peer.pc);
-    let sv = Arc::clone(shared);
-    let video_task = tokio::spawn(async move {
-        let mut last_sent_seq = 0u64;
-        let mut last_force = 0u64;
+    let request = Arc::clone(keyframe_requested);
+    let duration = Duration::from_secs_f64(1.0 / opts.fps.max(1) as f64);
+    let mut frames = frames.subscribe();
+    let mut video_task = tokio::spawn(async move {
         loop {
-            if pc_for_video.connection_state() != RTCPeerConnectionState::Connected {
+            while pc_for_video.connection_state() != RTCPeerConnectionState::Connected {
                 tokio::time::sleep(Duration::from_millis(20)).await;
-                continue;
             }
-            let notified = sv.notify.notified();
-            let force = sv.force_seq.load(Ordering::SeqCst);
-            let next = {
-                let feed = sv.feed.lock().await;
-                if feed.seq != last_sent_seq {
-                    feed.latest.clone().map(|(data, dur)| (data, dur, feed.seq))
-                } else if last_sent_seq > 0 && force != last_force {
-                    feed.latest
-                        .clone()
-                        .map(|(data, _)| (data, Duration::from_millis(50), last_sent_seq))
-                } else if last_sent_seq > 0 {
-                    feed.last_idr
-                        .clone()
-                        .or_else(|| feed.latest.clone().map(|(d, _)| d))
-                        .map(|data| (data, Duration::from_millis(200), last_sent_seq))
-                } else {
-                    None
-                }
-            };
-            if let Some((data, dur, seq)) = next {
-                let sample = Sample {
-                    data,
-                    duration: dur,
-                    ..Default::default()
+            // A P frame depends on earlier packets. Start a fresh GOP after
+            // connecting or falling behind instead of replaying an old image.
+            frames = frames.resubscribe();
+            request.store(true, Ordering::Relaxed);
+            let mut waiting_for_idr = true;
+            while pc_for_video.connection_state() == RTCPeerConnectionState::Connected {
+                let (data, keyframe) = match frames.recv().await {
+                    Ok(frame) => frame,
+                    Err(broadcast::error::RecvError::Lagged(_)) => break,
+                    Err(broadcast::error::RecvError::Closed) => {
+                        anyhow::bail!("iOS video stream closed")
+                    }
                 };
-                if video_track.write_sample(&sample).await.is_ok() {
-                    last_sent_seq = seq;
-                    last_force = force;
+                if waiting_for_idr && !keyframe {
+                    continue;
                 }
+                waiting_for_idr = false;
+                video_track
+                    .write_sample(&Sample {
+                        data,
+                        duration,
+                        ..Default::default()
+                    })
+                    .await
+                    .context("sending iOS video over WebRTC")?;
             }
-            let _ = tokio::time::timeout(Duration::from_millis(200), notified).await;
         }
     });
 
@@ -841,8 +801,25 @@ async fn run_ios_bridge(
     telemetry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     telemetry_tick.tick().await;
 
+    let mut failure = None;
     let stop_reason: String = 'bridge: loop {
         tokio::select! {
+            result = &mut *task => {
+                failure = Some(match result {
+                    Err(e) => e.into(),
+                    Ok(Err(e)) => e,
+                    Ok(Ok(())) => anyhow::anyhow!("iOS video stream ended"),
+                });
+                break 'bridge "video_failed".to_owned();
+            }
+            result = &mut video_task => {
+                failure = Some(match result {
+                    Err(e) => e.into(),
+                    Ok(Err(e)) => e,
+                    Ok(Ok(())) => anyhow::anyhow!("iOS video sender ended"),
+                });
+                break 'bridge "video_send_failed".to_owned();
+            }
             _ = tokio::signal::ctrl_c() => {
                 break 'bridge "sigint".to_owned();
             }
@@ -937,9 +914,7 @@ async fn run_ios_bridge(
                 match event {
                     ServerEvent::SessionCreated(_) => {
                         set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
-                        shared.keyframe_requested.store(true, Ordering::SeqCst);
-                        shared.force_seq.fetch_add(1, Ordering::SeqCst);
-                        shared.notify.notify_waiters();
+                        keyframe_requested.store(true, Ordering::Relaxed);
                         if !initial_prompt_sent {
                             if let Some(prompt) = &opts.text {
                                 peer.data_channel
@@ -959,20 +934,26 @@ async fn run_ios_bridge(
                         let mut results = Vec::with_capacity(updates.len());
                         let mut stop_after_batch = false;
                         let mut hangup_after_batch = false;
-                        if let Ok(latest_geo) = wda.screen_metrics().await {
-                            let mut ex = executor.lock().await;
-                            ex.set_screen(latest_geo);
-                        }
                         for u in updates {
                             let ts = unix_millis_f64();
                             if hangup_after_batch {
                                 results.push(CommandResult::failed(&u.command_id, ts, "session_hung_up"));
                                 continue;
                             }
-                            let outcome = {
-                                let mut ex = executor.lock().await;
-                                ex.execute(&u.command).await
-                            };
+                            let epoch = geometry.load().rotation_epoch;
+                            if epoch != screen_epoch {
+                                match probe_screen_geometry(wda, &opts.udid, opts.is_simulator).await {
+                                    Ok(screen) => {
+                                        executor.set_screen(screen);
+                                        screen_epoch = epoch;
+                                    }
+                                    Err(e) => {
+                                        failure = Some(e);
+                                        break 'bridge "screen_metrics_failed".to_owned();
+                                    }
+                                }
+                            }
+                            let outcome = executor.execute(&u.command).await;
                             let entry = match outcome {
                                 Ok(()) => {
                                     actions_executed.fetch_add(1, Ordering::SeqCst);
@@ -1011,8 +992,6 @@ async fn run_ios_bridge(
                                 .send_text(build_command_results(results, &[]).to_string())
                                 .await?;
                         }
-                        shared.force_seq.fetch_add(1, Ordering::SeqCst);
-                        shared.notify.notify_waiters();
                         if hangup_after_batch {
                             break 'bridge "computer_hangup".to_owned();
                         }
@@ -1045,17 +1024,20 @@ async fn run_ios_bridge(
         t.abort();
     }
     let _ = peer.pc.close().await;
-    let frames = shared.feed.lock().await.frames;
+    if let Some(e) = failure {
+        return Err(e);
+    }
+    let metrics = metrics.lock().await.clone();
     Ok(IosSessionSummary {
         base: SessionSummary {
             session_id: Some(session_id),
             video_width: geometry.load().video_w,
             video_height: geometry.load().video_h,
-            frames_received: frames,
+            frames_received: metrics.frames_encoded,
             actions_executed: actions_executed.load(Ordering::SeqCst),
             stop_reason,
         },
-        metrics: IosStreamMetrics::default(),
+        metrics,
     })
 }
 

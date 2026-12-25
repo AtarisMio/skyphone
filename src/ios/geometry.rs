@@ -12,19 +12,27 @@ pub enum IosOrientation {
 }
 
 impl IosOrientation {
+    /// Legacy convenience conversion for callers that assume portrait.
     pub fn from_wda(value: &str) -> Self {
-        match value.trim().to_ascii_uppercase().as_str() {
+        Self::parse_wda(value).unwrap_or(Self::Portrait)
+    }
+
+    pub(crate) fn parse_wda(value: &str) -> Option<Self> {
+        Some(match value.trim().to_ascii_uppercase().as_str() {
+            "PORTRAIT" | "UIA_DEVICE_ORIENTATION_PORTRAIT" => Self::Portrait,
             "PORTRAIT_UPSIDE_DOWN"
             | "PORTRAITUPSIDEDOWN"
             | "UIA_DEVICE_ORIENTATION_PORTRAIT_UPSIDEDOWN" => Self::PortraitUpsideDown,
-            "LANDSCAPE_LEFT" | "LANDSCAPELEFT" | "UIA_DEVICE_ORIENTATION_LANDSCAPELEFT" => {
-                Self::LandscapeLeft
-            }
+            // GET /orientation collapses both landscape directions to LANDSCAPE.
+            "LANDSCAPE"
+            | "LANDSCAPE_LEFT"
+            | "LANDSCAPELEFT"
+            | "UIA_DEVICE_ORIENTATION_LANDSCAPELEFT" => Self::LandscapeLeft,
             "LANDSCAPE_RIGHT" | "LANDSCAPERIGHT" | "UIA_DEVICE_ORIENTATION_LANDSCAPERIGHT" => {
                 Self::LandscapeRight
             }
-            _ => Self::Portrait,
-        }
+            _ => return None,
+        })
     }
 
     pub fn as_wda_str(self) -> &'static str {

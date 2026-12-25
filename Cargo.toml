@@ -12,6 +12,9 @@ default = []
 visual-scroll = ["dep:openh264"]
 ios = ["dep:openh264"]
 
+[target.'cfg(target_os = "macos")'.build-dependencies]
+cc = "1"
+
 [dependencies]
 anyhow = "1"
 arc-swap = "1"

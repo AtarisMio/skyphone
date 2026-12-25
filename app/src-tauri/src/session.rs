@@ -449,13 +449,14 @@ impl AppController {
                     .find(|d| d.udid == device.id)
                     .ok_or_else(|| anyhow::anyhow!("iOS device '{}' went offline", device.name))?;
                 let mut opts = skyphone::ios::session::IosSessionOptions::for_device(
-                    ios_dev.udid,
+                    &ios_dev.udid,
                     ios_dev.is_simulator,
                     auth_file,
                     sd_url,
                 );
                 opts.device_name = device.name.clone();
-                opts.fps = 15;
+                opts.video = ios_dev.video_source(None, &opts.wda_url)?;
+                opts.fps = opts.video.default_fps();
                 opts.max_long_edge = 1056;
                 opts.bitrate = 2_000_000;
                 opts.platform = platform;

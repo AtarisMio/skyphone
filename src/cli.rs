@@ -456,6 +456,9 @@ pub fn validate_audio_sources(mic: MicSource, phone_audio: bool) -> Result<(), S
 }
 
 pub fn validate_run_args(args: &RunArgs) -> Result<(), String> {
+    if args.ios_video.is_some() && !args.ios {
+        return Err("--ios-video requires --ios".to_owned());
+    }
     if args.ios && args.mic == MicSource::Phone {
         return Err(IOS_PHONE_MIC_ERROR.to_owned());
     }
@@ -530,6 +533,21 @@ impl ReasoningEffort {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum IosVideo {
+    Usb,
+    Wda,
+}
+
+impl IosVideo {
+    pub fn default_fps(self) -> u32 {
+        match self {
+            Self::Usb => 30,
+            Self::Wda => 15,
+        }
+    }
+}
+
 #[derive(Debug, clap::Args)]
 pub struct RunArgs {
     /// Device serial(s); repeat `--device A --device B` to control multiple devices concurrently
@@ -539,6 +557,10 @@ pub struct RunArgs {
     /// Target an iOS simulator or physical iPhone (`--features ios`, WebDriverAgent required for touch)
     #[arg(long)]
     pub ios: bool,
+
+    /// iOS capture source (default: USB on a wired Mac + iPhone, WDA elsewhere)
+    #[arg(long, value_enum)]
+    pub ios_video: Option<IosVideo>,
 
     /// WebDriverAgent HTTP base URL for iOS control (defaults to SKYPHONE_WDA_URL or http://127.0.0.1:8100)
     #[arg(long, env = "SKYPHONE_WDA_URL", hide_env_values = true)]
@@ -998,6 +1020,8 @@ mod ios_cli_tests {
             "skyphone",
             "run",
             "--ios",
+            "--ios-video",
+            "usb",
             "--device",
             "40A8085B-C7DB-4E17-BB82-85A3F1B214E9",
             "--wda-url",
@@ -1008,11 +1032,24 @@ mod ios_cli_tests {
         match cli.command {
             Command::Run(r) => {
                 assert!(r.ios);
+                assert_eq!(r.ios_video, Some(IosVideo::Usb));
                 assert!(r.dry_run);
                 assert_eq!(r.wda_url.as_deref(), Some("http://127.0.0.1:8100"));
             }
             _ => panic!("expected run"),
         }
+    }
+
+    #[test]
+    fn rejects_ios_capture_flags_for_android_and_unknown_sources() {
+        let cli = Cli::try_parse_from(["skyphone", "run", "--ios-video", "wda"]).unwrap();
+        let Command::Run(args) = cli.command else {
+            panic!("expected run")
+        };
+        assert!(validate_run_args(&args)
+            .unwrap_err()
+            .contains("requires --ios"));
+        assert!(Cli::try_parse_from(["skyphone", "run", "--ios", "--ios-video", "other"]).is_err());
     }
 }
 

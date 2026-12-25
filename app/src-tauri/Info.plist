@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSCameraUsageDescription</key>
+    <string>Skyphone uses macOS video capture to mirror the screen of your USB-connected iPhone.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Skyphone uses the Mac microphone for voice commands during voice sessions.</string>
+</dict>
+</plist>

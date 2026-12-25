@@ -51,6 +51,7 @@
     "shortDescription": "Talk to your phone",
     "longDescription": "Minimal desktop bridge for real-time ChatGPT Skydive voice and text control of Android and iOS devices.",
     "macOS": {
+      "entitlements": "Entitlements.plist",
       "minimumSystemVersion": "11.0"
     },
     "windows": {

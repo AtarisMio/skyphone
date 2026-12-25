@@ -197,7 +197,7 @@ brew install opus pkg-config android-platform-tools
 # Ubuntu / Debian 시스템 의존성
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# 단일 파일 CLI 빌드 및 설치(iOS 시뮬레이터 지원을 원하면 --features ios 추가)
+# 단일 파일 CLI 빌드 및 설치(iOS를 지원하려면 --features ios 추가)
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -347,10 +347,10 @@ flowchart LR
   end
 
   subgraph BRIDGE["2 · skyphone Rust Core"]
-    ADP["DeviceAdapter (Android scrcpy v5.1 / Emulator / iOS WDA)"]
-    H264["Hardware H.264 / H.265 Annex-B → STAP-A / FU-A RTP"]
+    ADP["DeviceAdapter (Android scrcpy v5.1 / Emulator / iOS USB + WDA)"]
+    H264["H.264 / H.265 Annex-B → STAP-A / FU-A RTP"]
     GEO["Atomic GeometrySnapshot (Wire → Video → Pixel)"]
-    CTL["32B Multi-Pointer scrcpy Control"]
+    CTL["scrcpy / WDA W3C Actions"]
   end
 
   subgraph SD["3 · ChatGPT Skydive (/realtime/sd)"]
@@ -368,7 +368,7 @@ flowchart LR
 | **무트랜스코딩 미디어** | 휴폰 MediaCodec이 한 번만 인코딩하고, `skyphone`이 디바운스된 PLI/FIR 키프레임 재요청 및 IDR 킵얼라이브를 통해 Annex-B NALU를 RTP로 패킷화합니다. | 호스트의 FFmpeg/GStreamer 디코딩-재인코딩 루프가 불필요합니다. CPU 약 2%, 화면에서 모델까지 1초 미만의 지연 시간. |
 | **원자적 3계층 좌표계** | `ArcSwap<GeometrySnapshot>`이 모델 논리 크기, 인코딩된 영상 크기, 회전 에포크를 물리 픽셀에 원자적으로 바인딩합니다. | 화면 회전, 접이식 디스플레이 전환, 해상도 스케일링 중에도 모델의 탭이 픽셀 단위로 정확합니다. |
 | **복원력 있는 세션** | `--reconnect-policy never\|scrcpy-only\|always`(대화형 기본값 `always`, `--once` 시 `never`), 지수 백오프를 적용한 `--max-retries 6`. | `scrcpy-only`는 WebRTC 세션을 유지한 채 끊어진 휴폰 스트림만 재시작합니다. |
-| **다중 기기 격리** | 기기별 랜덤 `scid`(`localabstract:scrcpy_<scid>`), 동적 `adb forward` 포트, `GeometryTracker`, `SessionRegistry` 항목 할당. | `--device A --device B`로 동시에 세션을 실행필도 소켓이나 좌표 충돌이 없습니다. |
+| **Android · 다중 기기 격리** | 기기별 랜덤 `scid`(`localabstract:scrcpy_<scid>`), 동적 `adb forward` 포트, `GeometryTracker`, `SessionRegistry` 항목 할당. | `--device A --device B`로 동시에 세션을 실행필도 소켓이나 좌표 충돌이 없습니다. |
 | **자연스러운 입력과 텍스트** | 화면 가장자리 뒤로가기/홈/최근 앱 제스처, 두 손가락 핀치 줌, 관성 플링, 길게 누르기, UTF-8 클립보드 붙여넣기 후 자동 복원. | 최신 제스처 탐색과 비 ASCII 문자 메시지 입력을 추가 설정 없이 처리합니다. |
 
 ---
@@ -395,7 +395,7 @@ flowchart LR
 | **단계별 동작 간격 중앙값** | **~0.93 s** | 모델 명령 생성부터 scrcpy 주입까지의 엔드투엔드 루프 |
 | **안드로이드 영상 CPU / 프레임레이트** | **~2% CPU · 17–24 fps** | 하드웨어 H.264 패스스루, 호스트 영상 디코딩 없음 |
 | **안드로이드 제어 주입** | **~2 ms** | 로컬 scrcpy 제어 소켓 쓰기 |
-| **USB / 무선 스트림 티어** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | RTCP 손실률 및 RTT 기반 적응형 비트레이트(`--no-adaptive-bitrate`로 비활성화) |
+| **Android · USB / 무선 스트림 티어** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | RTCP 손실률 및 RTT 기반 적응형 비트레이트(`--no-adaptive-bitrate`로 비활성화) |
 | **iOS 시뮬레이터 파이프라인** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 시뮬레이터(`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264; W3C 탭 HTTP RTT 약 0.58 s |
 | **자동화 검증** | **단위·통합·모의 기기 테스트 · Ubuntu + macOS CI** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([워크플로](../../.github/workflows/ci.yml)) |
 
@@ -407,7 +407,7 @@ flowchart LR
 
 | 기능 | 안드로이드(USB / 무선) | 에뮬레이터(MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
-| H.264 영상 업링크(`packetization-mode=1`) | **무트랜스코딩**(`scrcpy` v5.1) | **무트랜스코딩** | WDA MJPEG → OpenH264(**시뮬레이터 검증 완료**) |
+| H.264 영상 업링크(`packetization-mode=1`) | **무트랜스코딩**(`scrcpy` v5.1) | **무트랜스코딩** | macOS USB → VideoToolbox / WDA MJPEG → OpenH264(**시뮬레이터 검증 완료**) |
 | H.265 / HEVC(`--video-codec h265`, `--no-codec-fallback`) | `--dry-run` 또는 SDP에서 H.265를 협상한 엔드포인트; SDP 게이트 자동 자동 대체(`--no-codec-fallback`으로 비활성화) | 예 | 아니요 |
 | 해상도 / 회전 / 접이식 적응 | 지원(`--displays`, `--display`, 활성 화면 자동 추적) | 예 | @2x/@3x UIKit 포인트 매핑, 세로 및 가로 모드 |
 | 터치, 드래그, 스크롤, 제스처, 핀치, 플링 | 지원(32B 멀티포인터 scrcpy 제어) | 예 | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
@@ -418,7 +418,7 @@ flowchart LR
 | 앱 빠른 실행(`skyphone open`, `launch_app`) | 지원(20+ 중/영 별칭 + 제조사별 기본 카메라 앱 탐색) | 예 | 지원(`skyphone open settings --device <udid>`) |
 | UTF-8 붙여넣기 + 클립보드 복원 | 지원(`--no-clipboard-restore`로 복원 해제) | 예 | WDA 페이스트보드 / 텍스트 액션 |
 | 기기 검색 및 페어링 | `adb`, 무선 `pair` / `connect`, 백오프 재연결 | 원클릭 프리셋 | `simctl`, `devicectl`, `cfgutil`, `idevice_id` |
-| MCP 서버, Agent Skill, HTTP API, 다중 기기 | 예 | 예 | `DeviceAdapter` 경유 |
+| MCP 서버, Agent Skill, HTTP API, 다중 기기 | 예 | 예 | USB 실시간 세션당 iPhone 한 대 |
 
 ---
 
@@ -426,7 +426,7 @@ flowchart LR
 
 ## 📱 iOS 시뮬레이터 및 기기 지원
 
-`--features ios`로 빌드하거나(해당 기능이 포함된 macOS CLI를 다운로드할 수도 있음; 부드러운 MJPEG 디코딩과 OpenH264 인코딩을 위해 컴파일 시 `--release` 권장) 부팅된 시뮬레이터에서 WebDriverAgent를 실행하세요(`CODE_SIGNING_ALLOWED=NO`, Apple ID 불필요):
+macOS에서 이 소스를 `--features ios`로 빌드하세요. 시뮬레이터를 제어하려면 부팅된 시뮬레이터에서 WebDriverAgent(WDA)를 실행하세요(`CODE_SIGNING_ALLOWED=NO`, Apple ID 불필요).
 
 ```bash
 # macOS에서 OpenH264 C++ 소스가 시스템 헤더를 찾을 수 있도록 SDKROOT 설정
@@ -436,19 +436,22 @@ cargo build --release --features ios
 # adb 없이 부팅된 iOS 시뮬레이터 / 기기 검색
 ./target/release/skyphone devices --platform ios
 
+# WDA나 로그인 없이 실제 iPhone 한 대의 USB 영상 테스트
+./target/release/skyphone run --ios --device "YOUR_IPHONE_UDID" --ios-video usb --dry-run
+
 # WDA MJPEG → OpenH264 영상 파이프라인 오프라인 성능 측정
-./target/release/skyphone run --ios --device <simulator-udid> --dry-run
+./target/release/skyphone run --ios --ios-video wda --device "YOUR_SIMULATOR_UDID" --dry-run
 
 # WDA를 통한 실시간 Skydive 제어(SKYPHONE_WDA_URL 또는 http://127.0.0.1:8100)
-./target/release/skyphone run --ios --device <simulator-udid> --wda-url http://127.0.0.1:8100 \
+./target/release/skyphone run --ios --ios-video wda --device "YOUR_SIMULATOR_UDID" --wda-url http://127.0.0.1:8100 \
   --text "설정을 열고 아래로 스크롤해 줘" --once
 
 # iOS에서 앱 빠르게 실행
-./target/release/skyphone open settings --device <simulator-udid>
+./target/release/skyphone open settings --device "YOUR_SIMULATOR_UDID"
 ```
 
 - **iOS 시뮬레이터 검증 완료:** **iPhone 17 시뮬레이터(iOS 27.2)**에서 엔드투엔드 테스트를 완료했습니다 — WDA MJPEG 캡처 → OpenH264 Baseline Annex-B → WebRTC, 3계층 좌표 매핑(`IosCoordMapper`: 모델 프레임 → 인코딩 픽셀 → UIKit 포인트), `com.apple.Preferences` 앱 내에서의 WDA W3C Actions 탭 및 스크롤. CI에서는 결정론적 mock-WDA + mock-Skydive WebRTC 테스트(`tests/ios_simulator.rs`)를 실행합니다.
-- **실물 iPhone(하드웨어 미검증):** 신뢰/페어링되어 개발자 모드가 켜진 기기, 서명된 WebDriverAgent 빌드가 필요하며, iOS 17+에서는 CoreDevice 터널(`pymobiledevice3 remote start-tunnel` 또는 `go-ios tunnel start`)로 `8100`/`9100` 포트를 포워딩해야 합니다. 소프트웨어 OpenH264 인코딩과 WDA HTTP 액션은 안드로이드의 무트랜스코딩 scrcpy 채널보다 지연 시간이 깁니다.
+- **실제 iPhone · 실험 기능이며 실기기 검증 전입니다.** USB로 연결한 뒤 iPhone 잠금을 해제하고 Mac을 신뢰한 다음 카메라 접근을 허용하세요. 로그인하지 않은 상태의 USB 미리보기에는 WDA가 필요 없습니다. 제어하려면 개발자 모드를 켜고 같은 기기에서 서명한 WDA를 실행하세요. 제어용 `8100` 포트를 전달하고 WDA MJPEG를 사용할 때만 `9100`도 전달하세요. [USB 설정 안내(중국어)](../iphone-usb.md)
 
 ---
 
@@ -489,8 +492,9 @@ cargo build --release --features ios
 
 ### 실시간 세션 및 서버
 
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - 하나 이상의 실시간 음성/텍스트 세션을 동시에 시작합니다(기본값: USB `4 Mbps @ 24 fps`, 무선 `2 Mbps @ 15 fps`). `--ios`는 WebDriverAgent를 통해 iOS 시뮬레이터/기기를 대상으로 합니다(`SKYPHONE_WDA_URL`, 기본값 `http://127.0.0.1:8100`).`--mic computer|phone`으로 음성 마이크를 선택합니다(기본값 `computer`; `phone`은 scrcpy `audio_source=mic`로 Android 11+ 기기 마이크를 수집하며 필요 시 `mic-voice-communication` / `mic-voice-recognition`으로 자동 전환, `--phone-audio`와 상호 배타적이며 `--ios`에서는 미지원).
+- **`skyphone run [--device A --device B ...] [--ios] [--ios-video usb|wda] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - Android는 동시 세션을 지원합니다(USB `4 Mbps @ 24 fps`, 무선 `2 Mbps @ 15 fps`). `--ios`는 WDA로 기기 한 대를 제어합니다(`SKYPHONE_WDA_URL`, 기본값 `http://127.0.0.1:8100`). `--mic computer|phone`으로 음성 마이크를 선택합니다(기본값 `computer`; `phone`은 scrcpy `audio_source=mic`로 Android 11+ 기기 마이크를 수집하며 필요 시 `mic-voice-communication` / `mic-voice-recognition`으로 자동 전환, `--phone-audio`와 상호 배타적이며 `--ios`에서는 미지원).
+  - `--ios-video usb|wda`는 `--ios`와 함께 사용하며 `SKYPHONE_IOS_VIDEO`보다 우선합니다. macOS에 유선으로 연결한 iPhone에서 로컬 WDA 기본 설정을 쓰면 USB(30 fps)를 사용합니다. 시뮬레이터, 원격 WDA 또는 사용자 지정 MJPEG URL의 기본값은 WDA(15 fps)입니다. 두 모드 모두 목표 비트레이트는 2 Mbps입니다.
   - **코덱 및 자동 대체:** Skydive(`/realtime/sd`)는 현재 **H.264만** 협상합니다. `--video-codec h265`는 `--dry-run`이나 SDP 응답에서 H.265를 협상하는 엔드포인트용입니다. H.264가 멈추면 원격 SDP가 H.265를 협상한 경우에만 H.265로 자동 전환하고(그렇지 않으면 H.264 캡처를 재시작), `--no-codec-fallback`은 이 자동 자동 대체/재시작을 끕니다.
 - **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
   - Claude Code, Codex, Cursor 등 MCP 클라이언트를 위한 stdio JSON-RPC 2.0 MCP 서버를 실행합니다.`start_session`은 `"mic": "computer|phone"`을 지원합니다(잘못된 값은 오류를 반환).

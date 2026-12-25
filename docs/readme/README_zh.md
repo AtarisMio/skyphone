@@ -197,7 +197,7 @@ brew install opus pkg-config android-platform-tools
 # Ubuntu / Debian 系统依赖
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# 编译并安装单文件 CLI（加上 --features ios 可启用 iOS 模拟器支持）
+# 编译并安装单文件 CLI（加上 --features ios 可启用 iOS 支持）
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -347,10 +347,10 @@ flowchart LR
   end
 
   subgraph BRIDGE["2 · skyphone Rust Core"]
-    ADP["DeviceAdapter (Android scrcpy v5.1 / Emulator / iOS WDA)"]
-    H264["Hardware H.264 / H.265 Annex-B → STAP-A / FU-A RTP"]
+    ADP["DeviceAdapter (Android scrcpy v5.1 / Emulator / iOS USB + WDA)"]
+    H264["H.264 / H.265 Annex-B → STAP-A / FU-A RTP"]
     GEO["Atomic GeometrySnapshot (Wire → Video → Pixel)"]
-    CTL["32B Multi-Pointer scrcpy Control"]
+    CTL["scrcpy / WDA W3C Actions"]
   end
 
   subgraph SD["3 · ChatGPT Skydive (/realtime/sd)"]
@@ -368,7 +368,7 @@ flowchart LR
 | **零转码媒体链路** | 手机端 MediaCodec 只编码一次；`skyphone` 将 Annex-B NALU 直接封装为 RTP，内置防抖 PLI/FIR 关键帧请求与 IDR 保活。 | 无需电脑端 FFmpeg/GStreamer 解码重编码；CPU 占用仅约 2%，屏幕到模型的端到端延迟低于 1 秒。 |
 | **原子三层几何快照** | `ArcSwap<GeometrySnapshot>` 将模型逻辑尺寸、编码视频尺寸与旋转代数原子绑定到物理像素。 | 无论横竖屏旋转、折叠屏切屏还是分辨率缩放，模型点击始终像素级精准。 |
 | **高韧性会话恢复** | `--reconnect-policy never\|scrcpy-only\|always`（交互模式默认 `always`，`--once` 默认 `never`），`--max-retries 6` 指数退避重连。 | `scrcpy-only` 可在手机推流中断时仅重启投流通道，保持 WebRTC 会话不掉线。 |
-| **多设备并发隔离** | 每台设备分配独立随机 `scid`（`localabstract:scrcpy_<scid>`）、动态 `adb forward` 端口、`GeometryTracker` 与 `SessionRegistry` 条目。 | `--device A --device B` 多机同时运行，Socket 与坐标映射互不串扰。 |
+| **安卓 · 多设备并发隔离** | 每台设备分配独立随机 `scid`（`localabstract:scrcpy_<scid>`）、动态 `adb forward` 端口、`GeometryTracker` 与 `SessionRegistry` 条目。 | `--device A --device B` 多机同时运行，Socket 与坐标映射互不串扰。 |
 | **拟人化触控与输入** | 支持边缘返回/主页/多任务手势、双指捏合缩放、惯性快滑、长按，以及 UTF-8 剪贴板粘贴（如中文输入）并自动恢复原剪贴板。 | 开箱即可适配现代全面屏手势导航与非 ASCII 文本输入。 |
 
 ---
@@ -395,7 +395,7 @@ flowchart LR
 | **单步操作间隔中位数** | **~0.93 s** | 从模型下发指令到 scrcpy 完成注入的端到端闭环 |
 | **安卓视频 CPU / 帧率** | **~2% CPU · 17–24 fps** | 硬件 H.264 直通，电脑端零视频解码 |
 | **安卓触控注入耗时** | **~2 ms** | 本地 scrcpy 控制 Socket 写入耗时 |
-| **USB / 无线推流档位** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | 基于 RTCP 丢包率与 RTT 自适应码率（可用 `--no-adaptive-bitrate` 关闭） |
+| **安卓 · USB / 无线推流档位** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | 基于 RTCP 丢包率与 RTT 自适应码率（可用 `--no-adaptive-bitrate` 关闭） |
 | **iOS 模拟器链路** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 模拟器（`480×1056 @ 2 Mbps`，`--release` 构建），WDA MJPEG → OpenH264；W3C 点击 HTTP 往返约 0.58 s |
 | **自动化测试保障** | **单元、集成与模拟设备测试 · Ubuntu + macOS 双平台 CI** | `cargo fmt`、`cargo clippy -D warnings`、`cargo test`（[CI 工作流](../../.github/workflows/ci.yml)） |
 
@@ -407,7 +407,7 @@ flowchart LR
 
 | 功能特性 | 安卓真机（USB / 无线） | 安卓模拟器（MuMu / 雷电 / 夜神 / 蓝叠） | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
-| H.264 视频上行（`packetization-mode=1`） | **零转码直通**（`scrcpy` v5.1） | **零转码直通** | WDA MJPEG → OpenH264（**模拟器已实测**） |
+| H.264 视频上行（`packetization-mode=1`） | **零转码直通**（`scrcpy` v5.1） | **零转码直通** | macOS USB → VideoToolbox / WDA MJPEG → OpenH264（**模拟器已实测**） |
 | H.265 / HEVC（`--video-codec h265`、`--no-codec-fallback`） | 支持 `--dry-run` 或 SDP 协商为 H.265 的端点；SDP 门控自动回退（`--no-codec-fallback` 可关闭） | 是 | 否 |
 | 分辨率 / 旋转 / 折叠屏自适应 | 支持（`--displays`、`--display` 自动跟随当前屏幕） | 是 | @2x/@3x UIKit 逻辑点映射，支持横竖屏 |
 | 点按、拖拽、滚动、手势、捏合、快滑 | 支持（32 字节多指 scrcpy 控制协议） | 是 | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
@@ -418,7 +418,7 @@ flowchart LR
 | 快捷启动应用（`skyphone open`、`launch_app`） | 支持（20+ 中英文应用别名 + 各品牌相机自动探测） | 是 | 支持（`skyphone open settings --device <udid>`） |
 | 中文 / UTF-8 粘贴与剪贴板恢复 | 支持（`--no-clipboard-restore` 可关闭恢复） | 是 | WDA 剪贴板 / 文本操作 |
 | 设备发现与配对 | `adb`、无线 `pair` / `connect`、退避重连 | 一键预设连接 | `simctl`, `devicectl`, `cfgutil`, `idevice_id` |
-| MCP 服务、Agent 技能、HTTP API、多设备 | 是 | 是 | 通过 `DeviceAdapter` 统一接入 |
+| MCP 服务、Agent 技能、HTTP API、多设备 | 是 | 是 | USB 实时控制每次仅限一台 iPhone |
 
 ---
 
@@ -426,7 +426,7 @@ flowchart LR
 
 ## 📱 iOS 模拟器与真机支持
 
-使用 `--features ios` 编译（或直接下载已内置该特性的 macOS CLI；自行编译时建议加 `--release` 以获得流畅的 MJPEG 解码与 OpenH264 编码性能），并在已启动的模拟器上运行 WebDriverAgent（设置 `CODE_SIGNING_ALLOWED=NO` 即可，无需 Apple ID）：
+在 Mac 上用 `--features ios` 编译本分支。若要控制模拟器，在已启动的模拟器上运行 WebDriverAgent（WDA），设置 `CODE_SIGNING_ALLOWED=NO` 即可，无需 Apple ID。
 
 ```bash
 # 在 macOS 上设置 SDKROOT，确保 OpenH264 的 C++ 源码能找到系统头文件
@@ -436,19 +436,22 @@ cargo build --release --features ios
 # 无需 adb，列出已启动的 iOS 模拟器 / 设备
 ./target/release/skyphone devices --platform ios
 
+# 单台 iPhone 真机离线检查 USB 画面，无需 WDA 或登录
+./target/release/skyphone run --ios --device "YOUR_IPHONE_UDID" --ios-video usb --dry-run
+
 # 离线测量 WDA MJPEG → OpenH264 视频编码链路性能
-./target/release/skyphone run --ios --device <simulator-udid> --dry-run
+./target/release/skyphone run --ios --ios-video wda --device "YOUR_SIMULATOR_UDID" --dry-run
 
 # 通过 WDA 实时操控 iOS（SKYPHONE_WDA_URL 或默认 http://127.0.0.1:8100）
-./target/release/skyphone run --ios --device <simulator-udid> --wda-url http://127.0.0.1:8100 \
+./target/release/skyphone run --ios --ios-video wda --device "YOUR_SIMULATOR_UDID" --wda-url http://127.0.0.1:8100 \
   --text "打开设置并向下滚动" --once
 
 # 在 iOS 上快捷启动应用
-./target/release/skyphone open settings --device <simulator-udid>
+./target/release/skyphone open settings --device "YOUR_SIMULATOR_UDID"
 ```
 
 - **iOS 模拟器（已完成端到端实测）：** 已在 **iPhone 17 模拟器（iOS 27.2）** 上跑通完整链路 —— WDA MJPEG 采集 → OpenH264 Baseline Annex-B → WebRTC，三层坐标映射（`IosCoordMapper`：模型画面 → 编码像素 → UIKit 逻辑点），并通过 WDA W3C Actions 在 `com.apple.Preferences` 内完成点击与滚动。CI 中包含确定性的 mock-WDA + mock-Skydive WebRTC 集成测试（`tests/ios_simulator.rs`）。
-- **iPhone 真机（尚未实机验证）：** 需要已信任配对的设备并开启开发者模式、已签名的 WebDriverAgent 构建，且在 iOS 17+ 上需建立 CoreDevice 隧道（`pymobiledevice3 remote start-tunnel` 或 `go-ios tunnel start`）转发 `8100`/`9100` 端口。软件 OpenH264 编码与 WDA HTTP 操作的延迟高于安卓的零转码 scrcpy 通道。
+- **iPhone 真机 · 实验功能，尚未实机验证。** 用 USB 连接，解锁 iPhone，信任 Mac 并允许访问相机。桌面端未登录时无需 WDA 就能预览 USB 画面。控制仍需开启开发者模式并在同一台手机上运行已签名的 WDA。转发 `8100` 用于操作，只有使用 WDA MJPEG 时才需转发 `9100`。[USB 启动指南](../iphone-usb.md)
 
 ---
 
@@ -489,8 +492,9 @@ cargo build --release --features ios
 
 ### 实时会话与服务
 
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - 启动一路或多路并发实时语音/文字会话（默认码率帧率：USB `4 Mbps @ 24 fps`，无线 `2 Mbps @ 15 fps`）。`--ios` 通过 WebDriverAgent 操控 iOS 模拟器或真机（`SKYPHONE_WDA_URL`，默认 `http://127.0.0.1:8100`）。`--mic computer|phone` 选择语音麦克风来源（默认 `computer`；`phone` 通过 scrcpy `audio_source=mic` 采集 Android 11+ 手机麦克风，不支持时自动回退到 `mic-voice-communication` / `mic-voice-recognition`，与 `--phone-audio` 互斥，`--ios` 暂不支持）。
+- **`skyphone run [--device A --device B ...] [--ios] [--ios-video usb|wda] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - 安卓支持多设备并发（USB `4 Mbps @ 24 fps`，无线 `2 Mbps @ 15 fps`）。`--ios` 通过 WDA 控制一台设备（`SKYPHONE_WDA_URL`，默认 `http://127.0.0.1:8100`）。`--mic computer|phone` 选择语音麦克风来源（默认 `computer`；`phone` 通过 scrcpy `audio_source=mic` 采集 Android 11+ 手机麦克风，不支持时自动回退到 `mic-voice-communication` / `mic-voice-recognition`，与 `--phone-audio` 互斥，`--ios` 暂不支持）。
+  - `--ios-video usb|wda` 需搭配 `--ios`，优先于环境变量 `SKYPHONE_IOS_VIDEO`。在 Mac 上，有线真机配合本地 WDA 默认配置时使用 USB 直采（目标 30 fps）。模拟器、远程 WDA 或自定义 MJPEG 地址默认使用 WDA 采集（目标 15 fps）。两种模式默认目标码率均为 2 Mbps。
   - **编码格式与回退：** Skydive（`/realtime/sd`）目前仅协商 **H.264**；`--video-codec h265` 用于 `--dry-run` 或 SDP 应答协商为 H.265 的端点。若 H.264 卡顿，自动回退仅在远端 SDP 支持 H.265 时切换至 H.265（否则重启 H.264 采集）；`--no-codec-fallback` 可关闭该自动回退/重启行为。
 - **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
   - 启动基于 stdio 的 JSON-RPC 2.0 MCP 服务，供 Claude Code、Codex、Cursor 及其他 MCP 客户端调用。`start_session` 支持 `"mic": "computer|phone"` 参数（非法值会明确报错）。

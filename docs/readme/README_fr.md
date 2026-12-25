@@ -197,7 +197,7 @@ brew install opus pkg-config android-platform-tools
 # Dépendances système Ubuntu / Debian
 sudo apt-get install pkg-config libopus-dev libasound2-dev libudev-dev adb
 
-# Compiler et installer la CLI monofichier (ajoutez --features ios pour le support du simulateur iOS)
+# Compiler et installer la CLI monofichier (ajoutez --features ios pour iOS)
 git clone https://github.com/qybaihe/skyphone.git
 cd skyphone
 cargo install --path .
@@ -347,10 +347,10 @@ flowchart LR
   end
 
   subgraph BRIDGE["2 · skyphone Rust Core"]
-    ADP["DeviceAdapter (Android scrcpy v5.1 / Emulator / iOS WDA)"]
-    H264["Hardware H.264 / H.265 Annex-B → STAP-A / FU-A RTP"]
+    ADP["DeviceAdapter (Android scrcpy v5.1 / Emulator / iOS USB + WDA)"]
+    H264["H.264 / H.265 Annex-B → STAP-A / FU-A RTP"]
     GEO["Atomic GeometrySnapshot (Wire → Video → Pixel)"]
-    CTL["32B Multi-Pointer scrcpy Control"]
+    CTL["scrcpy / WDA W3C Actions"]
   end
 
   subgraph SD["3 · ChatGPT Skydive (/realtime/sd)"]
@@ -368,7 +368,7 @@ flowchart LR
 | **Média sans transcodage** | Le MediaCodec du téléphone encode une seule fois ; `skyphone` encapsule les NALU Annex-B en RTP avec demandes de trames clés PLI/FIR anti-rebond et keepalive IDR. | Aucune boucle de décodage-réencodage FFmpeg/GStreamer sur l'hôte ; ~2 % de CPU et moins d'une seconde de latence de l'écran au modèle. |
 | **Géométrie atomique à 3 couches** | `ArcSwap<GeometrySnapshot>` lie de façon atomique les dimensions logiques du modèle, les dimensions vidéo encodées et l'époque de rotation aux pixels physiques. | Les touchers du modèle restent précis au pixel près lors des rotations, changements d'écran pliable et mises à l'échelle. |
 | **Sessions résilientes** | `--reconnect-policy never\|scrcpy-only\|always` (`always` par défaut en interactif, `never` avec `--once`), `--max-retries 6` avec backoff exponentiel. | `scrcpy-only` relance un flux téléphone interrompu tout en gardant la session WebRTC active. |
-| **Isolation multi-appareils** | `scid` aléatoire par appareil (`localabstract:scrcpy_<scid>`), port `adb forward` dynamique, `GeometryTracker` et entrée `SessionRegistry`. | `--device A --device B` exécute des sessions concurrentes sans collision de socket ni de coordonnées. |
+| **Android · Isolation multi-appareils** | `scid` aléatoire par appareil (`localabstract:scrcpy_<scid>`), port `adb forward` dynamique, `GeometryTracker` et entrée `SessionRegistry`. | `--device A --device B` exécute des sessions concurrentes sans collision de socket ni de coordonnées. |
 | **Saisie et texte naturels** | Gestes de bord retour/accueil/récents, pincement à deux doigts, glissement avec inertie, appui long et collage UTF-8 avec restauration automatique du presse-papiers. | Gère nativement la navigation gestuelle moderne et la saisie de caractères non ASCII. |
 
 ---
@@ -395,7 +395,7 @@ Choisissez `--speed` sur `run` / `up` / `serve` (ou `speed` dans `start_session`
 | **Intervalle médian par action** | **~0.93 s** | Boucle de bout en bout de la commande du modèle à l'injection scrcpy |
 | **CPU vidéo Android / fréquence d'images** | **~2% CPU · 17–24 fps** | Passthrough H.264 matériel ; aucun décodage vidéo sur l'hôte |
 | **Injection de contrôle Android** | **~2 ms** | Écriture sur le socket de contrôle scrcpy local |
-| **Paliers de flux USB / sans fil** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | Débit adaptatif selon pertes RTCP et RTT (`--no-adaptive-bitrate` pour désactiver) |
+| **Android · Paliers de flux USB / sans fil** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | Débit adaptatif selon pertes RTCP et RTT (`--no-adaptive-bitrate` pour désactiver) |
 | **Pipeline du simulateur iOS** | **~19.7 fps · ~49 ms capture+encode** | Simulateur iPhone 17 (`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264 ; RTT HTTP du toucher W3C ~0,58 s |
 | **Vérification automatisée** | **Tests unitaires, d'intégration et appareils simulés · CI Ubuntu + macOS** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([workflow](../../.github/workflows/ci.yml)) |
 
@@ -407,7 +407,7 @@ Choisissez `--speed` sur `run` / `up` / `serve` (ou `speed` dans `start_session`
 
 | Capacité | Android (USB / Sans fil) | Émulateurs (MuMu / LDPlayer / Nox / BlueStacks) | iOS (`--features ios`) |
 | :--- | :--- | :--- | :--- |
-| Liaison montante vidéo H.264 (`packetization-mode=1`) | **Sans transcodage** (`scrcpy` v5.1) | **Sans transcodage** | WDA MJPEG → OpenH264 (**vérifié sur simulateur**) |
+| Liaison montante vidéo H.264 (`packetization-mode=1`) | **Sans transcodage** (`scrcpy` v5.1) | **Sans transcodage** | macOS USB → VideoToolbox / WDA MJPEG → OpenH264 (**vérifié sur simulateur**) |
 | H.265 / HEVC (`--video-codec h265`, `--no-codec-fallback`) | `--dry-run` ou points de terminaison H.265 négociés par SDP ; repli automatique conditionné au SDP (`--no-codec-fallback` pour désactiver) | Oui | Non |
 | Adaptation résolution / rotation / écrans pliables | Oui (`--displays`, `--display`, suivi automatique) | Oui | Mappage de points UIKit @2x/@3x, portrait et paysage |
 | Toucher, glisser, défilement, gestes, pincement, fling | Oui (contrôle scrcpy multipointeur 32B) | Oui | WDA W3C Actions (`move`/`click`/`scroll`/`drag`/...) |
@@ -418,7 +418,7 @@ Choisissez `--speed` sur `run` / `up` / `serve` (ou `speed` dans `start_session`
 | Lancement rapide d'apps (`skyphone open`, `launch_app`) | Oui (20+ alias CN/EN + détection de l'appareil photo selon la marque) | Oui | Oui (`skyphone open settings --device <udid>`) |
 | Collage UTF-8 + restauration du presse-papiers | Oui (`--no-clipboard-restore` pour désactiver) | Oui | Presse-papiers WDA / actions texte |
 | Découverte et appairage | `adb`, `pair` / `connect` sans fil, reconnexion avec backoff | Préréglages en un clic | `simctl`, `devicectl`, `cfgutil`, `idevice_id` |
-| Serveur MCP, Agent Skill, API HTTP, multi-appareils | Oui | Oui | Via `DeviceAdapter` |
+| Serveur MCP, Agent Skill, API HTTP, multi-appareils | Oui | Oui | Un iPhone par session USB en direct |
 
 ---
 
@@ -426,7 +426,7 @@ Choisissez `--speed` sur `run` / `up` / `serve` (ou `speed` dans `start_session`
 
 ## 📱 Support du simulateur et des appareils iOS
 
-Compilez avec `--features ios` (ou téléchargez la CLI macOS qui l'inclut ; utilisez `--release` lors de la compilation pour un décodage MJPEG et un encodage OpenH264 fluides) et lancez WebDriverAgent sur un simulateur démarré (`CODE_SIGNING_ALLOWED=NO`, aucun identifiant Apple requis) :
+Sur macOS, compilez cette version du code avec `--features ios`. Pour contrôler le simulateur, lancez WebDriverAgent (WDA) sur le simulateur démarré avec `CODE_SIGNING_ALLOWED=NO`. Aucun identifiant Apple requis.
 
 ```bash
 # Sous macOS, définissez SDKROOT pour que les sources C++ d'OpenH264 trouvent les en-têtes système
@@ -436,19 +436,22 @@ cargo build --release --features ios
 # Découvre les simulateurs / appareils iOS démarrés sans adb
 ./target/release/skyphone devices --platform ios
 
+# Tester la vidéo USB d’un iPhone physique sans WDA ni connexion au compte
+./target/release/skyphone run --ios --device "YOUR_IPHONE_UDID" --ios-video usb --dry-run
+
 # Mesure hors ligne le pipeline vidéo WDA MJPEG → OpenH264
-./target/release/skyphone run --ios --device <simulator-udid> --dry-run
+./target/release/skyphone run --ios --ios-video wda --device "YOUR_SIMULATOR_UDID" --dry-run
 
 # Contrôle Skydive temps réel via WDA (SKYPHONE_WDA_URL ou http://127.0.0.1:8100)
-./target/release/skyphone run --ios --device <simulator-udid> --wda-url http://127.0.0.1:8100 \
+./target/release/skyphone run --ios --ios-video wda --device "YOUR_SIMULATOR_UDID" --wda-url http://127.0.0.1:8100 \
   --text "Ouvre les Réglages et fais défiler vers le bas" --once
 
 # Lancement rapide d'app sur iOS
-./target/release/skyphone open settings --device <simulator-udid>
+./target/release/skyphone open settings --device "YOUR_SIMULATOR_UDID"
 ```
 
 - **Vérifié sur simulateur iOS :** Testé de bout en bout sur un **simulateur iPhone 17 (iOS 27.2)** — capture WDA MJPEG → OpenH264 Baseline Annex-B → WebRTC, mappage de coordonnées à 3 couches (`IosCoordMapper` : image modèle → pixels encodés → points UIKit) et touchers/défilements WDA W3C Actions dans `com.apple.Preferences`. La CI exécute des tests WebRTC déterministes avec WDA simulé + Skydive simulé (`tests/ios_simulator.rs`).
-- **iPhone physique (non encore vérifié sur matériel) :** Nécessite un appareil appairé/de confiance avec le mode Développeur activé, un build WebDriverAgent signé et, sous iOS 17+, un tunnel CoreDevice (`pymobiledevice3 remote start-tunnel` ou `go-ios tunnel start`) redirigeant les ports `8100`/`9100`. L'encodage logiciel OpenH264 et les actions HTTP WDA présentent une latence supérieure au canal scrcpy sans transcodage d'Android.
+- **iPhone physique · expérimental, pas encore testé sur appareil.** Branchez l’iPhone en USB, déverrouillez-le, approuvez le Mac et autorisez l’accès à la caméra. L’aperçu USB hors connexion au compte fonctionne sans WDA. Pour le contrôle, activez le mode développeur et lancez une version signée de WDA sur ce même appareil. Redirigez le port `8100` pour le contrôle et le `9100` uniquement pour le flux MJPEG de WDA. [Guide USB en chinois](../iphone-usb.md)
 
 ---
 
@@ -489,8 +492,9 @@ Options globales (avant ou après toute sous-commande) : `--auth-file <path>` (`
 
 ### Sessions temps réel et serveurs
 
-- **`skyphone run [--device A --device B ...] [--ios] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Démarre une ou plusieurs sessions vocales/textuelles temps réel concurrentes (défauts : USB `4 Mbps @ 24 fps`, sans fil `2 Mbps @ 15 fps`). `--ios` cible un simulateur/appareil iOS via WebDriverAgent (`SKYPHONE_WDA_URL`, défaut `http://127.0.0.1:8100`).`--mic computer|phone` choisit le micro vocal (défaut `computer` ; `phone` capte le micro de l'appareil Android 11+ via scrcpy `audio_source=mic` avec repli sur `mic-voice-communication` / `mic-voice-recognition`, incompatible avec `--phone-audio` et non pris en charge sous `--ios`).
+- **`skyphone run [--device A --device B ...] [--ios] [--ios-video usb|wda] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
+  - Android permet les sessions simultanées (USB `4 Mbps @ 24 fps`, sans fil `2 Mbps @ 15 fps`). `--ios` pilote un seul appareil via WDA (`SKYPHONE_WDA_URL`, par défaut `http://127.0.0.1:8100`). `--mic computer|phone` choisit le micro vocal (défaut `computer` ; `phone` capte le micro de l'appareil Android 11+ via scrcpy `audio_source=mic` avec repli sur `mic-voice-communication` / `mic-voice-recognition`, incompatible avec `--phone-audio` et non pris en charge sous `--ios`).
+  - `--ios-video usb|wda` exige `--ios` et prévaut sur `SKYPHONE_IOS_VIDEO`. Sous macOS, un iPhone relié par câble avec la configuration WDA locale par défaut utilise l’USB (30 fps). Les simulateurs, les serveurs WDA distants et les URL MJPEG personnalisées utilisent par défaut WDA (15 fps). Les deux modes visent 2 Mbps.
   - **Codec et repli :** Skydive (`/realtime/sd`) ne négocie actuellement que **H.264** ; `--video-codec h265` sert au `--dry-run` ou aux points de terminaison dont la réponse SDP négocie H.265. Si H.264 se fige, le repli automatique bascule vers H.265 uniquement si le SDP distant l'a négocié (sinon la capture H.264 est relancée) ; `--no-codec-fallback` désactive ce repli/redémarrage automatique.
 - **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**
   - Exécute le serveur MCP stdio JSON-RPC 2.0 pour Claude Code, Codex, Cursor et autres clients MCP.`start_session` accepte `"mic": "computer|phone"` (les valeurs invalides renvoient une erreur).

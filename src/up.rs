@@ -155,6 +155,7 @@ pub fn up_to_run_args(args: &UpArgs, serial: &str) -> RunArgs {
     RunArgs {
         device: Some(vec![serial.to_owned()]),
         ios: false,
+        ios_video: None,
         wda_url: None,
         text: args.text.clone(),
         voice,

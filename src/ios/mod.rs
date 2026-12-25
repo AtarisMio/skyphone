@@ -1,15 +1,17 @@
 //! iOS `DeviceAdapter` implementation (`--features ios`).
 //!
 //! Discovery supports physical iPhones (`devicectl` / `cfgutil` / `idevice_id`) and booted
-//! iOS Simulators (`xcrun simctl list devices booted -j`). Screen frames come from WebDriverAgent
-//! MJPEG, WDA `/screenshot`, or `simctl io screenshot` and are encoded to Annex-B H.264 via
-//! OpenH264 for WebRTC uplink. Touch injection uses WebDriverAgent W3C Actions with three-layer
+//! iOS Simulators (`xcrun simctl list devices booted -j`). Streaming sessions use macOS
+//! USB screen capture + VideoToolbox or WDA/simctl images + OpenH264.
+//! Touch injection uses WebDriverAgent W3C Actions with three-layer
 //! coordinate mapping (model wire -> encoded video pixels -> UIKit points).
 
 pub mod actions;
 pub mod discovery;
 pub mod geometry;
 pub mod session;
+#[cfg(target_os = "macos")]
+pub mod usb;
 pub mod video;
 pub mod wda;
 
@@ -28,6 +30,7 @@ pub use wda::WdaClient;
 use crate::adapt::{ScreenState, Wakefulness};
 use crate::adapter::{AdapterFrame, AdapterStream, DeviceAdapter, DeviceCapabilities, InputAction};
 use crate::adb::DisplayInfo;
+use crate::cli::IosVideo;
 use crate::geometry::{GeometrySnapshot, GeometryTracker};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -62,6 +65,47 @@ const fn default_ios_scale() -> f64 {
 }
 
 impl IosDevice {
+    pub fn video_source(
+        &self,
+        requested: Option<IosVideo>,
+        wda_url: &str,
+    ) -> anyhow::Result<IosVideo> {
+        use clap::ValueEnum;
+        let requested = match (requested, std::env::var("SKYPHONE_IOS_VIDEO")) {
+            (None, Ok(value)) => Some(
+                IosVideo::from_str(&value, true)
+                    .map_err(|e| anyhow::anyhow!("invalid SKYPHONE_IOS_VIDEO: {e}"))?,
+            ),
+            (None, Err(std::env::VarError::NotUnicode(_))) => {
+                anyhow::bail!("invalid SKYPHONE_IOS_VIDEO")
+            }
+            (arg, _) => arg,
+        };
+        let usb_available = cfg!(target_os = "macos") && !self.is_simulator;
+        if let Some(video) = requested {
+            anyhow::ensure!(
+                video != IosVideo::Usb || usb_available,
+                "--ios-video usb requires macOS and a physical USB-connected iPhone or iPad"
+            );
+            return Ok(video);
+        }
+        let local = matches!(
+            reqwest::Url::parse(wda_url)?.host_str(),
+            Some("localhost" | "127.0.0.1" | "[::1]")
+        );
+        let wired = matches!(
+            self.connection.to_ascii_lowercase().as_str(),
+            "usb" | "wired"
+        );
+        let custom_mjpeg =
+            std::env::var("SKYPHONE_WDA_MJPEG_URL").is_ok_and(|s| !s.trim().is_empty());
+        Ok(if usb_available && wired && local && !custom_mjpeg {
+            IosVideo::Usb
+        } else {
+            IosVideo::Wda
+        })
+    }
+
     pub fn screen_geometry(&self) -> IosScreenGeometry {
         IosScreenGeometry::portrait(self.width, self.height, self.scale)
     }
@@ -576,6 +620,23 @@ mod tests {
         async fn get_clipboard(&self, _udid: &str) -> anyhow::Result<Option<String>> {
             Ok(self.clipboard.lock().unwrap().clone())
         }
+    }
+
+    #[test]
+    fn usb_capture_requires_a_physical_device_on_macos() {
+        let mut phone =
+            parse_cfgutil_json(r#"{"Devices":[{"UDID":"00008110-001122334455"}]}"#).remove(0);
+        let url = "http://127.0.0.1:8100";
+        assert_eq!(
+            phone.video_source(Some(IosVideo::Wda), url).unwrap(),
+            IosVideo::Wda
+        );
+        assert_eq!(
+            phone.video_source(Some(IosVideo::Usb), url).is_ok(),
+            cfg!(target_os = "macos")
+        );
+        phone.is_simulator = true;
+        assert!(phone.video_source(Some(IosVideo::Usb), url).is_err());
     }
 
     #[tokio::test]
