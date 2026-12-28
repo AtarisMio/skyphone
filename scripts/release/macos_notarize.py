@@ -37,9 +37,8 @@ def run(*args):
     return subprocess.check_output(args)
 
 
-def sign(path, identity, keychain, *options):
-    run("codesign", "--force", "--timestamp", "--keychain", keychain,
-        "--sign", identity, *options, path)
+def sign(path, identity, *options):
+    run("codesign", "--force", "--timestamp", "--sign", identity, *options, path)
     run("codesign", "--verify", "--strict", path)
 
 
@@ -98,8 +97,8 @@ def notarize(assets):
                 raise ValueError(f"Unexpected bundle in {app_tar}")
             for binary in (app / "Contents/MacOS/skyphone-app", cli / "skyphone"):
                 run("lipo", binary, "-verify_arch", cpu)
-            sign(app, identity, keychain, *options)
-            sign(cli / "skyphone", identity, keychain, *options, "--identifier", "com.skyphone.cli")
+            sign(app, identity, *options)
+            sign(cli / "skyphone", identity, *options, "--identifier", "com.skyphone.cli")
             builds.append((app, cli, app_tar, cli_tar, f"skyphone_{v}_{arch}.dmg"))
 
         # Apple issues a ticket for every nested executable. Standalone Mach-O
@@ -116,7 +115,7 @@ def notarize(assets):
             dmg = raw / image
             run("hdiutil", "create", "-volname", "Skyphone", "-fs", "HFS+", "-format", "UDZO",
                 "-srcfolder", app.parent, dmg)
-            sign(dmg, identity, keychain)
+            sign(dmg, identity)
             submit(dmg, keychain, profile)
             staple(dmg)
             for name in (app_tar, cli_tar, image):

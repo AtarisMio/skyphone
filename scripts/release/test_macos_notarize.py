@@ -63,6 +63,8 @@ class MacReleaseTest(unittest.TestCase):
     def tool(self, *args):
         if args[:2] == ("codesign", "--force"):
             self.assertIn("--timestamp", args)
+            self.assertNotIn("--keychain", args)
+            self.assertEqual(args[args.index("--sign") + 1], "b" * 40)
             path = args[-1]
             if path.suffix != ".dmg":
                 self.assertIn("runtime", args)
@@ -72,6 +74,7 @@ class MacReleaseTest(unittest.TestCase):
             path.write_bytes(path.read_bytes() + b"-signed")
         elif args[:3] == ("xcrun", "notarytool", "submit"):
             self.assertIn("--wait", args)
+            self.assertEqual(args[args.index("--keychain") + 1], "temporary")
             self.assertIn("profile", args)
             self.submitted.append(args[3].name)
             return b'{"status":"Accepted","id":"test"}'

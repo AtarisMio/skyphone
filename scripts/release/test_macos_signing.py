@@ -14,16 +14,34 @@ class SigningTests(unittest.TestCase):
         root = Path(directory.name)
         self.temp = root / "runner temp"
         self.temp.mkdir()
+        self.search = root / "search-list"
+        self.original = '    "/original keychain/login.keychain-db"\n    "/another.keychain-db"\n'
+        self.search.write_text(self.original)
         self.env = dict(PATH=f"{root}:{os.environ['PATH']}", RUNNER_TEMP=str(self.temp),
+                        SEARCH_LIST=str(self.search),
                         MACOS_CERTIFICATE_BASE64=base64.b64encode(b"fixture-certificate").decode(),
                         MACOS_CERTIFICATE_PASSWORD="fixture-password", APPLE_TEAM_ID="TEAM123456",
                         APPLE_ID="fixture-apple@example.org",
                         APPLE_APP_SPECIFIC_PASSWORD="fixture-app-password")
         self.stub(root / "security", """
 case "$1" in
+  list-keychains)
+    test "$2 $3" = "-d user"
+    if [[ $# = 3 ]]; then
+      cat "$SEARCH_LIST"
+    else
+      test "$4" = -s
+      shift 4
+      printf '    "%s"\\n' "$@" > "$SEARCH_LIST"
+    fi
+    ;;
   create-keychain) touch "$4" ;;
   import) test "$(cat "$2")" = fixture-certificate ;;
-  find-identity) echo '  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Developer ID Application: Test (TEAM123456)"' ;;
+  find-identity)
+    test "$#" = 4
+    grep -q 'skyphone-sign.*build.keychain-db' "$SEARCH_LIST"
+    echo '  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Developer ID Application: Test (TEAM123456)"'
+    ;;
   delete-keychain) rm "$2" ;;
 esac
 """)
@@ -44,6 +62,7 @@ exit "${FAKE_STATUS:-0}"
 test "$2" = scripts/release/macos_notarize.py
 test "$3" = release-assets
 test -f "$MACOS_SIGNING_KEYCHAIN"
+grep -Fq "$MACOS_SIGNING_KEYCHAIN" "$SEARCH_LIST"
 test "${#MACOS_SIGNING_IDENTITY}" = 40
 test "$MACOS_NOTARY_PROFILE" = skyphone-notary
 test -z "${MACOS_CERTIFICATE_PASSWORD:-}${MACOS_CERTIFICATE_BASE64:-}"
@@ -60,6 +79,7 @@ echo ready
         result = subprocess.run(["/bin/bash", "scripts/release/macos_signing.sh", "release-assets"],
                                 env={**self.env, **env}, text=True, capture_output=True)
         self.assertEqual(list(self.temp.iterdir()), [])
+        self.assertEqual(self.search.read_text(), self.original)
         self.assertNotIn("fixture-", result.stdout + result.stderr)
         return result
 

@@ -15,12 +15,14 @@ umask 077
 export -n MACOS_CERTIFICATE_BASE64 MACOS_CERTIFICATE_PASSWORD APPLE_TEAM_ID \
   APPLE_ID APPLE_APP_SPECIFIC_PASSWORD
 
+original_keychains=$(security list-keychains -d user)
 private_dir=$(mktemp -d "$RUNNER_TEMP/skyphone-sign.XXXXXXXX")
 keychain="$private_dir/build.keychain-db"
 cleanup() {
   rm -f "$private_dir/signing.p12"
   if [[ -f "$keychain" ]]; then
     security delete-keychain "$keychain"
+    printf '%s\n' "$original_keychains" | xargs security list-keychains -d user -s
   fi
   rm -rf "$private_dir"
 }
@@ -40,7 +42,10 @@ rm "$private_dir/signing.p12"
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
 unset password MACOS_CERTIFICATE_PASSWORD
 
-identity=$(security find-identity -v -p codesigning "$keychain" |
+# Use the same search list for identity lookup and codesign. A direct lookup
+# in a keychain file can succeed while codesign cannot resolve the identity.
+security list-keychains -d user -s "$keychain"
+identity=$(security find-identity -v -p codesigning |
   awk -v team="($APPLE_TEAM_ID)\"" '/"Developer ID Application: / && $NF == team { print $2 }')
 if [[ ! "$identity" =~ ^[A-Fa-f0-9]{40}$ ]]; then
   echo 'Expected one valid Developer ID Application identity for the configured team.' >&2
