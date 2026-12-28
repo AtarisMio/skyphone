@@ -2,7 +2,9 @@
 
 ## Desktop releases in AtarisMio/skyphone
 
-The `feat/macos-iphone-usb` push workflow builds and tests both Mac architectures, Windows and Linux. Only the dedicated `notarize` job receives Apple credentials. It signs both Mac apps, command-line tools and disk images. GitHub publishes the new checksums and downloads only after Apple accepts the submissions and the stapled tickets pass validation. A manual run on this branch builds and verifies packages without signing them for distribution or publishing a release.
+The `feat/macos-iphone-usb` push workflow builds packages for Apple Silicon, Intel Mac, Windows and Linux. The Mac jobs use two Intel hosts in parallel. One cross-compiles the Apple Silicon app and CLI using the macOS SDK. Rust tests run on the host. The workflow checks the target architectures of both apps and CLIs and verifies the cross-compiled CLI links to VideoToolbox.
+
+Only the dedicated `notarize` job receives Apple credentials. It signs both Mac apps, command-line tools and disk images. GitHub publishes the new checksums and downloads only after Apple accepts the submissions and the stapled tickets pass validation. A manual run on this branch builds and verifies packages without signing them for distribution or publishing a release.
 
 Create a GitHub Actions environment named `macos-release` restricted to the `feat/macos-iphone-usb` branch. Store the following as environment secrets. Use an [app-specific password](https://support.apple.com/en-us/102654) for notarization.
 

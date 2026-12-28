@@ -110,9 +110,16 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             codesign --force --sign - dist/skyphone
             codesign --verify --strict dist/skyphone
-            dist/skyphone run --help | grep -- '--ios-video'
           fi
-          dist/skyphone --version
+          if [[ "${{ matrix.target }}" == "$(rustc -vV | sed -n 's/^host: //p')" ]]; then
+            dist/skyphone --version
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              dist/skyphone run --help | grep -- '--ios-video'
+            fi
+          else
+            lipo dist/skyphone -verify_arch "${{ matrix.cpu }}"
+            otool -L dist/skyphone | grep VideoToolbox
+          fi
           cp -R LICENSE LICENSES README.md dist/
           scripts/release/archive.sh "skyphone-${VERSION}-${{ matrix.target }}.tar.gz" dist skyphone LICENSE LICENSES README.md
           python3 scripts/release/notices.py "skyphone-${VERSION}-${{ matrix.target }}.tar.gz"
@@ -137,7 +144,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Build and test each Mac architecture on one runner so a release needs only two Macs.
+  # Keep builds independent of arm64 runner availability. Each Intel Mac
+  # builds one target. Rust tests run on the host, and lipo checks the bundles.
   desktop:
     name: Desktop App (${{ matrix.name }})
     strategy:
@@ -145,12 +153,14 @@ jobs:
       matrix:
         include:
           - name: macos-arm64
-            os: macos-15
+            os: macos-26-intel
+            cpu: arm64
             target: aarch64-apple-darwin
             features: ios
             bundles: app,dmg
           - name: macos-x64
             os: macos-26-intel
+            cpu: x86_64
             target: x86_64-apple-darwin
             features: ios
             bundles: app,dmg
@@ -214,7 +224,7 @@ jobs:
         if: matrix.name == 'macos-arm64' && github.ref == 'refs/heads/feat/macos-iphone-usb'
         run: cargo test --locked --features ios --lib --test ios_simulator
 
-      - name: Check Tauri backend tests (macOS arm64)
+      - name: Check Tauri backend tests (macOS host)
         if: matrix.name == 'macos-arm64'
         working-directory: app/src-tauri
         run: |
@@ -234,6 +244,7 @@ jobs:
         run: |
           BUNDLE_DIR="app/src-tauri/target/${{ matrix.target }}/release/bundle/macos"
           APP_NAME="$(find "$BUNDLE_DIR" -maxdepth 1 -name '*.app' -exec basename {} \; | head -n 1)"
+          lipo "$BUNDLE_DIR/$APP_NAME/Contents/MacOS/skyphone-app" -verify_arch "${{ matrix.cpu }}"
           codesign --verify --deep --strict "$BUNDLE_DIR/$APP_NAME"
           codesign -d --entitlements - "$BUNDLE_DIR/$APP_NAME" 2>/dev/null | grep -q 'com.apple.security.device.camera'
           VERSION="$(node -p "require('./app/src-tauri/tauri.conf.json').version")"
