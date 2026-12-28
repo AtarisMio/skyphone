@@ -1,5 +1,23 @@
 # Skyphone full release
 
+## Desktop releases in AtarisMio/skyphone
+
+The `feat/macos-iphone-usb` push workflow builds and tests both Mac architectures, Windows and Linux. Only the dedicated `notarize` job receives Apple credentials. It signs both Mac apps, command-line tools and disk images. GitHub publishes the new checksums and downloads only after Apple accepts the submissions and the stapled tickets pass validation. A manual run on this branch builds and verifies packages without signing them for distribution or publishing a release.
+
+Create a GitHub Actions environment named `macos-release` restricted to the `feat/macos-iphone-usb` branch. Store the following as environment secrets. Use an [app-specific password](https://support.apple.com/en-us/102654) for notarization.
+
+| Secret | Value |
+| --- | --- |
+| `MACOS_CERTIFICATE_BASE64` | Base64 of a password-protected PKCS#12 export containing the Developer ID Application certificate and private key |
+| `MACOS_CERTIFICATE_PASSWORD` | Password for the PKCS#12 export |
+| `APPLE_TEAM_ID` | Team ID on the signing certificate |
+| `APPLE_ID` | Apple Account email address for the developer team |
+| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password for that account, used by `notarytool` |
+
+Keep the primary Apple Account password and 1Password credentials out of GitHub. Never commit key files. The signing job imports the identity into a temporary keychain on a fresh GitHub-hosted Mac runner and deletes it on exit. For an older build, consult its release notes for its signing status.
+
+## Integrated Android release
+
 Use the same reviewed commit for the Android APK, six desktop files, four CLI archives and documentation. Published tags keep their original workflows. Run this procedure only for the integrated Android release and later versions.
 
 ## Acceptance before tagging

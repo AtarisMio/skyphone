@@ -154,7 +154,9 @@ On first launch, the desktop app plays a skippable particle-logo intro followed 
 
 ## Downloads · v0.3.1
 
-[AtarisMio/skyphone](https://github.com/AtarisMio/skyphone) builds the desktop app and CLI on pushes to `feat/macos-iphone-usb`. These links point to the latest successful build. For iPhone, choose the Mac DMG or the Mac CLI for your processor. Both include iOS support. Mac builds use ad hoc signatures and have no Apple notarization.
+[AtarisMio/skyphone](https://github.com/AtarisMio/skyphone) builds the desktop app and CLI on pushes to `feat/macos-iphone-usb`. These links point to the latest successful build. For iPhone, choose the Mac DMG or the Mac CLI for your processor. Both include iOS support.
+
+Check the release notes on GitHub to see whether the Mac build you’re downloading is signed with a Developer ID and notarized by Apple. macOS may block builds that Apple hasn’t notarized.
 
 - **Mac · Apple Silicon** [`skyphone_0.3.1_aarch64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.dmg) · [`skyphone_0.3.1_aarch64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.app.tar.gz)
 - **Mac · Intel** [`skyphone_0.3.1_x64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.dmg) · [`skyphone_0.3.1_x64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.app.tar.gz)

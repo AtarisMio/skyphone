@@ -154,7 +154,9 @@
 
 ## 下载 · v0.3.1
 
-[AtarisMio/skyphone](https://github.com/AtarisMio/skyphone) 会在 `feat/macos-iphone-usb` 分支更新时自动编译桌面端和 CLI。以下链接指向最近一次成功发布的构建。使用 iPhone 时，按 Mac 芯片选择 DMG 或 CLI，两者都已启用 iOS 支持。Mac 版使用本地签名，未经 Apple 公证。
+[AtarisMio/skyphone](https://github.com/AtarisMio/skyphone) 会在 `feat/macos-iphone-usb` 分支更新时自动编译桌面端和 CLI。以下链接指向最近一次成功发布的构建。使用 iPhone 时，按 Mac 芯片选择 DMG 或 CLI，两者都已启用 iOS 支持。
+
+下载 Mac 版时，请查看对应版本的 GitHub 发布说明，确认是否已使用 Developer ID 签名并通过 Apple 公证。macOS 可能会阻止未经公证的版本运行。
 
 - **Mac · Apple Silicon** [`skyphone_0.3.1_aarch64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.dmg) · [`skyphone_0.3.1_aarch64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.app.tar.gz)
 - **Mac · Intel** [`skyphone_0.3.1_x64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.dmg) · [`skyphone_0.3.1_x64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.app.tar.gz)

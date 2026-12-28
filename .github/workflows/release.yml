@@ -302,17 +302,59 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  release-desktop:
-    name: Publish automatic desktop build
+  notarize:
+    name: Sign and notarize both Mac architectures
     if: github.event_name == 'push' && github.repository == 'AtarisMio/skyphone' && github.ref == 'refs/heads/feat/macos-iphone-usb'
     needs: packages
+    environment: macos-release
+    runs-on: macos-26-intel
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-desktop
+          path: release-assets
+      - name: Verify the downloaded package set
+        run: &verify-release-assets |
+          python3 -B - <<'PY'
+          from pathlib import Path
+          from docs.readme.check import inventory, verify_assets
+          from scripts.release.prepare import version
+          verify_assets(Path("release-assets"), inventory(version()))
+          PY
+      - name: Sign with Developer ID and submit to Apple
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: bash scripts/release/macos_signing.sh release-assets
+      - name: Verify the final package set and new checksums
+        run: *verify-release-assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notarized-desktop
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  release-desktop:
+    name: Publish automatic desktop build
+    needs: notarize
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: verified-desktop
+          name: notarized-desktop
           path: dist
       - name: Publish the verified commit with permanent per-build links
         env:
@@ -328,7 +370,7 @@ jobs:
           gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" ./* \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "Skyphone · Desktop build #$GITHUB_RUN_NUMBER (${GITHUB_SHA:0:7})" \
-            --notes "Automated build of $GITHUB_SHA. macOS includes iPhone USB preview and WDA control. Mac builds are ad hoc signed without Apple notarization. Includes Windows installers and CLI archives for macOS, Windows and Linux. See SHA256SUMS.txt for checksums."
+            --notes "Automated build of $GITHUB_SHA. Both Mac apps, disk images and command-line tools are signed with Developer ID and notarized by Apple. macOS includes iPhone USB preview and WDA control. Includes Windows installers and CLI archives for macOS, Windows and Linux. See SHA256SUMS.txt for checksums."
 
   publish:
     name: Verify signed APK and publish complete draft
