@@ -74,6 +74,8 @@ Activa la depuración y conecta el móvil por USB o ADB inalámbrico, o elige un
 
 ### Detección de dispositivos y vista previa local · Sin iniciar sesión
 
+En el Mac, pulsa **Grabar pantalla** bajo la vista previa. Al terminar, elige **Detener grabación** y **Mostrar en Finder**. En `~/Movies/Skyphone/` encontrarás el vídeo sin audio, el registro de acciones y `replay.html` para reproducirlo sin conexión. La entrada privada detiene la grabación. El vídeo puede mostrar datos sensibles.
+
 En el Mac, elige un teléfono conectado por USB y pulsa **Entrada privada** antes de abrir una página sensible. Espera a que se confirme la pausa. Desbloquea el teléfono en el propio dispositivo y vuelve a conectar manualmente cuando termines. [Instrucciones y límites](../private-input.md)
 
 Detecta dispositivos por USB, ADB inalámbrico y emuladores, y previsualiza la pantalla en local antes de iniciar sesión sin consumir cuota de ChatGPT. El control por voz y texto permanece bloqueado hasta que inicies sesión con ChatGPT. A diferencia de la guía simulada de más abajo, estas son capturas reales sin iniciar sesión de una compilación local de prueba (no una sesión en la nube ni una versión firmada final).

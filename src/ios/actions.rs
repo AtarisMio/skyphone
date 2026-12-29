@@ -234,6 +234,12 @@ impl<T: IosTransport> IosActionExecutor<T> {
         }
     }
 
+    pub(super) fn cursor_video_pos(&self) -> (u32, u32) {
+        self.geometry
+            .load()
+            .map_point(self.cursor.wire_x, self.cursor.wire_y)
+    }
+
     fn mapper(&self) -> IosCoordMapper {
         let snap = self.geometry.load();
         IosCoordMapper::from_snapshot(self.screen, &snap)

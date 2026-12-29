@@ -675,9 +675,27 @@ async fn full_webrtc_loopback_streams_video_audio_and_acks_commands() {
     let auth_file = tmp.path().join("auth.json");
     save_credentials(&auth_file, &test_creds()).unwrap();
 
+    #[derive(Default)]
+    struct Timeline(std::sync::Mutex<Vec<String>>);
+    impl skyphone::skydive::SessionObserver for Timeline {
+        fn on_command_started(
+            &self,
+            id: &str,
+            _: &skyphone::skydive::events::ComputerCommand,
+            _: skyphone::geometry::GeometrySnapshot,
+            cursor: Option<(u32, u32)>,
+        ) {
+            if id == "cmd_click" {
+                assert_eq!(cursor, Some((100, 200)));
+            }
+            self.0.lock().unwrap().push(id.to_owned());
+        }
+    }
+    let timeline = Arc::new(Timeline::default());
     let summary = tokio::time::timeout(
         Duration::from_secs(15),
         run_session(SessionOptions {
+            observer: Some(timeline.clone()),
             text: Some("Tap the button".to_owned()),
             ..SessionOptions::for_device(
                 adb,
@@ -698,6 +716,14 @@ async fn full_webrtc_loopback_streams_video_audio_and_acks_commands() {
     assert_eq!(summary.stop_reason, "server_closed");
     assert_eq!((summary.video_width, summary.video_height), (480, 1056));
     assert!(summary.actions_executed >= 2);
+    assert!(timeline
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .map(String::as_str)
+        .take(2)
+        .eq(["cmd_move", "cmd_click"]));
     let ack = lb
         .received_ack
         .lock()

@@ -6,12 +6,18 @@ fn main() {
     #[cfg(target_os = "macos")]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rerun-if-changed=native/private_input.m");
+        println!("cargo:rerun-if-changed=native/movie_writer.m");
         cc::Build::new()
             .file("native/private_input.m")
+            .file("native/movie_writer.m")
             .flag("-fobjc-arc")
             .flag("-fblocks")
-            .compile("skyphone_private_input");
+            .compile("skyphone_native");
         println!("cargo:rustc-link-lib=framework=AppKit");
+        println!("cargo:rustc-link-lib=framework=AVFoundation");
+        println!("cargo:rustc-link-lib=framework=CoreMedia");
+        println!("cargo:rustc-link-lib=framework=CoreVideo");
+        println!("cargo:rustc-link-lib=framework=CoreGraphics");
         println!("cargo:rustc-link-lib=framework=LocalAuthentication");
         println!("cargo:rustc-link-lib=framework=IOKit");
     }

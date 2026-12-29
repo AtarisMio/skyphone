@@ -6,8 +6,9 @@ import { NoticeBanner } from "@/components/notice-banner";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { PrivacyScreen } from "@/components/private-input";
-import { privacyTarget } from "@/lib/preview-input";
+import { privacyTarget, recordingControls } from "@/lib/preview-input";
 import { PhoneStage } from "@/components/phone-stage";
+import { RecordingControls } from "@/components/recording-controls";
 import { SessionPanel } from "@/components/session-panel";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { Toolbar } from "@/components/toolbar";
@@ -98,6 +99,9 @@ export function App() {
     }
     if (!prev && next.view.is_live && next.view.settings.speed === "ultrafast") {
       toast.info(next.view.settings.speed_hint);
+    }
+    if (next.snapshot.recording?.phase === "saved" && prev?.snapshot.recording?.phase !== "saved") {
+      toast.success(translate(next.i18n, "recording.saved"), { description: next.snapshot.recording.name });
     }
     if (prev?.view.notice?.key !== next.view.notice?.key) setDismissedNoticeKey(null);
 
@@ -333,6 +337,7 @@ export function App() {
   }
 
   const privateId = isMac && !bridge.isMock ? privacyTarget(state.snapshot) : null;
+  const recorder = isMac && !bridge.isMock ? recordingControls(state.snapshot, frameInfo.hasFrames) : null;
   return (
     <TooltipProvider delayDuration={350}>
       <div
@@ -373,6 +378,9 @@ export function App() {
             frameSize={{ width: frameInfo.width, height: frameInfo.height }}
             hasFrames={frameInfo.hasFrames}
             tapPulse={tapPulse}
+            recordingControls={recorder && (
+              <RecordingControls {...recorder} i18n={state.i18n} onCommand={runCommand} />
+            )}
             onPrivateInput={privateId
               ? () => void runCommand("enter_privacy", { deviceId: privateId })
               : undefined}

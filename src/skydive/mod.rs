@@ -229,6 +229,15 @@ pub trait SessionObserver: Send + Sync {
     fn on_telemetry(&self, _telemetry: &SessionTelemetry) {}
     fn on_encoded_frame(&self, _frame: EncodedVideoFrame) {}
     fn on_preview_image(&self, _bytes: &[u8], _is_jpeg: bool) {}
+    /// About to execute a remote action. An async scroll may finish in a later batch.
+    fn on_command_started(
+        &self,
+        _id: &str,
+        _command: &ComputerCommand,
+        _geometry: GeometrySnapshot,
+        _cursor: Option<(u32, u32)>,
+    ) {
+    }
     fn on_action(&self, _action: &ActionLogEntry) {}
 }
 
@@ -2524,6 +2533,14 @@ async fn run_session_supervisor(
                                     );
                                     continue;
                                 }
+                                if !hangup_after_batch && resume.completed.is_none() {
+                                    if let Some(obs) = &opts.observer {
+                                        // A click often follows a separate move. Observe the actual
+                                        // cursor without delaying a command for an in-flight gesture.
+                                        let cursor = executor.try_lock().ok().map(|ex| ex.cursor_video_pos());
+                                        obs.on_command_started(&u.command_id, &u.command, geometry.load(), cursor);
+                                    }
+                                }
                                 let cmd_type = command_type_name(&u.command);
                                 let cmd_summary = summarize_command(&u.command);
                                 if !terminal && matches!(u.command, ComputerCommand::Scroll { .. }) && resume.completed.is_none() {
@@ -3083,7 +3100,7 @@ fn summarize_session(v: &serde_json::Value) -> String {
     format!("id={id} reasoning_effort={effort}")
 }
 
-fn command_type_name(cmd: &ComputerCommand) -> &str {
+pub fn command_type_name(cmd: &ComputerCommand) -> &str {
     match cmd {
         ComputerCommand::Move { .. } => "computer.move",
         ComputerCommand::Click { .. } => "computer.click",

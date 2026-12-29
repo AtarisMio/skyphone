@@ -19,6 +19,7 @@ interface PhoneStageProps {
   hasFrames: boolean;
   tapPulse: number;
   onPrivateInput?: () => void;
+  recordingControls?: React.ReactNode;
   layoutOverride?: PreviewLayout | null;
 }
 
@@ -30,6 +31,7 @@ export function PhoneStage({
   hasFrames,
   tapPulse,
   onPrivateInput,
+  recordingControls,
   layoutOverride,
 }: PhoneStageProps) {
   const { stage } = state.view;
@@ -286,10 +288,16 @@ export function PhoneStage({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center justify-center gap-2 pb-2.5 text-[10.5px] text-muted-foreground">
-        <span className="tabular font-mono">{stage.resolution}</span>
-        <span className="opacity-40">·</span>
-        <span>{stage.orientation}</span>
+      <div className={cn(
+        "flex shrink-0 items-center gap-2 pb-2.5 text-[10.5px] text-muted-foreground",
+        recordingControls ? "justify-between px-4" : "justify-center",
+      )}>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="tabular shrink-0 font-mono">{stage.resolution}</span>
+          <span className="opacity-40">·</span>
+          <span className="truncate">{stage.orientation}</span>
+        </div>
+        {recordingControls}
       </div>
     </section>
   );

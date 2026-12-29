@@ -80,6 +80,10 @@ Click the phone image to tap the same spot on Android or iPhone. This works loca
 
 To install an Android app, select the target phone and drag one trusted `.apk` into the window. Check the displayed device name before dropping it. Skyphone uses `adb install -r` to keep existing app data. Approve installation on the phone if prompted.
 
+On Mac, choose **Record screen** below a live preview to record the phone display and actions sent through Skyphone. Choose **Stop recording** → **Show in Finder**. Each folder in `~/Movies/Skyphone/` contains a silent `screen.mp4`, an `actions.jsonl` timeline and an offline `replay.html`. Keep the three files together and open the HTML file to jump to an action.
+
+Recording uses the local preview, so its frame rate can differ from the phone’s. Taps made directly on the phone show up through their visible effects only. The log omits typed text, but the video can still show sensitive information. Entering **Private input**, ending the session, switching devices or quitting stops and saves the recording. Reconnecting never starts a new recording automatically.
+
 On macOS, select a USB phone and click **Private input** before opening a sensitive page. Wait for Skyphone to stop capture and control. You can unlock on the phone or fill a supported password field from a separate Mac prompt. [Requirements and limits](docs/private-input.md) apply. Reconnect manually when finished.
 
 Discover USB, wireless ADB, and emulator devices and preview the screen locally before signing in — local preview uses no ChatGPT quota. Voice and text control stay locked until you sign in with ChatGPT. Unlike the simulated onboarding demo below, these are real signed-out captures from a local test build (not a cloud session or signed release build).

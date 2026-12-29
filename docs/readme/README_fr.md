@@ -74,6 +74,8 @@ Activez le débogage et connectez le téléphone par USB ou ADB sans fil, ou cho
 
 ### Détection des appareils et aperçu local · Sans connexion
 
+Sur Mac, cliquez sur **Enregistrer** sous l’aperçu, puis sur **Arrêter** et **Afficher dans le Finder**. Le dossier `~/Movies/Skyphone/` contient la vidéo sans son, le journal des actions et `replay.html` pour la lecture hors ligne. La saisie privée arrête l’enregistrement. La vidéo peut afficher des données sensibles.
+
 Sur Mac, sélectionnez un téléphone connecté en USB et cliquez sur **Saisie privée** avant d’ouvrir une page sensible. Attendez la confirmation de la pause. Déverrouillez le téléphone directement sur l’appareil et reconnectez-vous manuellement une fois l’opération terminée. [Guide et limites](../private-input.md)
 
 Détectez les appareils USB, ADB sans fil et émulateurs, puis affichez l’écran localement avant même de vous connecter, sans consommer de quota ChatGPT. Le contrôle vocal et textuel reste verrouillé jusqu’à la connexion avec ChatGPT. Contrairement au guide simulé ci-dessous, ces captures montrent le véritable aperçu local hors connexion d’une version de test locale (ni session cloud ni version finale signée).

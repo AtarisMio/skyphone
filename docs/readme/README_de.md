@@ -74,6 +74,8 @@ Aktiviere das Debugging und verbinde dein Gerät per USB oder drahtlosem ADB ode
 
 ### Geräteerkennung & lokale Vorschau · Ohne Anmeldung
 
+Klicke auf dem Mac unter der Vorschau auf **Aufnehmen**. Wähle zum Abschluss **Aufnahme stoppen** und **Im Finder zeigen**. In `~/Movies/Skyphone/` liegen das stumme Video, das Aktionsprotokoll und `replay.html` zur lokalen Wiedergabe. Die private Eingabe beendet die Aufnahme. Das Video kann vertrauliche Inhalte zeigen.
+
 Wähle auf dem Mac ein per USB verbundenes Smartphone und klicke auf **Private Eingabe**, bevor du eine vertrauliche Seite öffnest. Warte auf die Bestätigung der Pause. Entsperre das Gerät direkt am Smartphone. Stelle die Verbindung danach manuell wieder her. [Anleitung und Einschränkungen](../private-input.md)
 
 Erkenne USB-, Wireless-ADB- und Emulator-Geräte und sieh den Bildschirm schon vor der Anmeldung lokal in der Vorschau — ganz ohne Verbrauch deines ChatGPT-Kontingents. Sprach- und Textsteuerung werden erst nach der Anmeldung bei ChatGPT freigeschaltet. Im Gegensatz zur simulierten Einführung weiter unten zeigen diese Aufnahmen die echte abgemeldete Ansicht aus einem lokalen Testbuild (keine Cloud-Sitzung und kein signierter Release-Build).

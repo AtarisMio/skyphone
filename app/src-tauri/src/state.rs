@@ -175,6 +175,9 @@ impl PrivateInput {
 pub struct AppSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub private_input: Option<PrivateInput>,
+    #[cfg(target_os = "macos")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recording: Option<crate::recording::Status>,
     #[serde(skip)]
     pub fastest_plan: crate::fastest::Plan,
     #[serde(skip)]
@@ -664,6 +667,12 @@ impl AppCore {
     }
 
     #[cfg(target_os = "macos")]
+    pub fn set_recording(&mut self, status: crate::recording::Status) {
+        self.snapshot.recording = Some(status);
+        self.sync_labels();
+    }
+
+    #[cfg(target_os = "macos")]
     pub fn set_private_input(&mut self, stage: Option<PrivateInput>) {
         if stage.is_none() {
             self.auto_connect = AutoConnect::Manual;
@@ -1062,6 +1071,13 @@ pub fn compute_tray_title(s: &AppSnapshot, bundle: &LocaleBundle) -> String {
         .map(|d| short_device_name(&d.name))
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| bundle.t("status.phoneFallback"));
+    #[cfg(target_os = "macos")]
+    if s.recording
+        .as_ref()
+        .is_some_and(|r| r.phase == crate::recording::Phase::Recording)
+    {
+        return format!("● REC {name}");
+    }
     match s.phase {
         AppPhase::Connecting | AppPhase::Reconnecting => format!("… {name}"),
         AppPhase::Streaming | AppPhase::Controlling => format!("● {name}"),

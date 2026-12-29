@@ -1256,6 +1256,10 @@ async fn run_ios_bridge(
                                     results.push(CommandResult::failed(&u.command_id, ts, "session_hung_up"));
                                     continue;
                                 }
+                                if let Some(obs) = &opts.observer {
+                                    obs.on_command_started(&u.command_id, &u.command, geometry.load(),
+                                        Some(input.executor.cursor_video_pos()));
+                                }
                                 let execute = async {
                                     if let Err(error) = input.executor.refresh_screen(&mut input.screen_epoch).await {
                                         if opts.manage_wda && opts.video == IosVideo::Usb {

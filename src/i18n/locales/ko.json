@@ -331,6 +331,14 @@
     "replayGuide": "온볼딩 가이드 다시 보기",
     "replayGuideHint": "파티클 인트로 애니메이션과 3단계 대화형 가이드를 다시 재생합니다."
   },
+  "recording": {
+    "start": "화면 녹화",
+    "stop": "녹화 중지",
+    "saving": "녹화 저장 중…",
+    "saved": "녹화를 저장했습니다",
+    "show": "Finder에서 보기",
+    "hint": "휴대폰 화면과 작업 로그를 이 Mac에 저장합니다. 오디오는 녹음하지 않으며 지시문 원문은 로그에 남기지 않습니다. 비공개 입력을 시작하면 녹화가 중지됩니다."
+  },
   "privacy": {
     "title": "비공개 입력",
     "paused": "Skyphone 캡처와 제어가 중지되었습니다",
@@ -382,6 +390,8 @@
     "refresh": "새로고침"
   },
   "errors": {
+    "recording_failed": "녹화에 실패했습니다. 디스크 공간과 쓰기 권한을 확인하세요.",
+    "recording_unavailable": "녹화를 사용할 수 없습니다. 스트리밍 상태나 저장된 파일을 확인하세요.",
     "privacy_active": "비공개 입력 중에는 제어할 수 없습니다.",
     "private_device": "USB로 연결된 실제 기기를 선택하세요.",
     "preview_tap_expired": "iPhone을 제어할 준비가 됐습니다. 다시 클릭하세요.",

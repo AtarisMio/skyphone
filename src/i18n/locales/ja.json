@@ -331,6 +331,14 @@
     "replayGuide": "オンボーディングを再表示",
     "replayGuideHint": "パーティクル演出と3ステップのガイドをもう一度再生します。"
   },
+  "recording": {
+    "start": "画面収録",
+    "stop": "収録を停止",
+    "saving": "収録を保存中…",
+    "saved": "収録を保存しました",
+    "show": "Finder で表示",
+    "hint": "スマホの画面と操作ログをこの Mac に保存します。音声は収録せず、指示の本文はログに残しません。プライベート入力に切り替えると収録を停止します。"
+  },
   "privacy": {
     "title": "プライベート入力",
     "paused": "Skyphone のキャプチャと操作を停止中",
@@ -382,6 +390,8 @@
     "refresh": "再読み込み"
   },
   "errors": {
+    "recording_failed": "収録に失敗しました。空き容量と書き込み権限を確認してください。",
+    "recording_unavailable": "収録を利用できません。配信状態や保存済みのファイルを確認してください。",
     "privacy_active": "プライベート入力のため端末の操作は停止中です。",
     "private_device": "USB 接続の実機を選択してください。",
     "preview_tap_expired": "iPhone の操作が可能になりました。もう一度クリックしてください。",

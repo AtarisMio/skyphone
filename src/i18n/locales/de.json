@@ -331,6 +331,14 @@
     "replayGuide": "Einführung erneut ansehen",
     "replayGuideHint": "Partikel-Intro und 3-Schritte-Tour erneut abspielen."
   },
+  "recording": {
+    "start": "Aufnehmen",
+    "stop": "Aufnahme stoppen",
+    "saving": "Aufnahme wird gesichert…",
+    "saved": "Aufnahme gesichert",
+    "show": "Im Finder zeigen",
+    "hint": "Bildschirm und Aktionsprotokoll werden auf diesem Mac gesichert. Das Video enthält keinen Ton, das Protokoll keine Befehlstexte. Die private Eingabe stoppt die Aufnahme."
+  },
   "privacy": {
     "title": "Private Eingabe",
     "paused": "Aufnahme und Steuerung pausiert",
@@ -382,6 +390,8 @@
     }
   },
   "errors": {
+    "recording_failed": "Aufnahme fehlgeschlagen. Speicherplatz und Schreibrechte prüfen.",
+    "recording_unavailable": "Aufnahme nicht verfügbar. Stream oder gesicherte Dateien prüfen.",
     "privacy_active": "Die Gerätesteuerung ist für die private Eingabe pausiert.",
     "private_device": "Wähle ein per USB verbundenes Telefon.",
     "preview_tap_expired": "Die iPhone-Steuerung ist bereit. Klicke erneut.",

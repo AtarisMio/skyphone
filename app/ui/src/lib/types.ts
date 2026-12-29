@@ -60,6 +60,11 @@ export type PrivateInputPhase =
 
 export interface AppSnapshot {
   private_input?: PrivateInputPhase;
+  recording?: {
+    phase: "recording" | "saving" | "saved" | "failed";
+    started_at_ms: number;
+    name: string;
+  };
   phase: AppPhase;
   auth: {
     signed_in: boolean;

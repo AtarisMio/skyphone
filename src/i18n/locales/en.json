@@ -331,6 +331,14 @@
     "replayGuide": "Replay onboarding guide",
     "replayGuideHint": "Watch the particle intro and 3-step interactive tour again."
   },
+  "recording": {
+    "start": "Record screen",
+    "stop": "Stop recording",
+    "saving": "Saving recording…",
+    "saved": "Recording saved",
+    "show": "Show in Finder",
+    "hint": "Save the phone screen and an action log on this Mac. The video is silent and the log omits instruction text. Private input stops recording."
+  },
   "privacy": {
     "title": "Private input",
     "paused": "Skyphone capture and control are paused",
@@ -382,6 +390,8 @@
     "refresh": "Refresh"
   },
   "errors": {
+    "recording_failed": "Recording failed. Check disk space and write access.",
+    "recording_unavailable": "Recording unavailable. Check the stream or the saved files.",
     "privacy_active": "Device control is paused for private input.",
     "private_device": "Select a physical phone connected by USB.",
     "preview_tap_expired": "iPhone control is ready. Click again.",

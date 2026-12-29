@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>skyphone</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fafafa; --panel: white; --ink: #18181b; --muted: #64646e;
+    --edge: #e4e4e7; --hover: #f4f4f5; --active: #eaf2ff; --accent: #1659c7;
+    --success: #147343; --danger: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #09090b; --panel: #131316; --ink: #fafafa; --muted: #aaaab4;
+      --edge: #2b2b30; --hover: #202025; --active: #172946; --accent: #8bbdff;
+      --success: #61d993; --danger: #ff9c99;
+    }
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: auto; padding: 0 20px 20px; height: 100vh; height: 100dvh; max-width: 1800px;
+    display: grid; grid-template-rows: auto minmax(0, 1fr); color: var(--ink);
+    background: var(--bg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  header, .toolbar { display: flex; align-items: center; gap: 12px; height: 60px }
+  strong { font-size: 18px; letter-spacing: -.5px }
+  h1, h2 { margin: 0; font-size: 14px; font-weight: 600 }
+  h1 { border-left: 1px solid var(--edge); padding-left: 12px; color: var(--muted) }
+  #metadata { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(338px, 32%, 430px); gap: 16px }
+  .stage, aside { overflow: hidden; border: 1px solid var(--edge); border-radius: 14px }
+  .stage { position: relative; background: #09090b }
+  video { position: absolute; width: 100%; height: 100%; object-fit: contain }
+  #error { position: absolute; inset: 40% 8% auto; text-align: center; color: #f4f4f5 }
+  #point {
+    position: absolute; pointer-events: none; transform: translate(-50%, -50%);
+    border: 2px solid white; background: #267cff80; box-shadow: 0 0 0 2px #1867e7, 0 1px 8px #0007;
+    border-radius: 50%; width: 22px; height: 22px;
+  }
+  aside { display: flex; flex-direction: column; background: var(--panel) }
+  .toolbar { flex: none; height: 52px; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--edge) }
+  #count { padding: 2px 7px; background: var(--hover); border-radius: 12px }
+  #count, label, small { color: var(--muted); font-size: 12px }
+  label { margin-left: auto; display: flex; align-items: center; gap: 5px; cursor: pointer }
+  input { margin: 0; accent-color: var(--accent) }
+  #timeline { overflow: auto; overflow-anchor: none; flex: 1 }
+  #rows { position: relative }
+  button {
+    position: absolute; width: 100%; display: grid; align-items: center;
+    grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; padding: 0 16px;
+    border: none; border-bottom: 1px solid var(--edge); background: transparent;
+    font: inherit; color: inherit; text-align: left; cursor: pointer;
+  }
+  button:hover { background: var(--hover) }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px }
+  button[aria-current] { background: var(--active); box-shadow: inset 3px 0 var(--accent) }
+  button[aria-current] time { color: var(--accent) }
+  time { font: 12px ui-monospace, Menlo, monospace; color: var(--muted) }
+  b, small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  b { font-weight: 500; margin-bottom: 2px }
+  [data-status=succeeded] { color: var(--success) }
+  [data-status=failed] { color: var(--danger) }
+  @media (max-width: 750px) {
+    body { padding: 0 8px 8px }
+    header { height: 46px; gap: 8px }
+    h1 { padding-left: 8px }
+    #metadata { font-size: 12px }
+    main { grid-template-columns: 100%; grid-template-rows: 53% minmax(0, 1fr); gap: 8px }
+    button, .toolbar { padding: 0 10px; gap: 8px }
+    .toolbar { height: 40px }
+  }
+</style>
+</head>
+<body>
+<header><strong>skyphone</strong><h1></h1><span id="metadata"></span></header>
+<main>
+  <div class="stage">
+    <video src="screen.mp4" controls playsinline preload="metadata"></video>
+    <span id="point" hidden></span>
+    <p id="error" role="alert"></p>
+  </div>
+  <aside>
+    <div class="toolbar">
+      <h2></h2><span id="count"></span>
+      <label><input type="checkbox" id="follow" checked><span></span></label>
+    </div>
+    <div id="timeline"><div id="rows"></div></div>
+  </aside>
+</main>
+<script type="application/json" id="events">__SKYPHONE_EVENTS__</script>
+<script>
+  "use strict";
+  const zh = /^zh/i.test(navigator.language);
+  const t = (cn, en) => zh ? cn : en;
+  const $ = selector => document.querySelector(selector);
+  document.documentElement.lang = t("zh", "en");
+  $("h1").textContent = t("录屏回放", "Replay");
+  document.title = "skyphone · " + $("h1").textContent;
+  $("h2").textContent = t("操作时间线", "Timeline");
+  $("label span").textContent = t("跟随播放", "Follow playback");
+
+  const sources = { session: t("会话", "Session"), agent: "Agent", user: t("用户", "User"), mouse: t("鼠标", "Mouse") };
+  const statuses = {
+    succeeded: t("成功", "Done"), failed: t("失败", "Failed"),
+    started: t("已发起", "Started"), cancelled: t("已取消", "Cancelled")
+  };
+  const actions = {
+    start: t("开始录制", "Recording started"), stop: t("停止录制", "Recording stopped"),
+    disconnect: t("连接断开", "Disconnected"), privacy: t("进入隐私模式", "Private mode"),
+    reconnecting: t("正在重连", "Reconnecting"), streaming: t("串流中", "Streaming"),
+    preview: t("本地预览", "Local preview"), quit: t("退出应用", "App closed"),
+    resize: t("画面尺寸变化", "Screen resized"), instruction: t("发送指令", "Instruction sent"),
+    voice_on: t("打开麦克风", "Microphone on"), voice_off: t("关闭麦克风", "Microphone off"),
+    install_apk: t("安装 APK", "Install APK"), tap: t("点按", "Tap"), click: t("点击", "Click"),
+    move: t("移动光标", "Move cursor"), drag: t("拖动", "Drag"), release: t("松开", "Release"),
+    hold: t("按住", "Hold"), hotkey: t("快捷键", "Shortcut"), scroll: t("滚动", "Scroll"),
+    sleep: t("暂停", "Pause"), press: t("按键", "Key press"), text: t("输入文字", "Type text"),
+    hangup: t("挂断", "Hang up"), wait: t("等待", "Wait"), fling: t("快速滑动", "Fling"),
+    pinch: t("缩放", "Pinch"), long_press: t("长按", "Long press"), gesture: t("手势", "Gesture"),
+    launch_app: t("打开应用", "Open app"), tap_text: t("点按文字", "Tap text"),
+    drawing: t("绘制", "Draw"), swipe: t("滑动", "Swipe"),
+    invalid: t("无效操作", "Invalid action"), other: t("其他操作", "Other action")
+  };
+
+  // Match results with their original start time, even for overlapping actions.
+  const items = [];
+  const pending = new Map();
+  for (const event of JSON.parse($("#events").textContent)) {
+    if (event.id != null) {
+      if (event.status === "started") pending.set(event.id, event);
+      else if (pending.has(event.id)) {
+        pending.get(event.id).status = event.status;
+        pending.delete(event.id);
+        continue;
+      }
+    }
+    items.push(event);
+  }
+  items.sort((a, b) => a.t_ms - b.t_ms);
+  $("#events").remove();
+  pending.clear();
+  $("#count").textContent = items.length.toLocaleString();
+  const video = $("video"), point = $("#point"), follow = $("#follow");
+  const timeline = $("#timeline"), rows = $("#rows");
+  const pad = n => String(n).padStart(2, "0");
+  function timecode(ms) {
+    const sec = Math.floor(ms / 1000);
+    const hours = Math.floor(sec / 3600);
+    return (hours ? pad(hours) + ":" : "") + pad(Math.floor(sec / 60) % 60) + ":" +
+      pad(sec % 60) + "." + String(ms % 1000).padStart(3, "0");
+  }
+  function hasPoint(e) {
+    return Number.isFinite(e.x) && Number.isFinite(e.y) && e.width > 0 && e.height > 0;
+  }
+  function label(dict, key) {
+    return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key;
+  }
+  function row(i) {
+    const e = items[i], btn = document.createElement("button");
+    const time = document.createElement("time"), details = document.createElement("div");
+    const title = document.createElement("b"), subtitle = document.createElement("small");
+    time.textContent = timecode(e.t_ms);
+    title.textContent = e.source === "agent" && e.action === "stop"
+      ? t("结束任务", "Finish task") : label(actions, e.action);
+    const parts = [label(sources, e.source)];
+    if (e.platform) parts.push(label({ ios: "iOS", android: "Android" }, e.platform));
+    if (hasPoint(e)) {
+      const pixel = e.source === "mouse" ? Math.floor : Math.round;
+      parts.push(pixel(e.x * e.width) + ", " + pixel(e.y * e.height));
+    }
+    if (e.dx != null || e.dy != null) parts.push("Δ " + (e.dx || 0) + ", " + (e.dy || 0));
+    if (e.control) parts.push(e.control);
+    if (e.scale != null) parts.push(e.scale + "×");
+    if (e.duration_ms != null) parts.push(e.duration_ms + " ms");
+    if (e.action === "resize" && e.width && e.height) parts.push(e.width + " × " + e.height);
+    if (e.dropped_frames > 0) parts.push(t("丢帧 ", "Dropped frames ") + e.dropped_frames);
+    subtitle.textContent = parts.join(" · ");
+    btn.title = title.textContent + " · " + subtitle.textContent;
+    details.append(title, subtitle);
+    btn.append(time, details);
+    if (e.status) {
+      const status = document.createElement("small");
+      status.dataset.status = e.status;
+      status.textContent = label(statuses, e.status);
+      btn.append(status);
+    }
+    btn.style.top = i * rowHeight + "px";
+    btn.style.height = rowHeight + "px";
+    btn.onclick = () => {
+      // Keep the selected action visible when several share a millisecond.
+      selected = i;
+      video.currentTime = e.t_ms / 1000;
+      sync();
+    };
+    return btn;
+  }
+
+  // Keep only the visible rows plus a small buffer in the DOM.
+  const rowHeight = 62, visible = new Map();
+  let active = -1, selected = -1;
+  rows.style.height = items.length * rowHeight + "px";
+  function render() {
+    const first = Math.max(0, Math.floor(timeline.scrollTop / rowHeight) - 6);
+    const end = Math.min(items.length, Math.ceil((timeline.scrollTop + timeline.clientHeight) / rowHeight) + 6);
+    for (const [i, btn] of visible) {
+      if (i < first || i >= end) { btn.remove(); visible.delete(i); }
+    }
+    for (let i = end - 1; i >= first; i--) {
+      if (!visible.has(i)) {
+        const btn = row(i);
+        visible.set(i, btn);
+        rows.insertBefore(btn, visible.get(i + 1) || null);
+      }
+      const btn = visible.get(i);
+      if (active === i) btn.setAttribute("aria-current", "true");
+      else btn.removeAttribute("aria-current");
+    }
+  }
+  function reveal() {
+    const y = active * rowHeight;
+    if (follow.checked && active >= 0 && (y < timeline.scrollTop || y + rowHeight > timeline.scrollTop + timeline.clientHeight)) {
+      timeline.scrollTop = y - (timeline.clientHeight - rowHeight) / 2;
+    }
+    render();
+  }
+  function positionPoint(e) {
+    // The encoder fits rotated frames inside the first canvas. The player then
+    // fits that canvas inside the video element. Account for both sets of bars.
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const w = video.clientWidth, h = video.clientHeight;
+    const scale = Math.min(w / vw, h / vh) * Math.min(vw / e.width, vh / e.height);
+    point.style.left = w / 2 + (e.x - 0.5) * e.width * scale + "px";
+    point.style.top = h / 2 + (e.y - 0.5) * e.height * scale + "px";
+  }
+  function sync() {
+    const ms = Math.round(video.currentTime * 1000);
+    let lo = 0, hi = items.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (items[mid].t_ms <= ms) lo = mid + 1;
+      else hi = mid;
+    }
+    if (selected !== -1 && items[selected].t_ms !== ms) selected = -1;
+    const next = selected === -1 ? lo - 1 : selected;
+    const e = items[next];
+    const show = e && video.videoWidth && hasPoint(e) && ms - e.t_ms < 650;
+    if (active === next && point.hidden === !show) return;
+    if (active !== next) {
+      active = next;
+      reveal();
+    }
+    if (show) positionPoint(e);
+    point.hidden = !show;
+  }
+  // A browser may throttle timeupdate to several hundred milliseconds. While
+  // playing, track fast successive gestures at display refresh instead.
+  let frame;
+  function tick() {
+    sync();
+    if (!video.paused && !video.ended) frame = requestAnimationFrame(tick);
+  }
+  function metadata() {
+    $("#metadata").textContent = video.videoWidth + " × " + video.videoHeight;
+    sync();
+  }
+  function missing() {
+    $("#error").textContent = t("视频无法播放，请确认 screen.mp4 和本页在同一文件夹中。",
+      "Cannot play the video. Keep screen.mp4 in the same folder as this page.");
+  }
+  video.addEventListener("loadedmetadata", metadata);
+  video.addEventListener("error", missing);
+  video.addEventListener("play", () => { cancelAnimationFrame(frame); tick(); });
+  for (const key of ["timeupdate", "seeked", "pause", "ended"]) video.addEventListener(key, sync);
+  timeline.addEventListener("scroll", render);
+  follow.addEventListener("change", reveal);
+  window.addEventListener("resize", () => {
+    reveal();
+    if (!point.hidden) positionPoint(items[active]);
+  });
+  render();
+  if (video.readyState) metadata();
+  if (video.error) missing();
+</script>
+</body>
+</html>

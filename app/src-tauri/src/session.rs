@@ -22,6 +22,8 @@ use crate::config::Preferences;
 use crate::devices::DevicePoller;
 use crate::error::AppError;
 use crate::preview::{spawn_preview_worker, PreviewMailbox};
+#[cfg(target_os = "macos")]
+use crate::recording::{Operation, Phase as RecordingPhase, Recorder};
 use crate::state::{AppCore, AppPhase, AppSnapshot, DeviceSummary};
 use crate::tray;
 use crate::view::DesktopState;
@@ -41,6 +43,27 @@ struct SessionHandle {
 struct PreviewInput {
     frame: Option<(u32, u32)>,
     taps: Option<mpsc::Sender<PreviewTap>>,
+    #[cfg(target_os = "macos")]
+    last_image: Option<Arc<[u8]>>,
+    #[cfg(target_os = "macos")]
+    recorder: Option<Recorder>,
+}
+
+#[cfg(target_os = "macos")]
+pub struct RecordedOperation {
+    input: std::sync::Weak<Mutex<PreviewInput>>,
+    operation: Operation,
+}
+
+#[cfg(target_os = "macos")]
+impl RecordedOperation {
+    pub fn complete(self, succeeded: bool) {
+        if let Some(input) = self.input.upgrade() {
+            if let Some(recorder) = input.lock().unwrap().recorder.as_mut() {
+                recorder.complete(self.operation, succeeded);
+            }
+        }
+    }
 }
 
 impl PreviewInput {
@@ -437,7 +460,9 @@ impl AppController {
                         .unwrap_or_else(|e| clean_error(&format!("{e:#}")))
                 });
             let mut slot = ctrl.session.lock().await;
-            if slot.take().is_some() {
+            if let Some(_ended) = slot.take() {
+                #[cfg(target_os = "macos")]
+                ctrl.finish_recording(&_ended.input, "disconnect").await;
                 *ctrl.retry.lock().unwrap_or_else(|e| e.into_inner()) = None;
                 ctrl.update(|core| core.on_session_ended(err));
             }
@@ -658,8 +683,21 @@ impl AppController {
         let mut last_dims = (0u32, 0u32);
         spawn_preview_worker(move |preview| {
             let dims = (preview.width, preview.height);
+            {
+                let mut stream = input.lock().unwrap_or_else(|e| e.into_inner());
+                stream.frame = Some(dims);
+                #[cfg(target_os = "macos")]
+                {
+                    // Seed new recordings with the visible screen even when a
+                    // static phone is not sending additional video packets.
+                    let jpeg: Arc<[u8]> = Arc::from(preview.jpeg.as_slice());
+                    if let Some(rec) = stream.recorder.as_mut() {
+                        rec.frame(jpeg.clone(), dims);
+                    }
+                    stream.last_image = Some(jpeg);
+                }
+            }
             if dims != last_dims {
-                input.lock().unwrap_or_else(|e| e.into_inner()).frame = Some(dims);
                 tracing::debug!("preview stream size: {}x{}", preview.width, preview.height);
                 last_dims = dims;
             }
@@ -686,6 +724,8 @@ impl AppController {
         let failed = || AppError::new("preview_tap_failed");
         let _busy = self.tapping.try_lock().map_err(|_| failed())?;
         let (reply, result) = tokio::sync::oneshot::channel();
+        #[cfg(target_os = "macos")]
+        let recorded;
         {
             let guard = self.session.lock().await;
             let handle = guard
@@ -703,10 +743,22 @@ impl AppController {
                     reply,
                 },
             )?;
+            #[cfg(target_os = "macos")]
+            {
+                let mut input = input;
+                recorded = input.recorder.as_mut().map(|rec| RecordedOperation {
+                    input: Arc::downgrade(&handle.input),
+                    operation: rec.tap(x, y),
+                });
+            }
         }
         // First use of XCTest can involve building and signing WDA.
-        tokio::time::timeout(Duration::from_secs(120), result)
-            .await
+        let outcome = tokio::time::timeout(Duration::from_secs(120), result).await;
+        #[cfg(target_os = "macos")]
+        if let Some(op) = recorded {
+            op.complete(matches!(&outcome, Ok(Ok(Ok(())))));
+        }
+        outcome
             .map_err(|_| failed())?
             .map_err(|_| AppError::new("preview_ended"))?
             .map_err(|err| {
@@ -748,6 +800,10 @@ impl AppController {
             .instruction_tx
             .send(trimmed.to_owned())
             .map_err(|_| AppError::new("session_closing"))?;
+        #[cfg(target_os = "macos")]
+        if let Some(rec) = handle.input.lock().unwrap().recorder.as_mut() {
+            rec.event("user", "instruction");
+        }
         drop(guard);
         self.update(|core| core.set_instruction(Some(trimmed.to_owned())));
         Ok(())
@@ -772,6 +828,10 @@ impl AppController {
         }
         if let Some(handle) = guard.as_ref() {
             handle.voice_tx.send_replace(enabled);
+            #[cfg(target_os = "macos")]
+            if let Some(rec) = handle.input.lock().unwrap().recorder.as_mut() {
+                rec.event("user", if enabled { "voice_on" } else { "voice_off" });
+            }
         }
         drop(guard);
         self.update(|core| core.set_voice(enabled));
@@ -935,6 +995,17 @@ impl AppController {
         if let Some(mut h) = handle {
             h.voice_tx.send_replace(false);
             h.stop_tx.send_replace(true);
+            #[cfg(target_os = "macos")]
+            {
+                let reason = if self.snapshot().private_input.is_some() {
+                    "privacy"
+                } else if crate::SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
+                    "quit"
+                } else {
+                    "disconnect"
+                };
+                self.finish_recording(&h.input, reason).await;
+            }
             match tokio::time::timeout(Duration::from_secs(6), &mut h.join).await {
                 Ok(Ok(())) => {}
                 Ok(Err(_)) => {
@@ -960,6 +1031,134 @@ impl AppController {
         }
         let _transition = self.transition.lock().await;
         self.stop_session_internal(None).await;
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl AppController {
+    fn recording_root(&self) -> Result<std::path::PathBuf, AppError> {
+        use tauri::Manager;
+        self.app
+            .path()
+            .video_dir()
+            .map(|dir| dir.join("Skyphone"))
+            .map_err(|_| AppError::new("recording_failed"))
+    }
+
+    pub async fn start_recording(self: &Arc<Self>, id: &str) -> Result<(), AppError> {
+        let _transition = self.transition.lock().await;
+        let current = self.session.lock().await;
+        let snapshot = self.snapshot();
+        snapshot.require_public()?;
+        let unavailable = || AppError::new("recording_unavailable");
+        let handle = current.as_ref().ok_or_else(unavailable)?;
+        let device = snapshot
+            .active_device
+            .as_ref()
+            .filter(|d| d.id == id && d.is_online())
+            .ok_or_else(unavailable)?;
+        if !matches!(
+            snapshot.phase,
+            AppPhase::PreviewOnly | AppPhase::Streaming | AppPhase::Controlling
+        ) {
+            return Err(unavailable());
+        }
+        let platform = match device.platform.as_str() {
+            "android" => "android",
+            "ios" => "ios",
+            _ => return Err(unavailable()),
+        };
+        let mut input = handle.input.lock().unwrap();
+        if input.recorder.is_some() {
+            return Err(unavailable());
+        }
+        let image = input.last_image.clone().ok_or_else(unavailable)?;
+        let dimensions = input.frame.expect("preview image has dimensions");
+        let controller = Arc::downgrade(self);
+        let source = Arc::downgrade(&handle.input);
+        let mut recorder = Recorder::start(
+            &self.recording_root()?,
+            platform,
+            dimensions,
+            image,
+            move |name| {
+                // A failed write must clear the red indicator even for a static phone.
+                if let (Some(source), Some(controller)) = (source.upgrade(), controller.upgrade()) {
+                    let mut input = source.lock().unwrap();
+                    if input
+                        .recorder
+                        .as_ref()
+                        .is_some_and(|r| r.status.name == name)
+                    {
+                        let mut status = input.recorder.take().unwrap().status;
+                        status.phase = RecordingPhase::Failed;
+                        controller.update(|core| core.set_recording(status));
+                    }
+                }
+            },
+        )
+        .map_err(|_| AppError::new("recording_failed"))?;
+        if snapshot.voice_enabled {
+            recorder.event("user", "voice_on");
+        }
+        let status = recorder.status.clone();
+        input.recorder = Some(recorder);
+        self.update(|core| core.set_recording(status));
+        Ok(())
+    }
+
+    async fn finish_recording(&self, input: &Mutex<PreviewInput>, reason: &'static str) -> bool {
+        let Some(recorder) = input.lock().unwrap().recorder.take() else {
+            return false;
+        };
+        let mut status = recorder.status.clone();
+        status.phase = RecordingPhase::Saving;
+        self.update(|core| core.set_recording(status.clone()));
+        status.phase = match recorder.finish(reason).await {
+            Ok(()) => RecordingPhase::Saved,
+            Err(_) => RecordingPhase::Failed,
+        };
+        self.update(|core| core.set_recording(status));
+        true
+    }
+
+    pub async fn stop_recording(&self) -> Result<(), AppError> {
+        let _transition = self.transition.lock().await;
+        let current = self.session.lock().await;
+        if let Some(handle) = current.as_ref() {
+            if self.finish_recording(&handle.input, "stop").await {
+                return Ok(());
+            }
+        }
+        Err(AppError::new("recording_unavailable"))
+    }
+
+    pub fn show_recording(&self) -> Result<(), AppError> {
+        use tauri_plugin_opener::OpenerExt;
+        let snapshot = self.snapshot();
+        snapshot.require_public()?;
+        let saved = snapshot
+            .recording
+            .filter(|s| s.phase == RecordingPhase::Saved)
+            .ok_or_else(|| AppError::new("recording_unavailable"))?;
+        // No path or URL from the webview is ever passed to the system opener.
+        self.app
+            .opener()
+            .reveal_item_in_dir(self.recording_root()?.join(saved.name).join("replay.html"))
+            .map_err(|_| AppError::new("recording_failed"))
+    }
+
+    pub async fn record_apk(&self, id: &str) -> Option<RecordedOperation> {
+        let current = self.session.lock().await;
+        let input = &current.as_ref()?.input;
+        if self.snapshot().active_device?.id != id {
+            return None;
+        }
+        let operation = input.lock().unwrap().recorder.as_mut()?.install();
+        Some(RecordedOperation {
+            input: Arc::downgrade(input),
+            operation,
+        })
     }
 }
 
@@ -1085,6 +1284,14 @@ impl SessionObserver for DesktopObserver {
     }
 
     fn on_phase(&self, phase: SessionPhase) {
+        #[cfg(target_os = "macos")]
+        if let Some(rec) = self.input.lock().unwrap().recorder.as_mut() {
+            match phase {
+                SessionPhase::Reconnecting => rec.event("session", "reconnecting"),
+                SessionPhase::Streaming => rec.event("session", "streaming"),
+                _ => {}
+            }
+        }
         self.controller.update(|core| {
             if phase == SessionPhase::Reconnecting
                 && core
@@ -1118,7 +1325,24 @@ impl SessionObserver for DesktopObserver {
         self.mailbox.push_image(bytes, is_jpeg);
     }
 
+    #[cfg(target_os = "macos")]
+    fn on_command_started(
+        &self,
+        id: &str,
+        command: &skyphone::skydive::events::ComputerCommand,
+        geometry: GeometrySnapshot,
+        cursor: Option<(u32, u32)>,
+    ) {
+        if let Some(rec) = self.input.lock().unwrap().recorder.as_mut() {
+            rec.command(id, command, geometry, cursor);
+        }
+    }
+
     fn on_action(&self, action: &ActionLogEntry) {
+        #[cfg(target_os = "macos")]
+        if let Some(rec) = self.input.lock().unwrap().recorder.as_mut() {
+            rec.result(action);
+        }
         self.controller.update(|core| core.on_action(action));
     }
 }
@@ -1275,8 +1499,8 @@ mod tests {
     fn mouse_input_requires_a_frame_in_the_same_active_session() {
         let (tx, mut rx) = mpsc::channel(1);
         let mut input = PreviewInput {
-            frame: None,
             taps: Some(tx),
+            ..Default::default()
         };
         let mut snapshot = AppSnapshot {
             phase: AppPhase::PreviewOnly,

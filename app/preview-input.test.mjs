@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { handleCommandEnter } from "./ui/src/lib/command-input.ts";
-import { apkDropError, apkTarget, framePoint, privacyTarget, tapTarget } from "./ui/src/lib/preview-input.ts";
+import {
+  apkDropError, apkTarget, framePoint, privacyTarget, recordingControls, recordingTime, tapTarget,
+} from "./ui/src/lib/preview-input.ts";
 
 test("IME confirmation keeps the draft until a separate Enter press", () => {
   let sent = 0;
@@ -61,6 +63,37 @@ test("taps require a frame and use the live preview, even when signed out", () =
   for (const phase of ["connecting", "reconnecting", "idle", "error"]) {
     assert.equal(tapTarget({ ...snapshot, phase }, true), null);
   }
+});
+
+test("recording needs a visible live target and follows the active phone", () => {
+  for (const phase of ["preview_only", "streaming", "controlling"]) {
+    assert.equal(recordingControls({ ...snapshot, phase }, true).deviceId, ios.id);
+    assert.equal(recordingControls({ ...snapshot, phase, active_device: android }, true).deviceId, android.id);
+  }
+  assert.equal(recordingControls(snapshot, false), null);
+  assert.equal(recordingControls({ ...snapshot, active_device: null }, true), null);
+  assert.equal(recordingControls({ ...snapshot, phase: "reconnecting" }, true), null);
+  assert.equal(recordingControls({ ...snapshot, private_input: "ready" }, true), null);
+});
+
+test("stop and saved recordings survive loss of stream, but stay hidden in private mode", () => {
+  for (const phase of ["recording", "saving", "saved", "failed"]) {
+    const recording = { phase, started_at_ms: 10, name: "example" };
+    const active = { ...snapshot, recording };
+    const idle = { ...active, phase: "idle", active_device: null };
+    assert.deepEqual(recordingControls(idle, false), { recording, deviceId: null });
+    const busy = phase === "recording" || phase === "saving";
+    assert.equal(recordingControls(active, true).deviceId, busy ? null : ios.id);
+    assert.equal(recordingControls({ ...active, private_input: "stopping" }, true), null);
+  }
+});
+
+test("recording time tracks elapsed seconds without wrapping after an hour", () => {
+  assert.equal(recordingTime(-1), "00:00");
+  assert.equal(recordingTime(59_999), "00:59");
+  assert.equal(recordingTime(60_000), "01:00");
+  assert.equal(recordingTime(3_600_000), "01:00:00");
+  assert.equal(recordingTime(36_123_400), "10:02:03");
 });
 
 test("APK installs require the same selected, online Android throughout the drag", () => {

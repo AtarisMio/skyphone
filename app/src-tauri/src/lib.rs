@@ -5,11 +5,15 @@ mod error;
 mod fastest;
 #[cfg(test)]
 mod fixture;
+#[cfg(target_os = "macos")]
+mod movie_writer;
 mod preview;
 #[cfg(target_os = "macos")]
 mod private_input;
 #[cfg(target_os = "macos")]
 mod private_prompt;
+#[cfg(target_os = "macos")]
+mod recording;
 mod session;
 mod state;
 mod tray;
@@ -136,6 +140,27 @@ async fn exit_privacy(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), 
     ctrl.exit_privacy().await
 }
 
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn start_recording(
+    device_id: String,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<(), AppError> {
+    ctrl.start_recording(&device_id).await
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn stop_recording(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
+    ctrl.stop_recording().await
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn show_recording(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
+    ctrl.show_recording()
+}
+
 #[tauri::command]
 async fn install_apk(
     device_id: String,
@@ -147,7 +172,14 @@ async fn install_apk(
     let _access = skyphone::privacy::session().map_err(|_| AppError::new("privacy_active"))?;
     let snapshot = ctrl.snapshot();
     snapshot.require_public()?;
-    drop.install(&snapshot, &device_id, &path).await
+    #[cfg(target_os = "macos")]
+    let recording = ctrl.record_apk(&device_id).await;
+    let result = drop.install(&snapshot, &device_id, &path).await;
+    #[cfg(target_os = "macos")]
+    if let Some(op) = recording {
+        op.complete(result.is_ok());
+    }
+    result
 }
 
 #[tauri::command]
@@ -272,6 +304,12 @@ pub fn run() {
             input_password,
             #[cfg(target_os = "macos")]
             exit_privacy,
+            #[cfg(target_os = "macos")]
+            start_recording,
+            #[cfg(target_os = "macos")]
+            stop_recording,
+            #[cfg(target_os = "macos")]
+            show_recording,
             install_apk,
             start_oauth,
             cancel_oauth,

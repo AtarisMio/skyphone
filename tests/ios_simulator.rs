@@ -251,6 +251,7 @@ struct SkydiveLoopback {
     acks: Arc<Mutex<Vec<Value>>>,
     video_rtp_packets: Arc<Mutex<usize>>,
     encoded_frames: Arc<AtomicU64>,
+    timeline: std::sync::Mutex<Vec<String>>,
     video_ready: Arc<Notify>,
     commands: Value,
 }
@@ -262,6 +263,7 @@ impl SkydiveLoopback {
             acks: Arc::new(Mutex::new(Vec::new())),
             video_rtp_packets: Arc::new(Mutex::new(0)),
             encoded_frames: Arc::new(AtomicU64::new(0)),
+            timeline: Default::default(),
             video_ready: Arc::new(Notify::new()),
             commands,
         })
@@ -280,6 +282,19 @@ struct FrameObserver {
 
 #[async_trait::async_trait]
 impl skyphone::skydive::SessionObserver for FrameObserver {
+    fn on_command_started(
+        &self,
+        id: &str,
+        _: &skyphone::skydive::events::ComputerCommand,
+        _: skyphone::geometry::GeometrySnapshot,
+        cursor: Option<(u32, u32)>,
+    ) {
+        if id == "c_click" {
+            assert!(cursor.is_some());
+        }
+        self.lb.timeline.lock().unwrap().push(id.to_owned());
+    }
+
     fn on_telemetry(&self, telemetry: &skyphone::skydive::SessionTelemetry) {
         self.lb
             .encoded_frames
@@ -508,6 +523,10 @@ async fn ios_mock_wda_skydive_webrtc_loopback_executes_commands_and_streams_h264
         (480, 1056)
     );
     assert_eq!(summary.base.actions_executed, 4);
+    assert_eq!(
+        *lb.timeline.lock().unwrap(),
+        ["c_move", "c_click", "c_home", "c_stop"]
+    );
     assert!(
         summary.base.frames_received >= 2,
         "expected encoded frames, got summary={summary:?}, rtp={}",

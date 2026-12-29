@@ -331,6 +331,14 @@
     "replayGuide": "Volver a ver la guía",
     "replayGuideHint": "Repite la animación de partículas y el recorrido interactivo de 3 pasos."
   },
+  "recording": {
+    "start": "Grabar pantalla",
+    "stop": "Detener grabación",
+    "saving": "Guardando grabación…",
+    "saved": "Grabación guardada",
+    "show": "Mostrar en Finder",
+    "hint": "Guarda la pantalla del teléfono y un registro de acciones en este Mac. El vídeo no incluye audio y el registro omite el texto de las instrucciones. La entrada privada detiene la grabación."
+  },
   "privacy": {
     "title": "Entrada privada",
     "paused": "Captura y control en pausa",
@@ -382,6 +390,8 @@
     }
   },
   "errors": {
+    "recording_failed": "Error al grabar. Comprueba el espacio y los permisos de escritura.",
+    "recording_unavailable": "Grabación no disponible. Comprueba la transmisión o los archivos guardados.",
     "privacy_active": "El control se pausa durante la entrada privada.",
     "private_device": "Selecciona un teléfono físico conectado por USB.",
     "preview_tap_expired": "El iPhone está listo para el control. Vuelve a hacer clic.",

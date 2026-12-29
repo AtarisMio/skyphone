@@ -15,6 +15,23 @@ export function tapTarget(snapshot: AppSnapshot, hasFrames: boolean) {
   return active?.status === "online" ? active.id : null;
 }
 
+export function recordingControls(snapshot: AppSnapshot, hasFrames: boolean) {
+  if (snapshot.private_input) return null;
+  const { recording } = snapshot;
+  // Stop and reveal remain available even when the stream loses its frames.
+  const busy = recording?.phase === "recording" || recording?.phase === "saving";
+  const deviceId = busy ? null : tapTarget(snapshot, hasFrames);
+  return recording || deviceId ? { recording, deviceId } : null;
+}
+
+export function recordingTime(elapsedMs: number) {
+  const seconds = Math.max(0, Math.floor(elapsedMs / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
+  if (hours) parts.unshift(hours);
+  return parts.map((n) => String(n).padStart(2, "0")).join(":");
+}
+
 // The canvas fills the phone rim, but object-fit: contain may pad either axis.
 export function framePoint(
   rect: Pick<DOMRect, "left" | "top" | "width" | "height">,

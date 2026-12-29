@@ -331,6 +331,14 @@
     "replayGuide": "重新查看新手引导",
     "replayGuideHint": "重播粒子启动动画与 3 步交互式引导。"
   },
+  "recording": {
+    "start": "开始录屏",
+    "stop": "停止录屏",
+    "saving": "正在保存录屏…",
+    "saved": "录屏已保存",
+    "show": "打开文件夹",
+    "hint": "在本机保存手机画面和操作日志。录屏不含音频，日志不保存指令正文。进入隐私输入时自动停止。"
+  },
   "privacy": {
     "title": "隐私输入",
     "paused": "Skyphone 已暂停采集与控制",
@@ -382,6 +390,8 @@
     "refresh": "刷新设备"
   },
   "errors": {
+    "recording_failed": "录屏失败，请检查磁盘空间和写入权限。",
+    "recording_unavailable": "录屏暂不可用，请检查串流或已保存的文件。",
     "privacy_active": "隐私模式下无法操作设备。",
     "private_device": "请选中已连接的 USB 真机。",
     "preview_tap_expired": "iPhone 控制已就绪，请重新点击。",

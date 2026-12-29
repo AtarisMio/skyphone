@@ -331,6 +331,14 @@
     "replayGuide": "Revoir le guide de démarrage",
     "replayGuideHint": "Rejouer l’animation de particules et le guide interactif en 3 étapes."
   },
+  "recording": {
+    "start": "Enregistrer",
+    "stop": "Arrêter",
+    "saving": "Enregistrement en cours de sauvegarde…",
+    "saved": "Enregistrement sauvegardé",
+    "show": "Afficher dans le Finder",
+    "hint": "Enregistre l’écran du téléphone et un journal des actions sur ce Mac. La vidéo est muette et le journal exclut le texte des instructions. La saisie privée arrête l’enregistrement."
+  },
   "privacy": {
     "title": "Saisie privée",
     "paused": "Capture et contrôle en pause",
@@ -382,6 +390,8 @@
     }
   },
   "errors": {
+    "recording_failed": "Échec de l’enregistrement. Vérifiez l’espace libre et les droits d’écriture.",
+    "recording_unavailable": "Enregistrement indisponible. Vérifiez le flux ou les fichiers enregistrés.",
     "privacy_active": "Contrôle suspendu pendant la saisie privée.",
     "private_device": "Sélectionnez un téléphone physique connecté en USB.",
     "preview_tap_expired": "Le contrôle de l’iPhone est prêt. Cliquez à nouveau.",
