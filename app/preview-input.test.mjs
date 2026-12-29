@@ -1,6 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { handleCommandEnter } from "./ui/src/lib/command-input.ts";
 import { apkDropError, apkTarget, framePoint, privacyTarget, tapTarget } from "./ui/src/lib/preview-input.ts";
+
+test("IME confirmation keeps the draft until a separate Enter press", () => {
+  let sent = 0;
+  function press({ key = "Enter", isComposing = false, keyCode = 13, shiftKey = false, repeat = false } = {}) {
+    let prevented = false;
+    handleCommandEnter({
+      key, shiftKey, repeat,
+      nativeEvent: { isComposing, keyCode },
+      preventDefault() { prevented = true; },
+    }, () => sent++);
+    return prevented;
+  }
+
+  assert.equal(press({ isComposing: true }), false);
+  assert.equal(press({ keyCode: 229, isComposing: false }), false);
+  assert.equal(press({ repeat: true }), true);
+  assert.equal(press({ shiftKey: true }), false);
+  assert.equal(press({ key: "a", keyCode: 65 }), false);
+  assert.equal(sent, 0);
+  assert.equal(press(), true);
+  assert.equal(sent, 1);
+});
 
 const rect = { left: 15, top: 32, width: 300, height: 300 };
 

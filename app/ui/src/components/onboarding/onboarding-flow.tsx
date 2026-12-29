@@ -24,6 +24,7 @@ import { StatusPill } from "@/components/motion/status-pill";
 import { ParticleLogo, SkyphoneMark } from "@/components/onboarding/particle-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { handleCommandEnter } from "@/lib/command-input";
 import { translate } from "@/lib/i18n";
 import type { LocaleBundle } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -710,12 +711,7 @@ function CommandDemo({ i18n }: { i18n: LocaleBundle }) {
               data-testid="demo-command-input"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  runInstruction(draft);
-                }
-              }}
+              onKeyDown={(e) => handleCommandEnter(e, () => runInstruction(draft))}
               placeholder={t("guide.steps.command.placeholder")}
               aria-label={t("guide.steps.command.placeholder")}
               className="min-w-0 flex-1 bg-transparent px-2 text-[11.5px] text-foreground placeholder:text-muted-foreground focus:outline-none [user-select:text]"

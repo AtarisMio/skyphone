@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { handleCommandEnter } from "@/lib/command-input";
 import { translate } from "@/lib/i18n";
 import type { DesktopState } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -120,10 +121,7 @@ export function Composer({
                 }
                 return;
               }
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void handleSubmit(draft);
-              }
+              handleCommandEnter(e, () => void handleSubmit(draft));
             }}
             className={cn(
               "max-h-[112px] min-h-[30px] min-w-0 flex-1 resize-none border-none bg-transparent py-1.5 text-[12.5px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed [user-select:text]",
