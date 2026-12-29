@@ -57,10 +57,11 @@ cd app
 npm ci
 npm run build       # type-check + bundle static UI into app/ui/dist
 npm run dev         # live Tauri + Vite development build
-npm run build:app   # production desktop bundle (.app/.dmg on macOS, .msi/.exe on Windows)
+npm run build:app   # production desktop installer (.dmg on macOS, .msi/.exe on Windows)
 ```
 
 - `tauri dev` / `tauri build` automatically run `npm run dev:ui` / `npm run build` via `tauri.conf.json`.
+- On macOS, `npm run build:app` saves the disk image in Cargo’s `release/bundle/dmg/` directory and removes its temporary app even if packaging fails. Use `npm run build:app -- --bundles app` only if you need an unpacked app for development. Spotlight can list that copy alongside the installed app.
 - The single-file CLI at the repository root (`cargo build` / `cargo test`) has **no Node.js dependency**.
 - Debug `cargo test` / `cargo clippy` inside `app/src-tauri` work without Node by writing a placeholder `app/ui/dist/index.html` when missing; release builds (or `SKYPHONE_REQUIRE_UI_BUILD=1`) fail fast until `npm run build` has produced `app/ui/dist`.
 - When adding or changing UI copy, update all 8 embedded catalogs in `src/i18n/locales/*.json` (key parity is enforced by `cargo test`). Regenerate the browser preview fixture with `SKYPHONE_WRITE_UI_FIXTURE=1 cargo test --lib write_ui_preview` inside `app/src-tauri`.

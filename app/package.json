@@ -10,7 +10,7 @@
     "dev": "tauri dev",
     "dev:ui": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:app": "tauri build",
+    "build:app": "node build-app.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "tauri": "tauri"

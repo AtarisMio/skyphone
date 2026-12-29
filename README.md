@@ -158,6 +158,8 @@ On first launch, the desktop app plays a skippable particle-logo intro followed 
 
 Check the release notes on GitHub to see whether the Mac build you’re downloading is signed with a Developer ID and notarized by Apple. macOS may block builds that Apple hasn’t notarized.
 
+On Mac, drag Skyphone from the DMG into Applications, replace the old copy and eject the disk image. For scripted updates, use `scripts/release/install_macos.py` with the compressed app and its checksums as described in `docs/release.md`.
+
 - **Mac · Apple Silicon** [`skyphone_0.3.1_aarch64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.dmg) · [`skyphone_0.3.1_aarch64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.app.tar.gz)
 - **Mac · Intel** [`skyphone_0.3.1_x64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.dmg) · [`skyphone_0.3.1_x64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.app.tar.gz)
 - **Windows · x64** [`skyphone_0.3.1_x64-setup.exe`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64-setup.exe) · [`skyphone_0.3.1_x64_en-US.msi`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64_en-US.msi)

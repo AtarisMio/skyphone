@@ -87,8 +87,8 @@ def verify(path):
         with tarfile.open(path) as archive:
             compare(((p.name, lambda: archive.extractfile(p).read()) for p in archive if p.isfile()), prefix)
     elif path.suffix == ".dmg":
-        with tempfile.TemporaryDirectory() as mount:
-            subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint",
+        with tempfile.TemporaryDirectory(prefix=".skyphone-", suffix=".noindex") as mount:
+            subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint",
                             mount, path], check=True)
             try:
                 directory(Path(mount) / "skyphone.app/Contents/Resources")

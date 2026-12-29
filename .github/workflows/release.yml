@@ -231,11 +231,16 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test
 
+      - name: Check local Mac packaging cleanup
+        if: matrix.name == 'macos-arm64'
+        run: node --test app/build-app.test.mjs
+
       - name: Sign macOS bundles locally before creating the disk image
         if: runner.os == 'macOS'
         run: echo 'APPLE_SIGNING_IDENTITY=-' >> "$GITHUB_ENV"
 
       - name: Build Tauri desktop bundles
+        id: tauri
         working-directory: app
         run: npx tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
@@ -243,7 +248,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           BUNDLE_DIR="app/src-tauri/target/${{ matrix.target }}/release/bundle/macos"
-          APP_NAME="$(find "$BUNDLE_DIR" -maxdepth 1 -name '*.app' -exec basename {} \; | head -n 1)"
+          APP_NAME=skyphone.app
           lipo "$BUNDLE_DIR/$APP_NAME/Contents/MacOS/skyphone-app" -verify_arch "${{ matrix.cpu }}"
           codesign --verify --deep --strict "$BUNDLE_DIR/$APP_NAME"
           codesign -d --entitlements - "$BUNDLE_DIR/$APP_NAME" 2>/dev/null | grep -q 'com.apple.security.device.camera'
@@ -254,6 +259,10 @@ jobs:
           fi
           scripts/release/archive.sh "$BUNDLE_DIR/skyphone_${VERSION}_${ARCH}.app.tar.gz" "$BUNDLE_DIR" "$APP_NAME"
           python3 scripts/release/notices.py "$BUNDLE_DIR/*.app.tar.gz" "${BUNDLE_DIR%/macos}/dmg/*.dmg"
+
+      - name: Remove the expanded Mac app after packaging
+        if: always() && runner.os == 'macOS' && steps.tauri.outcome != 'skipped'
+        run: rm -rf -- "app/src-tauri/target/${{ matrix.target }}/release/bundle/macos/skyphone.app"
 
       - name: Verify Windows installer notices
         if: runner.os == 'Windows'

@@ -76,7 +76,7 @@ def notarize(assets):
         "Info.plist", "_CodeSignature/CodeResources", "Resources/icon.icns", "MacOS/skyphone-app")}
     options = ("--options", "runtime", "--entitlements", "app/src-tauri/Entitlements.plist")
 
-    with tempfile.TemporaryDirectory(dir=assets.parent) as tmp:
+    with tempfile.TemporaryDirectory(dir=assets.parent, prefix=".skyphone-", suffix=".noindex") as tmp:
         root = Path(tmp)
         payload, raw, final = root / "payload", root / "raw", root / "final"
         raw.mkdir()

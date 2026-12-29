@@ -158,6 +158,8 @@
 
 下载 Mac 版时，请查看对应版本的 GitHub 发布说明，确认是否已使用 Developer ID 签名并通过 Apple 公证。macOS 可能会阻止未经公证的版本运行。
 
+在 Mac 上打开 DMG，把 Skyphone 拖进「应用程序」，更新时选择「替换」，然后推出磁盘映像。自动安装时，按 `docs/release.md` 的说明用 `scripts/release/install_macos.py` 直接安装压缩包，无需手动解压。
+
 - **Mac · Apple Silicon** [`skyphone_0.3.1_aarch64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.dmg) · [`skyphone_0.3.1_aarch64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_aarch64.app.tar.gz)
 - **Mac · Intel** [`skyphone_0.3.1_x64.dmg`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.dmg) · [`skyphone_0.3.1_x64.app.tar.gz`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64.app.tar.gz)
 - **Windows · x64** [`skyphone_0.3.1_x64-setup.exe`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64-setup.exe) · [`skyphone_0.3.1_x64_en-US.msi`](https://github.com/AtarisMio/skyphone/releases/latest/download/skyphone_0.3.1_x64_en-US.msi)

@@ -18,6 +18,18 @@ Create a GitHub Actions environment named `macos-release` restricted to the `fea
 
 Keep the primary Apple Account password and 1Password credentials out of GitHub. Never commit key files. The signing job imports the identity into a temporary keychain on a fresh GitHub-hosted Mac runner and deletes it on exit. For an older build, consult its release notes for its signing status.
 
+### Local Mac builds and updates
+
+Run `npm run build:app` in `app/` for a local disk image. The build uses a private directory and keeps the DMG. The release workflow explicitly requests both bundles so it can also publish a compressed app.
+
+For an automated install, quit Skyphone and download the matching `.app.tar.gz` and `SHA256SUMS.txt` from the same signed release into one folder. Leave the archive compressed. From this checkout, use Python 3.12+ and Xcode's command-line tools. For example, on Apple Silicon run
+
+```sh
+python3 -B scripts/release/install_macos.py ~/Downloads/skyphone_0.3.1_aarch64.app.tar.gz
+```
+
+The installer checks the checksum, architecture, signature and notarization. It swaps the verified app into `/Applications/skyphone.app` and checks it again. Reinstalling the same build leaves the existing app in place. A failed check restores the old app. If recovery itself fails, the installer reports the path to the saved copy. It never searches other folders for apps to delete.
+
 ## Integrated Android release
 
 Use the same reviewed commit for the Android APK, six desktop files, four CLI archives and documentation. Published tags keep their original workflows. Run this procedure only for the integrated Android release and later versions.
