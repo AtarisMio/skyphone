@@ -7,6 +7,50 @@ use crate::state::{short_device_name, DeviceSummary};
 
 pub const POLL_INTERVAL: Duration = Duration::from_secs(2);
 
+#[cfg(target_os = "macos")]
+fn parse_lock_state(output: &[u8]) -> serde_json::Result<bool> {
+    #[derive(serde::Deserialize)]
+    struct Response {
+        result: LockState,
+    }
+    #[derive(serde::Deserialize)]
+    struct LockState {
+        #[serde(rename = "passcodeRequired")]
+        passcode_required: bool,
+    }
+    Ok(serde_json::from_slice::<Response>(output)?
+        .result
+        .passcode_required)
+}
+
+#[cfg(target_os = "macos")]
+pub async fn iphone_locked(udid: &str) -> anyhow::Result<bool> {
+    let output = tokio::time::timeout(
+        Duration::from_secs(4),
+        tokio::process::Command::new("/usr/bin/xcrun")
+            .args([
+                "devicectl",
+                "device",
+                "info",
+                "lockState",
+                "--device",
+                udid,
+                "--json-output",
+                "-",
+            ])
+            .kill_on_drop(true)
+            .stdin(std::process::Stdio::null())
+            .output(),
+    )
+    .await??;
+    anyhow::ensure!(
+        output.status.success(),
+        "devicectl lockState exited with {}",
+        output.status
+    );
+    Ok(parse_lock_state(&output.stdout)?)
+}
+
 /// Polls online ADB devices (Android phones & emulators) and, on macOS, iOS simulators/iPhones.
 /// Per-device Android properties are cached so steady-state polling only runs `adb devices -l`.
 #[derive(Default)]
@@ -234,6 +278,18 @@ fn match_usb_devices(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_phone_can_be_locked_after_its_first_unlock() {
+        assert!(parse_lock_state(
+            br#"{"result":{"passcodeRequired":true,"unlockedSinceBoot":true}}"#
+        )
+        .unwrap());
+        assert!(!parse_lock_state(br#"{"result":{"passcodeRequired":false}}"#).unwrap());
+        assert!(parse_lock_state(br#"{"result":{"unlockedSinceBoot":true}}"#).is_err());
+        assert!(parse_lock_state(br#"{"result":{"passcodeRequired":"false"}}"#).is_err());
+    }
 
     #[test]
     fn poller_starts_empty() {

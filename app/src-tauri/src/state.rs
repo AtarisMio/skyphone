@@ -152,6 +152,8 @@ pub struct TelemetrySnapshot {
 pub struct AppSnapshot {
     #[serde(skip)]
     pub fastest_plan: crate::fastest::Plan,
+    #[serde(skip)]
+    pub waiting_for_unlock: bool,
     pub phase: AppPhase,
     pub auth: AuthSnapshot,
     pub devices: Vec<DeviceSummary>,
@@ -190,9 +192,9 @@ impl AppSnapshot {
         // Enabling QuickTime capture briefly removes the iPhone from usbmuxd
         // and gives it a new DeviceID. AVFoundation owns disconnect detection
         // for an open USB screen (including its bounded first-frame wait).
-        self.active_device
-            .as_ref()
-            .filter(|d| d.usb_id.is_none() && !d.is_attached(&self.devices))
+        self.active_device.as_ref().filter(|d| {
+            (d.usb_id.is_none() || self.waiting_for_unlock) && !d.is_attached(&self.devices)
+        })
     }
 
     pub fn preview_target(&self) -> Option<&DeviceSummary> {
@@ -441,6 +443,11 @@ impl AppCore {
         self.snapshot.activity_log.clear();
         self.raw_logs.clear();
         self.refresh_auth();
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn set_waiting_for_unlock(&mut self, waiting: bool) {
+        self.snapshot.waiting_for_unlock = waiting;
     }
 
     pub fn set_refreshing(&mut self, refreshing: bool) {
@@ -750,6 +757,7 @@ impl AppCore {
     }
 
     pub fn on_session_ended(&mut self, error: Option<AppError>) {
+        self.snapshot.waiting_for_unlock = false;
         if let Some(device) = &self.snapshot.active_device {
             let resume = error.is_some()
                 && matches!(self.auto_connect, AutoConnect::Single)
@@ -1248,6 +1256,29 @@ mod tests {
         assert!(core.apply_devices(vec![android.clone()]).is_none());
         let resumed = core.apply_devices(vec![android, phone]).unwrap();
         assert_eq!(resumed.id, "phone");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn locked_iphone_prompts_until_unlock_and_detects_detach_before_capture() {
+        let mut core = signed_in_core();
+        let phone = iphone("phone");
+        core.apply_devices(vec![phone.clone()]);
+        core.begin_connect(&phone).unwrap();
+        core.set_waiting_for_unlock(true);
+        let hint = core.bundle().t("stage.empty.preview.sub");
+        let view = core.desktop_state().view;
+        assert_eq!(view.stage.empty_sub, hint);
+        assert_eq!(view.session.subtitle, hint);
+        assert!(core.snapshot.disconnected_by_poll().is_none());
+        core.set_waiting_for_unlock(false);
+        assert_ne!(core.desktop_state().view.stage.empty_sub, hint);
+        core.set_waiting_for_unlock(true);
+        core.apply_devices(vec![]);
+        assert!(core.snapshot.disconnected_by_poll().is_some());
+        core.on_session_ended(Some(AppError::new("device_disconnected")));
+        assert!(!core.snapshot.waiting_for_unlock);
+        assert_eq!(core.apply_devices(vec![phone]).unwrap().id, "phone");
     }
 
     #[test]

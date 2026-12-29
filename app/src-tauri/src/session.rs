@@ -399,6 +399,35 @@ impl AppController {
         Ok(())
     }
 
+    #[cfg(target_os = "macos")]
+    async fn wait_for_iphone_unlock(&self, udid: &str) {
+        // Opening a locked USB screen can repeatedly reset the phone's USB
+        // interfaces without delivering a single frame. Wait before capture.
+        let mut waiting = false;
+        loop {
+            match crate::devices::iphone_locked(udid).await {
+                Ok(false) => break,
+                Ok(true) if !waiting => {
+                    self.update(|core| core.set_waiting_for_unlock(true));
+                    waiting = true;
+                }
+                Ok(true) => {}
+                Err(err) => {
+                    // Older Xcode and preview-only setups may lack lockState.
+                    // Once locked, only a confirmed unlock should start capture.
+                    tracing::debug!("iPhone lock state unavailable: {err}");
+                    if !waiting {
+                        return;
+                    }
+                }
+            }
+            tokio::time::sleep(crate::devices::POLL_INTERVAL).await;
+        }
+        if waiting {
+            self.update(|core| core.set_waiting_for_unlock(false));
+        }
+    }
+
     async fn run_session_task(
         self: &Arc<Self>,
         device: DeviceSummary,
@@ -470,6 +499,14 @@ impl AppController {
                     None,
                     &opts.wda_url,
                 )?;
+                if device.usb_id.is_some() && opts.video == skyphone::cli::IosVideo::Usb {
+                    let mut stop = stop_rx.clone();
+                    tokio::select! {
+                        biased;
+                        _ = stop.wait_for(|requested| *requested) => return Ok(()),
+                        _ = self.wait_for_iphone_unlock(&device.id) => {}
+                    }
+                }
                 opts.fps = opts.video.default_fps();
                 opts.max_long_edge = 1056;
                 opts.bitrate = 2_000_000;

@@ -514,6 +514,11 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
             },
             false,
         ),
+        AppPhase::Connecting if s.waiting_for_unlock => (
+            t.t("stage.empty.preview.title"),
+            t.t("stage.empty.preview.sub"),
+            false,
+        ),
         AppPhase::Connecting => (
             t.format(
                 "stage.empty.connecting.title",
@@ -777,7 +782,9 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         (
             "connecting",
             t.t("session.state.connecting.title"),
-            if signed_in {
+            if s.waiting_for_unlock {
+                t.t("stage.empty.preview.sub")
+            } else if signed_in {
                 iphone_step("session.state.connecting.sub")
             } else {
                 t.t("stage.empty.connecting.previewSub")
