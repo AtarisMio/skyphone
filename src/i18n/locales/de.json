@@ -409,6 +409,26 @@
       "title": "Android-Tools (adb) nicht gefunden",
       "body": "Installiere die Android platform-tools oder starte einen Emulator und versuche es erneut."
     },
+    "wda_setup": {
+      "title": "iPhone-Steuerung konnte nicht eingerichtet werden",
+      "body": "Prüfe, ob die vollständige Xcode-App installiert ist und du dort angemeldet bist. Entsperre dein iPhone, vertraue diesem Mac, aktiviere den Entwicklermodus und versuche es erneut. Die USB-Vorschau bleibt verfügbar."
+    },
+    "wda_signing": {
+      "title": "WebDriverAgent konnte nicht signiert werden",
+      "body": "Melde dich in Xcode an, richte ein Apple Development-Zertifikat ein und registriere dieses iPhone für dein Team. Versuche es dann erneut."
+    },
+    "wda_team": {
+      "title": "Entwicklerteam auswählen",
+      "body": "Es gibt mehrere Teams oder das gewählte Team ist ungültig. Setze SKYPHONE_WDA_TEAM auf eine der verfügbaren Team-IDs ({teams}) und versuche es erneut."
+    },
+    "wda_launch": {
+      "title": "WebDriverAgent konnte nicht gestartet werden",
+      "body": "Entsperre dein iPhone, prüfe, ob der Entwicklermodus aktiv ist, und vertraue deinem Entwicklerprofil. Versuche es dann erneut."
+    },
+    "wda_busy": {
+      "title": "iPhone-Steuerung belegt",
+      "body": "Beende die andere Steuerungssitzung für dieses iPhone und versuche es erneut."
+    },
     "wda_unreachable": {
       "title": "iOS-Bridge nicht erreichbar",
       "body": "Stelle sicher, dass WebDriverAgent auf Port 8100 für dieses iPhone läuft, und versuche es erneut."
@@ -469,6 +489,9 @@
     "phoneFallback": "Telefon",
     "deviceFallback": "Gerät",
     "log": {
+      "wdaSigning": "WebDriverAgent wird erstellt und signiert…",
+      "wdaStarting": "WebDriverAgent wird installiert und gestartet…",
+      "wdaRestoring": "Verbindung mit WebDriverAgent wird wiederhergestellt…",
       "connecting": "Verbinde mit {name} ({detail})…",
       "instruction": "Anweisung · {text}",
       "streamInterrupted": "Stream unterbrochen · verbinde erneut…",

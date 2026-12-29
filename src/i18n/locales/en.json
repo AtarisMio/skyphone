@@ -413,6 +413,26 @@
       "title": "Android tools (adb) not found",
       "body": "Install Android platform-tools or start an emulator, then try again."
     },
+    "wda_setup": {
+      "title": "Couldn’t set up iPhone control",
+      "body": "Make sure the full Xcode app is installed and you’re signed in. Unlock your iPhone, trust this Mac, enable Developer Mode and retry. USB preview is still available."
+    },
+    "wda_signing": {
+      "title": "Couldn’t sign WebDriverAgent",
+      "body": "Sign in to Xcode, set up an Apple Development certificate and register this iPhone with your team. Then retry."
+    },
+    "wda_team": {
+      "title": "Choose a development team",
+      "body": "Multiple teams are available or the selected team is invalid. Set SKYPHONE_WDA_TEAM to one of the available team IDs ({teams}) and retry."
+    },
+    "wda_launch": {
+      "title": "Couldn’t start WebDriverAgent",
+      "body": "Unlock your iPhone, make sure Developer Mode is on and trust your developer profile. Then retry."
+    },
+    "wda_busy": {
+      "title": "iPhone control is in use",
+      "body": "Close the other control session for this iPhone and retry."
+    },
     "wda_unreachable": {
       "title": "iOS bridge not reachable",
       "body": "Make sure WebDriverAgent is running on port 8100 for this iPhone, then retry."
@@ -469,6 +489,9 @@
     "phoneFallback": "Phone",
     "deviceFallback": "device",
     "log": {
+      "wdaSigning": "Building and signing WebDriverAgent…",
+      "wdaStarting": "Installing and starting WebDriverAgent…",
+      "wdaRestoring": "Reconnecting to WebDriverAgent…",
       "connecting": "Connecting to {name} ({detail})…",
       "instruction": "instruction · {text}",
       "streamInterrupted": "Stream interrupted · reconnecting…",

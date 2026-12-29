@@ -762,13 +762,23 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         refreshing: s.refreshing,
     };
 
+    // During a first build the camera already has frames. Show the active
+    // XCTest step on the session card, not just in the activity history.
+    let iphone_step = |fallback: &str| {
+        if signed_in && active.is_some_and(|d| d.platform == "ios" && !d.is_simulator) {
+            if let Some(step) = s.activity_log.last() {
+                return step.clone();
+            }
+        }
+        t.t(fallback)
+    };
     // Live session card & metrics
     let (mode, sess_title, sess_sub) = if is_connecting {
         (
             "connecting",
             t.t("session.state.connecting.title"),
             if signed_in {
-                t.t("session.state.connecting.sub")
+                iphone_step("session.state.connecting.sub")
             } else {
                 t.t("stage.empty.connecting.previewSub")
             },
@@ -777,7 +787,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         (
             "reconnecting",
             t.t("session.state.reconnecting.title"),
-            t.t("session.state.reconnecting.sub"),
+            iphone_step("session.state.reconnecting.sub"),
         )
     } else if is_preview_only {
         if signed_in {
@@ -1211,6 +1221,7 @@ mod tests {
     fn online_device() -> DeviceSummary {
         DeviceSummary {
             id: "usb-1".to_owned(),
+            usb_id: None,
             platform: "android".to_owned(),
             name: "PHY110 (Phone)".to_owned(),
             detail: "Android 15 · USB".to_owned(),
@@ -1480,6 +1491,7 @@ mod tests {
     fn ios_target_disables_phone_mic_and_computer_mic_toggle() {
         let ios = DeviceSummary {
             id: "ios-1".to_owned(),
+            usb_id: None,
             platform: "ios".to_owned(),
             name: "iPhone 16".to_owned(),
             detail: "iOS 18 · Simulator".to_owned(),

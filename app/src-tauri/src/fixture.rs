@@ -21,6 +21,7 @@ const FIXED_NOW_MS: f64 = 1_800_000_000_000.0;
 fn android_device() -> DeviceSummary {
     DeviceSummary {
         id: "device-serial".to_owned(),
+        usb_id: None,
         platform: "android".to_owned(),
         name: "PHY110".to_owned(),
         detail: "Android 15 · USB".to_owned(),

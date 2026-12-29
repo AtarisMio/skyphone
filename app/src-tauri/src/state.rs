@@ -61,6 +61,9 @@ fn default_device_status() -> String {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DeviceSummary {
     pub id: String,
+    /// usbmuxd connection number, set only for a verified physical iOS device.
+    #[serde(skip)]
+    pub usb_id: Option<u32>,
     pub platform: String,
     pub name: String,
     pub detail: String,
@@ -78,6 +81,12 @@ pub struct DeviceSummary {
 impl DeviceSummary {
     pub fn is_online(&self) -> bool {
         self.status.is_empty() || self.status == "online"
+    }
+
+    pub fn is_attached(&self, devices: &[DeviceSummary]) -> bool {
+        devices
+            .iter()
+            .any(|d| d.is_online() && d.id == self.id && d.usb_id == self.usb_id)
     }
 
     pub fn localized_detail(&self, locale: &str) -> String {
@@ -202,13 +211,22 @@ pub fn now_epoch_ms() -> f64 {
         .unwrap_or_default()
 }
 
+enum AutoConnect {
+    Single,
+    Suppressed(String),
+    // The capture task can exit before the poll that confirms a USB detach.
+    // Only a detach followed by the same iPhone's return permits an automatic retry.
+    AwaitDetach(String, u32),
+    AwaitIphone(String),
+}
+
 pub struct AppCore {
     fastest_status: crate::fastest::Status,
     auth_file: PathBuf,
     config_path: PathBuf,
     bundle: LocaleBundle,
     snapshot: AppSnapshot,
-    suppressed_autoconnect: Option<String>,
+    auto_connect: AutoConnect,
     raw_logs: Vec<LogLine>,
     auth_expires_unix: Option<i64>,
 }
@@ -237,7 +255,7 @@ impl AppCore {
                 preferences: prefs,
                 ..AppSnapshot::default()
             },
-            suppressed_autoconnect: None,
+            auto_connect: AutoConnect::Single,
             raw_logs: Vec::new(),
             auth_expires_unix: None,
         };
@@ -402,6 +420,7 @@ impl AppCore {
     }
 
     pub fn signed_out(&mut self) {
+        self.cancel_iphone_reconnect();
         self.snapshot.active_device = None;
         self.snapshot.telemetry = TelemetrySnapshot::default();
         self.snapshot.phase = AppPhase::SignedOut;
@@ -467,9 +486,8 @@ impl AppCore {
             .collect();
     }
 
-    /// Applies a fresh device poll. Returns a device to auto-connect when exactly one eligible
-    /// device is online and auto-connect is enabled (local preview when signed out, full session
-    /// when signed in).
+    /// A new connection requires a single eligible device. A USB reconnect is
+    /// pinned to the previous iPhone even if another phone remains online.
     pub fn apply_devices(&mut self, mut devices: Vec<DeviceSummary>) -> Option<DeviceSummary> {
         for d in &mut devices {
             if d.name.trim().is_empty() {
@@ -477,10 +495,18 @@ impl AppCore {
             }
             d.detail = d.localized_detail(&self.bundle.locale);
         }
-        if let Some(id) = &self.suppressed_autoconnect {
-            if !devices.iter().any(|d| &d.id == id) {
-                self.suppressed_autoconnect = None;
+        match &self.auto_connect {
+            AutoConnect::Suppressed(id) if !devices.iter().any(|d| &d.id == id) => {
+                self.auto_connect = AutoConnect::Single;
             }
+            AutoConnect::AwaitDetach(id, old)
+                if !devices
+                    .iter()
+                    .any(|d| d.usb_id == Some(*old) && &d.id == id && d.is_online()) =>
+            {
+                self.auto_connect = AutoConnect::AwaitIphone(id.clone());
+            }
+            _ => {}
         }
         self.snapshot.devices = devices;
         let first_online = self
@@ -490,8 +516,15 @@ impl AppCore {
             .find(|d| d.is_online())
             .or_else(|| self.snapshot.devices.first())
             .map(|d| d.id.clone());
-        if let Some(sel) = &self.snapshot.selected_device {
-            if !self.snapshot.devices.iter().any(|d| &d.id == sel) {
+        if let AutoConnect::AwaitIphone(id) = &self.auto_connect {
+            self.snapshot.selected_device = Some(id.clone());
+        } else if let Some(sel) = &self.snapshot.selected_device {
+            let selected_iphone = self
+                .snapshot
+                .active_device
+                .as_ref()
+                .is_some_and(|d| d.usb_id.is_some() && &d.id == sel);
+            if !selected_iphone && !self.snapshot.devices.iter().any(|d| &d.id == sel) {
                 self.snapshot.selected_device = first_online;
             }
         } else {
@@ -514,28 +547,41 @@ impl AppCore {
                 self.snapshot.error = None;
                 self.snapshot.error_kind = None;
             } else if self.snapshot.phase != AppPhase::Error
-                || self.suppressed_autoconnect.is_none()
+                || matches!(
+                    self.auto_connect,
+                    AutoConnect::Single | AutoConnect::AwaitIphone(_)
+                )
             {
                 self.snapshot.error = None;
                 self.snapshot.error_kind = None;
                 self.snapshot.phase = idle_phase;
-                let mut online = self.snapshot.devices.iter().filter(|d| d.is_online());
-                let only = online.next();
-                if self.snapshot.preferences.auto_connect
-                    && online.next().is_none()
-                    && self.snapshot.phase != AppPhase::Error
-                {
-                    if let Some(only) = only {
-                        if self.suppressed_autoconnect.as_deref() != Some(only.id.as_str()) {
-                            auto_target = Some(only.clone());
-                        }
+                if self.snapshot.preferences.auto_connect {
+                    let mut online = self.snapshot.devices.iter().filter(|d| d.is_online());
+                    auto_target = match &self.auto_connect {
+                        AutoConnect::AwaitIphone(_) => self.reconnected_iphone(),
+                        AutoConnect::AwaitDetach(..) => None,
+                        policy => online.next().filter(|only| {
+                            online.next().is_none()
+                                && !matches!(policy, AutoConnect::Suppressed(id) if id == &only.id)
+                        }),
                     }
+                    .cloned();
                 }
             }
         }
         self.normalize_mic_for_target();
         self.sync_labels();
         auto_target
+    }
+
+    pub fn reconnected_iphone(&self) -> Option<&DeviceSummary> {
+        let AutoConnect::AwaitIphone(id) = &self.auto_connect else {
+            return None;
+        };
+        self.snapshot
+            .devices
+            .iter()
+            .find(|d| d.usb_id.is_some() && &d.id == id && d.is_online())
     }
 
     pub fn begin_connect(&mut self, device: &DeviceSummary) -> Result<(), AppError> {
@@ -551,7 +597,7 @@ impl AppCore {
             self.sync_labels();
             return Err(err);
         }
-        self.suppressed_autoconnect = None;
+        self.auto_connect = AutoConnect::Single;
         self.snapshot.selected_device = Some(device.id.clone());
         self.snapshot.active_device = Some(device.clone());
         self.normalize_mic_for_target();
@@ -673,8 +719,18 @@ impl AppCore {
     }
 
     pub fn on_session_ended(&mut self, error: Option<AppError>) {
-        if self.snapshot.active_device.is_some() {
-            self.suppress_autoconnect_current();
+        if let Some(device) = &self.snapshot.active_device {
+            let resume = error.is_some()
+                && matches!(self.auto_connect, AutoConnect::Single)
+                && self.snapshot.preferences.auto_connect
+                && self.snapshot.selected_device.as_ref() == Some(&device.id);
+            self.auto_connect = match device.usb_id {
+                Some(old) if resume && device.is_attached(&self.snapshot.devices) => {
+                    AutoConnect::AwaitDetach(device.id.clone(), old)
+                }
+                Some(_) if resume => AutoConnect::AwaitIphone(device.id.clone()),
+                _ => AutoConnect::Suppressed(device.id.clone()),
+            };
         }
         self.snapshot.active_device = None;
         self.snapshot.voice_enabled = false;
@@ -704,9 +760,17 @@ impl AppCore {
 
     pub fn suppress_autoconnect_current(&mut self) {
         if let Some(dev) = &self.snapshot.active_device {
-            self.suppressed_autoconnect = Some(dev.id.clone());
+            self.auto_connect = AutoConnect::Suppressed(dev.id.clone());
         } else if self.snapshot.devices.len() == 1 {
-            self.suppressed_autoconnect = Some(self.snapshot.devices[0].id.clone());
+            self.auto_connect = AutoConnect::Suppressed(self.snapshot.devices[0].id.clone());
+        } else {
+            self.cancel_iphone_reconnect();
+        }
+    }
+
+    fn cancel_iphone_reconnect(&mut self) {
+        if let AutoConnect::AwaitDetach(id, _) | AutoConnect::AwaitIphone(id) = &self.auto_connect {
+            self.auto_connect = AutoConnect::Suppressed(id.clone());
         }
     }
 
@@ -718,6 +782,7 @@ impl AppCore {
     pub fn select_device(&mut self, id: Option<String>) {
         if let Some(want) = id {
             if self.snapshot.devices.iter().any(|d| d.id == want) {
+                self.cancel_iphone_reconnect();
                 self.snapshot.selected_device = Some(want);
             }
         }
@@ -748,6 +813,9 @@ impl AppCore {
         let prev_locale = self.bundle.locale.clone();
         self.bundle = LocaleBundle::new(prefs.language.as_deref());
         let speed_changed = self.snapshot.preferences.speed != prefs.speed;
+        if !prefs.auto_connect {
+            self.cancel_iphone_reconnect();
+        }
         self.snapshot.preferences = prefs;
         if speed_changed && self.snapshot.preferences.speed == "ultrafast" {
             self.refresh_auth();
@@ -954,6 +1022,7 @@ mod tests {
     fn sample_device(id: &str, name: &str) -> DeviceSummary {
         DeviceSummary {
             id: id.to_owned(),
+            usb_id: None,
             platform: "android".to_owned(),
             name: name.to_owned(),
             detail: "Android 15 · USB".to_owned(),
@@ -963,6 +1032,15 @@ mod tests {
             height: 1056,
             status: "online".to_owned(),
             connection: "usb".to_owned(),
+        }
+    }
+
+    fn iphone(id: &str) -> DeviceSummary {
+        DeviceSummary {
+            platform: "ios".into(),
+            usb_id: Some(10),
+            os_version: Some("17.6.1".into()),
+            ..sample_device(id, "iPhone")
         }
     }
 
@@ -1096,6 +1174,141 @@ mod tests {
             core.apply_devices(vec![dev]),
             Some(sample_device("usb-1", "PHY110"))
         );
+    }
+
+    #[test]
+    fn disconnected_iphone_preview_resumes_only_on_the_same_cable_device() {
+        let mut core = test_core(PathBuf::from("/nonexistent/auth.json"));
+        let android = sample_device("android", "Pixel");
+        let phone = iphone("phone");
+        core.apply_devices(vec![phone.clone(), android.clone()]);
+        core.begin_connect(&phone).unwrap();
+        core.enter_local_preview();
+
+        // The poll sees the detach before the preview task exits.
+        assert!(core.apply_devices(vec![android.clone()]).is_none());
+        core.on_session_ended(Some(AppError::new("device_disconnected")));
+        assert!(core.apply_devices(vec![android.clone()]).is_none());
+        assert!(core.apply_devices(vec![iphone("other")]).is_none());
+        assert!(core.apply_devices(vec![]).is_none());
+        let resumed = core
+            .apply_devices(vec![android.clone(), phone.clone()])
+            .unwrap();
+        assert_eq!(resumed.id, phone.id);
+        assert_eq!(core.snapshot.selected_device.as_deref(), Some("phone"));
+        core.begin_connect(&resumed).unwrap();
+        core.enter_local_preview();
+        assert!(core.apply_devices(vec![android, phone]).is_none());
+    }
+
+    #[test]
+    fn capture_failure_before_poll_waits_for_confirmed_detach() {
+        let mut core = signed_in_core();
+        let phone = iphone("phone");
+        let android = sample_device("android", "Pixel");
+        core.apply_devices(vec![phone.clone(), android.clone()]);
+        core.begin_connect(&phone).unwrap();
+        core.on_session_phase(SessionPhase::Streaming);
+        core.on_session_ended(Some(AppError::from_raw("USB capture exited")));
+        for _ in 0..2 {
+            assert!(core.apply_devices(vec![phone.clone()]).is_none());
+            assert_eq!(core.snapshot.phase, AppPhase::Error);
+        }
+        assert!(core.apply_devices(vec![android.clone()]).is_none());
+        let resumed = core.apply_devices(vec![android, phone]).unwrap();
+        assert_eq!(resumed.id, "phone");
+    }
+
+    #[test]
+    fn fast_usb_replug_replaces_only_the_previous_connection() {
+        let phone = iphone("phone");
+        let replugged = DeviceSummary {
+            usb_id: Some(11),
+            ..phone.clone()
+        };
+        let devices = vec![sample_device("android", "Pixel"), replugged.clone()];
+        assert!(!phone.is_attached(&devices));
+        assert!(replugged.is_attached(&devices));
+        for capture_exited in [true, false] {
+            let mut core = signed_in_core();
+            core.apply_devices(vec![phone.clone()]);
+            core.begin_connect(&phone).unwrap();
+            if capture_exited {
+                core.on_session_ended(Some(AppError::from_raw("USB capture exited")));
+                let target = core.apply_devices(devices.clone()).unwrap();
+                assert_eq!(target.usb_id, Some(11));
+            } else {
+                assert!(core.apply_devices(devices.clone()).is_none());
+                core.on_session_ended(Some(AppError::new("device_disconnected")));
+                assert_eq!(core.reconnected_iphone().unwrap().usb_id, Some(11));
+            }
+            core.begin_connect(&replugged).unwrap();
+            assert!(core.apply_devices(devices.clone()).is_none());
+        }
+    }
+
+    #[test]
+    fn manual_stop_and_simulators_do_not_pin_iphone_reconnect() {
+        for simulator in [false, true] {
+            let mut core = signed_in_core();
+            let phone = DeviceSummary {
+                is_simulator: simulator,
+                usb_id: (!simulator).then_some(10),
+                ..iphone("phone")
+            };
+            core.apply_devices(vec![phone.clone()]);
+            core.begin_connect(&phone).unwrap();
+            if simulator {
+                core.on_session_ended(Some(AppError::new("device_disconnected")));
+            } else {
+                core.suppress_autoconnect_current();
+                // A failure racing manual stop must not arm a reconnect.
+                core.on_session_ended(Some(AppError::from_raw("USB capture exited")));
+                core.on_session_ended(None);
+            }
+            assert!(core.apply_devices(vec![phone.clone()]).is_none());
+            assert!(core.apply_devices(vec![]).is_none());
+            assert!(core
+                .apply_devices(vec![phone, sample_device("usb", "Pixel")])
+                .is_none());
+        }
+    }
+
+    #[test]
+    fn user_actions_cancel_pending_iphone_reconnect() {
+        let phone = iphone("phone");
+        let android = sample_device("android", "Pixel");
+        let pending = || {
+            let mut core = signed_in_core();
+            core.apply_devices(vec![phone.clone(), android.clone()]);
+            core.begin_connect(&phone).unwrap();
+            core.apply_devices(vec![android.clone()]);
+            core.on_session_ended(Some(AppError::new("device_disconnected")));
+            core
+        };
+        let mut selected = pending();
+        selected.select_device(Some(android.id.clone()));
+        assert!(selected
+            .apply_devices(vec![android.clone(), phone.clone()])
+            .is_none());
+        assert_eq!(selected.snapshot.selected_device, Some(android.id.clone()));
+
+        let mut signed_out = pending();
+        signed_out.signed_out();
+        assert!(signed_out
+            .apply_devices(vec![android.clone(), phone.clone()])
+            .is_none());
+
+        let mut disabled = pending();
+        disabled
+            .set_preferences(Preferences {
+                auto_connect: false,
+                ..Preferences::default()
+            })
+            .unwrap();
+        assert!(disabled.apply_devices(vec![phone.clone()]).is_none());
+        disabled.set_preferences(Preferences::default()).unwrap();
+        assert!(disabled.apply_devices(vec![android, phone]).is_none());
     }
 
     #[test]
@@ -1292,6 +1505,7 @@ mod tests {
 
         let ios = DeviceSummary {
             id: "ios-sim-1".to_owned(),
+            usb_id: None,
             platform: "ios".to_owned(),
             name: "iPhone 16".to_owned(),
             detail: "iOS 18 · Simulator".to_owned(),

@@ -533,6 +533,49 @@ async fn ios_mock_wda_skydive_webrtc_loopback_executes_commands_and_streams_h264
     assert_eq!(*wda_state.homescreens.lock().await, 1);
 }
 
+#[tokio::test]
+async fn stopping_ios_mid_batch_prevents_the_next_gesture() {
+    let _serial = ENV_LOCK.lock().await;
+    let _env = EnvGuard::set(&[("NO_PROXY", "127.0.0.1,localhost".to_owned())]);
+    let (wda_url, mjpeg_url, state) = spawn_mock_wda().await;
+    let commands = json!({
+        "type": "computer.commands", "batch_seq": 1,
+        "updates": [
+            {"op":"ready","command_id":"first","command":{"type":"computer.move","x":{"absolute":30},"y":{"absolute":50}}},
+            {"op":"ready","command_id":"stale","command":{"type":"computer.click","button":"left"}},
+            {"op":"ready","command_id":"last","command":{"type":"computer.stop"}}
+        ]
+    });
+    struct StopAfterMove(tokio::sync::watch::Sender<bool>);
+    impl skyphone::skydive::SessionObserver for StopAfterMove {
+        fn on_action(&self, action: &skyphone::skydive::ActionLogEntry) {
+            assert_eq!(action.command_id, "first");
+            self.0.send_replace(true);
+        }
+    }
+    let lb = SkydiveLoopback::new(commands);
+    let sd_url = start_mock_skydive(lb).await;
+    let tmp = tempfile::tempdir().unwrap();
+    let auth_file = tmp.path().join("auth.json");
+    save_credentials(&auth_file, &test_creds()).unwrap();
+    let (stop, stop_rx) = tokio::sync::watch::channel(false);
+    let opts = IosSessionOptions {
+        wda_url,
+        mjpeg_url: Some(mjpeg_url),
+        text: Some("Start".to_owned()),
+        stop_rx: Some(stop_rx),
+        observer: Some(Arc::new(StopAfterMove(stop))),
+        ..IosSessionOptions::for_device("mock-sim-udid", false, auth_file, sd_url)
+    };
+    let result = tokio::time::timeout(Duration::from_secs(25), run_ios_session(opts))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(result.base.stop_reason, "stopped");
+    assert_eq!(result.base.actions_executed, 1);
+    assert!(state.actions.lock().await.is_empty());
+}
+
 /// Real iOS Simulator end-to-end verification against a local mock Skydive server.
 /// Enable by setting `SKYPHONE_IOS_SIM_UDID=<booted-simulator-udid>` (WebDriverAgent on :8100).
 #[tokio::test]

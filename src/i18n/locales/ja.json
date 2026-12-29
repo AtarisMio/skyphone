@@ -413,6 +413,26 @@
       "title": "Android ツール（adb）が見つかりません",
       "body": "Android platform-tools をインストールするか、エミュレーターを起動して再試行してください。"
     },
+    "wda_setup": {
+      "title": "iPhone の操作を設定できません",
+      "body": "Xcode のフル版がインストール済みで、サインインしているか確認してください。iPhone のロックを解除し、この Mac を信頼してデベロッパモードをオンにし、再試行してください。USB プレビューは引き続き使えます。"
+    },
+    "wda_signing": {
+      "title": "WebDriverAgent に署名できません",
+      "body": "Xcode にサインインし、Apple Development 証明書を設定して、この iPhone を開発チームに登録してから再試行してください。"
+    },
+    "wda_team": {
+      "title": "開発チームを選択してください",
+      "body": "チームが複数あるか、指定したチームが無効です。利用可能なチーム ID（{teams}）のいずれかを SKYPHONE_WDA_TEAM に設定して再試行してください。"
+    },
+    "wda_launch": {
+      "title": "WebDriverAgent を起動できません",
+      "body": "iPhone のロックを解除し、デベロッパモードがオンで、ご自身のデベロッパ証明書が信頼されていることを確認してから再試行してください。"
+    },
+    "wda_busy": {
+      "title": "iPhone の操作セッションは使用中です",
+      "body": "この iPhone のもう一方の操作セッションを終了してから再試行してください。"
+    },
     "wda_unreachable": {
       "title": "iOS ブリッジに接続できません",
       "body": "この iPhone のポート 8100 で WebDriverAgent が起動しているか確認し、再試行してください。"
@@ -469,6 +489,9 @@
     "phoneFallback": "スマホ",
     "deviceFallback": "デバイス",
     "log": {
+      "wdaSigning": "WebDriverAgent をビルドして署名中…",
+      "wdaStarting": "WebDriverAgent をインストールして起動中…",
+      "wdaRestoring": "WebDriverAgent に再接続中…",
       "connecting": "{name}（{detail}）に接続中…",
       "instruction": "指示 · {text}",
       "streamInterrupted": "ストリーム中断 · 再接続中…",

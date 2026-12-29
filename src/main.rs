@@ -642,6 +642,7 @@ async fn run_ios_cli(
                 .join(", ")
         ),
     };
+    let manage_wda = args.wda_url.is_none();
     let wda_url = args
         .wda_url
         .unwrap_or_else(skyphone::ios::discovery::default_wda_url);
@@ -664,6 +665,7 @@ async fn run_ios_cli(
             is_simulator: dev.is_simulator,
             device_name: format!("{} ({})", dev.name, dev.model),
             wda_url: wda_url.clone(),
+            manage_wda,
             mjpeg_url: None,
             max_long_edge: args.max_long_edge,
             fps: args.fps.unwrap_or_else(|| video.default_fps()),

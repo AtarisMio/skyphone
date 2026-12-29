@@ -12,6 +12,16 @@ pub mod geometry;
 pub mod session;
 #[cfg(target_os = "macos")]
 pub mod usb;
+#[cfg(target_os = "macos")]
+mod usbmux;
+#[cfg(target_os = "macos")]
+pub use usbmux::{same_udid, usb_devices, UsbDevice};
+#[cfg(target_os = "macos")]
+mod managed_wda;
+#[cfg(target_os = "macos")]
+mod wda_xcode;
+#[cfg(target_os = "macos")]
+pub use managed_wda::SetupError;
 pub mod video;
 pub mod wda;
 
@@ -64,46 +74,51 @@ const fn default_ios_scale() -> f64 {
     3.0
 }
 
+pub fn select_video_source(
+    is_simulator: bool,
+    connection: &str,
+    requested: Option<IosVideo>,
+    wda_url: &str,
+) -> anyhow::Result<IosVideo> {
+    use clap::ValueEnum;
+    let requested = match (requested, std::env::var("SKYPHONE_IOS_VIDEO")) {
+        (None, Ok(value)) => Some(
+            IosVideo::from_str(&value, true)
+                .map_err(|e| anyhow::anyhow!("invalid SKYPHONE_IOS_VIDEO: {e}"))?,
+        ),
+        (None, Err(std::env::VarError::NotUnicode(_))) => {
+            anyhow::bail!("invalid SKYPHONE_IOS_VIDEO")
+        }
+        (arg, _) => arg,
+    };
+    let usb_available = cfg!(target_os = "macos") && !is_simulator;
+    if let Some(video) = requested {
+        anyhow::ensure!(
+            video != IosVideo::Usb || usb_available,
+            "--ios-video usb requires macOS and a physical USB-connected iPhone or iPad"
+        );
+        return Ok(video);
+    }
+    let local = matches!(
+        reqwest::Url::parse(wda_url)?.host_str(),
+        Some("localhost" | "127.0.0.1" | "[::1]")
+    );
+    let wired = matches!(connection.to_ascii_lowercase().as_str(), "usb" | "wired");
+    let custom_mjpeg = std::env::var("SKYPHONE_WDA_MJPEG_URL").is_ok_and(|s| !s.trim().is_empty());
+    Ok(if usb_available && wired && local && !custom_mjpeg {
+        IosVideo::Usb
+    } else {
+        IosVideo::Wda
+    })
+}
+
 impl IosDevice {
     pub fn video_source(
         &self,
         requested: Option<IosVideo>,
         wda_url: &str,
     ) -> anyhow::Result<IosVideo> {
-        use clap::ValueEnum;
-        let requested = match (requested, std::env::var("SKYPHONE_IOS_VIDEO")) {
-            (None, Ok(value)) => Some(
-                IosVideo::from_str(&value, true)
-                    .map_err(|e| anyhow::anyhow!("invalid SKYPHONE_IOS_VIDEO: {e}"))?,
-            ),
-            (None, Err(std::env::VarError::NotUnicode(_))) => {
-                anyhow::bail!("invalid SKYPHONE_IOS_VIDEO")
-            }
-            (arg, _) => arg,
-        };
-        let usb_available = cfg!(target_os = "macos") && !self.is_simulator;
-        if let Some(video) = requested {
-            anyhow::ensure!(
-                video != IosVideo::Usb || usb_available,
-                "--ios-video usb requires macOS and a physical USB-connected iPhone or iPad"
-            );
-            return Ok(video);
-        }
-        let local = matches!(
-            reqwest::Url::parse(wda_url)?.host_str(),
-            Some("localhost" | "127.0.0.1" | "[::1]")
-        );
-        let wired = matches!(
-            self.connection.to_ascii_lowercase().as_str(),
-            "usb" | "wired"
-        );
-        let custom_mjpeg =
-            std::env::var("SKYPHONE_WDA_MJPEG_URL").is_ok_and(|s| !s.trim().is_empty());
-        Ok(if usb_available && wired && local && !custom_mjpeg {
-            IosVideo::Usb
-        } else {
-            IosVideo::Wda
-        })
+        select_video_source(self.is_simulator, &self.connection, requested, wda_url)
     }
 
     pub fn screen_geometry(&self) -> IosScreenGeometry {

@@ -413,6 +413,26 @@
       "title": "Android 도구(adb)를 찾을 수 없음",
       "body": "Android platform-tools를 설치하거나 에뮬레이터를 시작한 후 다시 시도하세요."
     },
+    "wda_setup": {
+      "title": "iPhone 제어를 설정할 수 없음",
+      "body": "Xcode 전체 버전이 설치되어 있고 로그인했는지 확인하세요. iPhone의 잠금을 해제하고 이 Mac을 신뢰한 뒤 개발자 모드를 켜고 다시 시도하세요. USB 미리보기는 계속 사용할 수 있습니다."
+    },
+    "wda_signing": {
+      "title": "WebDriverAgent 서명 실패",
+      "body": "Xcode에 로그인하고 Apple Development 인증서를 설정한 뒤 이 iPhone을 개발 팀에 등록하고 다시 시도하세요."
+    },
+    "wda_team": {
+      "title": "개발 팀 선택 필요",
+      "body": "팀이 여러 개이거나 지정한 팀이 유효하지 않습니다. 사용 가능한 팀 ID({teams}) 중 하나로 SKYPHONE_WDA_TEAM을 설정한 후 다시 시도하세요."
+    },
+    "wda_launch": {
+      "title": "WebDriverAgent를 시작할 수 없음",
+      "body": "iPhone 잠금을 해제하고 개발자 모드가 켜져 있는지 확인하세요. 본인의 개발자 인증서를 신뢰한 후 다시 시도하세요."
+    },
+    "wda_busy": {
+      "title": "iPhone 제어 세션 사용 중",
+      "body": "이 iPhone을 제어하는 다른 세션을 종료하고 다시 시도하세요."
+    },
     "wda_unreachable": {
       "title": "iOS 브리지에 연결할 수 없음",
       "body": "이 iPhone의 8100 포트에서 WebDriverAgent가 실행 중인지 확인하고 재시도하세요."
@@ -469,6 +489,9 @@
     "phoneFallback": "휴대폰",
     "deviceFallback": "기기",
     "log": {
+      "wdaSigning": "WebDriverAgent 빌드 및 서명 중…",
+      "wdaStarting": "WebDriverAgent 설치 및 실행 중…",
+      "wdaRestoring": "WebDriverAgent에 다시 연결 중…",
       "connecting": "{name}({detail})에 연결 중…",
       "instruction": "명령 · {text}",
       "streamInterrupted": "스트림 중단 · 재연결 중…",

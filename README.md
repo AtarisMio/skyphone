@@ -8,7 +8,7 @@
 
 **Control Android phones and iPhones by voice or text with ChatGPT Skydive.**
 
-**[iOS on Mac](#ios-simulator-and-device-support)** · Preview a wired iPhone without signing in. Add WebDriverAgent for taps and swipes.
+**[iOS on Mac](#ios-simulator-and-device-support)** · Preview a wired iPhone without signing in. Skyphone sets up XCTest controls through Xcode when you start live control.
 
 **[🤖 One-Sentence Setup for Computers](#one-sentence-setup)** · **[Download Mac, Windows & Linux builds](#downloads)** · v0.3.1
 
@@ -452,16 +452,20 @@ UDID='YOUR_IPHONE_UDID'  # Replace with the identifier shown above
 
 Look for `source` set to `usb_videotoolbox` with a positive frame count. To build from source with Xcode, Rust, `opus` and `pkg-config`, run `export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"` and `cargo build --locked --release --features ios` at the repository root, then run the examples from `target/release`.
 
-**Control the iPhone.** Enable Developer Mode, pair in Xcode and run a signed `WebDriverAgentRunner` test on that same phone. WDA sends touches through XCTest. If WDA needs port forwarding, install `iproxy` with `brew install libusbmuxd`. In another terminal, run `iproxy -u YOUR_IPHONE_UDID 8100:8100` with the actual UDID and leave it running. Back in the original terminal, start an online session with a Skydive-enabled account.
+**Control the iPhone.** Set up Xcode once on this Mac with a local Apple Development signing identity and a team that can run tests on the iPhone. Pair and unlock the phone, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/) and accept any device trust prompts. Sign in to a Skydive-enabled account. Online sessions send screen video to the cloud and can send microphone audio when voice is enabled.
+
+With Auto-connect enabled, plug in one iPhone or select the intended phone if several devices are online. Skyphone shows USB video while Xcode builds, signs, installs and starts the bundled WebDriverAgent (WDA) test. USB forwarding uses a temporary Mac loopback port bound to that phone. No `iproxy`, Appium server or separate WDA checkout is needed. If setup fails, the desktop keeps the local preview open and offers a retry.
+
+- When WDA stops, Skyphone attempts to restart it and refresh touch coordinates. The desktop reconnects to the same iPhone after a USB replug when Auto-connect is on. A manual stop cancels a pending reconnect.
+- If several signing teams are eligible, set `SKYPHONE_WDA_TEAM` to the intended Team ID. For a self-managed endpoint, set `SKYPHONE_WDA_URL` or pass `--wda-url` to bypass automatic setup. The simulator and WDA video paths still use an external WDA.
+- A local preview or USB `--dry-run` skips signing and installation. Live USB control also works from the CLI.
 
 ```bash
-curl -fsS http://127.0.0.1:8100/status
 ./skyphone login
-./skyphone run --ios --device "$UDID" --ios-video usb \
-  --wda-url http://127.0.0.1:8100 --text "Open Settings and scroll down" --once
+./skyphone run --ios --device "$UDID" --ios-video usb --text "Open Settings and scroll down" --once
 ```
 
-Online sessions send the screen to the cloud. Replace `--text "Open Settings and scroll down" --once` with `--voice` to send Mac microphone audio too. Press `Ctrl+C` to stop.
+Use `--voice` in place of `--text "Open Settings and scroll down" --once` for the Mac microphone. Press `Ctrl+C` to stop.
 
 **Simulator or WDA video.** For a booted simulator, run WDA with `CODE_SIGNING_ALLOWED=NO` and use `./skyphone run --ios --device YOUR_SIMULATOR_UDID --ios-video wda --dry-run`. WDA video uses MJPEG on port `9100` by default. On a physical device, forward that port alongside `8100` only if using WDA video.
 
@@ -514,7 +518,7 @@ Global flags (before or after any subcommand): `--auth-file <path>` (`SKYPHONE_A
 ### Real-Time Sessions & Servers
 
 - **`skyphone run [--device A --device B ...] [--ios] [--ios-video usb|wda] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Android supports concurrent sessions (USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`). `--ios` controls one device via WDA (`SKYPHONE_WDA_URL`, default `http://127.0.0.1:8100`). `--mic computer|phone` selects the voice mic (default `computer`; `phone` captures the Android 11+ device mic via scrcpy `audio_source=mic` with fallback to `mic-voice-communication` / `mic-voice-recognition`, conflicts with `--phone-audio`, and is unsupported on `--ios`).
+  - Android supports concurrent sessions (USB `4 Mbps @ 24 fps`, wireless `2 Mbps @ 15 fps`). `--ios` controls one device via WDA (automatically managed over USB on macOS, or set `SKYPHONE_WDA_URL` to use an existing endpoint). `--mic computer|phone` selects the voice mic (default `computer`; `phone` captures the Android 11+ device mic via scrcpy `audio_source=mic` with fallback to `mic-voice-communication` / `mic-voice-recognition`, conflicts with `--phone-audio`, and is unsupported on `--ios`).
   - `--ios-video usb|wda` overrides `SKYPHONE_IOS_VIDEO` and requires `--ios`. A wired iPhone on macOS with local WDA settings defaults to USB capture (30 fps). Simulators, remote WDA and custom MJPEG URLs default to WDA (15 fps). Both target 2 Mbps.
   - **Codec & fallback:** Skydive (`/realtime/sd`) currently negotiates **H.264 only**; `--video-codec h265` is for `--dry-run` or endpoints whose SDP answer negotiates H.265. If H.264 stalls, auto-fallback switches to H.265 only when the remote SDP negotiated H.265 (otherwise H.264 capture is restarted); `--no-codec-fallback` disables this automatic fallback/restart.
 - **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**

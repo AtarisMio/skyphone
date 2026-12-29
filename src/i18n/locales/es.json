@@ -409,6 +409,26 @@
       "title": "No se encontraron las herramientas de Android (adb)",
       "body": "Instala Android platform-tools o inicia un emulador y vuelve a intentarlo."
     },
+    "wda_setup": {
+      "title": "No se pudo configurar el control del iPhone",
+      "body": "Comprueba que tienes la versión completa de Xcode y que has iniciado sesión. Desbloquea el iPhone, confía en este Mac, activa el modo de desarrollador y vuelve a intentarlo. La vista previa por USB sigue disponible."
+    },
+    "wda_signing": {
+      "title": "No se pudo firmar WebDriverAgent",
+      "body": "Inicia sesión en Xcode, configura un certificado Apple Development y registra este iPhone en tu equipo de desarrollo. Vuelve a intentarlo."
+    },
+    "wda_team": {
+      "title": "Elige un equipo de desarrollo",
+      "body": "Hay varios equipos o el elegido no es válido. Asigna a SKYPHONE_WDA_TEAM uno de los identificadores disponibles ({teams}) y vuelve a intentarlo."
+    },
+    "wda_launch": {
+      "title": "No se pudo iniciar WebDriverAgent",
+      "body": "Desbloquea el iPhone, comprueba que el modo de desarrollador está activo y confía en tu perfil de desarrollador. Vuelve a intentarlo."
+    },
+    "wda_busy": {
+      "title": "El control del iPhone está en uso",
+      "body": "Cierra la otra sesión de control de este iPhone y vuelve a intentarlo."
+    },
     "wda_unreachable": {
       "title": "Puente de iOS inaccesible",
       "body": "Asegúrate de que WebDriverAgent se esté ejecutando en el puerto 8100 de este iPhone y reintenta."
@@ -469,6 +489,9 @@
     "phoneFallback": "Teléfono",
     "deviceFallback": "dispositivo",
     "log": {
+      "wdaSigning": "Compilando y firmando WebDriverAgent…",
+      "wdaStarting": "Instalando e iniciando WebDriverAgent…",
+      "wdaRestoring": "Reconectando con WebDriverAgent…",
       "connecting": "Conectando a {name} ({detail})…",
       "instruction": "instrucción · {text}",
       "streamInterrupted": "Transmisión interrumpida · reconectando…",

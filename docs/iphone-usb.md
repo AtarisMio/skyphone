@@ -5,7 +5,7 @@
 | 目标 | 需要的条件 |
 | --- | --- |
 | 本地测帧率或在未登录的桌面端预览 | USB 数据线、已解锁且信任这台 Mac 的 iPhone、macOS 相机权限，以及可发现设备的 `devicectl`、`cfgutil` 或 `idevice_id` |
-| 通过语音或文字控制手机 | 另需在同一台 iPhone 上运行签名的 WDA，并登录有 Skydive 权限的账号 |
+| 通过语音或文字控制手机 | Mac 上准备好 Xcode 和 Apple Development 开发签名，iPhone 开启开发者模式，登录有 Skydive 权限的账号 |
 
 ## 1. 先检查画面
 
@@ -38,25 +38,33 @@ UDID='YOUR_UDID'
 
 找不到画面时，检查数据线、设备信任状态和相机权限，关闭占用手机画面的其他程序。若 macOS 隐藏了设备标识，请只连接目标 iPhone。
 
-## 2. 启用操作
+## 2. 插线启动操控
 
-1. 在 Xcode 中完成真机配对。在 iPhone 上开启开发者模式和「启用 UI 自动化」。用自己的开发团队签名并在目标 iPhone 上运行 `WebDriverAgentRunner` 测试，保持手机解锁。可参考 [Appium 真机配置](https://appium.github.io/appium-xcuitest-driver/latest/getting-started/device-setup/)。
-2. 确认 Mac 能访问**同一台设备**上的 WDA。若已有转发就沿用它。否则可用 `brew install libusbmuxd` 安装 `iproxy`，在另一个终端运行 `iproxy -u YOUR_UDID 8100:8100` 并保持该进程运行。将 `YOUR_UDID` 替换为同一台手机的标识。端口转发只负责访问已启动的 WDA。
-3. 在原终端检查 `/status`，确认 WDA 就绪后启动会话。在线会话会向云端发送屏幕画面，使用语音时还会发送麦克风音频。
+第一次使用需要完成 Apple 的设备授权。后续可以直接插线。
+
+1. 在 Mac 上安装完整的 Xcode 和 iOS 平台支持。在 Xcode 的账户设置里登录，确认团队有可用的 Apple Development 开发签名，并且允许在这台设备上运行测试。Mac 安装包的 Developer ID 签名只用于 macOS。
+2. 给 iPhone 解锁，信任这台 Mac，在 Xcode 中完成配对。在手机「设置 → 隐私与安全性」中打开[开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)，按系统提示重启和确认。首次运行如有信任开发者或 UI 自动化提示，请在手机上确认。
+3. 打开 Skyphone，登录并启用自动连接。只有一台在线设备时自动连接，多台设备同时在线时请选目标 iPhone。在线会话会向云端发送屏幕画面，使用语音时还会发送麦克风音频。只想本地看画面时可保持未登录。
+
+Skyphone 先显示 USB 画面，再通过本机 Xcode 构建、签名、安装并启动内置的 WebDriverAgentRunner。程序会优先使用本机已有的签名配置，缺少配置描述文件时允许 Xcode 向 Apple 请求更新。签名私钥留在 Mac 上。首次构建耗时较长，后续复用本机的增量构建缓存。
+
+Mac 通过系统 usbmuxd 将随机的本机回环端口转发到所选设备的 `8100`，无需安装 `iproxy` 或 Appium。手机上已有可用的 WDA 时会直接复用。结束会话时关闭本次转发和由 Skyphone 启动的测试，手机上的开发签名测试程序会保留。
+
+- **拔线或 WDA 中断**。开启自动连接时，桌面端等待原 iPhone 的 UDID 再次出现，其他手机不会接管会话。WDA 意外停止时会尝试恢复，恢复期间收到的触控操作不会重放。手动停止或切换设备可取消等待。
+- **无法签名或启动**。桌面端会保留本地画面。检查手机解锁、信任、开发者模式，以及 Xcode 中的开发签名和设备注册，再点重试。若有多个可用团队，优先使用与设备和签名匹配的描述文件。仍有多个候选时，在启动应用的环境中指定 `SKYPHONE_WDA_TEAM`。
+- **自管 WDA**。显式传入 `--wda-url` 或设置 `SKYPHONE_WDA_URL` 会关闭自动安装和转发。此时请自行确保地址指向同一台手机。
+
+CLI 同样支持自动签名和启动。可用 `--voice` 代替 `--text "打开设置并向下滚动" --once` 来使用 Mac 麦克风。按 `Ctrl+C` 停止。
 
 ```bash
-curl -fsS http://127.0.0.1:8100/status
 ./skyphone login
-./skyphone run --ios --device "$UDID" --ios-video usb \
-  --wda-url http://127.0.0.1:8100 --text "打开设置并向下滚动" --once
+./skyphone run --ios --device "$UDID" --ios-video usb --text "打开设置并向下滚动" --once
 ```
-
-改用 `--voice` 替换 `--text "打开设置并向下滚动" --once` 即可使用 Mac 麦克风。按 `Ctrl+C` 停止会话。
 
 ## 3. 选择画面来源
 
-- `--ios-video usb` 直接采集有线真机，默认目标为 30 fps。控制只需 WDA 的 HTTP 端口，默认 `8100`。
-- `--ios-video wda` 保留 WDA MJPEG 和 OpenH264，默认目标为 15 fps，适用于模拟器或无法直采的真机。真机用 `iproxy` 时可将转发命令换成 `iproxy -u YOUR_UDID 8100:8100 9100:9100`。MJPEG 不可用时会尝试逐张截图。两种模式的默认目标码率均为 2 Mbps。
+- `--ios-video usb` 直接采集有线真机，默认目标为 30 fps。自动启动的 WDA 只在手机回环地址的 `8100` 端口接收控制请求。
+- `--ios-video wda` 使用自行启动的 WDA MJPEG 和 OpenH264，默认目标为 15 fps，适用于模拟器或无法直采的真机。真机用 `iproxy` 时可将转发命令换成 `iproxy -u YOUR_UDID 8100:8100 9100:9100`。MJPEG 不可用时会尝试逐张截图。两种模式的默认目标码率均为 2 Mbps。
 - CLI 参数优先于环境变量 `SKYPHONE_IOS_VIDEO=usb` 或 `SKYPHONE_IOS_VIDEO=wda`。桌面端也读取这个变量。两者都未指定时，macOS 上检测为有线的真机在 WDA 地址为本机且未设置 `SKYPHONE_WDA_MJPEG_URL` 时默认走 USB，其余情况走 WDA。直采失败时可手动指定 `wda` 重试。
 - 可用 `--wda-url` 或 `SKYPHONE_WDA_URL` 指定控制地址。WDA 视频默认使用同一主机的 HTTP 端口加 1000，另有转发时用 `SKYPHONE_WDA_MJPEG_URL` 指定实际的 MJPEG 地址。
 

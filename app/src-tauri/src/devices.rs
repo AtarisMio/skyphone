@@ -12,6 +12,10 @@ pub const POLL_INTERVAL: Duration = Duration::from_secs(2);
 #[derive(Default)]
 pub struct DevicePoller {
     android_cache: HashMap<String, DeviceSummary>,
+    #[cfg(target_os = "macos")]
+    ios_cache: Vec<DeviceSummary>,
+    #[cfg(target_os = "macos")]
+    known_phones: HashMap<String, DeviceSummary>,
 }
 
 impl DevicePoller {
@@ -24,7 +28,8 @@ impl DevicePoller {
         #[cfg(target_os = "macos")]
         {
             let mut devices = android;
-            devices.extend(poll_ios().await);
+            self.ios_cache = poll_ios(&self.ios_cache, &mut self.known_phones).await;
+            devices.extend(self.ios_cache.iter().cloned());
             devices
         }
         #[cfg(not(target_os = "macos"))]
@@ -62,6 +67,7 @@ impl DevicePoller {
                 let conn = android_connection(serial);
                 let summary = DeviceSummary {
                     id: serial.clone(),
+                    usb_id: None,
                     platform: "android".to_owned(),
                     name: short_device_name(&name),
                     detail: String::new(),
@@ -83,6 +89,7 @@ impl DevicePoller {
             let conn = android_connection(&serial);
             out.push(DeviceSummary {
                 id: serial,
+                usb_id: None,
                 platform: "android".to_owned(),
                 name: String::new(),
                 detail: String::new(),
@@ -123,13 +130,32 @@ pub fn parse_adb_rows(output: &str) -> Vec<(String, String)> {
 }
 
 #[cfg(target_os = "macos")]
-async fn poll_ios() -> Vec<DeviceSummary> {
-    let devices = tokio::time::timeout(
+async fn poll_ios(
+    previous: &[DeviceSummary],
+    known: &mut HashMap<String, DeviceSummary>,
+) -> Vec<DeviceSummary> {
+    let discovery = tokio::time::timeout(
         Duration::from_secs(6),
         skyphone::ios::discover_all_devices(),
-    )
-    .await
-    .unwrap_or_default();
+    );
+    if std::env::var_os("SKYPHONE_WDA_URL").is_some_and(|url| !url.is_empty()) {
+        return match discovery.await {
+            Ok(devices) => summarize_ios(devices),
+            Err(_) => previous.to_vec(),
+        };
+    }
+    let (devices, usb) = tokio::join!(discovery, skyphone::ios::usb_devices());
+    let fresh = devices
+        .map(summarize_ios)
+        .unwrap_or_else(|_| previous.to_vec());
+    if let Err(err) = &usb {
+        tracing::warn!("USB device query failed; keeping last iPhone list: {err}");
+    }
+    match_usb_devices(known, previous, fresh, usb.ok())
+}
+
+#[cfg(target_os = "macos")]
+fn summarize_ios(devices: Vec<skyphone::ios::IosDevice>) -> Vec<DeviceSummary> {
     devices
         .into_iter()
         .map(|d| {
@@ -139,9 +165,18 @@ async fn poll_ios() -> Vec<DeviceSummary> {
             } else {
                 d.name.clone()
             };
-            let connection = if d.is_simulator { "simulator" } else { "usb" };
+            let connection = if d.is_simulator {
+                "simulator"
+            } else if d.connection.eq_ignore_ascii_case("usb")
+                || d.connection.eq_ignore_ascii_case("wired")
+            {
+                "usb"
+            } else {
+                "wireless"
+            };
             DeviceSummary {
                 id: d.udid,
+                usb_id: None,
                 platform: "ios".to_owned(),
                 name: short_device_name(&name),
                 detail: String::new(),
@@ -156,6 +191,46 @@ async fn poll_ios() -> Vec<DeviceSummary> {
         .collect()
 }
 
+/// devicectl retains previously paired phones. Only usbmuxd can confirm that
+/// the cable is still attached. A failed query must not count as a detach.
+#[cfg(target_os = "macos")]
+fn match_usb_devices(
+    known: &mut HashMap<String, DeviceSummary>,
+    previous: &[DeviceSummary],
+    fresh: Vec<DeviceSummary>,
+    usb: Option<Vec<skyphone::ios::UsbDevice>>,
+) -> Vec<DeviceSummary> {
+    let (mut devices, phones): (Vec<_>, Vec<_>) = fresh.into_iter().partition(|d| d.is_simulator);
+    if let Some(attached) = usb {
+        for cable in attached {
+            if let Some(phone) = phones
+                .iter()
+                .find(|d| skyphone::ios::same_udid(&d.id, &cable.udid))
+            {
+                // Metadata can take several polls to catch up after a replug.
+                // Remember only previously confirmed phones, never availability.
+                known.insert(
+                    cable.udid.clone(),
+                    DeviceSummary {
+                        id: cable.udid.clone(),
+                        connection: "usb".to_owned(),
+                        ..phone.clone()
+                    },
+                );
+            }
+            if let Some(phone) = known.get(&cable.udid) {
+                devices.push(DeviceSummary {
+                    usb_id: Some(cable.id),
+                    ..phone.clone()
+                });
+            }
+        }
+    } else {
+        devices.extend(previous.iter().filter(|d| !d.is_simulator).cloned());
+    }
+    devices
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,6 +239,64 @@ mod tests {
     fn poller_starts_empty() {
         let poller = DevicePoller::new();
         assert!(poller.android_cache.is_empty());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn only_confirmed_usb_ids_count_as_physical_phones() {
+        let phone = DeviceSummary {
+            id: "00008110-00aabbccddeeff00".into(),
+            name: "iPhone".into(),
+            ..DeviceSummary::default()
+        };
+        let simulator = DeviceSummary {
+            id: "sim".into(),
+            is_simulator: true,
+            ..DeviceSummary::default()
+        };
+        let stale = DeviceSummary {
+            id: "paired".into(),
+            ..phone.clone()
+        };
+        let serial = "0000811000AABBCCDDEEFF00";
+        let attached = |id| {
+            Some(vec![skyphone::ios::UsbDevice {
+                udid: serial.into(),
+                id,
+            }])
+        };
+        let mut known = HashMap::new();
+        let current = match_usb_devices(
+            &mut known,
+            &[],
+            vec![stale, simulator.clone(), phone.clone()],
+            attached(3),
+        );
+        assert_eq!(current.len(), 2);
+        assert_eq!(current[0], simulator);
+        assert_eq!(&current[1].id, serial);
+        assert_eq!(current[1].name, phone.name);
+        assert_eq!(current[1].connection, "usb");
+        assert_eq!(current[1].usb_id, Some(3));
+
+        // Lost metadata is harmless while the cable exists. A failed USB
+        // query also preserves the last known phone, unlike a valid empty list.
+        let fresh = vec![simulator.clone()];
+        let mut observed = current.clone();
+        for observed_cable in [attached(3), None, None] {
+            observed = match_usb_devices(&mut known, &observed, fresh.clone(), observed_cable);
+            assert_eq!(observed, current);
+        }
+        let unplugged = match_usb_devices(
+            &mut known,
+            &current,
+            vec![simulator.clone(), phone],
+            Some(vec![]),
+        );
+        assert_eq!(unplugged, vec![simulator]);
+        let replugged = match_usb_devices(&mut known, &unplugged, fresh, attached(5));
+        assert_eq!(replugged[1].id, serial);
+        assert_eq!(replugged[1].usb_id, Some(5));
     }
 
     #[test]

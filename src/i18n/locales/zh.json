@@ -413,6 +413,26 @@
       "title": "未找到 Android 调试工具（adb）",
       "body": "请安装 Android platform-tools 或启动模拟器后重试。"
     },
+    "wda_setup": {
+      "title": "无法设置 iPhone 操控",
+      "body": "请确认已安装完整版 Xcode 并登录。解锁 iPhone，信任这台 Mac，开启开发者模式后重试。仍可通过 USB 预览。"
+    },
+    "wda_signing": {
+      "title": "WebDriverAgent 签名失败",
+      "body": "请在 Xcode 中登录，配置 Apple Development 证书，将此 iPhone 注册到开发团队后重试。"
+    },
+    "wda_team": {
+      "title": "请选择开发团队",
+      "body": "检测到多个团队或指定的团队无效。请将 SKYPHONE_WDA_TEAM 设为可用团队 ID（{teams}）中的一个，然后重试。"
+    },
+    "wda_launch": {
+      "title": "无法启动 WebDriverAgent",
+      "body": "请解锁 iPhone，确认已开启开发者模式并信任自己的开发者证书，然后重试。"
+    },
+    "wda_busy": {
+      "title": "iPhone 操控会话已被占用",
+      "body": "请先关闭这台 iPhone 的另一个操控会话，然后重试。"
+    },
     "wda_unreachable": {
       "title": "无法连接 iOS 桥接服务",
       "body": "请确认该 iPhone 的 8100 端口已启动 WebDriverAgent，然后重试。"
@@ -469,6 +489,9 @@
     "phoneFallback": "手机",
     "deviceFallback": "设备",
     "log": {
+      "wdaSigning": "正在构建并签名 WebDriverAgent…",
+      "wdaStarting": "正在安装并启动 WebDriverAgent…",
+      "wdaRestoring": "正在重新连接 WebDriverAgent…",
       "connecting": "正在连接 {name}（{detail}）…",
       "instruction": "指令 · {text}",
       "streamInterrupted": "画面中断 · 正在重连…",

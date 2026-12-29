@@ -4,6 +4,16 @@ The root MIT license covers Skyphone's own code. Third-party code, artwork,
 marks and other materials retain their respective terms. These notices cover
 selected components across platforms. A given build may use only a subset.
 
+## iPhone control on macOS
+
+- WebDriverAgent.txt covers the [Appium WebDriverAgent](https://github.com/appium/WebDriverAgent/tree/54f9fc702b5ba40249017a4b9bf48c69b757389b)
+  9.15.3 XCTest sources embedded in the Mac app and CLI. The offline bundle
+  uses a team-specific runner identifier, loopback-only HTTP and USB video.
+  See [the reproducible source preparation script](../scripts/vendor_wda.py).
+- CocoaHTTPServer.txt and RoutingHTTPServer.txt cover the corresponding
+  vendored WDA libraries. The CocoaAsyncSocket files retain their original
+  public domain notices in the source bundle.
+
 ## Media
 
 - Opus.txt contains the libopus notice from audiopus_sys 0.2.2. See also

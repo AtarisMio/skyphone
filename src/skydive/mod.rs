@@ -168,6 +168,16 @@ pub trait SessionObserver: Send + Sync {
     fn on_local_preview(&self) -> Option<tokio::sync::oneshot::Receiver<()>> {
         None
     }
+    #[cfg(all(feature = "ios", target_os = "macos"))]
+    fn on_ios_control_progress(&self, _key: &'static str) {}
+    /// Keep USB video running if XCTest setup fails, until retry or stop.
+    #[cfg(feature = "ios")]
+    fn on_ios_control_unavailable(
+        &self,
+        _error: &anyhow::Error,
+    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        None
+    }
     fn on_telemetry(&self, _telemetry: &SessionTelemetry) {}
     fn on_encoded_frame(&self, _frame: EncodedVideoFrame) {}
     fn on_preview_image(&self, _bytes: &[u8], _is_jpeg: bool) {}

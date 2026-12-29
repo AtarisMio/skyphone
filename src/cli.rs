@@ -562,7 +562,7 @@ pub struct RunArgs {
     #[arg(long, value_enum)]
     pub ios_video: Option<IosVideo>,
 
-    /// WebDriverAgent HTTP base URL for iOS control (defaults to SKYPHONE_WDA_URL or http://127.0.0.1:8100)
+    /// Use an external WebDriverAgent endpoint instead of automatic USB setup on macOS
     #[arg(long, env = "SKYPHONE_WDA_URL", hide_env_values = true)]
     pub wda_url: Option<String>,
 

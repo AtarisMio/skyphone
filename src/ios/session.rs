@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use bytes::Bytes;
+use futures_util::{stream::BoxStream, StreamExt};
 use serde::Serialize;
 use tokio::sync::{broadcast, mpsc, Mutex, Notify};
 use webrtc::media::Sample;
@@ -37,6 +38,8 @@ pub struct IosSessionOptions {
     pub is_simulator: bool,
     pub device_name: String,
     pub wda_url: String,
+    /// Only for control of a physical USB target with no explicit endpoint.
+    pub manage_wda: bool,
     pub mjpeg_url: Option<String>,
     pub max_long_edge: u32,
     pub fps: u32,
@@ -72,6 +75,7 @@ impl IosSessionOptions {
             is_simulator,
             device_name: "iPhone".to_owned(),
             wda_url: super::discovery::default_wda_url(),
+            manage_wda: std::env::var_os("SKYPHONE_WDA_URL").is_none(),
             mjpeg_url: None,
             max_long_edge: 1056,
             fps: IosVideo::Wda.default_fps(),
@@ -104,6 +108,7 @@ impl Clone for IosSessionOptions {
             is_simulator: self.is_simulator,
             device_name: self.device_name.clone(),
             wda_url: self.wda_url.clone(),
+            manage_wda: self.manage_wda,
             mjpeg_url: self.mjpeg_url.clone(),
             max_long_edge: self.max_long_edge,
             fps: self.fps,
@@ -427,55 +432,162 @@ pub async fn run_local_ios_preview(mut opts: IosSessionOptions) -> Result<IosSes
     }
     let wda = WdaClient::new(&opts.wda_url, opts.mjpeg_url.clone()).with_video_tuning(opts.fps, 40);
     let mut video = IosPipeline::start(&opts, &wda).await?;
-    let creds = loop {
-        let Some(retry) = opts
-            .observer
-            .as_ref()
-            .and_then(|obs| obs.on_local_preview())
-        else {
-            anyhow::bail!("local preview requires an observer");
+    let retry = opts
+        .observer
+        .as_ref()
+        .and_then(|obs| obs.on_local_preview())
+        .context("local preview requires an observer")?;
+    run_with_video(&mut opts, &wda, &mut video, IosControl::Preview(retry)).await
+}
+
+enum IosControl {
+    Preview(tokio::sync::oneshot::Receiver<()>),
+    Requested(crate::auth::AuthCredentials),
+}
+
+pub(super) struct ReadyControl {
+    pub(super) wda: WdaClient,
+    pub(super) screen: IosScreenGeometry,
+    pub(super) epoch: u64,
+}
+
+// An interruption pauses injection. Only a freshly measured XCTest session can resume it.
+pub(super) enum ControlChange {
+    #[cfg(target_os = "macos")]
+    Interrupted,
+    #[cfg(target_os = "macos")]
+    Restored(ReadyControl),
+}
+
+pub(super) type ControlUpdates = BoxStream<'static, Result<ControlChange>>;
+
+async fn prepare_control(
+    opts: &IosSessionOptions,
+    wda: &WdaClient,
+    geometry: &Arc<GeometryTracker>,
+) -> Result<(ReadyControl, ControlUpdates)> {
+    #[cfg(target_os = "macos")]
+    if opts.manage_wda && opts.video == IosVideo::Usb && !opts.is_simulator {
+        return super::managed_wda::prepare(&opts.udid, opts.observer.as_deref(), geometry.clone())
+            .await;
+    }
+    let epoch = geometry.load().rotation_epoch;
+    let screen = probe_screen_geometry(wda, &opts.udid, opts.is_simulator).await?;
+    Ok((
+        ReadyControl {
+            wda: wda.clone(),
+            screen,
+            epoch,
+        },
+        futures_util::stream::pending().boxed(),
+    ))
+}
+
+async fn stop_requested(mut stop: Option<tokio::sync::watch::Receiver<bool>>) {
+    match stop.as_mut() {
+        Some(rx) => {
+            let _ = rx.wait_for(|s| *s).await;
+        }
+        None => std::future::pending::<()>().await,
+    }
+}
+
+async fn stopped_summary(video: &IosPipeline) -> IosSessionSummary {
+    let m = video.metrics.lock().await.clone();
+    let snap = video.geometry.load();
+    IosSessionSummary {
+        base: SessionSummary {
+            session_id: None,
+            video_width: snap.video_w,
+            video_height: snap.video_h,
+            frames_received: m.frames_captured,
+            actions_executed: 0,
+            stop_reason: "stopped".to_owned(),
+        },
+        metrics: m,
+    }
+}
+
+async fn run_with_video(
+    opts: &mut IosSessionOptions,
+    wda: &WdaClient,
+    video: &mut IosPipeline,
+    mut control: IosControl,
+) -> Result<IosSessionSummary> {
+    loop {
+        let retry = match control {
+            IosControl::Preview(retry) => retry,
+            IosControl::Requested(creds) => {
+                // Xcode can take a while on the first launch. Keep displaying
+                // frames, but cancel immediately on Stop or camera disconnect.
+                let shutdown = crate::signal::shutdown_future().await?;
+                let prepared = tokio::select! {
+                    biased;
+                    _ = shutdown => return Ok(stopped_summary(video).await),
+                    _ = stop_requested(opts.stop_rx.clone()) => return Ok(stopped_summary(video).await),
+                    result = &mut video.task => {
+                        result??;
+                        anyhow::bail!("iOS video stream ended");
+                    }
+                    result = prepare_control(opts, wda, &video.geometry) => result,
+                };
+                let error = match prepared {
+                    Ok((ready, updates)) => {
+                        match run_ios_bridge(opts, &creds, video, ready, updates).await {
+                            Err(error)
+                                if opts.video == IosVideo::Usb
+                                    && error.is::<crate::skydive::handshake::SkydiveError>() =>
+                            {
+                                error
+                            }
+                            #[cfg(target_os = "macos")]
+                            Err(error) if error.is::<super::SetupError>() => error,
+                            result => return result,
+                        }
+                    }
+                    Err(error) if opts.video == IosVideo::Usb => error,
+                    Err(error) => return Err(error),
+                };
+                let Some(retry) = opts.observer.as_ref().and_then(|obs| {
+                    match error.downcast_ref::<crate::skydive::handshake::SkydiveError>() {
+                        Some(e) => obs.on_handshake_failed(e),
+                        None => obs.on_ios_control_unavailable(&error),
+                    }
+                }) else {
+                    return Err(error);
+                };
+                retry
+            }
         };
         let outcome = tokio::select! {
             result = &mut video.task => {
                 result??;
                 anyhow::bail!("iOS video stream ended");
             }
-            result = wait_for_ios_local_preview(&opts, &video.metrics, &video.geometry, retry) => result?,
+            result = wait_for_ios_local_preview(opts, &video.metrics, &video.geometry, retry) => result?,
         };
         match outcome {
-            IosPreviewOutcome::Stopped => {
-                let m = video.metrics.lock().await.clone();
-                let snap = video.geometry.load();
-                return Ok(IosSessionSummary {
-                    base: SessionSummary {
-                        session_id: None,
-                        video_width: snap.video_w,
-                        video_height: snap.video_h,
-                        frames_received: m.frames_captured,
-                        actions_executed: 0,
-                        stop_reason: "stopped".to_owned(),
-                    },
-                    metrics: m,
-                });
-            }
+            IosPreviewOutcome::Stopped => return Ok(stopped_summary(video).await),
             IosPreviewOutcome::Upgrade => {
                 if let Some(obs) = &opts.observer {
                     obs.on_phase(crate::skydive::SessionPhase::Connecting);
                 }
-                match ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await {
-                    Ok(creds) => break creds,
-                    Err(_) => {
-                        if let Some(obs) = &opts.observer {
-                            let _ = obs.on_handshake_failed(
+                control = match ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await {
+                    Ok(creds) => IosControl::Requested(creds),
+                    Err(err) => {
+                        let Some(retry) = opts.observer.as_ref().and_then(|obs| {
+                            obs.on_handshake_failed(
                                 &crate::skydive::handshake::SkydiveError::Unauthorized,
-                            );
-                        }
+                            )
+                        }) else {
+                            return Err(err);
+                        };
+                        IosControl::Preview(retry)
                     }
-                }
+                };
             }
         }
-    };
-    run_ios_bridge(&mut opts, &creds, &wda, &mut video).await
+    }
 }
 
 async fn wait_for_ios_local_preview(
@@ -484,25 +596,18 @@ async fn wait_for_ios_local_preview(
     geometry: &GeometryTracker,
     retry: tokio::sync::oneshot::Receiver<()>,
 ) -> Result<IosPreviewOutcome> {
-    let mut stop = opts.stop_rx.clone();
+    let stop = stop_requested(opts.stop_rx.clone());
+    tokio::pin!(stop);
     let mut telemetry_tick = tokio::time::interval(Duration::from_secs(1));
     telemetry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     telemetry_tick.tick().await;
+    let initial_frames = metrics.lock().await.frames_captured;
     let started = Instant::now();
     tokio::pin!(retry);
     loop {
         tokio::select! {
             biased;
-            _ = async {
-                match stop.as_mut() {
-                    Some(rx) => {
-                        let _ = rx.wait_for(|s| *s).await;
-                    }
-                    None => std::future::pending::<()>().await,
-                }
-            } => {
-                return Ok(IosPreviewOutcome::Stopped);
-            }
+            _ = &mut stop => return Ok(IosPreviewOutcome::Stopped),
             res = &mut retry => {
                 return if res.is_ok() {
                     Ok(IosPreviewOutcome::Upgrade)
@@ -518,7 +623,7 @@ async fn wait_for_ios_local_preview(
                     obs.on_telemetry(&crate::skydive::SessionTelemetry {
                         phase: crate::skydive::SessionPhase::Connecting,
                         device_name: opts.device_name.clone(),
-                        fps: frames as f64 / elapsed,
+                        fps: (frames - initial_frames) as f64 / elapsed,
                         bitrate_kbps: opts.bitrate / 1000,
                         rtt_ms: None,
                         width: snap.video_w,
@@ -540,14 +645,15 @@ pub async fn run_ios_session(mut opts: IosSessionOptions) -> Result<IosSessionSu
     let wda = WdaClient::new(&opts.wda_url, opts.mjpeg_url.clone()).with_video_tuning(opts.fps, 40);
     let creds = ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await?;
     let mut video = IosPipeline::start(&opts, &wda).await?;
-    run_ios_bridge(&mut opts, &creds, &wda, &mut video).await
+    run_with_video(&mut opts, &wda, &mut video, IosControl::Requested(creds)).await
 }
 
 async fn run_ios_bridge(
     opts: &mut IosSessionOptions,
     creds: &crate::auth::AuthCredentials,
-    wda: &WdaClient,
     video: &mut IosPipeline,
+    ready: ReadyControl,
+    updates: ControlUpdates,
 ) -> Result<IosSessionSummary> {
     let IosPipeline {
         frames,
@@ -556,23 +662,23 @@ async fn run_ios_bridge(
         metrics,
         task,
     } = video;
-    let transport = Arc::new(SessionTransport {
-        udid: opts.udid.clone(),
-        is_simulator: opts.is_simulator,
-        wda: wda.clone(),
-    });
-    // The first control session needs UIKit points. A standalone USB preview
-    // does not talk to XCTest, even as the phone rotates.
-    let mut screen_epoch = geometry.load().rotation_epoch;
-    let screen = probe_screen_geometry(wda, &opts.udid, opts.is_simulator).await?;
-    let mut executor = IosActionExecutor::new(&opts.udid, transport, Arc::clone(geometry), screen);
+    let new_executor = |ready: ReadyControl| {
+        let transport = Arc::new(SessionTransport {
+            udid: opts.udid.clone(),
+            is_simulator: opts.is_simulator,
+            wda: ready.wda,
+        });
+        IosActionExecutor::new(&opts.udid, transport, Arc::clone(geometry), ready.screen)
+    };
+    let mut screen_epoch = ready.epoch;
+    let mut executor = new_executor(ready);
     let sigterm = crate::signal::sigterm_future()
         .await
         .context("failed to install SIGTERM handler")?;
     tokio::pin!(sigterm);
-    let mut instruction_rx = opts.instruction_rx.take();
-    let mut stop_rx = opts.stop_rx.take();
-    let mut voice_rx = opts.voice_rx.take();
+    let mut changes = std::pin::pin!(updates.peekable());
+    let mut stop = std::pin::pin!(stop_requested(opts.stop_rx.clone()));
+    let mut voice_rx = opts.voice_rx.clone();
     let mut current_phase = crate::skydive::SessionPhase::Connecting;
     let set_phase = |phase: crate::skydive::SessionPhase,
                      current: &mut crate::skydive::SessionPhase| {
@@ -588,14 +694,17 @@ async fn run_ios_bridge(
 
     let (peer, offer_sdp) = create_peer_and_offer_with_codec(VideoCodec::H264).await?;
     let stop_notify = Arc::new(Notify::new());
-    let (dc_msg_tx, mut dc_msg_rx) = mpsc::unbounded_channel::<String>();
+    let (dc_msg_tx, mut dc_msg_rx) = mpsc::unbounded_channel();
+    let control_epoch = Arc::new(AtomicU64::new(0));
+    let receiver_epoch = Arc::clone(&control_epoch);
 
     peer.data_channel.on_message(Box::new(move |msg| {
+        let epoch = receiver_epoch.load(Ordering::SeqCst);
         let dc_msg_tx = dc_msg_tx.clone();
         Box::pin(async move {
             if msg.is_string {
                 if let Ok(text) = String::from_utf8(msg.data.to_vec()) {
-                    let _ = dc_msg_tx.send(text);
+                    let _ = dc_msg_tx.send((epoch, text));
                 }
             }
         })
@@ -610,7 +719,7 @@ async fn run_ios_bridge(
                     state,
                     RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
                 ) {
-                    stop_notify.notify_waiters();
+                    stop_notify.notify_one();
                 }
             })
         }
@@ -632,24 +741,34 @@ async fn run_ios_bridge(
     } else {
         None
     };
-    let hs = match create_session_with_config(
+    let config = SessionConfig {
+        platform: opts.platform.clone(),
+        reasoning_effort: opts.reasoning.clone(),
+        model: Some(session_model.clone()),
+        target: TargetDevice::Ios,
+    };
+    let session = create_session_with_config(
         session_client.as_ref().unwrap_or(&http_client),
         &opts.sd_url,
         creds,
         &offer_sdp,
-        &SessionConfig {
-            platform: opts.platform.clone(),
-            reasoning_effort: opts.reasoning.clone(),
-            model: Some(session_model.clone()),
-            target: TargetDevice::Ios,
-        },
-    )
-    .await
-    {
-        Ok(hs) => hs,
-        Err(e) => {
+        &config,
+    );
+    let hs = tokio::select! {
+        biased;
+        _ = &mut stop => None,
+        _ = tokio::signal::ctrl_c() => None,
+        _ = &mut sigterm => None,
+        result = session => Some(result),
+    };
+    let hs = match hs {
+        Some(Ok(answer)) => answer,
+        other => {
             let _ = peer.pc.close().await;
-            return Err(anyhow::anyhow!("{e}"));
+            if let Some(Err(error)) = other {
+                return Err(error.into());
+            }
+            return Ok(stopped_summary(video).await);
         }
     };
     let session_id = hs.session.id.clone();
@@ -684,7 +803,10 @@ async fn run_ios_bridge(
     let request = Arc::clone(keyframe_requested);
     let duration = Duration::from_secs_f64(1.0 / opts.fps.max(1) as f64);
     let mut frames = frames.subscribe();
-    let mut video_task = tokio::spawn(async move {
+    // Unlike detached JoinHandles, the set cancels both senders on a forced
+    // desktop shutdown or an early return from the data channel.
+    let mut senders = tokio::task::JoinSet::<Result<()>>::new();
+    senders.spawn(async move {
         loop {
             while pc_for_video.connection_state() != RTCPeerConnectionState::Connected {
                 tokio::time::sleep(Duration::from_millis(20)).await;
@@ -718,30 +840,36 @@ async fn run_ios_bridge(
         }
     });
 
-    let (mic_pcm_tx, mic_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
-    let mic_pcm_rx = Arc::new(Mutex::new(mic_pcm_rx));
-    let voice_active = Arc::new(AtomicBool::new(false));
+    let (mic_pcm_tx, mut mic_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
+    let (voice_active, mut voice_flag) = tokio::sync::watch::channel(false);
     let mut _mic = None;
     let want_voice = opts.voice || voice_rx.as_ref().is_some_and(|rx| *rx.borrow());
     if want_voice {
         match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
             Ok(mic) => {
-                voice_active.store(true, Ordering::SeqCst);
+                voice_active.send_replace(true);
                 _mic = Some(mic);
             }
             Err(e) => tracing::warn!("microphone unavailable for iOS session: {e}"),
         }
     }
     let audio_track = Arc::clone(&peer.audio_track);
-    let voice_flag = Arc::clone(&voice_active);
-    let mic_rx_for_task = Arc::clone(&mic_pcm_rx);
-    let audio_task = tokio::spawn(async move {
+    senders.spawn(async move {
         let mut encoder = OpusVoipEncoder::new().ok();
         let mut tick = tokio::time::interval(Duration::from_millis(20));
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            let voice_enabled = voice_flag.load(Ordering::SeqCst);
+            let voice_enabled = *voice_flag.borrow();
             tokio::select! {
-                Some(pcm) = async { mic_rx_for_task.lock().await.recv().await }, if voice_enabled => {
+                biased;
+                changed = voice_flag.changed() => {
+                    if changed.is_err() { return Ok(()); }
+                    if !*voice_flag.borrow() {
+                        while mic_pcm_rx.try_recv().is_ok() {}
+                        tick.reset_immediately();
+                    }
+                }
+                Some(pcm) = mic_pcm_rx.recv(), if voice_enabled => {
                     if let Some(enc) = encoder.as_mut() {
                         if let Ok(pkt) = enc.encode_frame(&pcm) {
                             let _ = audio_track.write_sample(&Sample {
@@ -796,237 +924,266 @@ async fn run_ios_bridge(
             .unwrap_or(Duration::from_secs(365 * 24 * 3600)),
     );
     tokio::pin!(deadline_sleep);
+    let mut instruction_rx = opts.instruction_rx.take();
     let mut initial_prompt_sent = false;
     let mut telemetry_tick = tokio::time::interval(Duration::from_secs(1));
     telemetry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     telemetry_tick.tick().await;
 
-    let mut failure = None;
-    let stop_reason: String = 'bridge: loop {
-        tokio::select! {
-            result = &mut *task => {
-                failure = Some(match result {
-                    Err(e) => e.into(),
-                    Ok(Err(e)) => e,
-                    Ok(Ok(())) => anyhow::anyhow!("iOS video stream ended"),
-                });
-                break 'bridge "video_failed".to_owned();
-            }
-            result = &mut video_task => {
-                failure = Some(match result {
-                    Err(e) => e.into(),
-                    Ok(Err(e)) => e,
-                    Ok(Ok(())) => anyhow::anyhow!("iOS video sender ended"),
-                });
-                break 'bridge "video_send_failed".to_owned();
-            }
-            _ = tokio::signal::ctrl_c() => {
-                break 'bridge "sigint".to_owned();
-            }
-            _ = &mut sigterm => {
-                break 'bridge "sigterm".to_owned();
-            }
-            _ = &mut deadline_sleep => {
-                break 'bridge "max_duration".to_owned();
-            }
-            _ = stop_notify.notified() => {
-                break 'bridge "peer_closed".to_owned();
-            }
-            _ = async {
-                match stop_rx.as_mut() {
-                    Some(rx) => {
-                        loop {
-                            if *rx.borrow_and_update() {
-                                return;
-                            }
+    let outcome: Result<String> = async {
+        let stop_reason: String = 'bridge: loop {
+            tokio::select! {
+                result = &mut *task => {
+                    result??;
+                    anyhow::bail!("iOS video stream ended");
+                }
+                Some(result) = senders.join_next() => {
+                    result??;
+                    anyhow::bail!("iOS media sender ended");
+                }
+                _ = tokio::signal::ctrl_c() => {
+                    break 'bridge "sigint".to_owned();
+                }
+                _ = &mut sigterm => {
+                    break 'bridge "sigterm".to_owned();
+                }
+                _ = &mut deadline_sleep => {
+                    break 'bridge "max_duration".to_owned();
+                }
+                _ = stop_notify.notified() => {
+                    break 'bridge "peer_closed".to_owned();
+                }
+                _ = &mut stop => break 'bridge "stopped".to_owned(),
+                _ = async {
+                    match voice_rx.as_mut() {
+                        Some(rx) => {
                             if rx.changed().await.is_err() {
                                 std::future::pending::<()>().await;
                             }
                         }
+                        None => std::future::pending::<()>().await,
                     }
-                    None => std::future::pending::<()>().await,
-                }
-            } => {
-                break 'bridge "stopped".to_owned();
-            }
-            _ = async {
-                match voice_rx.as_mut() {
-                    Some(rx) => {
-                        if rx.changed().await.is_err() {
-                            std::future::pending::<()>().await;
+                } => {
+                    let want = voice_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update());
+                    if want && _mic.is_none() {
+                        if let Ok(mic) = MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
+                            voice_active.send_replace(true);
+                            _mic = Some(mic);
                         }
+                    } else if !want && _mic.is_some() {
+                        _mic = None;
+                        voice_active.send_replace(false);
                     }
-                    None => std::future::pending::<()>().await,
                 }
-            } => {
-                let want = voice_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update());
-                if want && _mic.is_none() {
-                    if let Ok(mic) = MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
-                        voice_active.store(true, Ordering::SeqCst);
-                        _mic = Some(mic);
+                maybe_instruction = async {
+                    match instruction_rx.as_mut() {
+                        Some(rx) => rx.recv().await,
+                        None => std::future::pending().await,
                     }
-                } else if !want && _mic.is_some() {
-                    _mic = None;
-                    voice_active.store(false, Ordering::SeqCst);
-                    let mut drained = mic_pcm_rx.lock().await;
-                    while drained.try_recv().is_ok() {}
-                }
-            }
-            maybe_instruction = async {
-                match instruction_rx.as_mut() {
-                    Some(rx) => rx.recv().await,
-                    None => std::future::pending().await,
-                }
-            } => {
-                match maybe_instruction {
-                    Some(text) => {
-                        peer.data_channel
-                            .send_text(build_input_text_append(&text).to_string())
-                            .await?;
-                        set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
-                    }
-                    None => instruction_rx = None,
-                }
-            }
-            _ = telemetry_tick.tick() => {
-                if let Some(obs) = &opts.observer {
-                    let m = metrics.lock().await.clone();
-                    let snap = geometry.load();
-                    let rtt_ms = rtcp_stats.lock().await.sample.rtt_ms;
-                    obs.on_telemetry(&crate::skydive::SessionTelemetry {
-                        phase: current_phase,
-                        device_name: opts.device_name.clone(),
-                        fps: if m.last_capture_ms > 0.0 { 1000.0 / m.last_capture_ms.max(1.0) } else { 0.0 },
-                        bitrate_kbps: opts.bitrate / 1000,
-                        rtt_ms,
-                        width: snap.video_w,
-                        height: snap.video_h,
-                        actions_executed: actions_executed.load(Ordering::SeqCst),
-                        frames_received: m.frames_encoded,
-                    });
-                }
-            }
-            maybe_msg = dc_msg_rx.recv() => {
-                let Some(raw) = maybe_msg else {
-                    break 'bridge "channel_closed".to_owned();
-                };
-                let event = ServerEvent::parse(&raw)?;
-                match event {
-                    ServerEvent::SessionCreated(_) => {
-                        set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
-                        keyframe_requested.store(true, Ordering::Relaxed);
-                        if !initial_prompt_sent {
-                            if let Some(prompt) = &opts.text {
-                                peer.data_channel
-                                    .send_text(build_input_text_append(prompt).to_string())
-                                    .await?;
-                                initial_prompt_sent = true;
-                                set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
-                                println!("Sent instruction: {prompt}");
-                            }
-                        }
-                    }
-                    ServerEvent::ComputerCommands { updates, .. } => {
-                        let had_updates = !updates.is_empty();
-                        if had_updates {
+                }, if current_phase != crate::skydive::SessionPhase::Reconnecting => {
+                    match maybe_instruction {
+                        Some(text) => {
+                            peer.data_channel
+                                .send_text(build_input_text_append(&text).to_string())
+                                .await?;
                             set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
                         }
-                        let mut results = Vec::with_capacity(updates.len());
-                        let mut stop_after_batch = false;
-                        let mut hangup_after_batch = false;
-                        for u in updates {
-                            let ts = unix_millis_f64();
-                            if hangup_after_batch {
-                                results.push(CommandResult::failed(&u.command_id, ts, "session_hung_up"));
-                                continue;
-                            }
-                            let epoch = geometry.load().rotation_epoch;
-                            if epoch != screen_epoch {
-                                match probe_screen_geometry(wda, &opts.udid, opts.is_simulator).await {
-                                    Ok(screen) => {
-                                        executor.set_screen(screen);
-                                        screen_epoch = epoch;
-                                    }
-                                    Err(e) => {
-                                        failure = Some(e);
-                                        break 'bridge "screen_metrics_failed".to_owned();
-                                    }
-                                }
-                            }
-                            let outcome = executor.execute(&u.command).await;
-                            let entry = match outcome {
-                                Ok(()) => {
-                                    actions_executed.fetch_add(1, Ordering::SeqCst);
-                                    if matches!(u.command, crate::skydive::events::ComputerCommand::Hangup) {
-                                        hangup_after_batch = true;
-                                    } else if matches!(u.command, crate::skydive::events::ComputerCommand::Stop)
-                                        && opts.once
-                                    {
-                                        stop_after_batch = true;
-                                    }
-                                    CommandResult::succeeded(&u.command_id, ts)
-                                }
-                                Err(code) => CommandResult::failed(&u.command_id, ts, code),
-                            };
-                            let log_entry = ActionLogEntry {
-                                command_id: u.command_id.clone(),
-                                command_type: format!("{:?}", u.command)
-                                    .split(' ')
-                                    .next()
-                                    .unwrap_or("command")
-                                    .trim_end_matches('{')
-                                    .to_owned(),
-                                status: entry.status.clone(),
-                                timestamp_ms: ts,
-                            };
-                            if let Some(log) = &opts.action_log {
-                                log.lock().await.push(log_entry.clone());
-                            }
+                        None => instruction_rx = None,
+                    }
+                }
+                _ = telemetry_tick.tick() => {
+                    if let Some(obs) = &opts.observer {
+                        let m = metrics.lock().await.clone();
+                        let snap = geometry.load();
+                        let rtt_ms = rtcp_stats.lock().await.sample.rtt_ms;
+                        obs.on_telemetry(&crate::skydive::SessionTelemetry {
+                            phase: current_phase,
+                            device_name: opts.device_name.clone(),
+                            fps: if m.last_capture_ms > 0.0 { 1000.0 / m.last_capture_ms.max(1.0) } else { 0.0 },
+                            bitrate_kbps: opts.bitrate / 1000,
+                            rtt_ms,
+                            width: snap.video_w,
+                            height: snap.video_h,
+                            actions_executed: actions_executed.load(Ordering::SeqCst),
+                            frames_received: m.frames_encoded,
+                        });
+                    }
+                }
+                Some(update) = changes.next() => {
+                    // A batch accepted before or during a restart cannot run on
+                    // the newly created XCTest session, even when both are ready.
+                    control_epoch.fetch_add(1, Ordering::SeqCst);
+                    if let Some(rx) = instruction_rx.as_mut() {
+                        while rx.try_recv().is_ok() {}
+                    }
+                    match update {
+                        #[cfg(target_os = "macos")]
+                        Ok(ControlChange::Interrupted) => {
+                            _mic = None;
+                            voice_active.send_replace(false);
+                            set_phase(crate::skydive::SessionPhase::Reconnecting, &mut current_phase);
                             if let Some(obs) = &opts.observer {
-                                obs.on_action(&log_entry);
+                                obs.on_ios_control_progress("status.log.wdaRestoring");
                             }
-                            results.push(entry);
                         }
-                        if !results.is_empty() {
-                            peer.data_channel
-                                .send_text(build_command_results(results, &[]).to_string())
-                                .await?;
-                        }
-                        if hangup_after_batch {
-                            break 'bridge "computer_hangup".to_owned();
-                        }
-                        if stop_after_batch {
-                            tokio::time::sleep(Duration::from_millis(150)).await;
-                            break 'bridge "computer_stop".to_owned();
-                        }
-                        if had_updates {
+                        #[cfg(target_os = "macos")]
+                        Ok(ControlChange::Restored(ready)) => {
+                            screen_epoch = ready.epoch;
+                            executor = new_executor(ready);
                             set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
                         }
+                        Err(error) => return Err(error),
                     }
-                    ServerEvent::Closed(_) => {
-                        break 'bridge "server_closed".to_owned();
-                    }
-                    ServerEvent::Error { code, message, .. } => {
-                        if code.as_deref() == Some("rate_limit_exceeded") {
-                            break 'bridge "rate_limit_exceeded".to_owned();
+                }
+                maybe_msg = dc_msg_rx.recv() => {
+                    let Some((received_epoch, raw)) = maybe_msg else {
+                        break 'bridge "channel_closed".to_owned();
+                    };
+                    let event = ServerEvent::parse(&raw)?;
+                    match event {
+                        ServerEvent::SessionCreated(_) => {
+                            if current_phase == crate::skydive::SessionPhase::Reconnecting {
+                                continue;
+                            }
+                            set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
+                            keyframe_requested.store(true, Ordering::Relaxed);
+                            if !initial_prompt_sent {
+                                if let Some(prompt) = &opts.text {
+                                    peer.data_channel
+                                        .send_text(build_input_text_append(prompt).to_string())
+                                        .await?;
+                                    initial_prompt_sent = true;
+                                    set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
+                                    println!("Sent instruction: {prompt}");
+                                }
+                            }
                         }
-                        tracing::warn!("Skydive error: {code:?} {message:?}");
+                        ServerEvent::ComputerCommands { updates, .. } => {
+                            if current_phase == crate::skydive::SessionPhase::Reconnecting
+                                || received_epoch != control_epoch.load(Ordering::SeqCst) {
+                                // Never replay gestures received while XCTest was unavailable.
+                                let failed = updates.iter().map(|u| CommandResult::failed(
+                                    &u.command_id, unix_millis_f64(), "device_disconnected"
+                                )).collect::<Vec<_>>();
+                                peer.data_channel.send_text(build_command_results(failed, &[]).to_string()).await?;
+                                continue;
+                            }
+                            let had_updates = !updates.is_empty();
+                            if had_updates {
+                                set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
+                            }
+                            let mut results = Vec::with_capacity(updates.len());
+                            let mut stop_after_batch = false;
+                            let mut hangup_after_batch = false;
+                            for u in updates {
+                                let ts = unix_millis_f64();
+                                if hangup_after_batch {
+                                    results.push(CommandResult::failed(&u.command_id, ts, "session_hung_up"));
+                                    continue;
+                                }
+                                let execute = async {
+                                    let epoch = geometry.load().rotation_epoch;
+                                    if epoch != screen_epoch {
+                                        match probe_screen_geometry(&executor.transport.wda, &opts.udid, opts.is_simulator).await {
+                                            Ok(screen) => {
+                                                executor.set_screen(screen);
+                                                screen_epoch = epoch;
+                                            }
+                                            Err(_) if opts.manage_wda && opts.video == IosVideo::Usb => {
+                                                return Ok(Err("screen_metrics_failed".to_owned()));
+                                            }
+                                            Err(e) => return Err(e),
+                                        }
+                                    }
+                                    Ok(executor.execute(&u.command).await)
+                                };
+                                let outcome = tokio::select! {
+                                    biased;
+                                    _ = &mut stop => break 'bridge "stopped".to_owned(),
+                                    _ = stop_notify.notified() => break 'bridge "peer_closed".to_owned(),
+                                    result = &mut *task => {
+                                        result??;
+                                        anyhow::bail!("iOS video stream ended");
+                                    }
+                                    Some(_) = changes.as_mut().peek() => Err("device_disconnected".to_owned()),
+                                    result = execute => result?,
+                                };
+                                let entry = match outcome {
+                                    Ok(()) => {
+                                        actions_executed.fetch_add(1, Ordering::SeqCst);
+                                        if matches!(u.command, crate::skydive::events::ComputerCommand::Hangup) {
+                                            hangup_after_batch = true;
+                                        } else if matches!(u.command, crate::skydive::events::ComputerCommand::Stop)
+                                            && opts.once
+                                        {
+                                            stop_after_batch = true;
+                                        }
+                                        CommandResult::succeeded(&u.command_id, ts)
+                                    }
+                                    Err(code) => CommandResult::failed(&u.command_id, ts, code),
+                                };
+                                let log_entry = ActionLogEntry {
+                                    command_id: u.command_id.clone(),
+                                    command_type: format!("{:?}", u.command)
+                                        .split(' ')
+                                        .next()
+                                        .unwrap_or("command")
+                                        .trim_end_matches('{')
+                                        .to_owned(),
+                                    status: entry.status.clone(),
+                                    timestamp_ms: ts,
+                                };
+                                if let Some(log) = &opts.action_log {
+                                    log.lock().await.push(log_entry.clone());
+                                }
+                                if let Some(obs) = &opts.observer {
+                                    obs.on_action(&log_entry);
+                                }
+                                results.push(entry);
+                            }
+                            if !results.is_empty() {
+                                peer.data_channel
+                                    .send_text(build_command_results(results, &[]).to_string())
+                                    .await?;
+                            }
+                            if hangup_after_batch {
+                                break 'bridge "computer_hangup".to_owned();
+                            }
+                            if stop_after_batch {
+                                tokio::time::sleep(Duration::from_millis(150)).await;
+                                break 'bridge "computer_stop".to_owned();
+                            }
+                            if had_updates {
+                                set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
+                            }
+                        }
+                        ServerEvent::Closed(_) => {
+                            break 'bridge "server_closed".to_owned();
+                        }
+                        ServerEvent::Error { code, message, .. } => {
+                            if code.as_deref() == Some("rate_limit_exceeded") {
+                                break 'bridge "rate_limit_exceeded".to_owned();
+                            }
+                            tracing::warn!("Skydive error: {code:?} {message:?}");
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 }
             }
-        }
-    };
+        };
 
-    video_task.abort();
-    audio_task.abort();
+        Ok(stop_reason)
+    }.await;
+    if let Some(rx) = instruction_rx.as_mut() {
+        while rx.try_recv().is_ok() {}
+    }
+    opts.instruction_rx = instruction_rx;
+    senders.abort_all();
     if let Some(t) = stdin_task {
         t.abort();
     }
     let _ = peer.pc.close().await;
-    if let Some(e) = failure {
-        return Err(e);
-    }
+    let stop_reason = outcome?;
     let metrics = metrics.lock().await.clone();
     Ok(IosSessionSummary {
         base: SessionSummary {
@@ -1090,5 +1247,78 @@ impl super::IosTransport for SessionTransport {
         }
         self.wda.launch_app(bundle_id).await?;
         Ok(format!("Activated {bundle_id} on {}", self.udid))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::auth::{save_credentials, AuthCredentials};
+    use crate::skydive::SessionObserver;
+    use tokio::sync::{oneshot, watch};
+
+    struct PreviewObserver(mpsc::UnboundedSender<oneshot::Sender<()>>);
+
+    impl SessionObserver for PreviewObserver {
+        fn on_ios_control_unavailable(
+            &self,
+            _err: &anyhow::Error,
+        ) -> Option<oneshot::Receiver<()>> {
+            let (tx, rx) = oneshot::channel();
+            self.0.send(tx).unwrap();
+            Some(rx)
+        }
+    }
+
+    #[tokio::test]
+    async fn missing_wda_keeps_usb_preview_on_retry_and_allows_stop() {
+        let dir = tempfile::tempdir().unwrap();
+        let auth = dir.path().join("auth.json");
+        let creds = AuthCredentials {
+            access_token: "test".into(),
+            refresh_token: None,
+            account_id: "test".into(),
+            expires_at: 4_102_444_800,
+            email: None,
+            plan_type: None,
+        };
+        save_credentials(&auth, &creds).unwrap();
+        let (retries, mut preview) = mpsc::unbounded_channel();
+        let (stop, stop_rx) = watch::channel(false);
+        let mut opts = IosSessionOptions {
+            video: IosVideo::Usb,
+            manage_wda: false,
+            observer: Some(Arc::new(PreviewObserver(retries))),
+            stop_rx: Some(stop_rx),
+            ..IosSessionOptions::for_device("usb-test", false, auth, "http://127.0.0.1:0")
+        };
+        let wda = WdaClient::new("http://127.0.0.1:0", None);
+        let mut video = IosPipeline {
+            frames: broadcast::Sender::new(4),
+            keyframe_requested: Arc::new(AtomicBool::new(false)),
+            geometry: GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056)),
+            metrics: Arc::new(Mutex::new(IosStreamMetrics::default())),
+            task: tokio::spawn(std::future::pending()),
+        };
+        let metrics = video.metrics.clone();
+        let session = run_with_video(&mut opts, &wda, &mut video, IosControl::Requested(creds));
+        let user = async {
+            let retry = preview.recv().await.unwrap();
+            metrics.lock().await.frames_captured = 12;
+            retry.send(()).unwrap();
+            let _retry = preview.recv().await.unwrap();
+            metrics.lock().await.frames_captured = 24;
+            stop.send(true).unwrap();
+        };
+        let (result, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+            tokio::join!(session, user)
+        })
+        .await
+        .unwrap();
+        let summary = result.unwrap();
+        assert_eq!(summary.base.frames_received, 24);
+        assert_eq!(summary.base.actions_executed, 0);
+        assert!(summary.base.session_id.is_none());
+        assert_eq!(summary.base.stop_reason, "stopped");
     }
 }

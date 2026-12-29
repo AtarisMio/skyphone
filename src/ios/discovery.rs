@@ -147,6 +147,13 @@ pub fn parse_devicectl_json(output: &str) -> Vec<IosDevice> {
         let conn = d
             .pointer("/properties/connection")
             .or_else(|| d.get("connectionProperties"));
+        // Xcode also lists historical pairings with no current transport.
+        if conn.is_some_and(|c| {
+            c.get("transportType").and_then(Value::as_str).is_none()
+                && c.get("tunnelState").and_then(Value::as_str) == Some("unavailable")
+        }) {
+            continue;
+        }
         let transport = conn
             .and_then(|c| c.get("transportType"))
             .and_then(|v| v.as_str())
@@ -523,6 +530,10 @@ mod tests {
                 "identifier": "SIM-1",
                 "visibilityClass": "simulators",
                 "properties": {"hardware": {"udid": "SIM-1", "fidelity": "simulated", "productFamily": "iPhone"}}
+              },
+              {
+                "hardwareProperties": {"udid": "PAIRED-OFFLINE", "deviceType": "iPhone"},
+                "connectionProperties": {"pairingState": "paired", "tunnelState": "unavailable"}
               },
               {
                 "identifier": "00008110-001122334455",
