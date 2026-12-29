@@ -915,7 +915,8 @@ if args and args[0] == "--serve":
     deadline = time.time() + 5.0
     while not os.path.exists(src_file) and time.time() < deadline:
         time.sleep(0.01)
-    source = open(src_file).read().strip() if os.path.exists(src_file) else "output"
+    with open(src_file) as f:
+        source = f.read().strip()
     s = socket.socket()
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(("127.0.0.1", port))
@@ -969,8 +970,11 @@ if "shell" in args:
         source = m_src.group(1) if m_src else "output"
         with open(os.path.join(state_dir, "attempts.log"), "a") as f:
             f.write(source + "\n")
-        with open(os.path.join(state_dir, scid + ".source"), "w") as f:
+        # The server treats the file's existence as a ready signal.
+        src_file = os.path.join(state_dir, scid + ".source")
+        with open(src_file + ".tmp", "w") as f:
             f.write(source)
+        os.replace(src_file + ".tmp", src_file)
         time.sleep(8.0)
         sys.exit(0)
     sys.exit(0)
