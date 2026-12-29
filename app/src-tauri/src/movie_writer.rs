@@ -81,24 +81,6 @@ mod tests {
     }
 
     #[test]
-    fn dropping_a_recording_discards_the_unfinished_movie() {
-        let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().join("dropped.mp4");
-        let frame = jpeg(RgbImage::from_pixel(160, 320, Rgb([24, 121, 196])));
-        let mut recording = MovieWriter::new(&path).unwrap();
-        recording.append(&frame, 0).unwrap();
-        recording.append(&frame, 1).unwrap();
-        assert!(recording.append(b"bad image", 40).is_err());
-        drop(recording);
-        // AVAssetWriter cancellation runs off the recording worker.
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while path.try_exists().unwrap() {
-            assert!(std::time::Instant::now() < deadline);
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-    }
-
-    #[test]
     fn mp4_decodes_with_exact_timing_preserved_orientation_and_no_audio() {
         let tmp = tempfile::tempdir().unwrap();
         let rotating = tmp.path().join("rotating.mp4");

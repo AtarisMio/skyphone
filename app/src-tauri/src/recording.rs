@@ -558,6 +558,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn bad_frame_discards_partial_movie_and_timeline_before_reporting_failure() {
+        // The session owns the output directory. AVAssetWriter can still be
+        // cancelling in the background when the UI learns of the failure.
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().to_owned();
+        let (tx, still_exists) = tokio::sync::oneshot::channel();
+        let mut rec = Recorder::start(
+            tmp.path(),
+            "ios",
+            (160, 320),
+            frame(160, 320),
+            move |name| {
+                tx.send(root.join(name).try_exists().unwrap()).unwrap();
+            },
+        )
+        .unwrap();
+        rec.frame(frame(160, 320), (160, 320));
+        rec.event("user", "instruction");
+        rec.frame(Arc::from(b"bad image".as_slice()), (160, 320));
+        let err = rec.finish("stop").await.unwrap_err();
+        assert_eq!(err.to_string(), "Cannot write screen frame to MP4");
+        assert!(!still_exists.await.unwrap());
+    }
+
+    #[tokio::test]
     async fn encoder_failure_clears_recording_and_discards_incomplete_output() {
         let tmp = tempfile::tempdir().unwrap();
         let (tx, rx) = tokio::sync::oneshot::channel();
