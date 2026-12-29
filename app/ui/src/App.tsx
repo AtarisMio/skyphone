@@ -5,6 +5,8 @@ import { Composer } from "@/components/composer";
 import { NoticeBanner } from "@/components/notice-banner";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { OnboardingPanel } from "@/components/onboarding-panel";
+import { PrivacyScreen } from "@/components/private-input";
+import { privacyTarget } from "@/lib/preview-input";
 import { PhoneStage } from "@/components/phone-stage";
 import { SessionPanel } from "@/components/session-panel";
 import { SettingsDialog } from "@/components/settings-dialog";
@@ -83,6 +85,17 @@ export function App() {
     const prev = stateRef.current;
     stateRef.current = next;
     setState(next);
+    if (next.snapshot.private_input) {
+      if (!prev?.snapshot.private_input) {
+        inputRef.current?.blur();
+        rendererRef.current?.syncDevice(null, false);
+        rendererRef.current?.clear();
+        setSettingsOpen(false);
+        setLangMenuOpen(false);
+        toast.dismiss();
+      }
+      return;
+    }
     if (!prev && next.view.is_live && next.view.settings.speed === "ultrafast") {
       toast.info(next.view.settings.speed_hint);
     }
@@ -126,7 +139,9 @@ export function App() {
         const initial = await bridge.getState();
         if (disposed) return;
         applyState(initial);
-        await bridge.subscribeFrames((bytes) => rendererRef.current?.push(bytes));
+        await bridge.subscribeFrames((bytes) => {
+          if (!stateRef.current?.snapshot.private_input) rendererRef.current?.push(bytes);
+        });
       } catch (err) {
         console.error(err);
         if (!disposed) setFatalError(String(err));
@@ -263,6 +278,7 @@ export function App() {
   React.useEffect(() => {
     if (showGuide) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (stateRef.current?.snapshot.private_input) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key === ",") {
         e.preventDefault();
@@ -302,6 +318,21 @@ export function App() {
     );
   }
 
+  if (state.snapshot.private_input) {
+    return (
+      <>
+        <PrivacyScreen
+          phase={state.snapshot.private_input}
+          i18n={state.i18n}
+          onEnter={() => void runCommand("input_password")}
+          onExit={() => void runCommand("exit_privacy")}
+        />
+        <Toaster theme={isDark ? "dark" : "light"} />
+      </>
+    );
+  }
+
+  const privateId = isMac && !bridge.isMock ? privacyTarget(state.snapshot) : null;
   return (
     <TooltipProvider delayDuration={350}>
       <div
@@ -342,6 +373,9 @@ export function App() {
             frameSize={{ width: frameInfo.width, height: frameInfo.height }}
             hasFrames={frameInfo.hasFrames}
             tapPulse={tapPulse}
+            onPrivateInput={privateId
+              ? () => void runCommand("enter_privacy", { deviceId: privateId })
+              : undefined}
           />
 
           <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">

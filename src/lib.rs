@@ -17,6 +17,8 @@ pub mod mcp;
 pub mod mcp_install;
 pub mod media;
 pub mod notifications;
+#[cfg(target_os = "macos")]
+pub mod privacy;
 pub mod reconnect;
 pub mod scrcpy;
 pub mod screenshot;

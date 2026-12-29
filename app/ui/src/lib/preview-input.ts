@@ -1,7 +1,14 @@
 import type { AppSnapshot } from "./types";
 
+export function privacyTarget(snapshot: AppSnapshot) {
+  const device = snapshot.active_device ?? snapshot.devices.find((d) => d.id === snapshot.selected_device);
+  if (snapshot.private_input || !device || device.is_simulator || device.connection !== "usb" ||
+      device.status !== "online" || !["android", "ios"].includes(device.platform)) return null;
+  return device.id;
+}
+
 export function tapTarget(snapshot: AppSnapshot, hasFrames: boolean) {
-  if (!hasFrames || !["preview_only", "streaming", "controlling"].includes(snapshot.phase)) {
+  if (snapshot.private_input || !hasFrames || !["preview_only", "streaming", "controlling"].includes(snapshot.phase)) {
     return null;
   }
   const active = snapshot.active_device;
@@ -25,6 +32,7 @@ export function framePoint(
 }
 
 export function apkTarget(snapshot: AppSnapshot) {
+  if (snapshot.private_input) return undefined;
   const id = snapshot.active_device?.id ?? snapshot.selected_device;
   return snapshot.devices.find(
     (device) => device.id === id && device.platform === "android" && device.status === "online",

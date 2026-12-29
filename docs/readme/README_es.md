@@ -74,6 +74,8 @@ Activa la depuración y conecta el móvil por USB o ADB inalámbrico, o elige un
 
 ### Detección de dispositivos y vista previa local · Sin iniciar sesión
 
+En el Mac, elige un teléfono conectado por USB y pulsa **Entrada privada** antes de abrir una página sensible. Espera a que se confirme la pausa. Desbloquea el teléfono en el propio dispositivo y vuelve a conectar manualmente cuando termines. [Instrucciones y límites](../private-input.md)
+
 Detecta dispositivos por USB, ADB inalámbrico y emuladores, y previsualiza la pantalla en local antes de iniciar sesión sin consumir cuota de ChatGPT. El control por voz y texto permanece bloqueado hasta que inicies sesión con ChatGPT. A diferencia de la guía simulada de más abajo, estas son capturas reales sin iniciar sesión de una compilación local de prueba (no una sesión en la nube ni una versión firmada final).
 
 <div align="center">
@@ -522,7 +524,7 @@ Opciones globales (antes o después de cualquier subcomando): `--auth-file <path
   - **OPPO / OnePlus / realme:** activa los toques simulados por USB y *Desactivar supervisión de permisos* en Opciones de desarrollo.
   - **vivo / iQOO:** activa *Clics simulados por USB* en Opciones de desarrollo.
   - `skyphone` detecta fallos de `INJECT_EVENTS` / `SecurityException` y registra instrucciones según la marca sin cerrar la sesión.
-- **Pantallas `FLAG_SECURE`:** las páginas bancarias, de pago y de contraseñas muestran fotogramas negros por diseño de Android. `skyphone` registra un aviso no bloqueante (`--secure-hint false` para silenciarlo); introduce las credenciales manualmente en el teléfono y la sesión se reanudará sola al salir de la página segura.
+- **`FLAG_SECURE`** — Una pantalla negra no garantiza que se haya detenido el control remoto. Desconecta la sesión o activa **Entrada privada** antes de escribir una contraseña.
 - **Micrófono en macOS:** concede permiso de micrófono a tu terminal / IDE en *Ajustes del Sistema → Privacidad y seguridad → Micrófono*, o usa `--text`.
 - **Sin bloqueo de acciones integrado:** No hay diálogos de confirmación, listas de apps permitidas/bloqueadas ni límites de frecuencia. Los controles de parada son `Ctrl+C` / `SIGTERM`, `skyphone stop`, HTTP `POST /stop` y MCP `stop_session`.
 
@@ -549,7 +551,7 @@ Dentro de Codex (o en cualquier equipo con `~/.codex/auth.json`), ejecuta `skyph
 <details>
 <summary><strong>¿Por qué la pantalla se pone negra en páginas de pago o contraseña?</strong></summary>
 
-Esas apps marcan sus ventanas con `FLAG_SECURE` de Android, lo que prohíbe la captura de pantalla a nivel del SO — `scrcpy` recibe fotogramas negros. Completa el paso seguro manualmente en el teléfono; `skyphone` mantiene abierta la sesión WebRTC y continúa en cuanto vuelven los fotogramas normales.
+Algunas aplicaciones restringen la captura de pantalla mediante `FLAG_SECURE` de Android. La sesión WebRTC puede seguir abierta y la imagen puede volver al cambiar de página.
 
 </details>
 

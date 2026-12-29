@@ -253,6 +253,12 @@ fn hint(log: &str) -> &'static str {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Mode {
+    Normal,
+    PrivateInput,
+}
+
 pub(super) struct Runner {
     child: Child,
     diagnostics: File,
@@ -260,19 +266,24 @@ pub(super) struct Runner {
 }
 
 impl Runner {
-    fn spawn(mut command: Command, udid: &str) -> Result<Self> {
+    fn spawn(mut command: Command, udid: &str, mode: Mode) -> Result<Self> {
         // The WDA scheme sets systemAttachmentLifetime=keepNever. Keep
         // xcresults private and transient too, including on cancellation.
         let results = tempfile::tempdir()?;
         let diagnostics = tempfile::tempfile()?;
+        if mode == Mode::PrivateInput {
+            command.stdout(Stdio::null()).stderr(Stdio::null());
+        } else {
+            command
+                .stdout(diagnostics.try_clone()?)
+                .stderr(diagnostics.try_clone()?);
+        }
         let child = command
             .args(["-quiet", "-destination-timeout", "20", "-destination"])
             .arg(format!("platform=iOS,id={udid}"))
             .arg("-resultBundlePath")
             .arg(results.path().join("wda.xcresult"))
             .stdin(Stdio::null())
-            .stdout(diagnostics.try_clone()?)
-            .stderr(diagnostics.try_clone()?)
             .process_group(0)
             .kill_on_drop(true)
             .spawn()
@@ -318,6 +329,7 @@ pub(super) async fn start(
     team: &str,
     project_dir: &Path,
     cache_dir: &Path,
+    mode: Mode,
 ) -> Result<Runner> {
     let version = metadata(xcodebuild().arg("-version"), "").await.context(
         "Install full Xcode with iOS support and select it in Xcode Settings > Locations.",
@@ -349,7 +361,7 @@ pub(super) async fn start(
         if update {
             command.arg("-allowProvisioningUpdates");
         }
-        let mut builder = Runner::spawn(command, udid)?;
+        let mut builder = Runner::spawn(command, udid, Mode::Normal)?;
         let status = timeout(Duration::from_secs(180), builder.child.wait())
             .await
             .context(
@@ -359,7 +371,7 @@ pub(super) async fn start(
             break;
         }
         let log = builder.failure_log()?;
-        if update || !provisioning_needed(&log) {
+        if mode == Mode::PrivateInput || update || !provisioning_needed(&log) {
             bail!("WebDriverAgent build failed ({status}). {}", hint(&log));
         }
     }
@@ -390,7 +402,7 @@ pub(super) async fn start(
             "-test-timeouts-enabled",
             "NO",
         ]);
-    Runner::spawn(command, udid)
+    Runner::spawn(command, udid, mode)
 }
 
 #[cfg(test)]
@@ -458,7 +470,7 @@ mod tests {
             "echo 'PRIVATE developer mode disabled' >&2; exit 65",
             "fake",
         ]);
-        let mut runner = Runner::spawn(fake, "FAKE").unwrap();
+        let mut runner = Runner::spawn(fake, "FAKE", Mode::Normal).unwrap();
         runner.child.wait().await.unwrap();
         let message = runner.try_wait().unwrap_err().to_string();
         assert!(message.contains("Developer Mode"));
@@ -469,7 +481,7 @@ mod tests {
     async fn dropping_runner_stops_process_and_removes_results() {
         let mut fake = Command::new("/bin/sh");
         fake.args(["-c", "exec /bin/sleep 60", "fake"]);
-        let mut runner = Runner::spawn(fake, "FAKE").unwrap();
+        let mut runner = Runner::spawn(fake, "FAKE", Mode::Normal).unwrap();
         runner.try_wait().unwrap();
         let pid = runner.child.id().unwrap();
         let results = runner._results.path().to_owned();

@@ -19,6 +19,8 @@ pub use usbmux::{same_udid, usb_devices, UsbDevice};
 #[cfg(target_os = "macos")]
 mod managed_wda;
 #[cfg(target_os = "macos")]
+pub mod private_input;
+#[cfg(target_os = "macos")]
 mod wda_xcode;
 #[cfg(target_os = "macos")]
 pub use managed_wda::SetupError;

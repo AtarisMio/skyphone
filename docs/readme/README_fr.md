@@ -74,6 +74,8 @@ Activez le débogage et connectez le téléphone par USB ou ADB sans fil, ou cho
 
 ### Détection des appareils et aperçu local · Sans connexion
 
+Sur Mac, sélectionnez un téléphone connecté en USB et cliquez sur **Saisie privée** avant d’ouvrir une page sensible. Attendez la confirmation de la pause. Déverrouillez le téléphone directement sur l’appareil et reconnectez-vous manuellement une fois l’opération terminée. [Guide et limites](../private-input.md)
+
 Détectez les appareils USB, ADB sans fil et émulateurs, puis affichez l’écran localement avant même de vous connecter, sans consommer de quota ChatGPT. Le contrôle vocal et textuel reste verrouillé jusqu’à la connexion avec ChatGPT. Contrairement au guide simulé ci-dessous, ces captures montrent le véritable aperçu local hors connexion d’une version de test locale (ni session cloud ni version finale signée).
 
 <div align="center">
@@ -522,7 +524,7 @@ Options globales (avant ou après toute sous-commande) : `--auth-file <path>` (`
   - **OPPO / OnePlus / realme :** activez les touchers simulés USB et *Désactiver la surveillance des autorisations* dans les Options pour les développeurs.
   - **vivo / iQOO :** activez *Clics simulés USB* dans les Options pour les développeurs.
   - `skyphone` détecte les erreurs `INJECT_EVENTS` / `SecurityException` et consigne des conseils propres à la marque sans interrompre la session.
-- **Écrans `FLAG_SECURE` :** les pages bancaires, de paiement et de mot de passe affichent des images noires par conception d'Android. `skyphone` consigne une indication non bloquante (`--secure-hint false` pour la masquer) ; saisissez vos identifiants manuellement sur le téléphone et la session reprend automatiquement dès la fermeture de la page sécurisée.
+- **`FLAG_SECURE`** — Un écran noir ne garantit pas l’arrêt du contrôle à distance. Déconnectez la session ou activez **Saisie privée** avant de saisir un mot de passe.
 - **Microphone macOS :** accordez l'autorisation Microphone à votre terminal / IDE dans *Réglages Système → Confidentialité et sécurité → Microphone*, ou utilisez `--text`.
 - **Aucun garde-fou intégré :** Pas de boîte de confirmation, de liste d'autorisation/blocage d'apps ni de limite de débit. Les commandes d'arrêt sont `Ctrl+C` / `SIGTERM`, `skyphone stop`, HTTP `POST /stop` et MCP `stop_session`.
 
@@ -549,7 +551,7 @@ Dans Codex (ou sur toute machine disposant de `~/.codex/auth.json`), exécutez `
 <details>
 <summary><strong>Pourquoi l'écran devient-il noir sur les pages de paiement ou de mot de passe ?</strong></summary>
 
-Ces applications marquent leurs fenêtres avec `FLAG_SECURE` d'Android, ce qui interdit la capture d'écran au niveau de l'OS — `scrcpy` reçoit donc des images noires. Effectuez l'étape sécurisée manuellement sur le téléphone ; `skyphone` maintient la session WebRTC ouverte et reprend dès le retour des images normales.
+Certaines applications limitent la capture d’écran avec `FLAG_SECURE` sur Android. La session WebRTC peut rester active et l’image peut réapparaître au changement de page.
 
 </details>
 

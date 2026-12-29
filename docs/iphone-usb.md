@@ -7,6 +7,8 @@
 | 本地测帧率或在未登录的桌面端预览 | USB 数据线、已解锁且信任这台 Mac 的 iPhone、macOS 相机权限，以及可发现设备的 `devicectl`、`cfgutil` 或 `idevice_id` |
 | 通过语音或文字控制手机 | Mac 上准备好 Xcode 和 Apple Development 开发签名，iPhone 开启开发者模式，登录有 Skydive 权限的账号 |
 
+填写登录密码前，先在 Mac 上进入[隐私输入](private-input.md)，等画面采集和远程控制停止。该功能使用单独的 XCTest 任务，需先配置好开发签名。锁屏密码只能由你在 iPhone 上输入。
+
 ## 1. 先检查画面
 
 从 [本仓库最新构建](https://github.com/AtarisMio/skyphone/releases/latest) 下载对应芯片的 macOS CLI，解压后进入包含 `skyphone` 的目录。若没有 Xcode 的 `devicectl` 或 Apple Configurator 的 `cfgutil`，可用 `brew install libimobiledevice` 安装 `idevice_id` 供 CLI 发现设备。

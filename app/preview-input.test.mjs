@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apkDropError, apkTarget, framePoint, tapTarget } from "./ui/src/lib/preview-input.ts";
+import { apkDropError, apkTarget, framePoint, privacyTarget, tapTarget } from "./ui/src/lib/preview-input.ts";
 
 const rect = { left: 15, top: 32, width: 300, height: 300 };
 
@@ -52,5 +52,22 @@ test("APK installs require the same selected, online Android throughout the drag
   assert.equal(apkDropError(["a.apk"], android.id, android.id, true), "errors.apk_installing");
   for (const paths of [[], ["a.apk.zip"], ["a.apk", "b.apk"]]) {
     assert.equal(apkDropError(paths, android.id, android.id, false), "errors.apk_invalid");
+  }
+});
+
+test("privacy binds to the active USB device and prevents taps and file drops", () => {
+  const android = { id: "phone", platform: "android", connection: "usb", status: "online" };
+  const ios = { ...android, id: "other", platform: "ios" };
+  const snap = { devices: [android, ios], selected_device: ios.id, active_device: android, phase: "streaming" };
+  assert.equal(privacyTarget(snap), android.id);
+  assert.equal(privacyTarget({ ...snap, active_device: null }), ios.id);
+  for (const change of [{ connection: "wireless" }, { is_simulator: true }, { status: "offline" }]) {
+    assert.equal(privacyTarget({ ...snap, active_device: { ...android, ...change } }), null);
+  }
+  for (const private_input of ["stopping", "ready", "entering", "failed", "sent"]) {
+    const state = { ...snap, private_input };
+    assert.equal(privacyTarget(state), null);
+    assert.equal(tapTarget(state, true), null);
+    assert.equal(apkTarget(state), undefined);
   }
 });

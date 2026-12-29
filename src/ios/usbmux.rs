@@ -71,19 +71,43 @@ impl Drop for UsbForward {
 
 async fn forward(mut client: TcpStream, socket: &Path, udid: &str) -> Result<()> {
     client.set_nodelay(true)?;
+    let mut mux = connect_at(socket, udid, None, WDA_PORT)
+        .await?
+        .context("WDA is not listening")?;
+    copy_bidirectional(&mut client, &mut mux).await?;
+    Ok(())
+}
+
+// Private input never opens a Mac TCP listener or follows a replug.
+pub(super) async fn direct(udid: &str, usb_id: u32, port: u16) -> Result<Option<UnixStream>> {
+    connect_at(Path::new(SOCKET), udid, Some(usb_id), port).await
+}
+
+async fn connect_at(
+    socket: &Path,
+    udid: &str,
+    expected: Option<u32>,
+    port: u16,
+) -> Result<Option<UnixStream>> {
     let (mut mux, id) = resolve(socket, udid).await?;
+    ensure!(
+        expected.is_none_or(|old| old == id),
+        "USB attachment changed"
+    );
     // usbmuxd uses network byte order for the port even in an XML integer.
     let params = format!(
         "<key>DeviceID</key><integer>{id}</integer>\
          <key>PortNumber</key><integer>{}</integer>",
-        WDA_PORT.to_be()
+        port.to_be()
     );
     let reply = timeout(HANDSHAKE, exchange(&mut mux, 2, "Connect", &params))
         .await
         .context("usbmuxd Connect timed out")??;
-    check_result(&reply)?;
-    copy_bidirectional(&mut client, &mut mux).await?;
-    Ok(())
+    match result_code(&reply)? {
+        0 => Ok(Some(mux)),
+        3 => Ok(None), // CONNECTION_REFUSED, e.g. XCTest not listening yet
+        code => anyhow::bail!("usbmuxd Connect failed (code {code})"),
+    }
 }
 
 /// Physical devices attached by cable, excluding paired network devices.
@@ -218,7 +242,7 @@ fn parse_devices(xml: &str) -> Result<Vec<UsbDevice>> {
     Ok(devices)
 }
 
-fn check_result(xml: &str) -> Result<()> {
+fn result_code(xml: &str) -> Result<u32> {
     let doc = plist(xml)?;
     let root = doc
         .root_element()
@@ -232,8 +256,7 @@ fn check_result(xml: &str) -> Result<()> {
         .text()
         .context("missing usbmuxd result")?
         .parse()?;
-    ensure!(code == 0, "usbmuxd Connect failed (code {code})");
-    Ok(())
+    Ok(code)
 }
 
 #[cfg(test)]
@@ -301,6 +324,19 @@ mod tests {
         assert!(result.is_err());
     }
 
+    #[tokio::test]
+    async fn private_link_rejects_replug_before_connecting() {
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("mux");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let (result, mut peer) = tokio::join!(
+            connect_at(&socket, "cc-dd", Some(4), 51234),
+            discovery(&listener, 5)
+        );
+        assert!(result.is_err());
+        assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
+    }
+
     #[test]
     fn matches_only_complete_nonempty_hex_udids() {
         assert!(same_udid(
@@ -362,10 +398,21 @@ mod tests {
             mux.write_u32_le(len).await.unwrap();
             assert!(exchange(&mut client, 1, "ListDevices", "").await.is_err());
         }
-        assert!(check_result(&format!(
-            "<plist><dict>{}</dict></plist>",
-            OK.replace('0', "3")
-        ))
-        .is_err());
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("mux");
+        let listener = UnixListener::bind(&socket).unwrap();
+        for code in ["2", "3"] {
+            let (result, _) = tokio::join!(connect_at(&socket, "cc-dd", Some(4), 51234), async {
+                let mut mux = discovery(&listener, 4).await;
+                let params = request(&mut mux, 2).await;
+                assert!(params.contains(&format!("<integer>{}</integer>", 51234u16.to_be())));
+                reply(&mut mux, 2, &OK.replace('0', code)).await;
+            });
+            if code == "3" {
+                assert!(result.unwrap().is_none());
+            } else {
+                assert!(result.is_err());
+            }
+        }
     }
 }

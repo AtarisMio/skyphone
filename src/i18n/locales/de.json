@@ -331,6 +331,22 @@
     "replayGuide": "Einführung erneut ansehen",
     "replayGuideHint": "Partikel-Intro und 3-Schritte-Tour erneut abspielen."
   },
+  "privacy": {
+    "title": "Private Eingabe",
+    "paused": "Aufnahme und Steuerung pausiert",
+    "stopping": "Verbindung, Bild und Ton werden beendet. Bitte noch nichts eingeben.",
+    "ready": "Entsperre das Gerät direkt am Telefon. Wähle dort ein verdecktes Passwortfeld und prüfe die App oder Website.",
+    "open": "Sichere Eingabe öffnen",
+    "entering": "Das Feld wird geprüft. Gib das Passwort nur im separaten Mac-Fenster ein und bestätige mit der macOS-Authentifizierung.",
+    "sent": "Eingabe einmal gesendet. Prüfe das Ergebnis und melde dich am Telefon an.",
+    "cancelled": "Abgebrochen. Kein Passwort gesendet.",
+    "no_target": "Feld nicht bestätigt. Prüfe USB, Entsperrung und Fokus. Android benötigt eine vorherige USB-Vorschau, das iPhone eine Xcode-Konfiguration.",
+    "auth_failed": "macOS-Authentifizierung nicht verfügbar oder Prüfung fehlgeschlagen. Kein Passwort gesendet.",
+    "failed": "Zustellung unklar. Prüfe das Telefon. Kein erneuter Versand.",
+    "busy": "Sitzungsende nicht bestätigt. Gib kein Passwort ein und schließe andere Skyphone-Sitzungen.",
+    "resumeHint": "Schließe sensible Ansichten. Stelle die Verbindung danach manuell wieder her.",
+    "exit": "Privatmodus verlassen"
+  },
   "apk": {
     "drop": "APK hier ablegen, um sie auf {name} zu installieren",
     "installing": "Installation auf {name} läuft… Bei Aufforderung auf dem Gerät bestätigen.",
@@ -366,6 +382,8 @@
     }
   },
   "errors": {
+    "privacy_active": "Die Gerätesteuerung ist für die private Eingabe pausiert.",
+    "private_device": "Wähle ein per USB verbundenes Telefon.",
     "preview_tap_expired": "Die iPhone-Steuerung ist bereit. Klicke erneut.",
     "preview_tap_failed": "Tippen fehlgeschlagen. Prüfe das Gerät und versuche es erneut.",
     "apk_invalid": "Lege jeweils eine APK-Datei ab.",

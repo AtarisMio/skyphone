@@ -78,7 +78,7 @@ fn claim(dir: &Path) -> Result<File> {
 // Only build the sources embedded in the signed desktop/CLI executable.
 // Always replace the project under the device lock, keeping a stable source
 // path and mtimes for incremental builds. Never run an npm install script.
-async fn extract_project(cache: &Path) -> Result<PathBuf> {
+pub(super) async fn extract_project(cache: &Path) -> Result<PathBuf> {
     tokio::fs::create_dir_all(cache).await?;
     let staging = tempfile::tempdir_in(cache)?;
     let mut tar = Command::new("/usr/bin/tar")
@@ -102,6 +102,28 @@ async fn extract_project(cache: &Path) -> Result<PathBuf> {
     Ok(project)
 }
 
+pub(super) fn claim_device(udid: &str) -> Result<(PathBuf, File)> {
+    let key = udid.replace('-', "").to_ascii_uppercase();
+    ensure!(
+        matches!(key.len(), 24 | 40) && key.bytes().all(|b| b.is_ascii_hexdigit()),
+        "Invalid physical iPhone UDID"
+    );
+    let home = std::env::var_os("HOME").context("Missing macOS home folder")?;
+    let cache = PathBuf::from(home)
+        .join("Library/Caches/dev.skyphone/wda")
+        .join(key);
+    let lock = claim(&cache)?;
+    Ok((cache, lock))
+}
+
+pub(super) async fn signing_team(udid: &str) -> Result<String> {
+    let preferred = std::env::var_os("SKYPHONE_WDA_TEAM");
+    let teams = wda_xcode::teams(udid, preferred.is_none())
+        .await
+        .context(SetupError::Signing)?;
+    choose_team(&teams, preferred.as_ref().map(|v| v.to_str().unwrap_or("")))
+}
+
 pub(super) struct ManagedWda {
     runner: Option<Runner>,
     forward: UsbForward,
@@ -115,16 +137,7 @@ impl ManagedWda {
         udid: &str,
         observer: Option<&dyn SessionObserver>,
     ) -> Result<(Self, WdaClient)> {
-        let key = udid.replace('-', "").to_ascii_uppercase();
-        ensure!(
-            matches!(key.len(), 24 | 40) && key.bytes().all(|b| b.is_ascii_hexdigit()),
-            "Invalid physical iPhone UDID"
-        );
-        let home = std::env::var_os("HOME").context("Missing macOS home folder")?;
-        let cache = PathBuf::from(home)
-            .join("Library/Caches/dev.skyphone/wda")
-            .join(key);
-        let lock = claim(&cache)?;
+        let (cache, lock) = claim_device(udid)?;
         let forward = UsbForward::start(udid).await.context(SetupError::Setup)?;
         let mut manager = Self {
             runner: None,
@@ -147,16 +160,13 @@ impl ManagedWda {
         if let Some(obs) = observer {
             obs.on_ios_control_progress("status.log.wdaSigning");
         }
-        let preferred = std::env::var_os("SKYPHONE_WDA_TEAM");
-        let teams = wda_xcode::teams(&self.udid, preferred.is_none())
-            .await
-            .context(SetupError::Signing)?;
-        let team = choose_team(&teams, preferred.as_ref().map(|v| v.to_str().unwrap_or("")))?;
+        let team = signing_team(&self.udid).await?;
         let cache = self.cache.join(&team).join("9.15.3");
         let project = extract_project(&cache).await.context(SetupError::Setup)?;
-        let mut runner = wda_xcode::start(&self.udid, &team, &project, &cache)
-            .await
-            .context(SetupError::Setup)?;
+        let mut runner =
+            wda_xcode::start(&self.udid, &team, &project, &cache, wda_xcode::Mode::Normal)
+                .await
+                .context(SetupError::Setup)?;
         if let Some(obs) = observer {
             obs.on_ios_control_progress("status.log.wdaStarting");
         }

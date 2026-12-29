@@ -54,7 +54,12 @@ export interface DeviceSummary {
   os_version?: string | null;
 }
 
+export type PrivateInputPhase =
+  | "stopping" | "ready" | "entering" | "sent" | "cancelled"
+  | "no_target" | "auth_failed" | "failed" | "busy";
+
 export interface AppSnapshot {
+  private_input?: PrivateInputPhase;
   phase: AppPhase;
   auth: {
     signed_in: boolean;

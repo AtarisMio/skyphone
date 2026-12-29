@@ -457,7 +457,7 @@ pub struct SharedVideo {
     notify: Notify,
     eof: AtomicBool,
     force_seq: AtomicU64,
-    reader_gen: AtomicU64,
+    reader_gen: tokio::sync::watch::Sender<u64>,
     observer: std::sync::Mutex<Option<Arc<dyn SessionObserver>>>,
 }
 
@@ -469,7 +469,7 @@ impl SharedVideo {
             notify: Notify::new(),
             eof: AtomicBool::new(false),
             force_seq: AtomicU64::new(0),
-            reader_gen: AtomicU64::new(0),
+            reader_gen: tokio::sync::watch::channel(0).0,
             observer: std::sync::Mutex::new(None),
         })
     }
@@ -516,7 +516,11 @@ impl SharedVideo {
             let mut feed = self.feed.lock().await;
             feed.reset_encoder();
         }
-        let gen = self.reader_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        let mut gen = 0;
+        self.reader_gen.send_modify(|current| {
+            *current += 1;
+            gen = *current;
+        });
         self.motion.reset();
         spawn_video_reader(
             video,
@@ -546,13 +550,21 @@ fn spawn_video_reader<R>(
     #[cfg(feature = "visual-scroll")]
     let mut decode = (cfg.video_codec == VideoCodec::H264).then(|| shared.motion.decoder(gen));
     let default_dur = Duration::from_secs_f64(1.0 / cfg.fps.max(1) as f64);
+    // A blocked socket must not keep its own preview (or its access lock)
+    // alive. Replacing the stream and dropping its owner both wake the reader.
+    let mut generation = shared.reader_gen.subscribe();
+    let owner = Arc::downgrade(&shared);
     tokio::spawn(async move {
         loop {
-            if shared.reader_gen.load(Ordering::SeqCst) != gen {
+            let packet = tokio::select! {
+                biased;
+                _ = generation.changed() => return,
+                packet = read_video_packet(&mut session_video) => packet,
+            };
+            let Some(shared) = owner.upgrade() else {
                 return;
-            }
-            let packet = read_video_packet(&mut session_video).await;
-            if shared.reader_gen.load(Ordering::SeqCst) != gen {
+            };
+            if *generation.borrow() != gen {
                 return;
             }
             match packet {
@@ -676,7 +688,10 @@ fn spawn_video_reader<R>(
                 }
             }
         }
-        if shared.reader_gen.load(Ordering::SeqCst) == gen {
+        let Some(shared) = owner.upgrade() else {
+            return;
+        };
+        if *generation.borrow() == gen {
             shared.eof.store(true, Ordering::SeqCst);
             shared.notify.notify_waiters();
         }
@@ -1290,6 +1305,8 @@ async fn wait_for_local_preview_until<F: std::future::Future<Output = ()>>(
 }
 
 pub async fn run_session(opts: SessionOptions) -> Result<SessionSummary> {
+    #[cfg(target_os = "macos")]
+    let _access = crate::privacy::session()?;
     if let Some(obs) = &opts.observer {
         obs.on_phase(SessionPhase::Connecting);
     }
@@ -3406,6 +3423,45 @@ mod tests {
         buf.extend_from_slice(&flags.to_be_bytes());
         buf.extend_from_slice(&(data.len() as u32).to_be_bytes());
         buf.extend_from_slice(data);
+    }
+
+    #[tokio::test]
+    async fn idle_reader_closes_on_replacement_and_when_preview_ends() {
+        use tokio::io::AsyncReadExt;
+        let shared = SharedVideo::new();
+        let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
+        let (mut old, old_input) = tokio::io::duplex(128);
+        let (mut last, last_input) = tokio::io::duplex(128);
+        shared
+            .attach_reader(
+                old_input,
+                geometry.clone(),
+                ScrcpyConfig::default(),
+                false,
+                None,
+            )
+            .await;
+        tokio::task::yield_now().await;
+        shared
+            .attach_reader(last_input, geometry, ScrcpyConfig::default(), false, None)
+            .await;
+        let mut buf = [0; 1];
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(1), old.read(&mut buf))
+                .await
+                .unwrap()
+                .unwrap(),
+            0
+        );
+        assert!(!shared.is_eof());
+        drop(shared);
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(1), last.read(&mut buf))
+                .await
+                .unwrap()
+                .unwrap(),
+            0
+        );
     }
 
     #[tokio::test]

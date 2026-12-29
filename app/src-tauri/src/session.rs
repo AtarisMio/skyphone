@@ -45,6 +45,7 @@ struct PreviewInput {
 
 impl PreviewInput {
     fn send(&self, snapshot: &AppSnapshot, device: &str, tap: PreviewTap) -> Result<(), AppError> {
+        snapshot.require_public()?;
         if !matches!(
             snapshot.phase,
             AppPhase::PreviewOnly | AppPhase::Streaming | AppPhase::Controlling
@@ -74,6 +75,8 @@ struct PreviewRetry {
 }
 
 pub struct AppController {
+    #[cfg(target_os = "macos")]
+    privacy: Mutex<Option<crate::private_input::Pause>>,
     tapping: tokio::sync::Mutex<()>,
     core: Mutex<AppCore>,
     transition: tokio::sync::Mutex<()>,
@@ -92,6 +95,8 @@ impl AppController {
         let core = AppCore::new(auth_file);
         let initial = core.desktop_state();
         let controller = Arc::new(Self {
+            #[cfg(target_os = "macos")]
+            privacy: Mutex::new(None),
             tapping: tokio::sync::Mutex::new(()),
             core: Mutex::new(core),
             transition: tokio::sync::Mutex::new(()),
@@ -180,6 +185,9 @@ impl AppController {
         }
         let (auto_target, state) = {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
+            if !core.snapshot().can_scan_devices() {
+                return;
+            }
             (core.apply_devices(devices), core.desktop_state())
         };
         self.publish(&state);
@@ -318,6 +326,7 @@ impl AppController {
         device_id: Option<String>,
         current: AppSnapshot,
     ) -> Result<(), AppError> {
+        current.require_public()?;
         let device = {
             let want = device_id.as_ref().or(current.selected_device.as_ref());
             match want {
@@ -507,6 +516,8 @@ impl AppController {
         };
         let voice_rx = voice_tx.subscribe();
         let observer = Arc::new(DesktopObserver {
+            #[cfg(target_os = "macos")]
+            _access: skyphone::privacy::session().map_err(|_| AppError::new("privacy_active"))?,
             voice_tx,
             controller: Arc::clone(self),
             mailbox: self.start_preview_mailbox(Arc::clone(&input)),
@@ -713,6 +724,7 @@ impl AppController {
     pub async fn send_instruction(&self, text: String) -> Result<(), AppError> {
         let guard = self.session.lock().await;
         let snap = self.snapshot();
+        snap.require_public()?;
         if !snap.auth.signed_in {
             return Err(AppError::new("auth_required"));
         }
@@ -744,6 +756,7 @@ impl AppController {
     pub async fn set_voice(&self, enabled: bool) -> Result<(), AppError> {
         let guard = self.session.lock().await;
         let snap = self.snapshot();
+        snap.require_public()?;
         if enabled && !snap.auth.signed_in {
             return Err(AppError::new("auth_required"));
         }
@@ -769,6 +782,9 @@ impl AppController {
         let _transition = self.transition.lock().await;
         let target = {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
+            if core.snapshot().private_input.is_some() {
+                return;
+            }
             core.select_device(id.clone());
             explicit_preview_target(&core.snapshot(), id.as_deref())
         };
@@ -830,27 +846,112 @@ impl AppController {
         Ok(self.desktop_state())
     }
 
+    #[cfg(target_os = "macos")]
+    pub async fn enter_privacy(&self, id: &str) -> Result<(), AppError> {
+        use crate::private_input::{Pause, Request};
+        use crate::state::PrivateInput;
+        let _transition = self.transition.lock().await;
+        let _input = self
+            .tapping
+            .try_lock()
+            .map_err(|_| AppError::new("private_device"))?;
+        let (req, state) = {
+            let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
+            let req = Request::new(&core.snapshot(), id, core.bundle().locale == "zh")?;
+            core.suppress_autoconnect_current();
+            core.set_private_input(Some(PrivateInput::Stopping));
+            (req, core.desktop_state())
+        };
+        self.publish(&state);
+        // Don't arm the helper after a timeout, panic or incomplete disconnect.
+        let stage = if self.stop_session_internal(None).await {
+            match Pause::acquire(req).await {
+                Ok(pause) => {
+                    *self.privacy.lock().unwrap() = Some(pause);
+                    PrivateInput::Ready
+                }
+                Err(_) => PrivateInput::Busy,
+            }
+        } else {
+            PrivateInput::Busy
+        };
+        self.update(|core| core.set_private_input(Some(stage)));
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    pub async fn input_password(&self) -> Result<(), AppError> {
+        use crate::state::PrivateInput;
+        let worker = {
+            let _transition = self.transition.lock().await;
+            if self.snapshot().private_input != Some(PrivateInput::Ready) {
+                return Err(AppError::new("privacy_active"));
+            }
+            let worker = self
+                .privacy
+                .lock()
+                .unwrap()
+                .as_ref()
+                .expect("ready requires a privacy lease")
+                .worker()
+                .map_err(|_| AppError::new("private_device"))?;
+            self.update(|core| core.set_private_input(Some(PrivateInput::Entering)));
+            worker
+        };
+        // No queuing/retries. Calls to resume during entry must be rejected.
+        let stage = crate::private_input::run(worker).await;
+        self.update(|core| core.set_private_input(Some(stage)));
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    pub async fn exit_privacy(&self) -> Result<(), AppError> {
+        let _transition = self
+            .transition
+            .try_lock()
+            .map_err(|_| AppError::new("privacy_active"))?;
+        if !self
+            .snapshot()
+            .private_input
+            .is_some_and(crate::state::PrivateInput::can_exit)
+        {
+            return Err(AppError::new("privacy_active"));
+        }
+        self.privacy.lock().unwrap().take();
+        // Stay disconnected. Reopening the preview is a separate user action.
+        self.update(|core| core.set_private_input(None));
+        Ok(())
+    }
+
     pub async fn disconnect(&self) {
         let _transition = self.transition.lock().await;
         self.update(|core| core.suppress_autoconnect_current());
         self.stop_session_internal(None).await;
     }
 
-    async fn stop_session_internal(&self, reason: Option<AppError>) {
+    async fn stop_session_internal(&self, reason: Option<AppError>) -> bool {
         let handle = self.session.lock().await.take();
+        let mut clean = true;
         if let Some(mut h) = handle {
+            h.voice_tx.send_replace(false);
             h.stop_tx.send_replace(true);
-            if tokio::time::timeout(Duration::from_secs(6), &mut h.join)
-                .await
-                .is_err()
-            {
-                tracing::warn!("session cleanup timed out; aborting task");
-                h.join.abort();
-                let _ = h.join.await;
+            match tokio::time::timeout(Duration::from_secs(6), &mut h.join).await {
+                Ok(Ok(())) => {}
+                Ok(Err(_)) => {
+                    tracing::warn!("session task failed during shutdown");
+                    clean = false;
+                }
+                Err(_) => {
+                    tracing::warn!("session cleanup timed out; aborting task");
+                    h.join.abort();
+                    let _ = h.join.await;
+                    clean = false;
+                }
             }
         }
         *self.retry.lock().unwrap_or_else(|e| e.into_inner()) = None;
         self.update(|core| core.on_session_ended(reason));
+        clean
     }
 
     pub async fn shutdown(&self) {
@@ -863,6 +964,9 @@ impl AppController {
 }
 
 struct DesktopObserver {
+    // Held through the last stream callback, including asynchronous teardown.
+    #[cfg(target_os = "macos")]
+    _access: std::fs::File,
     input: Arc<Mutex<PreviewInput>>,
     voice_tx: watch::Sender<bool>,
     controller: Arc<AppController>,

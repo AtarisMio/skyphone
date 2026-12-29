@@ -47,6 +47,9 @@ pub fn dispatch_capture_worker() {
         eprintln!("Invalid USB iPhone UDID");
         std::process::exit(2);
     }
+    let Ok(_access) = crate::privacy::session() else {
+        std::process::exit(1);
+    };
     let udid = CString::new(args.udid).unwrap();
     // SAFETY: the C string lives for the synchronous run loop. The worker
     // only receives the numeric settings parsed at this process boundary.

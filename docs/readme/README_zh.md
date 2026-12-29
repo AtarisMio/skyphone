@@ -80,6 +80,8 @@
 
 要安装 Android 应用，先选中目标手机，再把一个可信的 `.apk` 文件拖进窗口。确认显示的设备名后松开鼠标。Skyphone 通过 `adb install -r` 安装，更新时保留原有应用数据。若手机提示确认，请在手机上操作。
 
+在 Mac 上选中 USB 真机，打开敏感页面前点 **隐私输入**，等 Skyphone 确认已暂停采集与控制。解锁请在手机上操作。应用和网站的隐藏密码框可尝试用 Mac 独立窗口填写。完成后需手动重连。[使用说明和限制](../private-input.md)
+
 无需登录即可发现 USB、无线 ADB 与模拟器设备并在本地预览画面，且不消耗 ChatGPT 账号额度。语音与文字操控需登录 ChatGPT 后才会解锁。与下方的模拟新手引导不同，以下为本地测试版本的真实免登录界面实拍（非云端会话，也非最终签名发布版）。
 
 <div align="center">
@@ -537,7 +539,7 @@ CLI 默认也会自动配置。如果本机有多个符合条件的团队，可�
   - **OPPO / 一加 / realme：** 在开发者选项中开启 USB 模拟点击及 *禁止权限监控*。
   - **vivo / iQOO：** 在开发者选项中开启 *USB 模拟点击*。
   - `skyphone` 会识别 `INJECT_EVENTS` / `SecurityException` 报错，在不中断会话的前提下输出对应品牌的设置指引。
-- **`FLAG_SECURE` 安全页面：** 银行、支付与密码输入页会按 Android 系统机制输出黑帧。`skyphone` 仅记录非阻塞提示（`--secure-hint false` 可关闭）；在手机上手动完成验证后，页面退出即自动恢复会话。
+- **Android 黑屏** — 黑屏时远程控制仍可能在线。处理密码前，请断开会话，或进入 **隐私输入** 并等待暂停确认。
 - **macOS 麦克风权限：** 请在 *系统设置 → 隐私与安全性 → 麦克风* 中授予终端或 IDE 麦克风权限，或改用 `--text` 文字模式。
 - **无内置操作拦截：** 工具不提供确认弹窗、应用黑白名单或频率限制。随时可通过 `Ctrl+C` / `SIGTERM`、`skyphone stop`、HTTP `POST /stop` 或 MCP `stop_session` 停止操作。
 
@@ -564,7 +566,7 @@ CLI 默认也会自动配置。如果本机有多个符合条件的团队，可�
 <details>
 <summary><strong>为什么支付页或密码输入框会黑屏？</strong></summary>
 
-这类应用为窗口设置了 Android 的 `FLAG_SECURE` 标记，系统层面禁止截屏与录屏，因此 `scrcpy` 只能收到黑帧。在手机上手动完成安全验证即可；`skyphone` 会保持 WebRTC 会话连接，恢复正常画面后自动继续执行。
+部分应用通过 Android 的 [`FLAG_SECURE`](https://developer.android.com/security/fraud-prevention/activities) 限制截屏。此时常规 WebRTC 会话仍可能在线，切换页面后画面会自动恢复。输入密码前，请先在 Mac 上进入 **隐私输入** 或断开会话。
 
 </details>
 

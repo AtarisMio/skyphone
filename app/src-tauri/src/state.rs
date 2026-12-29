@@ -148,8 +148,33 @@ pub struct TelemetrySnapshot {
     pub frames_received: u64,
 }
 
+/// Only phase names cross the webview boundary. Input and device-side
+/// diagnostics stay in the short-lived native process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrivateInput {
+    Stopping,
+    Ready,
+    Entering,
+    Sent,
+    Cancelled,
+    NoTarget,
+    AuthFailed,
+    Failed,
+    Busy,
+}
+
+#[cfg(target_os = "macos")]
+impl PrivateInput {
+    pub fn can_exit(self) -> bool {
+        !matches!(self, Self::Stopping | Self::Entering)
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppSnapshot {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub private_input: Option<PrivateInput>,
     #[serde(skip)]
     pub fastest_plan: crate::fastest::Plan,
     #[serde(skip)]
@@ -183,9 +208,16 @@ pub struct AppSnapshot {
 }
 
 impl AppSnapshot {
+    pub fn require_public(&self) -> Result<(), AppError> {
+        if self.private_input.is_some() {
+            return Err(AppError::new("privacy_active"));
+        }
+        Ok(())
+    }
+
     /// Foreground device polling never depends on ChatGPT sign-in.
     pub fn can_scan_devices(&self) -> bool {
-        true
+        self.private_input.is_none()
     }
 
     pub fn disconnected_by_poll(&self) -> Option<&DeviceSummary> {
@@ -224,6 +256,10 @@ pub fn now_epoch_ms() -> f64 {
 
 enum AutoConnect {
     Single,
+    // Even unplugging or replacing the phone must not start a new session
+    // after the user closed the private input screen.
+    #[cfg(target_os = "macos")]
+    Manual,
     Suppressed(String),
     // The capture task can exit before the poll that confirms a USB detach.
     // Only a detach followed by the same iPhone's return permits an automatic retry.
@@ -505,6 +541,9 @@ impl AppCore {
     /// A new connection requires a single eligible device. A USB reconnect is
     /// pinned to the previous iPhone even if another phone remains online.
     pub fn apply_devices(&mut self, mut devices: Vec<DeviceSummary>) -> Option<DeviceSummary> {
+        if self.snapshot.private_input.is_some() {
+            return None;
+        }
         for d in &mut devices {
             if d.name.trim().is_empty() {
                 d.name = self.bundle.t("device.genericAndroid");
@@ -576,6 +615,8 @@ impl AppCore {
                     auto_target = match &self.auto_connect {
                         AutoConnect::AwaitIphone(_) => self.reconnected_iphone(),
                         AutoConnect::AwaitDetach(..) => None,
+                        #[cfg(target_os = "macos")]
+                        AutoConnect::Manual => None,
                         policy => online.next().filter(|only| {
                             online.next().is_none()
                                 && !matches!(policy, AutoConnect::Suppressed(id) if id == &only.id)
@@ -622,7 +663,16 @@ impl AppCore {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn set_private_input(&mut self, stage: Option<PrivateInput>) {
+        if stage.is_none() {
+            self.auto_connect = AutoConnect::Manual;
+        }
+        self.snapshot.private_input = stage;
+    }
+
     pub fn begin_connect(&mut self, device: &DeviceSummary) -> Result<(), AppError> {
+        self.snapshot.require_public()?;
         if !device.is_online() {
             let err = if device.status == "unauthorized" {
                 AppError::new("unauthorized")
@@ -1090,6 +1140,35 @@ mod tests {
         core.snapshot.auth.is_paid = true;
         core.snapshot.phase = AppPhase::Idle;
         core
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn private_input_stops_reconnect_and_stays_idle_on_replug_until_manual_connect() {
+        let mut core = signed_in_core();
+        let first = iphone("first");
+        let other = sample_device("second", "Phone");
+        assert!(core.apply_devices(vec![first.clone()]).is_some());
+        core.begin_connect(&first).unwrap();
+        core.set_voice(true);
+        core.set_private_input(Some(PrivateInput::Stopping));
+        core.on_session_ended(None);
+        for phase in [
+            PrivateInput::Ready,
+            PrivateInput::Entering,
+            PrivateInput::Sent,
+        ] {
+            core.set_private_input(Some(phase));
+            assert!(!core.snapshot().voice_enabled);
+            assert!(core.snapshot().active_device.is_none());
+            assert!(core.apply_devices(vec![other.clone()]).is_none());
+            assert!(core.begin_connect(&other).is_err());
+        }
+        core.set_private_input(None);
+        assert!(core.apply_devices(vec![]).is_none());
+        assert!(core.apply_devices(vec![other.clone()]).is_none());
+        core.begin_connect(&other).unwrap();
+        assert_eq!(core.snapshot().active_device.unwrap().id, "second");
     }
 
     #[test]

@@ -331,6 +331,22 @@
     "replayGuide": "Revoir le guide de démarrage",
     "replayGuideHint": "Rejouer l’animation de particules et le guide interactif en 3 étapes."
   },
+  "privacy": {
+    "title": "Saisie privée",
+    "paused": "Capture et contrôle en pause",
+    "stopping": "Arrêt du son, de la vidéo et de la connexion. Attendez la confirmation avant toute saisie.",
+    "ready": "Déverrouillez le téléphone directement. Pour vous connecter, sélectionnez un champ de mot de passe masqué et vérifiez l’app ou le site.",
+    "open": "Ouvrir la saisie sécurisée",
+    "entering": "Vérification du champ. Saisissez le mot de passe uniquement dans la fenêtre Mac dédiée, puis validez avec l’authentification macOS.",
+    "sent": "Saisie envoyée une fois. Vérifiez le résultat et terminez la connexion sur le téléphone.",
+    "cancelled": "Annulé. Aucun mot de passe envoyé.",
+    "no_target": "Champ non vérifié. Vérifiez la connexion USB, le déverrouillage et le champ. Android nécessite un aperçu USB préalable et l’iPhone une configuration Xcode.",
+    "auth_failed": "L’authentification macOS a échoué ou est indisponible. Aucun mot de passe envoyé.",
+    "failed": "Envoi incertain. Vérifiez le téléphone. Aucun nouvel essai automatique.",
+    "busy": "Arrêt des sessions non confirmé. Ne saisissez rien et fermez les autres sessions Skyphone.",
+    "resumeHint": "Fermez les écrans sensibles avant de quitter, puis reconnectez-vous manuellement.",
+    "exit": "Quitter le mode privé"
+  },
   "apk": {
     "drop": "Déposez l’APK pour l’installer sur {name}",
     "installing": "Installation sur {name}… Confirmez sur l’appareil si nécessaire.",
@@ -366,6 +382,8 @@
     }
   },
   "errors": {
+    "privacy_active": "Contrôle suspendu pendant la saisie privée.",
+    "private_device": "Sélectionnez un téléphone physique connecté en USB.",
     "preview_tap_expired": "Le contrôle de l’iPhone est prêt. Cliquez à nouveau.",
     "preview_tap_failed": "Échec de l’appui. Vérifiez l’appareil, puis réessayez.",
     "apk_invalid": "Déposez un seul fichier APK à la fois.",

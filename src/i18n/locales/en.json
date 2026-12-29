@@ -331,6 +331,22 @@
     "replayGuide": "Replay onboarding guide",
     "replayGuideHint": "Watch the particle intro and 3-step interactive tour again."
   },
+  "privacy": {
+    "title": "Private input",
+    "paused": "Skyphone capture and control are paused",
+    "stopping": "Disconnecting and stopping audio and video. Wait for confirmation before typing.",
+    "ready": "Unlock on your phone. For sign-in, focus a masked password field on the phone and verify the app or website before opening the Mac prompt.",
+    "open": "Open secure prompt",
+    "entering": "Checking the password field. Type only in the separate Mac prompt and confirm with macOS authentication.",
+    "sent": "Input sent once. Check the result and finish signing in on your phone.",
+    "cancelled": "Cancelled. No password was sent.",
+    "no_target": "Could not verify the field. Check USB, unlock and focus. Android needs a previous USB preview. iPhone requires Xcode setup.",
+    "auth_failed": "macOS authentication unavailable or failed. No password was sent.",
+    "failed": "Delivery uncertain. Check the phone. Skyphone will not retry.",
+    "busy": "Could not confirm all sessions stopped. Do not enter a password. Close other Skyphone sessions and try again.",
+    "resumeHint": "Leave any sensitive screen first. Reconnect manually after exiting.",
+    "exit": "Exit private mode"
+  },
   "apk": {
     "drop": "Drop to install the APK on {name}",
     "installing": "Installing on {name}… Confirm on the device if prompted.",
@@ -366,6 +382,8 @@
     "refresh": "Refresh"
   },
   "errors": {
+    "privacy_active": "Device control is paused for private input.",
+    "private_device": "Select a physical phone connected by USB.",
     "preview_tap_expired": "iPhone control is ready. Click again.",
     "preview_tap_failed": "Tap failed. Check your device and try again.",
     "apk_invalid": "Drop one APK file at a time.",

@@ -1,7 +1,8 @@
 import * as React from "react";
-import { Loader2, Smartphone } from "lucide-react";
+import { Loader2, LockKeyhole, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { StatusPill } from "@/components/motion/status-pill";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fitPreviewLocal } from "@/lib/bridge";
 import type { SkyphoneBridge } from "@/lib/bridge";
@@ -17,6 +18,7 @@ interface PhoneStageProps {
   frameSize: { width: number; height: number };
   hasFrames: boolean;
   tapPulse: number;
+  onPrivateInput?: () => void;
   layoutOverride?: PreviewLayout | null;
 }
 
@@ -27,6 +29,7 @@ export function PhoneStage({
   frameSize,
   hasFrames,
   tapPulse,
+  onPrivateInput,
   layoutOverride,
 }: PhoneStageProps) {
   const { stage } = state.view;
@@ -152,6 +155,12 @@ export function PhoneStage({
           </span>
           <span className="truncate text-[11px] text-muted-foreground">{stage.device_detail}</span>
         </div>
+        {onPrivateInput && (
+          <Button type="button" size="sm" variant="outline" className="ml-auto shrink-0"
+            onClick={onPrivateInput}>
+            <LockKeyhole />{translate(state.i18n, "privacy.title")}
+          </Button>
+        )}
         {stage.badge && (
           <StatusPill
             label={stage.badge}

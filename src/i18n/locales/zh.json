@@ -331,6 +331,22 @@
     "replayGuide": "重新查看新手引导",
     "replayGuideHint": "重播粒子启动动画与 3 步交互式引导。"
   },
+  "privacy": {
+    "title": "隐私输入",
+    "paused": "Skyphone 已暂停采集与控制",
+    "stopping": "正在断开会话并停止音视频。请等到暂停完成后再输入。",
+    "ready": "如要解锁，请直接在手机上操作。填写登录密码时，请在手机上点选隐藏密码框，核对应用或网址，再打开 Mac 安全窗口。",
+    "open": "打开安全输入窗口",
+    "entering": "正在核对手机上的密码框。请只在单独弹出的 Mac 窗口输入密码，再按系统提示验证身份。",
+    "sent": "输入指令已发送一次。请在手机上核对并完成登录。",
+    "cancelled": "已取消，未发送密码。",
+    "no_target": "未能确认密码框。请检查 USB 连接、设备解锁状态和输入焦点。Android 需先使用过 USB 预览，iPhone 需配好 Xcode。",
+    "auth_failed": "macOS 身份验证不可用或验证失败，未发送密码。",
+    "failed": "未能确认输入结果。请在手机上检查，程序不会重试。",
+    "busy": "无法确认所有会话都已停止。请勿输入密码，先关闭其他 Skyphone 会话再试。",
+    "resumeHint": "请先离开敏感页面。退出后仍保持断开，需要手动重连。",
+    "exit": "退出隐私模式"
+  },
   "apk": {
     "drop": "松开鼠标，将 APK 安装到 {name}",
     "installing": "正在安装到 {name}… 如手机弹出提示，请确认安装。",
@@ -366,6 +382,8 @@
     "refresh": "刷新设备"
   },
   "errors": {
+    "privacy_active": "隐私模式下无法操作设备。",
+    "private_device": "请选中已连接的 USB 真机。",
     "preview_tap_expired": "iPhone 控制已就绪，请重新点击。",
     "preview_tap_failed": "点按失败，请检查设备后重试。",
     "apk_invalid": "请一次拖入一个 APK 文件。",

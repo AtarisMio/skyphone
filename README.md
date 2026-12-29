@@ -80,6 +80,8 @@ Click the phone image to tap the same spot on Android or iPhone. This works loca
 
 To install an Android app, select the target phone and drag one trusted `.apk` into the window. Check the displayed device name before dropping it. Skyphone uses `adb install -r` to keep existing app data. Approve installation on the phone if prompted.
 
+On macOS, select a USB phone and click **Private input** before opening a sensitive page. Wait for Skyphone to stop capture and control. You can unlock on the phone or fill a supported password field from a separate Mac prompt. [Requirements and limits](docs/private-input.md) apply. Reconnect manually when finished.
+
 Discover USB, wireless ADB, and emulator devices and preview the screen locally before signing in — local preview uses no ChatGPT quota. Voice and text control stay locked until you sign in with ChatGPT. Unlike the simulated onboarding demo below, these are real signed-out captures from a local test build (not a cloud session or signed release build).
 
 <div align="center">
@@ -546,7 +548,7 @@ Use `--auth-file <path>` (`SKYPHONE_AUTH_FILE`) or `--adb <path>` (`SKYPHONE_ADB
   - **OPPO / OnePlus / realme:** enable USB simulated taps and *Disable permission monitoring* in Developer options.
   - **vivo / iQOO:** enable *USB simulated clicks* in Developer options.
   - `skyphone` detects `INJECT_EVENTS` / `SecurityException` failures and logs brand-specific guidance without killing the session.
-- **`FLAG_SECURE` screens:** Banking, payment, and password pages deliver black frames by Android system design. `skyphone` logs a non-blocking hint (`--secure-hint false` to silence); enter credentials manually on the phone and the session resumes automatically once the secure page closes.
+- **Android black frames** — A black preview does not mean that control has stopped. End the session or enter **Private input** and wait for confirmation before handling passwords.
 - **macOS microphone:** Grant Microphone permission to your terminal / IDE in *System Settings → Privacy & Security → Microphone*, or use `--text`.
 - **No built-in action gating:** There are no confirmation dialogs, app allow/block lists, or rate limits. Stop controls are `Ctrl+C` / `SIGTERM`, `skyphone stop`, HTTP `POST /stop`, and MCP `stop_session`.
 
@@ -573,7 +575,7 @@ Inside Codex (or any machine with `~/.codex/auth.json`), run `skyphone login --i
 <details>
 <summary><strong>Why does the screen go black on payment or password pages?</strong></summary>
 
-Those apps mark their windows with Android's `FLAG_SECURE`, which forbids screen capture at the OS level — `scrcpy` receives black frames. Complete the secure step manually on the phone; `skyphone` keeps the WebRTC session open and resumes as soon as normal frames return.
+Some apps set Android’s [`FLAG_SECURE`](https://developer.android.com/security/fraud-prevention/activities) to restrict screen capture. The normal WebRTC session can remain open and frames can resume as soon as the page changes. Use **Private input** on Mac or disconnect first.
 
 </details>
 

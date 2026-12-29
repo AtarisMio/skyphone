@@ -1,5 +1,7 @@
 pub mod audio;
 pub mod control;
+#[cfg(target_os = "macos")]
+pub mod private_input;
 pub mod protocol;
 
 use std::env;

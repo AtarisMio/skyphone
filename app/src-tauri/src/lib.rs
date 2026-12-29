@@ -6,6 +6,10 @@ mod fastest;
 #[cfg(test)]
 mod fixture;
 mod preview;
+#[cfg(target_os = "macos")]
+mod private_input;
+#[cfg(target_os = "macos")]
+mod private_prompt;
 mod session;
 mod state;
 mod tray;
@@ -110,6 +114,28 @@ async fn preview_tap(
     ctrl.preview_tap(&device_id, x, y, width, height).await
 }
 
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn enter_privacy(
+    device_id: String,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<(), AppError> {
+    ctrl.enter_privacy(&device_id).await
+}
+
+// No password parameter: the native child owns both the input field and USB write.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn input_password(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
+    ctrl.input_password().await
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn exit_privacy(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
+    ctrl.exit_privacy().await
+}
+
 #[tauri::command]
 async fn install_apk(
     device_id: String,
@@ -117,7 +143,11 @@ async fn install_apk(
     drop: tauri::State<'_, apk::ApkDrop>,
     ctrl: tauri::State<'_, Arc<AppController>>,
 ) -> Result<(), AppError> {
-    drop.install(&ctrl.snapshot(), &device_id, &path).await
+    #[cfg(target_os = "macos")]
+    let _access = skyphone::privacy::session().map_err(|_| AppError::new("privacy_active"))?;
+    let snapshot = ctrl.snapshot();
+    snapshot.require_public()?;
+    drop.install(&snapshot, &device_id, &path).await
 }
 
 #[tauri::command]
@@ -221,6 +251,8 @@ pub(crate) fn quit_app(app: &AppHandle<Wry>, ctrl: &Arc<AppController>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "macos")]
+    private_input::dispatch_worker();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(apk::ApkDrop::default())
@@ -234,6 +266,12 @@ pub fn run() {
             localize_action,
             subscribe_frames,
             preview_tap,
+            #[cfg(target_os = "macos")]
+            enter_privacy,
+            #[cfg(target_os = "macos")]
+            input_password,
+            #[cfg(target_os = "macos")]
+            exit_privacy,
             install_apk,
             start_oauth,
             cancel_oauth,

@@ -298,6 +298,8 @@ impl McpContext {
         args: &Value,
         controls: &mut IdleSlot<LocalStream>,
     ) -> std::result::Result<Vec<Value>, String> {
+        #[cfg(target_os = "macos")]
+        let _access = crate::privacy::session().map_err(|e| e.to_string())?;
         match name {
             "list_devices" => {
                 let devices = self
@@ -675,6 +677,8 @@ impl McpContext {
             tokio::time::sleep(std::time::Duration::from_millis(30)).await;
         }
         Ok(LocalStream {
+            #[cfg(target_os = "macos")]
+            _access: crate::privacy::session().map_err(|e| e.to_string())?,
             control: ctrl,
             geometry,
             video: shared,
@@ -685,6 +689,8 @@ impl McpContext {
 }
 
 struct LocalStream {
+    #[cfg(target_os = "macos")]
+    _access: std::fs::File,
     control: crate::scrcpy::control::ControlHandle,
     geometry: Arc<crate::geometry::GeometryTracker>,
     video: Arc<crate::skydive::SharedVideo>,

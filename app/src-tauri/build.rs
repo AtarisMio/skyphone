@@ -3,6 +3,18 @@ use std::path::Path;
 
 fn main() {
     ensure_frontend_dist();
+    #[cfg(target_os = "macos")]
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rerun-if-changed=native/private_input.m");
+        cc::Build::new()
+            .file("native/private_input.m")
+            .flag("-fobjc-arc")
+            .flag("-fblocks")
+            .compile("skyphone_private_input");
+        println!("cargo:rustc-link-lib=framework=AppKit");
+        println!("cargo:rustc-link-lib=framework=LocalAuthentication");
+        println!("cargo:rustc-link-lib=framework=IOKit");
+    }
     tauri_build::build()
 }
 

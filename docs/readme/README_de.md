@@ -74,6 +74,8 @@ Aktiviere das Debugging und verbinde dein Gerät per USB oder drahtlosem ADB ode
 
 ### Geräteerkennung & lokale Vorschau · Ohne Anmeldung
 
+Wähle auf dem Mac ein per USB verbundenes Smartphone und klicke auf **Private Eingabe**, bevor du eine vertrauliche Seite öffnest. Warte auf die Bestätigung der Pause. Entsperre das Gerät direkt am Smartphone. Stelle die Verbindung danach manuell wieder her. [Anleitung und Einschränkungen](../private-input.md)
+
 Erkenne USB-, Wireless-ADB- und Emulator-Geräte und sieh den Bildschirm schon vor der Anmeldung lokal in der Vorschau — ganz ohne Verbrauch deines ChatGPT-Kontingents. Sprach- und Textsteuerung werden erst nach der Anmeldung bei ChatGPT freigeschaltet. Im Gegensatz zur simulierten Einführung weiter unten zeigen diese Aufnahmen die echte abgemeldete Ansicht aus einem lokalen Testbuild (keine Cloud-Sitzung und kein signierter Release-Build).
 
 <div align="center">
@@ -522,7 +524,7 @@ Globale Flags (vor oder nach einem Unterbefehl): `--auth-file <path>` (`SKYPHONE
   - **OPPO / OnePlus / realme:** USB-Simuliertes Tippen und *Berechtigungsüberwachung deaktivieren* in den Entwickleroptionen einschalten.
   - **vivo / iQOO:** *Simulierte USB-Klicks* in den Entwickleroptionen aktivieren.
   - `skyphone` erkennt `INJECT_EVENTS`- / `SecurityException`-Fehler und protokolliert herstellerspezifische Hinweise, ohne die Sitzung zu beenden.
-- **`FLAG_SECURE`-Bildschirme:** Banking-, Zahlungs- und Passwortseiten liefern systembedingt schwarze Frames. `skyphone` protokolliert einen nicht blockierenden Hinweis (`--secure-hint false` zum Stummschalten); geben Sie Zugangsdaten manuell auf dem Smartphone ein — sobald die geschützte Seite geschlossen wird, läuft die Sitzung automatisch weiter.
+- **`FLAG_SECURE`** — Ein schwarzes Bild bedeutet nicht, dass die Fernsteuerung gestoppt wurde. Trenne die Verbindung oder aktiviere **Private Eingabe**, bevor du Passwörter eingibst.
 - **macOS-Mikrofon:** Erteilen Sie Ihrem Terminal / Ihrer IDE unter *Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon* die Berechtigung oder nutzen Sie `--text`.
 - **Keine integrierte Aktionsbremse:** Es gibt keine Bestätigungsdialoge, App-Allow-/Blocklisten oder Ratenlimits. Stoppen lässt sich jederzeit per `Ctrl+C` / `SIGTERM`, `skyphone stop`, HTTP `POST /stop` und MCP `stop_session`.
 
@@ -549,7 +551,7 @@ In Codex (oder auf einem Rechner mit `~/.codex/auth.json`) führen Sie `skyphone
 <details>
 <summary><strong>Warum wird der Bildschirm auf Zahlungs- oder Passwortseiten schwarz?</strong></summary>
 
-Diese Apps kennzeichnen ihre Fenster mit Androids `FLAG_SECURE`, was Bildschirmaufnahmen auf Betriebssystemebene verbietet — `scrcpy` empfängt schwarze Frames. Schließen Sie den sicheren Schritt manuell auf dem Smartphone ab; `skyphone` hält die WebRTC-Sitzung offen und setzt sie fort, sobald wieder normale Frames ankommen.
+Manche Apps schränken Bildschirmaufnahmen mit Androids `FLAG_SECURE` ein. Die WebRTC-Verbindung kann bestehen bleiben und das Bild bei einem Seitenwechsel wieder sichtbar werden.
 
 </details>
 

@@ -64,6 +64,17 @@ async fn dispatch(cli: Cli) -> anyhow::Result<ExitCode> {
         Some(p) => p,
         None => default_auth_file()?,
     };
+    // Long-lived MCP/serve processes acquire a lease per operation or stream.
+    #[cfg(target_os = "macos")]
+    let _access = match &cli.command {
+        Command::Open(_)
+        | Command::Nav(_)
+        | Command::Run(_)
+        | Command::Up(_)
+        | Command::Notifications(_)
+        | Command::Doctor(_) => Some(skyphone::privacy::session()?),
+        _ => None,
+    };
     match cli.command {
         Command::Login(args) => {
             let now = now_unix_secs();
