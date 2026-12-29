@@ -53,6 +53,9 @@ export function localizeError(err: unknown, bundle: LocaleBundle): string {
     if (body !== bodyKey) return body;
     const directKey = `errors.${appErr.code}`;
     const direct = translate(bundle, directKey, appErr.params);
+    if (appErr.detail && (appErr.code === "apk_install_failed" || appErr.code === "preview_tap_failed")) {
+      return `${direct} · ${appErr.detail}`;
+    }
     if (direct !== directKey) return direct;
     if (appErr.detail) return appErr.detail;
     return translate(bundle, "errors.generic.body");

@@ -49,6 +49,7 @@
     "popoverFootnote": "Un único dispositivo en línea se conecta automáticamente. Cámbialo en Ajustes."
   },
   "stage": {
+    "tapHint": "Haz clic en la vista previa para tocar la pantalla del teléfono",
     "phonePreview": "Vista previa del teléfono",
     "notConnected": "No conectado",
     "portrait": "Vertical",
@@ -330,6 +331,11 @@
     "replayGuide": "Volver a ver la guía",
     "replayGuideHint": "Repite la animación de partículas y el recorrido interactivo de 3 pasos."
   },
+  "apk": {
+    "drop": "Suelta el APK para instalarlo en {name}",
+    "installing": "Instalando en {name}… Confirma en el dispositivo si se te solicita.",
+    "installed": "APK instalado en {name}."
+  },
   "toast": {
     "sent": "Enviado a tu teléfono",
     "codexImported": "Credenciales de Codex CLI importadas",
@@ -360,6 +366,12 @@
     }
   },
   "errors": {
+    "preview_tap_expired": "El iPhone está listo para el control. Vuelve a hacer clic.",
+    "preview_tap_failed": "No se pudo enviar el toque. Comprueba el dispositivo e inténtalo de nuevo.",
+    "apk_invalid": "Suelta un solo archivo APK a la vez.",
+    "apk_target": "Selecciona un dispositivo Android conectado y vuelve a soltar el APK.",
+    "apk_installing": "Ya se está instalando otro APK.",
+    "apk_install_failed": "No se pudo instalar el APK.",
     "auth_required": "Inicia sesión con ChatGPT primero.",
     "auth_expired": {
       "title": "Sesión de ChatGPT caducada",

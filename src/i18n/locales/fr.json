@@ -49,6 +49,7 @@
     "popoverFootnote": "Un seul appareil en ligne se connecte automatiquement. Modifiable dans les réglages."
   },
   "stage": {
+    "tapHint": "Cliquez sur l’aperçu pour toucher l’écran du téléphone",
     "phonePreview": "Aperçu du téléphone",
     "notConnected": "Non connecté",
     "portrait": "Portrait",
@@ -330,6 +331,11 @@
     "replayGuide": "Revoir le guide de démarrage",
     "replayGuideHint": "Rejouer l’animation de particules et le guide interactif en 3 étapes."
   },
+  "apk": {
+    "drop": "Déposez l’APK pour l’installer sur {name}",
+    "installing": "Installation sur {name}… Confirmez sur l’appareil si nécessaire.",
+    "installed": "APK installé sur {name}."
+  },
   "toast": {
     "sent": "Envoyé à votre téléphone",
     "codexImported": "Identifiants Codex CLI importés",
@@ -360,6 +366,12 @@
     }
   },
   "errors": {
+    "preview_tap_expired": "Le contrôle de l’iPhone est prêt. Cliquez à nouveau.",
+    "preview_tap_failed": "Échec de l’appui. Vérifiez l’appareil, puis réessayez.",
+    "apk_invalid": "Déposez un seul fichier APK à la fois.",
+    "apk_target": "Choisissez un appareil Android connecté, puis déposez à nouveau l’APK.",
+    "apk_installing": "Un autre APK est en cours d’installation.",
+    "apk_install_failed": "Impossible d’installer l’APK.",
     "auth_required": "Connectez-vous d’abord avec ChatGPT.",
     "auth_expired": {
       "title": "Session ChatGPT expirée",

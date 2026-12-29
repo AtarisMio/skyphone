@@ -49,6 +49,7 @@
     "popoverFootnote": "检测到单台在线设备时会自动连接，可在设置中更改。"
   },
   "stage": {
+    "tapHint": "单击预览画面即可点按手机",
     "phonePreview": "手机画面预览",
     "notConnected": "未连接",
     "portrait": "竖屏",
@@ -330,6 +331,11 @@
     "replayGuide": "重新查看新手引导",
     "replayGuideHint": "重播粒子启动动画与 3 步交互式引导。"
   },
+  "apk": {
+    "drop": "松开鼠标，将 APK 安装到 {name}",
+    "installing": "正在安装到 {name}… 如手机弹出提示，请确认安装。",
+    "installed": "APK 已安装到 {name}。"
+  },
   "toast": {
     "sent": "指令已发送到手机",
     "codexImported": "已导入 Codex CLI 凭据",
@@ -360,6 +366,12 @@
     "refresh": "刷新设备"
   },
   "errors": {
+    "preview_tap_expired": "iPhone 控制已就绪，请重新点击。",
+    "preview_tap_failed": "点按失败，请检查设备后重试。",
+    "apk_invalid": "请一次拖入一个 APK 文件。",
+    "apk_target": "请先选中在线的 Android 设备，再拖入 APK。",
+    "apk_installing": "正在安装另一个 APK，请稍候。",
+    "apk_install_failed": "APK 安装失败。",
     "auth_required": "请先使用 ChatGPT 登录。",
     "auth_expired": {
       "title": "ChatGPT 登录已过期",

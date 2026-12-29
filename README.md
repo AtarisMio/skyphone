@@ -8,7 +8,7 @@
 
 **Control Android phones and iPhones by voice or text with ChatGPT Skydive.**
 
-**[iOS on Mac](#ios-simulator-and-device-support)** · Preview a wired iPhone without signing in. Skyphone sets up XCTest controls through Xcode when you start live control.
+**[iOS on Mac](#ios-simulator-and-device-support)** · Preview a wired iPhone without signing in. Skyphone sets up XCTest controls through Xcode when you first click the preview or start live control.
 
 **[🤖 One-Sentence Setup for Computers](#one-sentence-setup)** · **[Download Mac, Windows & Linux builds](#downloads)** · v0.3.1
 
@@ -75,6 +75,10 @@ For Android, connect through USB or wireless ADB with debugging enabled, or choo
 > In the Android and desktop apps, only **ChatGPT Pro Max** users can select **Fastest**. It can use up to about **10×** as much quota as **Default**.
 
 ### Device discovery & local preview · No sign-in required
+
+Click the phone image to tap the same spot on Android or iPhone. This works locally without signing in. A first iPhone click can take time while Xcode starts WebDriverAgent. If prompted, click again once it is ready.
+
+To install an Android app, select the target phone and drag one trusted `.apk` into the window. Check the displayed device name before dropping it. Skyphone uses `adb install -r` to keep existing app data. Approve installation on the phone if prompted.
 
 Discover USB, wireless ADB, and emulator devices and preview the screen locally before signing in — local preview uses no ChatGPT quota. Voice and text control stay locked until you sign in with ChatGPT. Unlike the simulated onboarding demo below, these are real signed-out captures from a local test build (not a cloud session or signed release build).
 
@@ -460,7 +464,7 @@ With Auto-connect enabled, plug in one iPhone or select the intended phone if se
 
 - When WDA stops, Skyphone attempts to restart it and refresh touch coordinates. The desktop reconnects to the same iPhone after a USB replug when Auto-connect is on. A manual stop cancels a pending reconnect.
 - If several signing teams are eligible, set `SKYPHONE_WDA_TEAM` to the intended Team ID. For a self-managed endpoint, set `SKYPHONE_WDA_URL` or pass `--wda-url` to bypass automatic setup. The simulator and WDA video paths still use an external WDA.
-- A local preview or USB `--dry-run` skips signing and installation. Live USB control also works from the CLI.
+- Simply watching the local preview or using USB `--dry-run` skips signing and installation. Clicking the preview starts local XCTest control. Live USB control also works from the CLI.
 
 ```bash
 ./skyphone login
@@ -486,7 +490,7 @@ The fork also reuses the WDA session and screen geometry while orientation is st
 
 ## 📖 Command Reference
 
-Global flags (before or after any subcommand): `--auth-file <path>` (`SKYPHONE_AUTH_FILE`), `--adb <path>` (`SKYPHONE_ADB_OVERRIDE`; falls back to `PATH`, `SKYPHONE_ADB`, then MuMu's bundled `adb`).
+Use `--auth-file <path>` (`SKYPHONE_AUTH_FILE`) or `--adb <path>` (`SKYPHONE_ADB_OVERRIDE`) before or after a subcommand. Skyphone looks for ADB in `PATH`, then `SKYPHONE_ADB`, then on macOS in the configured Android SDK, Android Studio’s default SDK and Homebrew. It tries MuMu’s bundled ADB last.
 
 ### Authentication
 

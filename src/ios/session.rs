@@ -24,11 +24,11 @@ use crate::skydive::events::{
     build_command_results, build_input_text_append, unix_millis_f64, CommandResult, ServerEvent,
 };
 use crate::skydive::handshake::{create_session_with_config, SessionConfig, TargetDevice};
-use crate::skydive::{ActionLogEntry, SessionSummary};
+use crate::skydive::{preview_taps, ActionLogEntry, PreviewTap, SessionSummary};
 
 use super::actions::IosActionExecutor;
 use super::discovery::{infer_scale, png_dimensions, simulator_screenshot_bytes};
-use super::geometry::IosScreenGeometry;
+use super::geometry::{IosCoordMapper, IosScreenGeometry};
 use super::video::{IosFrameSource, IosH264Encoder, IosStreamMetrics};
 use super::wda::WdaClient;
 
@@ -483,6 +483,164 @@ async fn prepare_control(
     ))
 }
 
+/// Signing and starting XCTest can outlive the screen the user clicked.
+#[derive(Debug, thiserror::Error)]
+#[error("iPhone control is ready. Click again.")]
+pub struct PreviewTapExpired;
+
+struct IosInput {
+    executor: IosActionExecutor<SessionTransport>,
+    screen_epoch: u64,
+    changes: futures_util::stream::Peekable<ControlUpdates>,
+    interrupted: bool,
+}
+
+impl IosInput {
+    fn executor(
+        opts: &IosSessionOptions,
+        geometry: &Arc<GeometryTracker>,
+        ready: ReadyControl,
+    ) -> IosActionExecutor<SessionTransport> {
+        let transport = Arc::new(SessionTransport {
+            udid: opts.udid.clone(),
+            is_simulator: opts.is_simulator,
+            wda: ready.wda,
+        });
+        IosActionExecutor::new(&opts.udid, transport, Arc::clone(geometry), ready.screen)
+    }
+
+    async fn connect(
+        opts: &IosSessionOptions,
+        wda: &WdaClient,
+        geometry: &Arc<GeometryTracker>,
+    ) -> Result<Self> {
+        let (ready, changes) = prepare_control(opts, wda, geometry).await?;
+        Ok(Self {
+            screen_epoch: ready.epoch,
+            executor: Self::executor(opts, geometry, ready),
+            changes: changes.peekable(),
+            interrupted: false,
+        })
+    }
+
+    #[cfg(target_os = "macos")]
+    fn restore(&mut self, opts: &IosSessionOptions, ready: ReadyControl) {
+        self.screen_epoch = ready.epoch;
+        self.executor = Self::executor(opts, &self.executor.geometry, ready);
+        self.interrupted = false;
+    }
+
+    async fn tap(&mut self, tap: &PreviewTap, epoch: u64, clicked: Instant) -> Result<()> {
+        anyhow::ensure!(!self.interrupted, "iPhone control is reconnecting");
+        tokio::select! {
+            biased;
+            Some(_) = std::pin::Pin::new(&mut self.changes).peek() => anyhow::bail!("iPhone control changed"),
+            result = self.executor.preview_tap(&mut self.screen_epoch, tap, epoch, clicked) => result,
+        }
+    }
+}
+
+impl IosActionExecutor<SessionTransport> {
+    async fn preview_tap(
+        &mut self,
+        screen_epoch: &mut u64,
+        tap: &PreviewTap,
+        epoch: u64,
+        clicked: Instant,
+    ) -> Result<()> {
+        self.refresh_screen(screen_epoch).await?;
+        self.transport.wda.ensure_session().await?;
+        let snap = self.geometry.load();
+        let (vx, vy) = tap.pixel(snap.video_w, snap.video_h)?;
+        anyhow::ensure!(
+            epoch == snap.rotation_epoch
+                && self.screen.orientation.is_landscape() == (snap.video_w > snap.video_h),
+            "Preview size changed"
+        );
+        anyhow::ensure!(
+            clicked.elapsed() < Duration::from_secs(2),
+            PreviewTapExpired
+        );
+        anyhow::ensure!(!tap.reply.is_closed(), "Click cancelled");
+        // A preview click is already in video coordinates. Never move the cloud cursor.
+        let (x, y) =
+            IosCoordMapper::from_snapshot(self.screen, &snap).video_to_points(vx as f64, vy as f64);
+        self.transport.wda.preview_tap(x, y).await
+    }
+
+    async fn refresh_screen(&mut self, screen_epoch: &mut u64) -> Result<()> {
+        let snap = self.geometry.load();
+        if *screen_epoch != snap.rotation_epoch
+            || self.screen.orientation.is_landscape() != (snap.video_w > snap.video_h)
+        {
+            let t = &self.transport;
+            let screen = probe_screen_geometry(&t.wda, &t.udid, t.is_simulator).await?;
+            self.set_screen(screen);
+            *screen_epoch = snap.rotation_epoch;
+        }
+        Ok(())
+    }
+}
+
+// The enclosing select cancels both initial WDA setup and an in-flight click
+// on Stop, upgrade or USB loss. Telemetry and frames continue while Xcode runs.
+async fn local_taps(
+    opts: &IosSessionOptions,
+    wda: &WdaClient,
+    geometry: &Arc<GeometryTracker>,
+    input: &mut Option<IosInput>,
+) -> std::convert::Infallible {
+    let mut taps = preview_taps(opts.observer.as_deref());
+    loop {
+        tokio::select! {
+            biased;
+            Some(update) = async {
+                match input.as_mut() {
+                    Some(link) => link.changes.next().await,
+                    None => std::future::pending().await,
+                }
+            } => {
+                taps = preview_taps(opts.observer.as_deref());
+                match update {
+                    #[cfg(target_os = "macos")]
+                    Ok(ControlChange::Interrupted) => {
+                        input.as_mut().unwrap().interrupted = true;
+                        if let Some(observer) = &opts.observer {
+                            observer.on_ios_control_progress("status.log.wdaRestoring");
+                        }
+                    }
+                    #[cfg(target_os = "macos")]
+                    Ok(ControlChange::Restored(ready)) => input.as_mut().unwrap().restore(opts, ready),
+                    Err(error) => {
+                        tracing::warn!("Lost preview control: {error}");
+                        *input = None;
+                    }
+                }
+            }
+            tap = taps.recv() => {
+                let Some(tap) = tap else {return std::future::pending().await;};
+                if tap.reply.is_closed() {
+                    continue;
+                }
+                let clicked = Instant::now();
+                let epoch = geometry.load().rotation_epoch;
+                if input.is_none() {
+                    let prepared = IosInput::connect(opts, wda, geometry).await;
+                    match prepared {
+                        Ok(link) => *input = Some(link),
+                        Err(error) => {
+                            let _ = tap.reply.send(Err(error));
+                            continue;
+                        }
+                    }
+                }
+                let result = input.as_mut().unwrap().tap(&tap, epoch, clicked).await;
+                let _ = tap.reply.send(result);
+            }
+        }
+    }
+}
+
 async fn stop_requested(mut stop: Option<tokio::sync::watch::Receiver<bool>>) {
     match stop.as_mut() {
         Some(rx) => {
@@ -514,6 +672,7 @@ async fn run_with_video(
     video: &mut IosPipeline,
     mut control: IosControl,
 ) -> Result<IosSessionSummary> {
+    let mut input: Option<IosInput> = None;
     loop {
         let retry = match control {
             IosControl::Preview(retry) => retry,
@@ -529,22 +688,26 @@ async fn run_with_video(
                         result??;
                         anyhow::bail!("iOS video stream ended");
                     }
-                    result = prepare_control(opts, wda, &video.geometry) => result,
+                    result = async {
+                        match input.take().filter(|i| !i.interrupted) {
+                            Some(link) => Ok(link),
+                            None => IosInput::connect(opts, wda, &video.geometry).await,
+                        }
+                    } => result,
                 };
                 let error = match prepared {
-                    Ok((ready, updates)) => {
-                        match run_ios_bridge(opts, &creds, video, ready, updates).await {
-                            Err(error)
-                                if opts.video == IosVideo::Usb
-                                    && error.is::<crate::skydive::handshake::SkydiveError>() =>
-                            {
-                                error
-                            }
-                            #[cfg(target_os = "macos")]
-                            Err(error) if error.is::<super::SetupError>() => error,
-                            result => return result,
+                    Ok(mut link) => match run_ios_bridge(opts, &creds, video, &mut link).await {
+                        Err(error)
+                            if opts.video == IosVideo::Usb
+                                && error.is::<crate::skydive::handshake::SkydiveError>() =>
+                        {
+                            input = Some(link);
+                            error
                         }
-                    }
+                        #[cfg(target_os = "macos")]
+                        Err(error) if error.is::<super::SetupError>() => error,
+                        result => return result,
+                    },
                     Err(error) if opts.video == IosVideo::Usb => error,
                     Err(error) => return Err(error),
                 };
@@ -560,11 +723,13 @@ async fn run_with_video(
             }
         };
         let outcome = tokio::select! {
+            biased;
             result = &mut video.task => {
                 result??;
                 anyhow::bail!("iOS video stream ended");
             }
             result = wait_for_ios_local_preview(opts, &video.metrics, &video.geometry, retry) => result?,
+            never = local_taps(opts, wda, &video.geometry, &mut input) => match never {},
         };
         match outcome {
             IosPreviewOutcome::Stopped => return Ok(stopped_summary(video).await),
@@ -652,8 +817,7 @@ async fn run_ios_bridge(
     opts: &mut IosSessionOptions,
     creds: &crate::auth::AuthCredentials,
     video: &mut IosPipeline,
-    ready: ReadyControl,
-    updates: ControlUpdates,
+    input: &mut IosInput,
 ) -> Result<IosSessionSummary> {
     let IosPipeline {
         frames,
@@ -662,21 +826,10 @@ async fn run_ios_bridge(
         metrics,
         task,
     } = video;
-    let new_executor = |ready: ReadyControl| {
-        let transport = Arc::new(SessionTransport {
-            udid: opts.udid.clone(),
-            is_simulator: opts.is_simulator,
-            wda: ready.wda,
-        });
-        IosActionExecutor::new(&opts.udid, transport, Arc::clone(geometry), ready.screen)
-    };
-    let mut screen_epoch = ready.epoch;
-    let mut executor = new_executor(ready);
     let sigterm = crate::signal::sigterm_future()
         .await
         .context("failed to install SIGTERM handler")?;
     tokio::pin!(sigterm);
-    let mut changes = std::pin::pin!(updates.peekable());
     let mut stop = std::pin::pin!(stop_requested(opts.stop_rx.clone()));
     let mut voice_rx = opts.voice_rx.clone();
     let mut current_phase = crate::skydive::SessionPhase::Connecting;
@@ -931,6 +1084,7 @@ async fn run_ios_bridge(
             .unwrap_or(Duration::from_secs(365 * 24 * 3600)),
     );
     tokio::pin!(deadline_sleep);
+    let mut taps = preview_taps(opts.observer.as_deref());
     let mut instruction_rx = opts.instruction_rx.take();
     let mut initial_prompt_sent = false;
     let mut telemetry_tick = tokio::time::interval(Duration::from_secs(1));
@@ -1016,7 +1170,8 @@ async fn run_ios_bridge(
                         });
                     }
                 }
-                Some(update) = changes.next() => {
+                Some(update) = input.changes.next() => {
+                    taps = preview_taps(opts.observer.as_deref());
                     // A batch accepted before or during a restart cannot run on
                     // the newly created XCTest session, even when both are ready.
                     control_epoch.fetch_add(1, Ordering::SeqCst);
@@ -1026,6 +1181,7 @@ async fn run_ios_bridge(
                     match update {
                         #[cfg(target_os = "macos")]
                         Ok(ControlChange::Interrupted) => {
+                            input.interrupted = true;
                             _mic = None;
                             voice_active.send_replace(false);
                             set_phase(crate::skydive::SessionPhase::Reconnecting, &mut current_phase);
@@ -1035,12 +1191,24 @@ async fn run_ios_bridge(
                         }
                         #[cfg(target_os = "macos")]
                         Ok(ControlChange::Restored(ready)) => {
-                            screen_epoch = ready.epoch;
-                            executor = new_executor(ready);
+                            input.restore(opts, ready);
                             set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
                         }
                         Err(error) => return Err(error),
                     }
+                }
+                Some(tap) = taps.recv() => {
+                    let result = tokio::select! {
+                        biased;
+                        _ = &mut stop => break 'bridge "stopped".to_owned(),
+                        _ = stop_notify.notified() => break 'bridge "peer_closed".to_owned(),
+                        result = &mut *task => {
+                            result??;
+                            anyhow::bail!("iOS video stream ended");
+                        }
+                        result = input.tap(&tap, geometry.load().rotation_epoch, Instant::now()) => result,
+                    };
+                    let _ = tap.reply.send(result);
                 }
                 maybe_msg = dc_msg_rx.recv() => {
                     let Some((received_epoch, raw)) = maybe_msg else {
@@ -1089,20 +1257,13 @@ async fn run_ios_bridge(
                                     continue;
                                 }
                                 let execute = async {
-                                    let epoch = geometry.load().rotation_epoch;
-                                    if epoch != screen_epoch {
-                                        match probe_screen_geometry(&executor.transport.wda, &opts.udid, opts.is_simulator).await {
-                                            Ok(screen) => {
-                                                executor.set_screen(screen);
-                                                screen_epoch = epoch;
-                                            }
-                                            Err(_) if opts.manage_wda && opts.video == IosVideo::Usb => {
-                                                return Ok(Err("screen_metrics_failed".to_owned()));
-                                            }
-                                            Err(e) => return Err(e),
+                                    if let Err(error) = input.executor.refresh_screen(&mut input.screen_epoch).await {
+                                        if opts.manage_wda && opts.video == IosVideo::Usb {
+                                            return Ok(Err("screen_metrics_failed".to_owned()));
                                         }
+                                        return Err(error);
                                     }
-                                    Ok(executor.execute(&u.command).await)
+                                    Ok(input.executor.execute(&u.command).await)
                                 };
                                 let outcome = tokio::select! {
                                     biased;
@@ -1112,7 +1273,7 @@ async fn run_ios_bridge(
                                         result??;
                                         anyhow::bail!("iOS video stream ended");
                                     }
-                                    Some(_) = changes.as_mut().peek() => Err("device_disconnected".to_owned()),
+                                    Some(_) = std::pin::Pin::new(&mut input.changes).peek() => Err("device_disconnected".to_owned()),
                                     result = execute => result?,
                                 };
                                 let entry = match outcome {
@@ -1161,6 +1322,10 @@ async fn run_ios_bridge(
                                 break 'bridge "computer_stop".to_owned();
                             }
                             if had_updates {
+                                // A click queued during a cloud gesture refers to an older screen.
+                                if let Ok(tap) = taps.try_recv() {
+                                    let _ = tap.reply.send(Err(PreviewTapExpired.into()));
+                                }
                                 set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
                             }
                         }
@@ -1275,6 +1440,163 @@ mod tests {
             self.0.send(tx).unwrap();
             Some(rx)
         }
+    }
+
+    struct TapObserver(mpsc::UnboundedSender<mpsc::Sender<PreviewTap>>);
+
+    impl SessionObserver for TapObserver {
+        fn on_preview_taps(&self, tx: mpsc::Sender<PreviewTap>) {
+            self.0.send(tx).unwrap();
+        }
+    }
+
+    fn click(width: u32, height: u32) -> (PreviewTap, oneshot::Receiver<Result<()>>) {
+        let (reply, response) = oneshot::channel();
+        (
+            PreviewTap {
+                x: 0.5,
+                y: 0.5,
+                width,
+                height,
+                reply,
+            },
+            response,
+        )
+    }
+
+    #[tokio::test]
+    async fn local_click_starts_wda_on_demand_and_maps_rotated_frames_without_login() {
+        use axum::{
+            routing::{get, post},
+            Json, Router,
+        };
+        use serde_json::{json, Value};
+        let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
+        let screen = geometry.clone();
+        let (events, mut requests) = mpsc::unbounded_channel();
+        let (actions, mut touches) = mpsc::unbounded_channel();
+        let router = Router::new()
+            .route(
+                "/session/test/wda/screen",
+                get(move || async move {
+                    events.send(()).unwrap();
+                    Json(json!({"value":{"scale":3,"screenSize":{"width":390,"height":844}}}))
+                }),
+            )
+            .route(
+                "/session/test/orientation",
+                get(move || async move {
+                    let orientation = if screen.load().video_w == 480 {
+                        "PORTRAIT"
+                    } else {
+                        "LANDSCAPE"
+                    };
+                    Json(json!({"value":orientation}))
+                }),
+            )
+            .route(
+                "/session/test/actions",
+                post(move |Json(body): Json<Value>| async move {
+                    actions.send(body).unwrap();
+                    Json(json!({"value":null}))
+                }),
+            );
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let wda = WdaClient::new(format!("http://{}", server.local_addr().unwrap()), None)
+            .with_session_id("test");
+        let server = tokio::spawn(async move {
+            axum::serve(server, router).await.unwrap();
+        });
+        let (buttons, mut input) = mpsc::unbounded_channel();
+        let (stop, stop_rx) = watch::channel(false);
+        let mut opts = IosSessionOptions {
+            video: IosVideo::Usb,
+            manage_wda: false,
+            observer: Some(Arc::new(TapObserver(buttons))),
+            stop_rx: Some(stop_rx),
+            ..IosSessionOptions::for_device("usb-test", false, PathBuf::new(), "http://127.0.0.1:0")
+        };
+        let mut video = IosPipeline {
+            frames: broadcast::Sender::new(4),
+            keyframe_requested: Arc::new(AtomicBool::new(false)),
+            geometry: geometry.clone(),
+            metrics: Arc::new(Mutex::new(IosStreamMetrics::default())),
+            task: tokio::spawn(std::future::pending()),
+        };
+        let (_retry, retry) = oneshot::channel();
+        let session = run_with_video(&mut opts, &wda, &mut video, IosControl::Preview(retry));
+        let user = async {
+            let tx = input.recv().await.unwrap();
+            assert!(requests.try_recv().is_err());
+            for _ in 0..2 {
+                let (tap, done) = click(480, 1056);
+                tx.send(tap).await.unwrap();
+                done.await.unwrap().unwrap();
+                assert_eq!(
+                    touches.recv().await.unwrap(),
+                    super::super::build_wda_tap_actions(195, 422)
+                );
+            }
+            requests.try_recv().unwrap();
+            assert!(
+                requests.try_recv().is_err(),
+                "reuse measured WDA on the next click"
+            );
+            geometry.update_video_size(1056, 480);
+            let (stale, done) = click(480, 1056);
+            tx.send(stale).await.unwrap();
+            assert!(done.await.unwrap().is_err());
+            assert!(touches.try_recv().is_err());
+            let (landscape, done) = click(1056, 480);
+            tx.send(landscape).await.unwrap();
+            done.await.unwrap().unwrap();
+            assert_eq!(
+                touches.recv().await.unwrap(),
+                super::super::build_wda_tap_actions(422, 195)
+            );
+            requests.try_recv().unwrap();
+            assert!(requests.try_recv().is_err());
+            stop.send(true).unwrap();
+        };
+        let (summary, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+            tokio::join!(session, user)
+        })
+        .await
+        .unwrap();
+        server.abort();
+        assert_eq!(summary.unwrap().base.session_id, None);
+    }
+
+    #[tokio::test]
+    async fn expired_or_cancelled_click_is_rejected_before_post() {
+        let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
+        let opts = IosSessionOptions::for_device("test", false, PathBuf::new(), "");
+        let ready = ReadyControl {
+            wda: WdaClient::new("http://127.0.0.1:0", None).with_session_id("test"),
+            screen: IosScreenGeometry::portrait(1170, 2532, 3.0),
+            epoch: 0,
+        };
+        let mut input = IosInput {
+            executor: IosInput::executor(&opts, &geometry, ready),
+            screen_epoch: 0,
+            changes: futures_util::stream::pending().boxed().peekable(),
+            interrupted: false,
+        };
+        let (tap, rx) = click(480, 1056);
+        let err = input
+            .tap(&tap, 0, Instant::now() - Duration::from_secs(3))
+            .await
+            .unwrap_err();
+        assert!(err.is::<PreviewTapExpired>());
+        drop(rx);
+        assert_eq!(
+            input
+                .tap(&tap, 0, Instant::now())
+                .await
+                .unwrap_err()
+                .to_string(),
+            "Click cancelled"
+        );
     }
 
     #[tokio::test]

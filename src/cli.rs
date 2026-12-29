@@ -15,7 +15,7 @@ pub struct Cli {
     #[arg(long, global = true, env = "SKYPHONE_AUTH_FILE")]
     pub auth_file: Option<PathBuf>,
 
-    /// Path to adb executable (falls back to PATH, SKYPHONE_ADB, then MuMu tools)
+    /// Path to adb executable (fallbacks include PATH, SKYPHONE_ADB, Mac SDK/Homebrew and MuMu)
     #[arg(long, global = true, env = "SKYPHONE_ADB_OVERRIDE")]
     pub adb: Option<PathBuf>,
 

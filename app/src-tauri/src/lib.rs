@@ -1,3 +1,4 @@
+mod apk;
 mod config;
 mod devices;
 mod error;
@@ -95,6 +96,28 @@ fn localize_action(
 #[tauri::command]
 fn subscribe_frames(channel: tauri::ipc::Channel, ctrl: tauri::State<'_, Arc<AppController>>) {
     Arc::clone(&ctrl).subscribe_frames(channel);
+}
+
+#[tauri::command]
+async fn preview_tap(
+    device_id: String,
+    x: f64,
+    y: f64,
+    width: u32,
+    height: u32,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<(), AppError> {
+    ctrl.preview_tap(&device_id, x, y, width, height).await
+}
+
+#[tauri::command]
+async fn install_apk(
+    device_id: String,
+    path: std::path::PathBuf,
+    drop: tauri::State<'_, apk::ApkDrop>,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<(), AppError> {
+    drop.install(&ctrl.snapshot(), &device_id, &path).await
 }
 
 #[tauri::command]
@@ -200,6 +223,7 @@ pub(crate) fn quit_app(app: &AppHandle<Wry>, ctrl: &Arc<AppController>) {
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(apk::ApkDrop::default())
         .invoke_handler(tauri::generate_handler![
             get_state,
             get_i18n,
@@ -209,6 +233,8 @@ pub fn run() {
             fit_preview_frame,
             localize_action,
             subscribe_frames,
+            preview_tap,
+            install_apk,
             start_oauth,
             cancel_oauth,
             import_codex,
@@ -230,6 +256,13 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                if let Some(ctrl) = window.try_state::<Arc<AppController>>() {
+                    window
+                        .state::<apk::ApkDrop>()
+                        .record(&ctrl.snapshot(), paths);
+                }
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if SHUTTING_DOWN.load(Ordering::SeqCst) {
                     return;

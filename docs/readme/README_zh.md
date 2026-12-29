@@ -76,6 +76,10 @@
 
 ### 设备发现与免登录本地预览
 
+用鼠标左键点击 Android 或 iPhone 的预览画面，就能点按手机上的对应位置。未登录时也能在本地操作。首次点击 iPhone 画面时，Xcode 可能需要一些时间启动 WebDriverAgent。若提示控制已就绪，请再点一次。
+
+要安装 Android 应用，先选中目标手机，再把一个可信的 `.apk` 文件拖进窗口。确认显示的设备名后松开鼠标。Skyphone 通过 `adb install -r` 安装，更新时保留原有应用数据。若手机提示确认，请在手机上操作。
+
 无需登录即可发现 USB、无线 ADB 与模拟器设备并在本地预览画面，且不消耗 ChatGPT 账号额度。语音与文字操控需登录 ChatGPT 后才会解锁。与下方的模拟新手引导不同，以下为本地测试版本的真实免登录界面实拍（非云端会话，也非最终签名发布版）。
 
 <div align="center">
@@ -477,7 +481,7 @@ CLI 默认也会自动配置。如果本机有多个符合条件的团队，可�
 
 ## 📖 命令参考
 
-全局参数（放在任意子命令前后均可）：`--auth-file <path>`（对应 `SKYPHONE_AUTH_FILE`）、`--adb <path>`（对应 `SKYPHONE_ADB_OVERRIDE`；未指定时依次查找 `PATH`、`SKYPHONE_ADB`、MuMu 自带 `adb`）。
+全局参数（放在任意子命令前后均可）：`--auth-file <path>`（对应 `SKYPHONE_AUTH_FILE`）、`--adb <path>`（对应 `SKYPHONE_ADB_OVERRIDE`；未指定时会先查找 `PATH` 和 `SKYPHONE_ADB`。macOS 还会检查配置的 Android SDK、Android Studio 默认目录和 Homebrew，最后查找 MuMu 自带的 `adb`）。
 
 ### 账号认证
 

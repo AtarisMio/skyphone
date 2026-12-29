@@ -49,6 +49,7 @@
     "popoverFootnote": "オンラインのデバイスが 1 台の場合は自動接続します。設定で変更できます。"
   },
   "stage": {
+    "tapHint": "プレビューをクリックすると端末をタップできます",
     "phonePreview": "スマホ画面プレビュー",
     "notConnected": "未接続",
     "portrait": "縦向き",
@@ -330,6 +331,11 @@
     "replayGuide": "オンボーディングを再表示",
     "replayGuideHint": "パーティクル演出と3ステップのガイドをもう一度再生します。"
   },
+  "apk": {
+    "drop": "ドロップして {name} に APK をインストール",
+    "installing": "{name} にインストール中… 端末に確認画面が表示されたら許可してください。",
+    "installed": "{name} に APK をインストールしました。"
+  },
   "toast": {
     "sent": "スマホに送信しました",
     "codexImported": "Codex CLI の認証情報を読み込みました",
@@ -360,6 +366,12 @@
     "refresh": "再読み込み"
   },
   "errors": {
+    "preview_tap_expired": "iPhone の操作が可能になりました。もう一度クリックしてください。",
+    "preview_tap_failed": "タップできませんでした。端末を確認して再試行してください。",
+    "apk_invalid": "APK ファイルを 1 つずつドロップしてください。",
+    "apk_target": "オンラインの Android 端末を選んでから、もう一度 APK をドロップしてください。",
+    "apk_installing": "別の APK をインストール中です。",
+    "apk_install_failed": "APK をインストールできませんでした。",
     "auth_required": "先に ChatGPT でサインインしてください。",
     "auth_expired": {
       "title": "ChatGPT セッションが期限切れです",

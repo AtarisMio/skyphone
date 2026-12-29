@@ -80,7 +80,7 @@ impl Adb {
         &self.path
     }
 
-    /// Resolves adb: explicit flag -> PATH -> SKYPHONE_ADB -> MuMu bundled adb.
+    /// Keep explicit overrides and PATH ahead of platform defaults and MuMu.
     pub fn discover(explicit: Option<&Path>) -> Result<Self> {
         if let Some(p) = explicit {
             if is_executable_file(p) {
@@ -97,12 +97,16 @@ impl Adb {
                 return Ok(Self::new(p));
             }
         }
+        #[cfg(target_os = "macos")]
+        if let Some(path) = macos_adb() {
+            return Ok(Self::new(path));
+        }
         let mumu = Path::new(MUMU_ADB_PATH);
         if is_executable_file(mumu) {
             return Ok(Self::new(mumu.to_path_buf()));
         }
         bail!(
-            "adb not found in PATH, SKYPHONE_ADB, or MuMu tools ({MUMU_ADB_PATH}). \
+            "adb not found in PATH, SKYPHONE_ADB or the standard installation locations. \
              Install Android platform-tools or set SKYPHONE_ADB."
         )
     }
@@ -545,7 +549,29 @@ pub fn active_display_id(displays: &[DisplayInfo]) -> Option<u32> {
 }
 
 fn is_executable_file(p: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        p.metadata()
+            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
     p.is_file()
+}
+
+// Finder launches do not inherit the user's interactive shell PATH.
+#[cfg(target_os = "macos")]
+fn macos_adb() -> Option<PathBuf> {
+    let sdk_roots = ["ANDROID_HOME", "ANDROID_SDK_ROOT"]
+        .into_iter()
+        .filter_map(env::var_os)
+        .map(PathBuf::from)
+        .chain(env::home_dir().map(|home| home.join("Library/Android/sdk")));
+    sdk_roots
+        .filter(|root| root.is_absolute())
+        .map(|root| root.join("platform-tools/adb"))
+        .chain(["/opt/homebrew/bin/adb", "/usr/local/bin/adb"].map(PathBuf::from))
+        .find(|path| is_executable_file(path))
 }
 
 fn find_in_path(binary: &str) -> Option<PathBuf> {

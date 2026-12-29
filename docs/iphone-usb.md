@@ -46,6 +46,8 @@ UDID='YOUR_UDID'
 2. 给 iPhone 解锁，信任这台 Mac，在 Xcode 中完成配对。在手机「设置 → 隐私与安全性」中打开[开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)，按系统提示重启和确认。首次运行如有信任开发者或 UI 自动化提示，请在手机上确认。
 3. 打开 Skyphone，登录并启用自动连接。只有一台在线设备时自动连接，多台设备同时在线时请选目标 iPhone。在线会话会向云端发送屏幕画面，使用语音时还会发送麦克风音频。只想本地看画面时可保持未登录。
 
+免登录预览也支持鼠标点击。仅查看画面时无需 WDA，第一次点击会按需启动本机的 XCTest 控制。如果准备超过两秒，Skyphone 会提示重新点击，以免在变化后的画面上误触。
+
 Skyphone 先显示 USB 画面，再通过本机 Xcode 构建、签名、安装并启动内置的 WebDriverAgentRunner。程序会优先使用本机已有的签名配置，缺少配置描述文件时允许 Xcode 向 Apple 请求更新。签名私钥留在 Mac 上。首次构建耗时较长，后续复用本机的增量构建缓存。
 
 Mac 通过系统 usbmuxd 将随机的本机回环端口转发到所选设备的 `8100`，无需安装 `iproxy` 或 Appium。手机上已有可用的 WDA 时会直接复用。结束会话时关闭本次转发和由 Skyphone 启动的测试，手机上的开发签名测试程序会保留。

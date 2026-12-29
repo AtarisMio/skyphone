@@ -251,3 +251,43 @@ fn status_and_stop_cli_manage_daemon_pid_directory() {
     let val2: Value = serde_json::from_slice(&after.stdout).unwrap();
     assert_eq!(val2["sessions"].as_array().unwrap().len(), 0);
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn gui_launch_finds_android_sdk_and_respects_existing_overrides() {
+    let tmp = tempfile::tempdir().unwrap();
+    let sdk = tmp.path().join("Android SDK");
+    let sdk_bin = sdk.join("platform-tools");
+    let cli_bin = tmp.path().join("bin");
+    for (dir, name) in [(&sdk_bin, "sdk"), (&cli_bin, "explicit")] {
+        fs::create_dir_all(dir).unwrap();
+        let executable = dir.join("adb");
+        fs::write(
+            &executable,
+            format!("#!/bin/sh\necho {name} > \"$HOME/used\"\necho 'List of devices attached'\n"),
+        )
+        .unwrap();
+        fs::set_permissions(executable, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    for (var, expected) in [(None, "sdk"), (Some("SKYPHONE_ADB"), "explicit")] {
+        let mut cli = Command::new(env!("CARGO_BIN_EXE_skyphone"));
+        cli.env_clear()
+            .env("HOME", tmp.path())
+            .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+            .env("ANDROID_HOME", &sdk)
+            .args(["devices", "--platform", "android", "--json"]);
+        if let Some(key) = var {
+            cli.env(key, cli_bin.join("adb"));
+        }
+        let out = cli.output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            fs::read_to_string(tmp.path().join("used")).unwrap().trim(),
+            expected
+        );
+    }
+}

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { toast } from "sonner";
+import { ApkDrop } from "@/components/apk-drop";
 import { Composer } from "@/components/composer";
 import { NoticeBanner } from "@/components/notice-banner";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
@@ -414,6 +415,7 @@ export function App() {
           />
         )}
 
+        {!showGuide && !settingsOpen && <ApkDrop bridge={bridge} stateRef={stateRef} />}
         <Toaster theme={isDark ? "dark" : "light"} />
       </div>
     </TooltipProvider>

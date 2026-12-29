@@ -828,7 +828,7 @@ pub async fn run_doctor(opts: &DoctorOptions) -> DoctorReport {
                 DoctorCheck::new(
                     "adb",
                     CheckStatus::Fail,
-                    "adb executable not found (checked --adb/SKYPHONE_ADB_OVERRIDE, PATH, SKYPHONE_ADB, and MuMu tools)",
+                    "adb executable not found (check --adb/SKYPHONE_ADB_OVERRIDE, PATH, SKYPHONE_ADB or platform-tools)",
                 )
                 .fix(fix),
             );

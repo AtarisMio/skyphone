@@ -49,6 +49,7 @@
     "popoverFootnote": "A single online device connects automatically. Change this in Settings."
   },
   "stage": {
+    "tapHint": "Click the preview to tap the phone",
     "phonePreview": "Phone preview",
     "notConnected": "Not connected",
     "portrait": "Portrait",
@@ -330,6 +331,11 @@
     "replayGuide": "Replay onboarding guide",
     "replayGuideHint": "Watch the particle intro and 3-step interactive tour again."
   },
+  "apk": {
+    "drop": "Drop to install the APK on {name}",
+    "installing": "Installing on {name}… Confirm on the device if prompted.",
+    "installed": "APK installed on {name}."
+  },
   "toast": {
     "sent": "Sent to your phone",
     "codexImported": "Imported Codex CLI credentials",
@@ -360,6 +366,12 @@
     "refresh": "Refresh"
   },
   "errors": {
+    "preview_tap_expired": "iPhone control is ready. Click again.",
+    "preview_tap_failed": "Tap failed. Check your device and try again.",
+    "apk_invalid": "Drop one APK file at a time.",
+    "apk_target": "Select an online Android device and drop the APK again.",
+    "apk_installing": "An APK is already being installed.",
+    "apk_install_failed": "Couldn’t install the APK.",
     "auth_required": "Sign in with ChatGPT first.",
     "auth_expired": {
       "title": "ChatGPT session expired",

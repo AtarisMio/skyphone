@@ -49,6 +49,7 @@
     "popoverFootnote": "온라인 기기가 한 대이면 자동으로 연결합니다. 설정에서 변경할 수 있습니다."
   },
   "stage": {
+    "tapHint": "미리보기를 클릭하면 휴대폰 화면을 탭합니다",
     "phonePreview": "휴대폰 화면 미리보기",
     "notConnected": "연결 안 됨",
     "portrait": "세로",
@@ -330,6 +331,11 @@
     "replayGuide": "온볼딩 가이드 다시 보기",
     "replayGuideHint": "파티클 인트로 애니메이션과 3단계 대화형 가이드를 다시 재생합니다."
   },
+  "apk": {
+    "drop": "여기에 놓아 {name}에 APK 설치",
+    "installing": "{name}에 설치 중… 기기에 메시지가 표시되면 설치를 확인하세요.",
+    "installed": "{name}에 APK를 설치했습니다."
+  },
   "toast": {
     "sent": "휴대폰으로 전송했습니다",
     "codexImported": "Codex CLI 자격 증명을 가져왔습니다",
@@ -360,6 +366,12 @@
     "refresh": "새로고침"
   },
   "errors": {
+    "preview_tap_expired": "iPhone을 제어할 준비가 됐습니다. 다시 클릭하세요.",
+    "preview_tap_failed": "탭하지 못했습니다. 기기를 확인하고 다시 시도하세요.",
+    "apk_invalid": "한 번에 하나의 APK 파일만 놓으세요.",
+    "apk_target": "온라인 상태의 Android 기기를 선택하고 APK를 다시 놓으세요.",
+    "apk_installing": "다른 APK를 설치하는 중입니다.",
+    "apk_install_failed": "APK를 설치하지 못했습니다.",
     "auth_required": "먼저 ChatGPT로 로그인하세요.",
     "auth_expired": {
       "title": "ChatGPT 세션 만료",

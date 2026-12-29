@@ -231,9 +231,9 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test
 
-      - name: Check local Mac packaging cleanup
+      - name: Check local Mac packaging and preview input
         if: matrix.name == 'macos-arm64'
-        run: node --test app/build-app.test.mjs
+        run: node --test app/build-app.test.mjs app/preview-input.test.mjs
 
       - name: Sign macOS bundles locally before creating the disk image
         if: runner.os == 'macOS'

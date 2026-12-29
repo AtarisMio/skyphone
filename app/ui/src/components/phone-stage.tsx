@@ -1,11 +1,13 @@
 import * as React from "react";
 import { Loader2, Smartphone } from "lucide-react";
+import { toast } from "sonner";
 import { StatusPill } from "@/components/motion/status-pill";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fitPreviewLocal } from "@/lib/bridge";
 import type { SkyphoneBridge } from "@/lib/bridge";
 import type { DesktopState, PreviewLayout } from "@/lib/types";
-import { translate } from "@/lib/i18n";
+import { localizeError, translate } from "@/lib/i18n";
+import { framePoint, tapTarget } from "@/lib/preview-input";
 import { cn } from "@/lib/utils";
 
 interface PhoneStageProps {
@@ -29,6 +31,63 @@ export function PhoneStage({
 }: PhoneStageProps) {
   const { stage } = state.view;
   const boundsRef = React.useRef<HTMLDivElement>(null);
+  const deviceId = tapTarget(state.snapshot, hasFrames);
+  const press = React.useRef<{
+    deviceId: string;
+    pointer: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [pulse, setPulse] = React.useState<{ key: number; left: number; top: number } | null>(null);
+  const [slowTap, setSlowTap] = React.useState<number | null>(null);
+  const waiting = slowTap === pulse?.key;
+
+  React.useEffect(() => {
+    press.current = null;
+    setPulse(null);
+  }, [deviceId]);
+
+  const startTap = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!deviceId || waiting || !event.isPrimary || event.button !== 0 || event.ctrlKey) return;
+    const canvas = event.currentTarget;
+    const { width, height } = canvas;
+    const { clientX: x, clientY: y } = event;
+    if (!framePoint(canvas.getBoundingClientRect(), width, height, x, y)) return;
+    press.current = { deviceId, pointer: event.pointerId, x, y, width, height };
+  };
+
+  const cancelDrag = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const start = press.current;
+    if (start?.pointer === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) {
+      press.current = null;
+    }
+  };
+
+  const finishTap = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    cancelDrag(event);
+    const start = press.current;
+    if (start?.pointer !== event.pointerId) return;
+    press.current = null;
+    const canvas = event.currentTarget;
+    if (deviceId !== start.deviceId || event.button !== 0) return;
+    if (canvas.width !== start.width || canvas.height !== start.height) return;
+    const rect = canvas.getBoundingClientRect();
+    const point = framePoint(rect, canvas.width, canvas.height, event.clientX, event.clientY);
+    if (!point) return;
+    const key = event.timeStamp;
+    setPulse({ key, left: event.clientX - rect.left, top: event.clientY - rect.top });
+    const timer = window.setTimeout(() => setSlowTap(key), 500);
+    void bridge.invoke<void>("preview_tap", { deviceId, ...point }).catch((error) => {
+      const notify = error?.code === "preview_tap_expired" ? toast.info : toast.error;
+      notify(localizeError(error, state.i18n));
+    }).finally(() => {
+      window.clearTimeout(timer);
+      setSlowTap((current) => current === key ? null : current);
+    });
+  };
+
   const [localLayout, setLocalLayout] = React.useState<PreviewLayout>(() =>
     fitPreviewLocal(480, 560, 480, 1056),
   );
@@ -133,9 +192,16 @@ export function PhoneStage({
               <canvas
                 ref={canvasRef}
                 id="screen-canvas"
+                title={deviceId ? translate(state.i18n, "stage.tapHint") : undefined}
+                onPointerDown={startTap}
+                onPointerMove={cancelDrag}
+                onPointerUp={finishTap}
+                onPointerLeave={() => { press.current = null; }}
+                onPointerCancel={() => { press.current = null; }}
                 className={cn(
                   "absolute inset-0 h-full w-full object-contain transition-opacity duration-200",
                   hasFrames ? "block" : "hidden",
+                  deviceId && (waiting ? "cursor-wait" : "cursor-pointer"),
                   stage.show_reconnecting && "opacity-50 grayscale",
                 )}
               />
@@ -180,6 +246,23 @@ export function PhoneStage({
                   <Loader2 className="h-3 w-3 animate-spin text-zinc-300" />
                   <span>{translate(state.i18n, "stage.reconnecting")}</span>
                 </div>
+              )}
+
+              {pulse && (
+                <span
+                  key={`local-${pulse.key}`}
+                  aria-hidden="true"
+                  style={{ left: pulse.left, top: pulse.top }}
+                  className="pointer-events-none absolute z-10"
+                >
+                  {waiting ? (
+                    <span className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/65 p-1.5 text-white">
+                      <Loader2 className="size-4 animate-spin" />
+                    </span>
+                  ) : (
+                    <span className="tap-ripple absolute h-6 w-6 rounded-full border-2 border-white/90 bg-sky-500/40 shadow" />
+                  )}
+                </span>
               )}
 
               {tapPulse > 0 && (

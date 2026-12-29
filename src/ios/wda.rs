@@ -177,16 +177,27 @@ impl WdaClient {
     }
 
     async fn session_get(&self, path: &str) -> Result<Value> {
-        self.session_request(path, None).await
+        self.session_request(path, None, true).await
     }
 
     async fn session_post(&self, path: &str, body: &Value) -> Result<Value> {
-        self.session_request(path, Some(body)).await
+        self.session_request(path, Some(body), true).await
     }
 
-    async fn session_request(&self, path: &str, body: Option<&Value>) -> Result<Value> {
+    /// Never transfer mouse coordinates to a replacement XCTest session.
+    pub(super) async fn preview_tap(&self, x: u32, y: u32) -> Result<()> {
+        let body = super::actions::build_wda_tap_actions(x, y);
+        self.session_request("/actions", Some(&body), false).await?;
+        Ok(())
+    }
+
+    async fn session_request(
+        &self,
+        path: &str,
+        body: Option<&Value>,
+        mut retry_invalid: bool,
+    ) -> Result<Value> {
         let client = self.http().await?;
-        let mut retried = false;
         loop {
             let sid = self.ensure_session().await?;
             let url = format!("{}/session/{sid}{path}", self.base_url);
@@ -202,10 +213,10 @@ impl WdaClient {
                     if cached.as_deref() == Some(sid.as_str()) {
                         *cached = None;
                     }
-                    if retried {
+                    if !retry_invalid {
                         return Err(err);
                     }
-                    retried = true;
+                    retry_invalid = false;
                 }
                 result => return result,
             }
@@ -491,6 +502,18 @@ mod tests {
     async fn cached_action_sends_only_one_request() {
         let (wda, calls) = mock_wda(|_| (StatusCode::OK, Value::Null)).await;
         wda.perform_actions(json!({"actions": []})).await.unwrap();
+        assert_eq!(*calls.lock().await, ["POST /session/old/actions"]);
+    }
+
+    #[tokio::test]
+    async fn preview_tap_does_not_restart_an_expired_session_or_replay() {
+        let (wda, calls) =
+            mock_wda(|_| (StatusCode::NOT_FOUND, json!({"error":"invalid session id"}))).await;
+        assert!(wda
+            .preview_tap(123, 456)
+            .await
+            .unwrap_err()
+            .is::<InvalidSession>());
         assert_eq!(*calls.lock().await, ["POST /session/old/actions"]);
     }
 

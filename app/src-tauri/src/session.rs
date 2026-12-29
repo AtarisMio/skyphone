@@ -7,12 +7,13 @@ use skyphone::auth::{
     logout_credentials, skyphone_auth_dir, OAuthConfig,
 };
 use skyphone::cli::{MicSource, SpeedTier};
+use skyphone::geometry::{GeometrySnapshot, GeometryTracker};
 use skyphone::i18n::LocaleBundle;
 use skyphone::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use skyphone::scrcpy::{ensure_server_binary, ScrcpyConfig, VideoCodec};
 use skyphone::skydive::{
-    run_local_preview, run_session, ActionLogEntry, EncodedVideoFrame, SessionObserver,
-    SessionOptions, SessionPhase, SessionTelemetry,
+    preview_taps, run_local_preview, run_session, ActionLogEntry, EncodedVideoFrame, PreviewTap,
+    SessionObserver, SessionOptions, SessionPhase, SessionTelemetry,
 };
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{mpsc, watch};
@@ -28,10 +29,41 @@ use crate::view::DesktopState;
 pub const STATE_EVENT: &str = "skyphone://state";
 
 struct SessionHandle {
+    input: Arc<Mutex<PreviewInput>>,
     stop_tx: watch::Sender<bool>,
     instruction_tx: mpsc::UnboundedSender<String>,
     voice_tx: watch::Sender<bool>,
     join: tauri::async_runtime::JoinHandle<()>,
+}
+
+/// Shared only by one session's decoder, input receiver and command handler.
+#[derive(Default)]
+struct PreviewInput {
+    frame: Option<(u32, u32)>,
+    taps: Option<mpsc::Sender<PreviewTap>>,
+}
+
+impl PreviewInput {
+    fn send(&self, snapshot: &AppSnapshot, device: &str, tap: PreviewTap) -> Result<(), AppError> {
+        if !matches!(
+            snapshot.phase,
+            AppPhase::PreviewOnly | AppPhase::Streaming | AppPhase::Controlling
+        ) || !snapshot
+            .active_device
+            .as_ref()
+            .is_some_and(|d| d.id == device && d.is_online())
+            || self.frame != Some((tap.width, tap.height))
+            || !(0.0..1.0).contains(&tap.x)
+            || !(0.0..1.0).contains(&tap.y)
+        {
+            return Err(AppError::new("preview_tap_failed"));
+        }
+        self.taps
+            .as_ref()
+            .ok_or_else(|| AppError::new("not_connected"))?
+            .try_send(tap)
+            .map_err(|_| AppError::new("preview_tap_failed"))
+    }
 }
 
 struct PreviewRetry {
@@ -42,6 +74,7 @@ struct PreviewRetry {
 }
 
 pub struct AppController {
+    tapping: tokio::sync::Mutex<()>,
     core: Mutex<AppCore>,
     transition: tokio::sync::Mutex<()>,
     session: tokio::sync::Mutex<Option<SessionHandle>>,
@@ -59,6 +92,7 @@ impl AppController {
         let core = AppCore::new(auth_file);
         let initial = core.desktop_state();
         let controller = Arc::new(Self {
+            tapping: tokio::sync::Mutex::new(()),
             core: Mutex::new(core),
             transition: tokio::sync::Mutex::new(()),
             session: tokio::sync::Mutex::new(None),
@@ -368,6 +402,8 @@ impl AppController {
         let (stop_tx, stop_rx) = watch::channel(false);
         let (instruction_tx, instruction_rx) = mpsc::unbounded_channel();
         let (voice_tx, _) = watch::channel(false);
+        let input = Arc::new(Mutex::new(PreviewInput::default()));
+        let task_input = Arc::clone(&input);
         let task_voice = voice_tx.clone();
         let ctrl = Arc::clone(self);
         let dev_for_task = device.clone();
@@ -377,7 +413,14 @@ impl AppController {
         }
         let join = tauri::async_runtime::spawn(async move {
             let err = ctrl
-                .run_session_task(dev_for_task, instruction_rx, stop_rx, task_voice, grant)
+                .run_session_task(
+                    dev_for_task,
+                    instruction_rx,
+                    stop_rx,
+                    task_voice,
+                    grant,
+                    task_input,
+                )
                 .await
                 .err()
                 .map(|e| {
@@ -391,6 +434,7 @@ impl AppController {
             }
         });
         *session = Some(SessionHandle {
+            input,
             stop_tx,
             instruction_tx,
             voice_tx,
@@ -435,6 +479,7 @@ impl AppController {
         stop_rx: watch::Receiver<bool>,
         voice_tx: watch::Sender<bool>,
         grant: Option<crate::fastest::Grant>,
+        input: Arc<Mutex<PreviewInput>>,
     ) -> anyhow::Result<()> {
         let (auth_file, prefs, signed_in) = {
             let core = self.core.lock().unwrap_or_else(|e| e.into_inner());
@@ -464,7 +509,8 @@ impl AppController {
         let observer = Arc::new(DesktopObserver {
             voice_tx,
             controller: Arc::clone(self),
-            mailbox: self.start_preview_mailbox(),
+            mailbox: self.start_preview_mailbox(Arc::clone(&input)),
+            input,
             grant: Arc::new(Mutex::new(grant)),
             speed,
             url: sd_url.clone(),
@@ -561,21 +607,48 @@ impl AppController {
         opts.instruction_rx = Some(instruction_rx);
         opts.stop_rx = Some(stop_rx);
         opts.voice_rx = Some(voice_rx);
+        let mut taps = preview_taps(Some(observer.as_ref()));
+        let geometry =
+            GeometryTracker::new(GeometrySnapshot::passthrough(device.width, device.height));
+        let (control, current) = watch::channel(None);
+        opts.shared_geometry = Some(Arc::clone(&geometry));
+        opts.shared_control = Some(control);
         opts.observer = Some(observer);
-        if signed_in {
-            run_session(opts).await?;
-        } else {
-            run_local_preview(opts).await?;
+        // The control handle follows scrcpy reconnects. Stop polling input when the stream ends.
+        let session = async {
+            if signed_in {
+                run_session(opts).await
+            } else {
+                run_local_preview(opts).await
+            }
+        };
+        tokio::pin!(session);
+        loop {
+            tokio::select! {
+                biased;
+                result = &mut session => return result.map(|_| ()),
+                Some(tap) = taps.recv() => {
+                    if tap.reply.is_closed() { continue; }
+                    let handle = current.borrow().clone();
+                    let frame = geometry.load();
+                    let result = async {
+                        let (x, y) = tap.pixel(frame.video_w, frame.video_h)?;
+                        let control = handle.ok_or_else(|| anyhow::anyhow!("scrcpy disconnected"))?;
+                        control.tap_pixel(x, y, frame.video_w, frame.video_h).await
+                    }.await;
+                    let _ = tap.reply.send(result);
+                }
+            }
         }
-        Ok(())
     }
 
-    fn start_preview_mailbox(self: &Arc<Self>) -> PreviewMailbox {
+    fn start_preview_mailbox(self: &Arc<Self>, input: Arc<Mutex<PreviewInput>>) -> PreviewMailbox {
         let controller = Arc::downgrade(self);
         let mut last_dims = (0u32, 0u32);
         spawn_preview_worker(move |preview| {
             let dims = (preview.width, preview.height);
             if dims != last_dims {
+                input.lock().unwrap_or_else(|e| e.into_inner()).frame = Some(dims);
                 tracing::debug!("preview stream size: {}x{}", preview.width, preview.height);
                 last_dims = dims;
             }
@@ -589,6 +662,52 @@ impl AppController {
                 let _ = ch.send(tauri::ipc::InvokeResponseBody::Raw(preview.jpeg));
             }
         })
+    }
+
+    pub async fn preview_tap(
+        &self,
+        device: &str,
+        x: f64,
+        y: f64,
+        width: u32,
+        height: u32,
+    ) -> Result<(), AppError> {
+        let failed = || AppError::new("preview_tap_failed");
+        let _busy = self.tapping.try_lock().map_err(|_| failed())?;
+        let (reply, result) = tokio::sync::oneshot::channel();
+        {
+            let guard = self.session.lock().await;
+            let handle = guard
+                .as_ref()
+                .ok_or_else(|| AppError::new("not_connected"))?;
+            let input = handle.input.lock().unwrap_or_else(|e| e.into_inner());
+            input.send(
+                &self.snapshot(),
+                device,
+                PreviewTap {
+                    x,
+                    y,
+                    width,
+                    height,
+                    reply,
+                },
+            )?;
+        }
+        // First use of XCTest can involve building and signing WDA.
+        tokio::time::timeout(Duration::from_secs(120), result)
+            .await
+            .map_err(|_| failed())?
+            .map_err(|_| AppError::new("preview_ended"))?
+            .map_err(|err| {
+                #[cfg(target_os = "macos")]
+                if err.is::<skyphone::ios::session::PreviewTapExpired>() {
+                    return AppError::new("preview_tap_expired");
+                } else if err.is::<skyphone::ios::SetupError>() {
+                    return ios_control_error(&err);
+                }
+                tracing::warn!("preview tap failed: {err}");
+                failed()
+            })
     }
 
     pub async fn send_instruction(&self, text: String) -> Result<(), AppError> {
@@ -744,6 +863,7 @@ impl AppController {
 }
 
 struct DesktopObserver {
+    input: Arc<Mutex<PreviewInput>>,
     voice_tx: watch::Sender<bool>,
     controller: Arc<AppController>,
     mailbox: PreviewMailbox,
@@ -771,6 +891,10 @@ impl DesktopObserver {
 
 #[async_trait::async_trait]
 impl SessionObserver for DesktopObserver {
+    fn on_preview_taps(&self, tx: mpsc::Sender<PreviewTap>) {
+        self.input.lock().unwrap_or_else(|e| e.into_inner()).taps = Some(tx);
+    }
+
     async fn authorize_model(
         &self,
         url: &str,
@@ -821,15 +945,7 @@ impl SessionObserver for DesktopObserver {
         &self,
         error: &anyhow::Error,
     ) -> Option<tokio::sync::oneshot::Receiver<()>> {
-        use skyphone::ios::SetupError;
-        let error = match error.downcast_ref::<SetupError>() {
-            Some(SetupError::Setup) => AppError::new("wda_setup"),
-            Some(SetupError::Signing) => AppError::new("wda_signing"),
-            Some(SetupError::Team(teams)) => AppError::new("wda_team").with_param("teams", teams),
-            Some(SetupError::Launch) => AppError::new("wda_launch"),
-            Some(SetupError::Busy) => AppError::new("wda_busy"),
-            None => AppError::new("wda_unreachable"),
-        };
+        let error = ios_control_error(error);
         self.voice_tx.send_replace(false);
         let rx = self.register_retry();
         self.controller.update(|core| core.preview_only(error));
@@ -900,6 +1016,19 @@ impl SessionObserver for DesktopObserver {
 
     fn on_action(&self, action: &ActionLogEntry) {
         self.controller.update(|core| core.on_action(action));
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn ios_control_error(error: &anyhow::Error) -> AppError {
+    use skyphone::ios::SetupError;
+    match error.downcast_ref::<SetupError>() {
+        Some(SetupError::Setup) => AppError::new("wda_setup"),
+        Some(SetupError::Signing) => AppError::new("wda_signing"),
+        Some(SetupError::Team(teams)) => AppError::new("wda_team").with_param("teams", teams),
+        Some(SetupError::Launch) => AppError::new("wda_launch"),
+        Some(SetupError::Busy) => AppError::new("wda_busy"),
+        None => AppError::new("wda_unreachable"),
     }
 }
 
@@ -1035,6 +1164,45 @@ mod tests {
             height: 1056,
             status: "online".to_owned(),
             connection: "emulator".to_owned(),
+        }
+    }
+
+    #[test]
+    fn mouse_input_requires_a_frame_in_the_same_active_session() {
+        let (tx, mut rx) = mpsc::channel(1);
+        let mut input = PreviewInput {
+            frame: None,
+            taps: Some(tx),
+        };
+        let mut snapshot = AppSnapshot {
+            phase: AppPhase::PreviewOnly,
+            active_device: Some(emulator_device()),
+            ..Default::default()
+        };
+        let tap = || PreviewTap {
+            x: 0.6,
+            y: 0.3,
+            width: 480,
+            height: 1056,
+            reply: tokio::sync::oneshot::channel().0,
+        };
+        let id = "emulator-5590";
+        assert!(input.send(&snapshot, id, tap()).is_err());
+        input.frame = Some((1056, 480));
+        assert!(input.send(&snapshot, id, tap()).is_err());
+        input.frame = Some((480, 1056));
+        assert!(input.send(&snapshot, "other", tap()).is_err());
+        snapshot.phase = AppPhase::Reconnecting;
+        assert!(input.send(&snapshot, id, tap()).is_err());
+        assert!(rx.try_recv().is_err());
+        for phase in [
+            AppPhase::PreviewOnly,
+            AppPhase::Streaming,
+            AppPhase::Controlling,
+        ] {
+            snapshot.phase = phase;
+            input.send(&snapshot, id, tap()).unwrap();
+            assert_eq!(rx.try_recv().unwrap().pixel(480, 1056).unwrap(), (288, 316));
         }
     }
 

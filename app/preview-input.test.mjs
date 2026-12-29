@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { apkDropError, apkTarget, framePoint, tapTarget } from "./ui/src/lib/preview-input.ts";
+
+const rect = { left: 15, top: 32, width: 300, height: 300 };
+
+test("portrait taps use frame pixels and exclude both side bars", () => {
+  const point = (x, y) => framePoint(rect, 480, 960, x, y);
+  assert.deepEqual(point(165, 182), { x: 0.5, y: 0.5, width: 480, height: 960 });
+  assert.deepEqual(point(90, 32), { x: 0, y: 0, width: 480, height: 960 });
+  assert.equal(point(89, 32), null);
+  assert.equal(point(240, 32), null);
+  assert.equal(point(90, 332), null);
+});
+
+test("landscape taps account for letterboxing, offsets and fractional CSS pixels", () => {
+  const point = (x, y) => framePoint(rect, 1920, 960, x, y);
+  assert.deepEqual(point(90, 219.5), { x: 0.25, y: 0.75, width: 1920, height: 960 });
+  assert.equal(point(165, 106), null);
+  assert.equal(point(165, 257), null);
+  assert.equal(point(NaN, 182), null);
+});
+
+const android = { id: "phone", platform: "android", status: "online" };
+const ios = { id: "ios", platform: "ios", status: "online" };
+const snapshot = {
+  phase: "preview_only",
+  devices: [android, ios],
+  active_device: ios,
+  selected_device: android.id,
+};
+
+test("taps require a frame and use the live preview, even when signed out", () => {
+  assert.equal(tapTarget(snapshot, true), ios.id);
+  assert.equal(tapTarget({ ...snapshot, phase: "streaming", active_device: android }, true), android.id);
+  assert.equal(tapTarget(snapshot, false), null);
+  assert.equal(tapTarget({ ...snapshot, active_device: null }, true), null);
+  for (const phase of ["connecting", "reconnecting", "idle", "error"]) {
+    assert.equal(tapTarget({ ...snapshot, phase }, true), null);
+  }
+});
+
+test("APK installs require the same selected, online Android throughout the drag", () => {
+  const idle = { ...snapshot, active_device: null };
+  assert.equal(apkTarget(snapshot), undefined);
+  assert.equal(apkTarget(idle), android);
+  assert.equal(apkTarget({ ...idle, selected_device: null }), undefined);
+  assert.equal(apkTarget({ ...idle, devices: [{ ...android, status: "unauthorized" }] }), undefined);
+  assert.equal(apkDropError(["/tmp/a b.APK"], android.id, android.id, false), null);
+  assert.equal(apkDropError(["a.apk"], "b", android.id, false), "errors.apk_target");
+  assert.equal(apkDropError(["a.apk"], undefined, undefined, false), "errors.apk_target");
+  assert.equal(apkDropError(["a.apk"], android.id, android.id, true), "errors.apk_installing");
+  for (const paths of [[], ["a.apk.zip"], ["a.apk", "b.apk"]]) {
+    assert.equal(apkDropError(paths, android.id, android.id, false), "errors.apk_invalid");
+  }
+});

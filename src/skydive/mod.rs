@@ -143,9 +143,57 @@ pub struct EncodedVideoFrame {
     pub data: Bytes,
 }
 
+/// One local click, relative to the displayed image (excluding letterboxing).
+#[derive(Debug)]
+pub struct PreviewTap {
+    pub x: f64,
+    pub y: f64,
+    pub width: u32,
+    pub height: u32,
+    pub reply: tokio::sync::oneshot::Sender<Result<()>>,
+}
+
+impl PreviewTap {
+    pub fn pixel(&self, video_w: u32, video_h: u32) -> Result<(u32, u32)> {
+        anyhow::ensure!(
+            (0.0..1.0).contains(&self.x)
+                && (0.0..1.0).contains(&self.y)
+                && video_w > 0
+                && video_h > 0,
+            "Invalid preview coordinates"
+        );
+        // H.264 uses the decoded size. Image previews can be resized by the desktop decoder.
+        let frame = (self.width, self.height);
+        anyhow::ensure!(
+            frame == (video_w, video_h)
+                || frame
+                    == compute_stream_size(
+                        video_w,
+                        video_h,
+                        crate::geometry::DEFAULT_MAX_LONG_EDGE
+                    ),
+            "Preview size changed"
+        );
+        Ok((
+            (self.x * f64::from(video_w)) as u32,
+            (self.y * f64::from(video_h)) as u32,
+        ))
+    }
+}
+
+/// A new preview replaces the previous input channel, so clicks never cross sessions.
+pub fn preview_taps(observer: Option<&dyn SessionObserver>) -> mpsc::Receiver<PreviewTap> {
+    let (tx, rx) = mpsc::channel(1);
+    if let Some(observer) = observer {
+        observer.on_preview_taps(tx);
+    }
+    rx
+}
+
 /// Optional callbacks for embedders (e.g. the Tauri desktop app) without changing CLI behavior.
 #[async_trait::async_trait]
 pub trait SessionObserver: Send + Sync {
+    fn on_preview_taps(&self, _tx: mpsc::Sender<PreviewTap>) {}
     /// Check the actual model and credential pair before each remote handshake, including retries.
     async fn authorize_model(
         &self,
@@ -1054,6 +1102,9 @@ pub async fn run_local_preview(mut opts: SessionOptions) -> Result<SessionSummar
     )
     .await?;
 
+    if let Some(tx) = &opts.shared_control {
+        let _ = tx.send(Some(stream.control.clone()));
+    }
     let creds = loop {
         let Some(retry) = opts
             .observer
@@ -3047,6 +3098,25 @@ mod tests {
     use super::*;
     use crate::cli::SpeedTier;
     use crate::scrcpy::protocol::{FLAG_CODEC_CONFIG, FLAG_KEYFRAME, FLAG_STREAM_META};
+
+    #[test]
+    fn preview_taps_use_displayed_frame_and_reject_stale_rotation() {
+        let (reply, _rx) = tokio::sync::oneshot::channel();
+        let mut tap = PreviewTap {
+            x: 0.5,
+            y: 0.75,
+            width: 480,
+            height: 1056,
+            reply,
+        };
+        assert_eq!(tap.pixel(480, 1056).unwrap(), (240, 792));
+        assert!(tap.pixel(1056, 480).is_err());
+        assert_eq!(tap.pixel(960, 2112).unwrap(), (480, 1584));
+        for x in [1.0, -0.1, f64::NAN, f64::INFINITY] {
+            tap.x = x;
+            assert!(tap.pixel(480, 1056).is_err());
+        }
+    }
 
     #[tokio::test]
     async fn audio_tick_releases_idle_receivers_for_mute_and_reenable() {
