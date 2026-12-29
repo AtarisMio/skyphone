@@ -186,6 +186,15 @@ impl AppSnapshot {
         true
     }
 
+    pub fn disconnected_by_poll(&self) -> Option<&DeviceSummary> {
+        // Enabling QuickTime capture briefly removes the iPhone from usbmuxd
+        // and gives it a new DeviceID. AVFoundation owns disconnect detection
+        // for an open USB screen (including its bounded first-frame wait).
+        self.active_device
+            .as_ref()
+            .filter(|d| d.usb_id.is_none() && !d.is_attached(&self.devices))
+    }
+
     pub fn preview_target(&self) -> Option<&DeviceSummary> {
         self.selected_device
             .as_ref()
@@ -574,7 +583,7 @@ impl AppCore {
         auto_target
     }
 
-    pub fn reconnected_iphone(&self) -> Option<&DeviceSummary> {
+    fn reconnected_iphone(&self) -> Option<&DeviceSummary> {
         let AutoConnect::AwaitIphone(id) = &self.auto_connect else {
             return None;
         };
@@ -582,6 +591,28 @@ impl AppCore {
             .devices
             .iter()
             .find(|d| d.usb_id.is_some() && &d.id == id && d.is_online())
+    }
+
+    // A fresh frame confirms that the stream survived USB re-enumeration.
+    // Without one, keep the previous ID so a fast replug is still detected
+    // when the old capture task exits after the device poll.
+    pub fn confirm_video_connection(&mut self) {
+        let Some(active) = self
+            .snapshot
+            .active_device
+            .as_mut()
+            .filter(|d| d.usb_id.is_some())
+        else {
+            return;
+        };
+        if let Some(phone) = self
+            .snapshot
+            .devices
+            .iter()
+            .find(|d| d.id == active.id && d.usb_id.is_some())
+        {
+            active.usb_id = phone.usb_id;
+        }
     }
 
     pub fn begin_connect(&mut self, device: &DeviceSummary) -> Result<(), AppError> {
@@ -1220,6 +1251,52 @@ mod tests {
     }
 
     #[test]
+    fn opening_quicktime_can_renumber_a_live_iphone_without_a_replug() {
+        let mut core = signed_in_core();
+        let phone = iphone("phone");
+        core.apply_devices(vec![phone.clone()]);
+        core.begin_connect(&phone).unwrap();
+        core.apply_devices(vec![]);
+        assert!(core.snapshot.disconnected_by_poll().is_none());
+        core.confirm_video_connection();
+        let mut current = phone;
+        current.usb_id = Some(11);
+        core.apply_devices(vec![current.clone()]);
+        assert!(core.snapshot.disconnected_by_poll().is_none());
+        core.confirm_video_connection();
+        core.enter_local_preview();
+        assert!(core
+            .snapshot
+            .active_device
+            .as_ref()
+            .unwrap()
+            .is_attached(std::slice::from_ref(&current)));
+        // A later error on this same cable must not start an endless retry.
+        core.on_session_ended(Some(AppError::from_raw("USB capture exited")));
+        assert!(core.apply_devices(vec![current.clone()]).is_none());
+        current.usb_id = Some(12);
+        assert_eq!(core.apply_devices(vec![current]).unwrap().usb_id, Some(12));
+    }
+
+    #[test]
+    fn poll_still_detects_missing_android_and_simulator() {
+        for dev in [
+            sample_device("usb", "Pixel"),
+            DeviceSummary {
+                is_simulator: true,
+                usb_id: None,
+                ..iphone("sim")
+            },
+        ] {
+            let mut core = signed_in_core();
+            core.apply_devices(vec![dev.clone()]);
+            core.begin_connect(&dev).unwrap();
+            core.apply_devices(vec![]);
+            assert_eq!(core.snapshot.disconnected_by_poll().unwrap().id, dev.id);
+        }
+    }
+
+    #[test]
     fn fast_usb_replug_replaces_only_the_previous_connection() {
         let phone = iphone("phone");
         let replugged = DeviceSummary {
@@ -1239,8 +1316,12 @@ mod tests {
                 assert_eq!(target.usb_id, Some(11));
             } else {
                 assert!(core.apply_devices(devices.clone()).is_none());
-                core.on_session_ended(Some(AppError::new("device_disconnected")));
-                assert_eq!(core.reconnected_iphone().unwrap().usb_id, Some(11));
+                assert!(core.snapshot.disconnected_by_poll().is_none());
+                core.on_session_ended(Some(AppError::from_raw("USB capture exited")));
+                assert_eq!(
+                    core.apply_devices(devices.clone()).unwrap().usb_id,
+                    Some(11)
+                );
             }
             core.begin_connect(&replugged).unwrap();
             assert!(core.apply_devices(devices.clone()).is_none());

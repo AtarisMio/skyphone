@@ -457,7 +457,7 @@ cargo build --locked --release --features ios
 ```
 
 - **iOS シミュレータ（検証済み）：** **iPhone 17 シミュレータ（iOS 27.2）** でエンドツーエンドテスト済み — WDA MJPEG キャプチャ → OpenH264 Baseline Annex-B → WebRTC、3 層座標マッピング（`IosCoordMapper`：モデルフレーム → エンコードピクセル → UIKit ポイント）、および `com.apple.Preferences` 内での WDA W3C Actions によるタップ・スクロール。CI では決定論的な mock-WDA + mock-Skydive WebRTC テスト（`tests/ios_simulator.rs`）を実行しています。
-- **iPhone 実機の操作**　デベロッパモードを有効にし、同じ iPhone で署名済みの `WebDriverAgentRunner` を実行します。WDA は XCTest を介してジェスチャを実行します。操作用にポート `8100` を転送し、WDA の MJPEG を使う場合のみ `9100` も転送します。[USB 設定ガイド（中国語）](../iphone-usb.md)
+- **iPhone 実機の操作** iPhone のデベロッパモードを有効にし、Xcode でペアリングと Apple Development 署名の設定を済ませてください。USB 接続で操作を開始すると、Skyphone が WebDriverAgentRunner の署名、インストール、起動、ポート転送を自動で行います。自動接続を有効にすると、ケーブルを挿し直したときに同じ iPhone に再接続します。 [USB 設定ガイド（中国語）](../iphone-usb.md)
 - **iPhone 12（iOS 17.6.1）でのローカル実測**　USB 映像は 29.99 fps でした。24 回のタップで、Mac が指示の処理を開始してから変化が現れた最初の H.264 フレームを取得するまでの中央値は 262 ms でした。クラウド処理と画面描画の時間は含みません。
 
 ---
@@ -500,7 +500,7 @@ cargo build --locked --release --features ios
 ### リアルタイムセッションとサーバー
 
 - **`skyphone run [--device A --device B ...] [--ios] [--ios-video usb|wda] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Android は複数の同時セッションに対応します（USB `4 Mbps @ 24 fps`、ワイヤレス `2 Mbps @ 15 fps`）。`--ios` は WDA 経由で 1 台を操作します（`SKYPHONE_WDA_URL`、既定値 `http://127.0.0.1:8100`）。`--mic computer|phone` で音声マイクを選択します（デフォルト `computer`。`phone` は scrcpy `audio_source=mic` で Android 11+ 端末のマイクを取得し、必要に応じて `mic-voice-communication` / `mic-voice-recognition` へフォールバック。`--phone-audio` と排他、`--ios` では未対応）。
+  - Android は複数の同時セッションに対応します（USB `4 Mbps @ 24 fps`、ワイヤレス `2 Mbps @ 15 fps`）。`--ios` は WDA 経由で 1 台を操作します（Mac の USB 接続では自動設定、外部接続先の指定は `SKYPHONE_WDA_URL`）。`--mic computer|phone` で音声マイクを選択します（デフォルト `computer`。`phone` は scrcpy `audio_source=mic` で Android 11+ 端末のマイクを取得し、必要に応じて `mic-voice-communication` / `mic-voice-recognition` へフォールバック。`--phone-audio` と排他、`--ios` では未対応）。
   - `--ios-video usb|wda` は `--ios` と併用し、`SKYPHONE_IOS_VIDEO` より優先されます。Mac に有線接続した iPhone でローカル WDA の既定設定を使う場合は USB（30 fps）、シミュレータ、リモート WDA、カスタム MJPEG URL の場合は WDA（15 fps）が既定です。目標ビットレートはどちらも 2 Mbps です。
   - **コーデックとフォールバック：** Skydive（`/realtime/sd`）は現在 **H.264 のみ**をネゴシエートします。`--video-codec h265` は `--dry-run` または SDP アンサーで H.265 をネゴシエートするエンドポイント向けです。H.264 が停滞した場合、自動フォールバックはリモート SDP が H.265 をネゴシエートした時のみ H.265 に切り替わります（それ以外は H.264 キャプチャを再起動）。`--no-codec-fallback` でこの自動フォールバック/再起動を無効にできます。
 - **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**

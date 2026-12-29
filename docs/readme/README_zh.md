@@ -8,7 +8,7 @@
 
 **用 ChatGPT Skydive 通过语音或文字操控安卓手机和 iPhone。**
 
-**[在 Mac 上使用 iOS](#ios-simulator-and-device-support)** · 连接 USB 即可免登录预览 iPhone 画面，配置 WebDriverAgent 后可点击、滑动。
+**[在 Mac 上使用 iOS](#ios-simulator-and-device-support)** · 连接 USB 即可免登录预览 iPhone 画面，开始操控时自动配置 XCTest 和 WebDriverAgent。
 
 **[🤖 电脑端一句话配置](#one-sentence-setup)** · **[下载 Mac、Windows 和 Linux 版本](#downloads)** · v0.3.1
 
@@ -445,13 +445,15 @@ UDID='YOUR_IPHONE_UDID'  # 替换为上一步列出的真机标识
 
 确认输出中的 `source` 为 `usb_videotoolbox`，且帧数大于零。若从源码编译，请准备好 Xcode、Rust、`opus` 和 `pkg-config`。先在仓库根目录执行 `export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"` 和 `cargo build --locked --release --features ios`，再进入 `target/release` 目录执行示例。
 
-**再启用控制。** 在 iPhone 上开启开发者模式，在 Xcode 中配对，用自己的开发团队签名并在同一台手机上运行 `WebDriverAgentRunner` 测试。WDA 通过 XCTest 执行触摸操作。若尚未转发 WDA 端口，可用 `brew install libusbmuxd` 安装 `iproxy`，在另一终端用实际设备标识运行 `iproxy -u YOUR_IPHONE_UDID 8100:8100` 并保持运行。回到原终端，用有 Skydive 权限的账号启动在线会话。
+**启用控制。** 在 Xcode 中完成真机配对，准备好 Apple Development 开发签名，并在 iPhone 上开启[开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)。首次使用按系统提示解锁和确认信任。登录具备 Skydive 权限的账号后，开启自动连接，插上 iPhone 即可。多台设备同时在线时，先选中要控制的 iPhone。
+
+桌面端先显示画面，再用本机 Xcode 构建、签名、安装并启动内置的 WebDriverAgentRunner。USB 转发由 Skyphone 自动完成，无需另装 `iproxy`。如果 WDA 中断，程序会尝试恢复控制。启用自动连接后，拔线重插会重新连接原 iPhone。启动失败时保留本地预览，按提示处理后即可重试。
+
+CLI 默认也会自动配置。如果本机有多个符合条件的团队，可以用 `SKYPHONE_WDA_TEAM` 指定团队 ID。若要自己运行 WDA 并管理端口转发，可以设置 `SKYPHONE_WDA_URL` 或使用 `--wda-url`。
 
 ```bash
-curl -fsS http://127.0.0.1:8100/status
 ./skyphone login
-./skyphone run --ios --device "$UDID" --ios-video usb \
-  --wda-url http://127.0.0.1:8100 --text "打开设置并向下滚动" --once
+./skyphone run --ios --device "$UDID" --ios-video usb --text "打开设置并向下滚动" --once
 ```
 
 在线会话会把屏幕画面发到云端。把 `--text "打开设置并向下滚动" --once` 换成 `--voice` 还会发送 Mac 麦克风音频。按 `Ctrl+C` 停止会话。
@@ -507,7 +509,7 @@ curl -fsS http://127.0.0.1:8100/status
 ### 实时会话与服务
 
 - **`skyphone run [--device A --device B ...] [--ios] [--ios-video usb|wda] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - 安卓支持多设备并发（USB `4 Mbps @ 24 fps`，无线 `2 Mbps @ 15 fps`）。`--ios` 通过 WDA 控制一台设备（`SKYPHONE_WDA_URL`，默认 `http://127.0.0.1:8100`）。`--mic computer|phone` 选择语音麦克风来源（默认 `computer`；`phone` 通过 scrcpy `audio_source=mic` 采集 Android 11+ 手机麦克风，不支持时自动回退到 `mic-voice-communication` / `mic-voice-recognition`，与 `--phone-audio` 互斥，`--ios` 暂不支持）。
+  - 安卓支持多设备并发（USB `4 Mbps @ 24 fps`，无线 `2 Mbps @ 15 fps`）。`--ios` 通过 WDA 控制一台设备（Mac 上的 USB 真机默认自动配置，也可以用 `SKYPHONE_WDA_URL` 指定外部服务）。`--mic computer|phone` 选择语音麦克风来源（默认 `computer`；`phone` 通过 scrcpy `audio_source=mic` 采集 Android 11+ 手机麦克风，不支持时自动回退到 `mic-voice-communication` / `mic-voice-recognition`，与 `--phone-audio` 互斥，`--ios` 暂不支持）。
   - `--ios-video usb|wda` 需搭配 `--ios`，优先于环境变量 `SKYPHONE_IOS_VIDEO`。在 Mac 上，有线真机配合本地 WDA 默认配置时使用 USB 直采（目标 30 fps）。模拟器、远程 WDA 或自定义 MJPEG 地址默认使用 WDA 采集（目标 15 fps）。两种模式默认目标码率均为 2 Mbps。
   - **编码格式与回退：** Skydive（`/realtime/sd`）目前仅协商 **H.264**；`--video-codec h265` 用于 `--dry-run` 或 SDP 应答协商为 H.265 的端点。若 H.264 卡顿，自动回退仅在远端 SDP 支持 H.265 时切换至 H.265（否则重启 H.264 采集）；`--no-codec-fallback` 可关闭该自动回退/重启行为。
 - **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**

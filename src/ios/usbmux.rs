@@ -1,5 +1,5 @@
-//! Forward WDA over the Mac's system usbmuxd. A USB DeviceID lasts only
-//! until unplug, so resolve the selected UDID for every new TCP connection.
+//! Forward WDA over the Mac's system usbmuxd. Starting QuickTime capture or
+//! replugging can change DeviceID, so resolve the UDID for every connection.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

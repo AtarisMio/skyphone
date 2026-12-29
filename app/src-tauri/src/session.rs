@@ -148,28 +148,12 @@ impl AppController {
             let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             (core.apply_devices(devices), core.desktop_state())
         };
-        let snap = &state.snapshot;
-        let active_missing = snap
-            .active_device
-            .as_ref()
-            .filter(|active| !active.is_attached(&snap.devices));
         self.publish(&state);
-        if let Some(missing) = active_missing {
+        if let Some(missing) = state.snapshot.disconnected_by_poll() {
             self.stop_session_internal(Some(
                 AppError::new("device_disconnected").with_param("name", missing.name.clone()),
             ))
             .await;
-            // A short unplug/replug can fit between two polls. The new
-            // usbmuxd ID proves that the previous stream has been detached.
-            let replacement = self
-                .core
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .reconnected_iphone()
-                .cloned();
-            if let Some(device) = replacement {
-                let _ = self.start_device(device).await;
-            }
         } else if let Some(dev) = auto_target {
             let _ = self.start_device(dev).await;
         } else {
@@ -863,6 +847,13 @@ impl SessionObserver for DesktopObserver {
     }
 
     fn on_encoded_frame(&self, frame: EncodedVideoFrame) {
+        if frame.keyframe {
+            self.controller
+                .core
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .confirm_video_connection();
+        }
         self.mailbox.push_h264(frame);
     }
 

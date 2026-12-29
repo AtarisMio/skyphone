@@ -457,7 +457,7 @@ cargo build --locked --release --features ios
 ```
 
 - **iOS 시뮬레이터 검증 완료:** **iPhone 17 시뮬레이터(iOS 27.2)**에서 엔드투엔드 테스트를 완료했습니다 — WDA MJPEG 캡처 → OpenH264 Baseline Annex-B → WebRTC, 3계층 좌표 매핑(`IosCoordMapper`: 모델 프레임 → 인코딩 픽셀 → UIKit 포인트), `com.apple.Preferences` 앱 내에서의 WDA W3C Actions 탭 및 스크롤. CI에서는 결정론적 mock-WDA + mock-Skydive WebRTC 테스트(`tests/ios_simulator.rs`)를 실행합니다.
-- **iPhone 실기기 제어**　개발자 모드를 켜고 같은 iPhone에서 서명된 `WebDriverAgentRunner`를 실행하세요. WDA는 XCTest를 통해 제스처를 실행합니다. 제어용으로 `8100` 포트를 전달하고 WDA MJPEG를 사용할 때만 `9100` 포트도 전달하세요. [USB 설정 안내(중국어)](../iphone-usb.md)
+- **iPhone 실기기 제어** iPhone에서 개발자 모드를 켜고 Xcode에서 기기를 페어링한 다음 Apple Development 서명을 설정하세요. USB 제어를 시작하면 Skyphone이 WebDriverAgentRunner를 자동으로 서명, 설치, 실행하고 포트 전달을 설정합니다. 자동 연결을 켜 두면 케이블을 다시 꽂았을 때 데스크톱 앱이 같은 iPhone에 다시 연결됩니다. [USB 설정 안내(중국어)](../iphone-usb.md)
 - **iPhone 12(iOS 17.6.1) 로컬 실측**　USB 영상은 29.99 fps였습니다. 24회 탭을 측정한 결과 Mac에서 명령 처리를 시작한 시점부터 화면 변화를 담은 첫 H.264 프레임을 얻기까지 지연 시간의 중앙값은 262 ms였습니다. 클라우드 처리 및 화면 렌더링 시간은 제외했습니다.
 
 ---
@@ -500,7 +500,7 @@ cargo build --locked --release --features ios
 ### 실시간 세션 및 서버
 
 - **`skyphone run [--device A --device B ...] [--ios] [--ios-video usb|wda] [--wda-url <url>] [--text "<prompt>"] [--voice] [--mic computer|phone] [--phone-audio] [--uiautomator] [--speed default|ultrafast] [--model <slug>] [--reasoning low|medium|high|xhigh] [--max-long-edge 1056] [--fps <n>] [--bitrate <bps>] [--display <id>] [--video-codec h264|h265] [--no-codec-fallback] [--once] [--max-duration <secs>] [--reconnect-policy never|scrcpy-only|always] [--max-retries 6] [--no-adaptive-bitrate] [--secure-hint <true|false>] [--no-clipboard-restore] [--dry-run] [--dry-run-secs 3.0]`**
-  - Android는 동시 세션을 지원합니다(USB `4 Mbps @ 24 fps`, 무선 `2 Mbps @ 15 fps`). `--ios`는 WDA로 기기 한 대를 제어합니다(`SKYPHONE_WDA_URL`, 기본값 `http://127.0.0.1:8100`). `--mic computer|phone`으로 음성 마이크를 선택합니다(기본값 `computer`; `phone`은 scrcpy `audio_source=mic`로 Android 11+ 기기 마이크를 수집하며 필요 시 `mic-voice-communication` / `mic-voice-recognition`으로 자동 전환, `--phone-audio`와 상호 배타적이며 `--ios`에서는 미지원).
+  - Android는 동시 세션을 지원합니다(USB `4 Mbps @ 24 fps`, 무선 `2 Mbps @ 15 fps`). `--ios`는 WDA로 기기 한 대를 제어합니다(Mac USB 연결 시 자동 설정, 외부 주소 지정은 `SKYPHONE_WDA_URL`). `--mic computer|phone`으로 음성 마이크를 선택합니다(기본값 `computer`; `phone`은 scrcpy `audio_source=mic`로 Android 11+ 기기 마이크를 수집하며 필요 시 `mic-voice-communication` / `mic-voice-recognition`으로 자동 전환, `--phone-audio`와 상호 배타적이며 `--ios`에서는 미지원).
   - `--ios-video usb|wda`는 `--ios`와 함께 사용하며 `SKYPHONE_IOS_VIDEO`보다 우선합니다. macOS에 유선으로 연결한 iPhone에서 로컬 WDA 기본 설정을 쓰면 USB(30 fps)를 사용합니다. 시뮬레이터, 원격 WDA 또는 사용자 지정 MJPEG URL의 기본값은 WDA(15 fps)입니다. 두 모드 모두 목표 비트레이트는 2 Mbps입니다.
   - **코덱 및 자동 대체:** Skydive(`/realtime/sd`)는 현재 **H.264만** 협상합니다. `--video-codec h265`는 `--dry-run`이나 SDP 응답에서 H.265를 협상하는 엔드포인트용입니다. H.264가 멈추면 원격 SDP가 H.265를 협상한 경우에만 H.265로 자동 전환하고(그렇지 않으면 H.264 캡처를 재시작), `--no-codec-fallback`은 이 자동 자동 대체/재시작을 끕니다.
 - **`skyphone mcp [--uiautomator] [--phone-audio] [--mic computer|phone]`**

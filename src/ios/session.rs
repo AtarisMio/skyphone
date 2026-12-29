@@ -759,6 +759,13 @@ async fn run_ios_bridge(
         _ = &mut stop => None,
         _ = tokio::signal::ctrl_c() => None,
         _ = &mut sigterm => None,
+        // A cable loss must cancel an outstanding offer immediately, even
+        // when the endpoint is still waiting to send its HTTP response.
+        result = &mut *task => {
+            let _ = peer.pc.close().await;
+            result??;
+            anyhow::bail!("iOS video stream ended");
+        }
         result = session => Some(result),
     };
     let hs = match hs {
