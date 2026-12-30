@@ -82,6 +82,8 @@ For Android, connect through USB or wireless ADB with debugging enabled, or choo
 
 When the last task finishes and voice is off, Skyphone closes the cloud connection and keeps the local preview running. **Stop AI** or `Esc` cancels active and queued work and turns voice off. While local, **Disconnect device** or `Esc` ends mirroring. Reconnecting a device or restarting the desktop app never resumes cloud control automatically.
 
+**Android over USB.** Connect a data cable and select the device marked **USB**. Skyphone uses ADB and scrcpy for video and manual input. The desktop preview follows the phone’s video stream up to 24 fps and drops stale frames if decoding falls behind. WebRTC connects to Skydive only when you use AI.
+
 Click to tap or drag and release to swipe on an Android or iPhone preview. This works locally without signing in. On iPhone, Xcode starts WebDriverAgent on the first interaction. If asked, repeat the action once it is ready.
 
 Use the buttons beside the phone for Home and volume. Android also has Back, Recents and Power. On iPhone, Lock turns off the screen and the back gesture swipes in from the left edge in apps that support it. Volume controls on iOS require a physical phone.

@@ -19,32 +19,32 @@ pub struct DecodedPreview {
     pub jpeg: Vec<u8>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreviewPacing {
+    // scrcpy already caps the USB stream at 24 fps. A second 45 ms gate
+    // would discard alternate frames arriving 41.7 ms apart.
+    Source,
+    Throttled,
+}
+
 /// Stateful preview decoder shared by Android (scrcpy H.264 Annex-B) and iOS (WDA MJPEG / PNG).
 pub struct PreviewDecoder {
+    pacing: PreviewPacing,
     h264: Option<Decoder>,
     last_size: Option<(u32, u32)>,
     last_emit: Option<Instant>,
     rgb_buf: Vec<u8>,
 }
 
-impl Default for PreviewDecoder {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl PreviewDecoder {
-    pub fn new() -> Self {
+    fn new(pacing: PreviewPacing) -> Self {
         Self {
+            pacing,
             h264: None,
             last_size: None,
             last_emit: None,
             rgb_buf: Vec::new(),
         }
-    }
-
-    fn should_emit(&mut self, now: Instant, keyframe: bool) -> bool {
-        should_emit_at(&mut self.last_emit, now, keyframe)
     }
 
     fn accept_encoded(&mut self, frame: EncodedVideoFrame, render: bool) -> Option<DecodedPreview> {
@@ -67,7 +67,11 @@ impl PreviewDecoder {
                 self.last_size = Some((w, h));
                 // Decode every reference, but only convert the newest frame to
                 // RGB/JPEG. Encoding obsolete frames can starve the decoder.
-                if !render || !should_emit_at(&mut self.last_emit, Instant::now(), frame.keyframe) {
+                if !render
+                    || !self
+                        .pacing
+                        .should_emit(&mut self.last_emit, Instant::now(), frame.keyframe)
+                {
                     return None;
                 }
                 self.rgb_buf.resize(yuv.rgb8_len(), 0);
@@ -102,7 +106,7 @@ impl PreviewDecoder {
         if bytes.len() > 16 * 1024 * 1024 {
             return None;
         }
-        if !self.should_emit(now, false) {
+        if !self.pacing.should_emit(&mut self.last_emit, now, false) {
             return None;
         }
         let format = if is_jpeg {
@@ -129,16 +133,20 @@ impl PreviewDecoder {
     }
 }
 
-fn should_emit_at(last_emit: &mut Option<Instant>, now: Instant, keyframe: bool) -> bool {
-    if !keyframe {
-        if let Some(last) = *last_emit {
-            if now.saturating_duration_since(last) < MIN_FRAME_INTERVAL {
-                return false;
-            }
+impl PreviewPacing {
+    fn should_emit(self, last_emit: &mut Option<Instant>, now: Instant, keyframe: bool) -> bool {
+        if self == Self::Source {
+            return true;
         }
+        if !keyframe
+            && last_emit
+                .is_some_and(|last| now.saturating_duration_since(last) < MIN_FRAME_INTERVAL)
+        {
+            return false;
+        }
+        *last_emit = Some(now);
+        true
     }
-    *last_emit = Some(now);
-    true
 }
 
 pub fn encode_jpeg_rgb(width: u32, height: u32, rgb: &[u8]) -> Option<Vec<u8>> {
@@ -207,7 +215,7 @@ impl PreviewMailbox {
     }
 }
 
-pub fn spawn_preview_worker<F>(mut on_frame: F) -> PreviewMailbox
+pub fn spawn_preview_worker<F>(pacing: PreviewPacing, mut on_frame: F) -> PreviewMailbox
 where
     F: FnMut(DecodedPreview) + Send + 'static,
 {
@@ -218,7 +226,7 @@ where
         ready,
     };
     std::thread::spawn(move || {
-        let mut decoder = PreviewDecoder::new();
+        let mut decoder = PreviewDecoder::new(pacing);
         while notifications.recv().is_ok() {
             loop {
                 let (item, latest) = {
@@ -248,9 +256,30 @@ mod tests {
     use openh264::formats::{RgbSliceU8, YUVBuffer};
 
     #[test]
+    fn usb_preview_keeps_each_scrcpy_frame_and_other_streams_keep_their_gate() {
+        let fps = u64::from(skyphone::reconnect::StreamTier::USB_DEFAULT.fps);
+        let start = Instant::now();
+        let mut usb = None;
+        for i in 0..fps {
+            let now = start + Duration::from_nanos(i * 1_000_000_000 / fps);
+            assert!(PreviewPacing::Source.should_emit(&mut usb, now, i == 0));
+        }
+
+        let mut limited = Some(start);
+        let soon = start + Duration::from_millis(30);
+        assert!(!PreviewPacing::Throttled.should_emit(&mut limited, soon, false));
+        assert!(PreviewPacing::Throttled.should_emit(&mut limited, soon, true));
+        assert!(PreviewPacing::Throttled.should_emit(
+            &mut limited,
+            soon + MIN_FRAME_INTERVAL,
+            false
+        ));
+    }
+
+    #[test]
     fn preview_exits_when_last_sender_is_dropped() {
         let (tx, rx) = std::sync::mpsc::channel::<()>();
-        let mailbox = spawn_preview_worker(move |_| {
+        let mailbox = spawn_preview_worker(PreviewPacing::Source, move |_| {
             let _ = &tx;
         });
         let other = mailbox.clone();
@@ -312,7 +341,7 @@ mod tests {
             EncoderConfig::new().skip_frames(false),
         )
         .unwrap();
-        let mut decoder = PreviewDecoder::new();
+        let mut decoder = PreviewDecoder::new(PreviewPacing::Source);
         let mut encode = |keyframe| EncodedVideoFrame {
             codec: VideoCodec::H264,
             keyframe,
@@ -331,7 +360,7 @@ mod tests {
             EncoderConfig::new().skip_frames(false),
         )
         .unwrap();
-        let mut decoder = PreviewDecoder::new();
+        let mut decoder = PreviewDecoder::new(PreviewPacing::Throttled);
         let mut decoded_any = false;
         for _ in 0..3 {
             encoder.force_intra_frame();
@@ -361,7 +390,7 @@ mod tests {
 
     #[test]
     fn converts_png_and_throttles_burst_frames() {
-        let mut decoder = PreviewDecoder::new();
+        let mut decoder = PreviewDecoder::new(PreviewPacing::Throttled);
         let rgb = gradient_rgb(120, 240);
         let mut png = Vec::new();
         let img = image::RgbImage::from_raw(120, 240, rgb).unwrap();

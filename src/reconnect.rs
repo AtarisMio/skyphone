@@ -11,7 +11,11 @@ pub enum ConnectionKind {
 
 impl ConnectionKind {
     pub fn from_serial(serial: &str) -> Self {
-        if serial.contains(':') {
+        // Wireless debugging can report an mDNS service instead of host:port.
+        if serial.contains(':')
+            || serial.contains("_adb-tls-connect._tcp")
+            || serial.contains("_adb._tcp")
+        {
             Self::Wireless
         } else {
             Self::Usb
@@ -224,6 +228,15 @@ mod tests {
             ConnectionKind::from_serial("192.168.1.10:5555"),
             ConnectionKind::Wireless
         );
+        for service in [
+            "adb-fixture-abc._adb-tls-connect._tcp",
+            "fixture._adb._tcp.local.",
+        ] {
+            assert_eq!(
+                ConnectionKind::from_serial(service),
+                ConnectionKind::Wireless
+            );
+        }
         assert_eq!(
             StreamTier::default_for(ConnectionKind::Usb),
             StreamTier {

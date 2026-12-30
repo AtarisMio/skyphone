@@ -21,7 +21,7 @@ use tokio::sync::{mpsc, watch};
 use crate::config::Preferences;
 use crate::devices::DevicePoller;
 use crate::error::AppError;
-use crate::preview::{spawn_preview_worker, PreviewMailbox};
+use crate::preview::{spawn_preview_worker, PreviewMailbox, PreviewPacing};
 #[cfg(target_os = "macos")]
 use crate::recording::{Operation, Phase as RecordingPhase, Recorder};
 use crate::state::{AppCore, AppSnapshot, DeviceSummary};
@@ -29,6 +29,14 @@ use crate::tray;
 use crate::view::DesktopState;
 
 pub const STATE_EVENT: &str = "skyphone://state";
+
+fn preview_pacing(device: &DeviceSummary) -> PreviewPacing {
+    if device.platform == "android" && device.connection == "usb" {
+        PreviewPacing::Source
+    } else {
+        PreviewPacing::Throttled
+    }
+}
 
 struct SessionHandle {
     input: Arc<Mutex<PreviewInput>>,
@@ -430,7 +438,7 @@ impl AppController {
             #[cfg(target_os = "macos")]
             _access: skyphone::privacy::session().map_err(|_| AppError::new("privacy_active"))?,
             controller: Arc::clone(self),
-            mailbox: self.start_preview_mailbox(Arc::clone(&input)),
+            mailbox: self.start_preview_mailbox(Arc::clone(&input), preview_pacing(&device)),
             input,
         });
 
@@ -533,10 +541,14 @@ impl AppController {
         }
     }
 
-    fn start_preview_mailbox(self: &Arc<Self>, input: Arc<Mutex<PreviewInput>>) -> PreviewMailbox {
+    fn start_preview_mailbox(
+        self: &Arc<Self>,
+        input: Arc<Mutex<PreviewInput>>,
+        pacing: PreviewPacing,
+    ) -> PreviewMailbox {
         let controller = Arc::downgrade(self);
         let mut last_dims = (0u32, 0u32);
-        spawn_preview_worker(move |preview| {
+        spawn_preview_worker(pacing, move |preview| {
             let dims = (preview.width, preview.height);
             {
                 let mut stream = input.lock().unwrap_or_else(|e| e.into_inner());
@@ -1301,6 +1313,24 @@ mod tests {
             height: 1056,
             status: "online".to_owned(),
             connection: "emulator".to_owned(),
+        }
+    }
+
+    #[test]
+    fn only_wired_android_uses_source_frame_pacing() {
+        for (platform, connection, expected) in [
+            ("android", "usb", PreviewPacing::Source),
+            ("android", "wireless", PreviewPacing::Throttled),
+            ("android", "emulator", PreviewPacing::Throttled),
+            ("ios", "usb", PreviewPacing::Throttled),
+            ("ios", "simulator", PreviewPacing::Throttled),
+        ] {
+            let device = DeviceSummary {
+                platform: platform.into(),
+                connection: connection.into(),
+                ..Default::default()
+            };
+            assert_eq!(preview_pacing(&device), expected);
         }
     }
 

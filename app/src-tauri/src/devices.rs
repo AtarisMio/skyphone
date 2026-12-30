@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use skyphone::adb::Adb;
+use skyphone::reconnect::ConnectionKind;
 
 use crate::state::{short_device_name, DeviceSummary};
 
@@ -152,7 +153,7 @@ impl DevicePoller {
 pub fn android_connection(serial: &str) -> &'static str {
     if serial.starts_with("emulator-") {
         "emulator"
-    } else if serial.contains(':') {
+    } else if ConnectionKind::from_serial(serial) == ConnectionKind::Wireless {
         "wireless"
     } else {
         "usb"
@@ -368,6 +369,10 @@ mod tests {
         );
         assert_eq!(android_connection("emulator-5554"), "emulator");
         assert_eq!(android_connection("192.168.1.8:5555"), "wireless");
+        assert_eq!(
+            android_connection("adb-test-xyz._adb-tls-connect._tcp"),
+            "wireless"
+        );
         assert_eq!(android_connection("R58M123"), "usb");
     }
 }
