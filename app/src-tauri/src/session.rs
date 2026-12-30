@@ -6,14 +6,14 @@ use skyphone::auth::{
     begin_browser_login, default_auth_file, default_codex_auth_file, import_codex,
     logout_credentials, skyphone_auth_dir, OAuthConfig,
 };
-use skyphone::cli::{MicSource, SpeedTier};
+use skyphone::cli::MicSource;
 use skyphone::geometry::{GeometrySnapshot, GeometryTracker};
 use skyphone::i18n::LocaleBundle;
 use skyphone::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use skyphone::scrcpy::{ensure_server_binary, ScrcpyConfig, VideoCodec};
 use skyphone::skydive::{
-    preview_taps, run_local_preview, run_session, ActionLogEntry, EncodedVideoFrame, PreviewAction,
-    PreviewTap, SessionObserver, SessionOptions, SessionPhase, SessionTelemetry,
+    cloud::CloudRequest, preview_taps, run_local_preview, ActionLogEntry, EncodedVideoFrame,
+    PreviewAction, PreviewTap, SessionObserver, SessionOptions, SessionPhase, SessionTelemetry,
 };
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{mpsc, watch};
@@ -24,7 +24,7 @@ use crate::error::AppError;
 use crate::preview::{spawn_preview_worker, PreviewMailbox};
 #[cfg(target_os = "macos")]
 use crate::recording::{Operation, Phase as RecordingPhase, Recorder};
-use crate::state::{AppCore, AppPhase, AppSnapshot, DeviceSummary};
+use crate::state::{AppCore, AppSnapshot, DeviceSummary};
 use crate::tray;
 use crate::view::DesktopState;
 
@@ -33,8 +33,6 @@ pub const STATE_EVENT: &str = "skyphone://state";
 struct SessionHandle {
     input: Arc<Mutex<PreviewInput>>,
     stop_tx: watch::Sender<bool>,
-    instruction_tx: mpsc::UnboundedSender<String>,
-    voice_tx: watch::Sender<bool>,
     join: tauri::async_runtime::JoinHandle<()>,
 }
 
@@ -69,13 +67,11 @@ impl RecordedOperation {
 impl PreviewInput {
     fn send(&self, snapshot: &AppSnapshot, device: &str, tap: PreviewTap) -> Result<(), AppError> {
         snapshot.require_public()?;
-        if !matches!(
-            snapshot.phase,
-            AppPhase::PreviewOnly | AppPhase::Streaming | AppPhase::Controlling
-        ) || !snapshot
-            .active_device
-            .as_ref()
-            .is_some_and(|d| d.id == device && d.is_online())
+        if !snapshot.has_local_preview()
+            || !snapshot
+                .active_device
+                .as_ref()
+                .is_some_and(|d| d.id == device && d.is_online())
             || self.frame != Some((tap.width, tap.height))
             || tap.action.validate().is_err()
         {
@@ -89,13 +85,6 @@ impl PreviewInput {
     }
 }
 
-struct PreviewRetry {
-    signal: tokio::sync::oneshot::Sender<()>,
-    speed: SpeedTier,
-    url: String,
-    grant: Arc<Mutex<Option<crate::fastest::Grant>>>,
-}
-
 pub struct AppController {
     #[cfg(target_os = "macos")]
     privacy: Mutex<Option<crate::private_input::Pause>>,
@@ -104,7 +93,6 @@ pub struct AppController {
     transition: tokio::sync::Mutex<()>,
     session: tokio::sync::Mutex<Option<SessionHandle>>,
     oauth_task: tokio::sync::Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
-    retry: Mutex<Option<PreviewRetry>>,
     polling: std::sync::Once,
     frame_channel: Mutex<Option<tauri::ipc::Channel>>,
     poller: tokio::sync::Mutex<DevicePoller>,
@@ -124,7 +112,6 @@ impl AppController {
             transition: tokio::sync::Mutex::new(()),
             session: tokio::sync::Mutex::new(None),
             oauth_task: tokio::sync::Mutex::new(None),
-            retry: Mutex::new(None),
             polling: std::sync::Once::new(),
             frame_channel: Mutex::new(None),
             poller: tokio::sync::Mutex::new(DevicePoller::new()),
@@ -220,23 +207,6 @@ impl AppController {
             .await;
         } else if let Some(dev) = auto_target {
             let _ = self.start_device(dev).await;
-        } else {
-            self.check_idle_plan();
-        }
-    }
-
-    fn check_idle_plan(self: &Arc<Self>) {
-        let pending = self
-            .core
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .begin_plan_check();
-        if let Some((generation, creds)) = pending {
-            let ctrl = Arc::clone(self);
-            tauri::async_runtime::spawn(async move {
-                let plan = crate::fastest::lookup(&creds).await;
-                ctrl.update(|core| core.finish_plan_check(generation, plan));
-            });
         }
     }
 
@@ -323,7 +293,7 @@ impl AppController {
     pub async fn logout(self: &Arc<Self>) -> Result<(), AppError> {
         self.cancel_oauth().await;
         let _transition = self.transition.lock().await;
-        self.stop_session_internal(None).await;
+        self.stop_ai().await;
         let (auth_file, dir) = {
             let core = self.core.lock().unwrap_or_else(|e| e.into_inner());
             let file = core.auth_file().to_path_buf();
@@ -340,14 +310,7 @@ impl AppController {
         device_id: Option<String>,
     ) -> Result<(), AppError> {
         let _transition = self.transition.lock().await;
-        self.connect_device_locked(device_id, self.snapshot()).await
-    }
-
-    async fn connect_device_locked(
-        self: &Arc<Self>,
-        device_id: Option<String>,
-        current: AppSnapshot,
-    ) -> Result<(), AppError> {
+        let current = self.snapshot();
         current.require_public()?;
         let device = {
             let want = device_id.as_ref().or(current.selected_device.as_ref());
@@ -367,57 +330,12 @@ impl AppController {
             .as_ref()
             .is_some_and(|d| d.id == device.id)
         {
-            if current.phase == AppPhase::PreviewOnly {
-                if !current.auth.signed_in {
-                    return Err(AppError::new("auth_required"));
-                }
-                let pending = self.retry.lock().unwrap_or_else(|e| e.into_inner()).take();
-                if let Some(retry) = pending {
-                    // Keep the local stream running until the remote upgrade is authorized.
-                    let speed =
-                        SpeedTier::parse_opt(&current.preferences.speed).unwrap_or_default();
-                    let grant = if speed == SpeedTier::Ultrafast {
-                        let path = self
-                            .core
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .auth_file()
-                            .to_owned();
-                        match crate::fastest::preflight(&path, &retry.url).await {
-                            Ok(grant) => Some(grant),
-                            Err(err) => {
-                                *self.retry.lock().unwrap_or_else(|e| e.into_inner()) = Some(retry);
-                                self.update(|core| core.preview_only(err));
-                                return Ok(());
-                            }
-                        }
-                    } else {
-                        None
-                    };
-                    if speed != retry.speed {
-                        return self.start_with_grant(device, grant).await;
-                    }
-                    *retry.grant.lock().unwrap_or_else(|e| e.into_inner()) = grant;
-                    retry
-                        .signal
-                        .send(())
-                        .map_err(|_| AppError::new("preview_ended"))?;
-                }
-            }
             return Ok(());
         }
         self.start_device(device).await
     }
 
     async fn start_device(self: &Arc<Self>, device: DeviceSummary) -> Result<(), AppError> {
-        self.start_with_grant(device, None).await
-    }
-
-    async fn start_with_grant(
-        self: &Arc<Self>,
-        device: DeviceSummary,
-        grant: Option<crate::fastest::Grant>,
-    ) -> Result<(), AppError> {
         if self.session.lock().await.is_some() {
             self.stop_session_internal(None).await;
         }
@@ -431,11 +349,8 @@ impl AppController {
         begin_result.0?;
 
         let (stop_tx, stop_rx) = watch::channel(false);
-        let (instruction_tx, instruction_rx) = mpsc::unbounded_channel();
-        let (voice_tx, _) = watch::channel(false);
         let input = Arc::new(Mutex::new(PreviewInput::default()));
         let task_input = Arc::clone(&input);
-        let task_voice = voice_tx.clone();
         let ctrl = Arc::clone(self);
         let dev_for_task = device.clone();
         let mut session = self.session.lock().await;
@@ -444,14 +359,7 @@ impl AppController {
         }
         let join = tauri::async_runtime::spawn(async move {
             let err = ctrl
-                .run_session_task(
-                    dev_for_task,
-                    instruction_rx,
-                    stop_rx,
-                    task_voice,
-                    grant,
-                    task_input,
-                )
+                .run_session_task(dev_for_task, stop_rx, task_input)
                 .await
                 .err()
                 .map(|e| {
@@ -462,15 +370,12 @@ impl AppController {
             if let Some(_ended) = slot.take() {
                 #[cfg(target_os = "macos")]
                 ctrl.finish_recording(&_ended.input, "disconnect").await;
-                *ctrl.retry.lock().unwrap_or_else(|e| e.into_inner()) = None;
                 ctrl.update(|core| core.on_session_ended(err));
             }
         });
         *session = Some(SessionHandle {
             input,
             stop_tx,
-            instruction_tx,
-            voice_tx,
             join,
         });
         Ok(())
@@ -508,21 +413,10 @@ impl AppController {
     async fn run_session_task(
         self: &Arc<Self>,
         device: DeviceSummary,
-        instruction_rx: mpsc::UnboundedReceiver<String>,
         stop_rx: watch::Receiver<bool>,
-        voice_tx: watch::Sender<bool>,
-        grant: Option<crate::fastest::Grant>,
         input: Arc<Mutex<PreviewInput>>,
     ) -> anyhow::Result<()> {
-        let (auth_file, prefs, signed_in) = {
-            let core = self.core.lock().unwrap_or_else(|e| e.into_inner());
-            let snap = core.snapshot();
-            (
-                core.auth_file().to_path_buf(),
-                snap.preferences,
-                snap.auth.signed_in,
-            )
-        };
+        let auth_file = self.core.lock().unwrap().auth_file().to_path_buf();
         let sd_url = std::env::var("SKYPHONE_SD_URL")
             .ok()
             .filter(|s| !s.trim().is_empty())
@@ -532,35 +426,13 @@ impl AppController {
         } else {
             "macos".to_owned()
         };
-        let speed = SpeedTier::parse_opt(&prefs.speed).unwrap_or_default();
-        let grant = if grant.is_none() && signed_in && speed == SpeedTier::Ultrafast {
-            Some(crate::fastest::preflight(&auth_file, &sd_url).await?)
-        } else {
-            grant
-        };
-        let voice_rx = voice_tx.subscribe();
         let observer = Arc::new(DesktopObserver {
             #[cfg(target_os = "macos")]
             _access: skyphone::privacy::session().map_err(|_| AppError::new("privacy_active"))?,
-            voice_tx,
             controller: Arc::clone(self),
             mailbox: self.start_preview_mailbox(Arc::clone(&input)),
             input,
-            grant: Arc::new(Mutex::new(grant)),
-            speed,
-            url: sd_url.clone(),
         });
-        let mic = if !signed_in {
-            MicSource::Computer
-        } else {
-            match resolve_device_mic(&prefs, &device) {
-                Ok(m) => m,
-                Err(e) => {
-                    tracing::warn!("{e}");
-                    MicSource::Computer
-                }
-            }
-        };
 
         if device.platform == "ios" {
             #[cfg(target_os = "macos")]
@@ -592,19 +464,10 @@ impl AppController {
                 opts.max_long_edge = 1056;
                 opts.bitrate = 2_000_000;
                 opts.platform = platform;
-                opts.reasoning = prefs.reasoning;
-                opts.speed = speed;
                 opts.once = false;
-                opts.max_duration = None;
-                opts.instruction_rx = Some(instruction_rx);
                 opts.stop_rx = Some(stop_rx);
-                opts.voice_rx = Some(voice_rx);
                 opts.observer = Some(observer);
-                if signed_in {
-                    skyphone::ios::session::run_ios_session(opts).await?;
-                } else {
-                    skyphone::ios::session::run_local_ios_preview(opts).await?;
-                }
+                skyphone::ios::session::run_local_ios_preview(opts).await?;
                 return Ok(());
             }
             #[cfg(not(target_os = "macos"))]
@@ -623,7 +486,7 @@ impl AppController {
             display_id: None,
             video_codec: VideoCodec::H264,
             phone_audio: false,
-            phone_mic: signed_in && mic == MicSource::Phone,
+            phone_mic: false,
         };
         let mut opts =
             SessionOptions::for_device(adb, device.id.clone(), scrcpy, auth_file, sd_url);
@@ -631,17 +494,10 @@ impl AppController {
         opts.restore_display_sleep = false;
         // The local preview decoder only supports H.264.
         opts.codec_fallback = false;
-        opts.reasoning = prefs.reasoning;
-        opts.speed = speed;
-        opts.voice = false;
-        opts.mic = mic;
         opts.once = false;
-        opts.max_duration = None;
         opts.reconnect_policy = ReconnectPolicy::ScrcpyOnly;
         opts.max_retries = 3;
-        opts.instruction_rx = Some(instruction_rx);
         opts.stop_rx = Some(stop_rx);
-        opts.voice_rx = Some(voice_rx);
         let mut taps = preview_taps(Some(observer.as_ref()));
         let geometry =
             GeometryTracker::new(GeometrySnapshot::passthrough(device.width, device.height));
@@ -650,13 +506,7 @@ impl AppController {
         opts.shared_control = Some(control);
         opts.observer = Some(observer);
         // The control handle follows scrcpy reconnects. Stop polling input when the stream ends.
-        let session = async {
-            if signed_in {
-                run_session(opts).await
-            } else {
-                run_local_preview(opts).await
-            }
-        };
+        let session = run_local_preview(opts);
         tokio::pin!(session);
         loop {
             tokio::select! {
@@ -777,68 +627,76 @@ impl AppController {
     }
 
     pub async fn send_instruction(&self, text: String) -> Result<(), AppError> {
-        let guard = self.session.lock().await;
-        let snap = self.snapshot();
-        snap.require_public()?;
-        if !snap.auth.signed_in {
-            return Err(AppError::new("auth_required"));
-        }
-        if snap.phase == AppPhase::PreviewOnly
-            || (snap
-                .active_device
-                .as_ref()
-                .is_some_and(|d| d.platform == "ios")
-                && !snap.can_control_remote())
-        {
-            return Err(AppError::new("remote_unavailable"));
-        }
-        let trimmed = text.trim();
-        if trimmed.is_empty() {
+        let text = text.trim();
+        if text.is_empty() {
             return Err(AppError::new("instruction_empty"));
         }
-        let handle = guard
+        let guard = self.session.lock().await;
+        let _handle = guard
             .as_ref()
             .ok_or_else(|| AppError::new("not_connected"))?;
-        handle
-            .instruction_tx
-            .send(trimmed.to_owned())
-            .map_err(|_| AppError::new("session_closing"))?;
+        self.change_cloud(|core| core.submit_instruction(text.to_owned()))?;
         #[cfg(target_os = "macos")]
-        if let Some(rec) = handle.input.lock().unwrap().recorder.as_mut() {
+        if let Some(rec) = _handle.input.lock().unwrap().recorder.as_mut() {
             rec.event("user", "instruction");
         }
-        drop(guard);
-        self.update(|core| core.set_instruction(Some(trimmed.to_owned())));
         Ok(())
+    }
+
+    fn change_cloud(
+        &self,
+        change: impl FnOnce(&mut AppCore) -> Result<(), AppError>,
+    ) -> Result<(), AppError> {
+        let (result, state) = {
+            let mut core = self.core.lock().unwrap();
+            (change(&mut core), core.desktop_state())
+        };
+        self.publish(&state);
+        result
     }
 
     pub async fn set_voice(&self, enabled: bool) -> Result<(), AppError> {
         let guard = self.session.lock().await;
-        let snap = self.snapshot();
-        snap.require_public()?;
-        if enabled && !snap.auth.signed_in {
-            return Err(AppError::new("auth_required"));
+        let Some(_handle) = guard.as_ref() else {
+            return if enabled {
+                Err(AppError::new("not_connected"))
+            } else {
+                Ok(())
+            };
+        };
+        self.change_cloud(|core| core.request_voice(enabled))?;
+        #[cfg(target_os = "macos")]
+        if let Some(rec) = _handle.input.lock().unwrap().recorder.as_mut() {
+            rec.event("user", if enabled { "voice_on" } else { "voice_off" });
         }
-        if enabled
-            && (snap.phase == AppPhase::PreviewOnly
-                || (snap
-                    .active_device
-                    .as_ref()
-                    .is_some_and(|d| d.platform == "ios")
-                    && !snap.can_control_remote()))
-        {
-            return Err(AppError::new("remote_unavailable"));
+        Ok(())
+    }
+
+    pub fn window_hidden(self: &Arc<Self>) {
+        // Never leave a live microphone in the tray. A request that is
+        // running or waiting for a result still owns the peer until its ACK.
+        if self.snapshot().voice_enabled {
+            let ctrl = Arc::clone(self);
+            tauri::async_runtime::spawn(async move {
+                if let Err(err) = ctrl.set_voice(false).await {
+                    tracing::warn!("could not mute hidden window: {err}");
+                }
+            });
         }
-        if let Some(handle) = guard.as_ref() {
-            handle.voice_tx.send_replace(enabled);
-            #[cfg(target_os = "macos")]
+    }
+
+    pub async fn stop_ai(&self) {
+        let _session = self.session.lock().await;
+        if !self.snapshot().cloud_active {
+            return;
+        }
+        self.update(AppCore::stop_ai);
+        #[cfg(target_os = "macos")]
+        if let Some(handle) = _session.as_ref() {
             if let Some(rec) = handle.input.lock().unwrap().recorder.as_mut() {
-                rec.event("user", if enabled { "voice_on" } else { "voice_off" });
+                rec.event("user", "stop_ai");
             }
         }
-        drop(guard);
-        self.update(|core| core.set_voice(enabled));
-        Ok(())
     }
 
     pub async fn select_device(self: &Arc<Self>, id: Option<String>) {
@@ -854,8 +712,7 @@ impl AppController {
         self.publish(&self.desktop_state());
         if let Some(dev) = target {
             let current = self.snapshot();
-            if !current.auth.signed_in
-                && !current.phase.is_session_active()
+            if !current.phase.is_session_active()
                 && current.selected_device.as_deref() == Some(dev.id.as_str())
             {
                 let _ = self.start_device(dev).await;
@@ -878,35 +735,13 @@ impl AppController {
         prefs: Preferences,
     ) -> Result<DesktopState, AppError> {
         let _transition = self.transition.lock().await;
-        let (mic_changed, active_android, was_voice, state) = {
-            let mut core = self.core.lock().unwrap_or_else(|e| e.into_inner());
-            let before = core.effective_mic();
+        let state = {
+            let mut core = self.core.lock().unwrap();
             core.set_preferences(prefs)?;
-            let after = core.effective_mic();
-            let snap = core.snapshot();
-            let active_android = snap
-                .active_device
-                .as_ref()
-                .filter(|d| !d.platform.eq_ignore_ascii_case("ios"))
-                .cloned();
-            (
-                before != after,
-                active_android,
-                snap.voice_enabled,
-                core.desktop_state(),
-            )
+            core.desktop_state()
         };
         self.publish(&state);
-        self.check_idle_plan();
-        if mic_changed {
-            if let Some(device) = active_android {
-                self.start_device(device).await?;
-                if was_voice {
-                    self.set_voice(true).await?;
-                }
-            }
-        }
-        Ok(self.desktop_state())
+        Ok(state)
     }
 
     #[cfg(target_os = "macos")]
@@ -996,7 +831,7 @@ impl AppController {
         let handle = self.session.lock().await.take();
         let mut clean = true;
         if let Some(mut h) = handle {
-            h.voice_tx.send_replace(false);
+            self.core.lock().unwrap().stop_ai();
             h.stop_tx.send_replace(true);
             #[cfg(target_os = "macos")]
             {
@@ -1023,7 +858,6 @@ impl AppController {
                 }
             }
         }
-        *self.retry.lock().unwrap_or_else(|e| e.into_inner()) = None;
         self.update(|core| core.on_session_ended(reason));
         clean
     }
@@ -1060,10 +894,7 @@ impl AppController {
             .as_ref()
             .filter(|d| d.id == id && d.is_online())
             .ok_or_else(unavailable)?;
-        if !matches!(
-            snapshot.phase,
-            AppPhase::PreviewOnly | AppPhase::Streaming | AppPhase::Controlling
-        ) {
+        if !snapshot.has_local_preview() {
             return Err(unavailable());
         }
         let platform = match device.platform.as_str() {
@@ -1170,29 +1001,8 @@ struct DesktopObserver {
     #[cfg(target_os = "macos")]
     _access: std::fs::File,
     input: Arc<Mutex<PreviewInput>>,
-    voice_tx: watch::Sender<bool>,
     controller: Arc<AppController>,
     mailbox: PreviewMailbox,
-    grant: Arc<Mutex<Option<crate::fastest::Grant>>>,
-    speed: SpeedTier,
-    url: String,
-}
-
-impl DesktopObserver {
-    fn register_retry(&self) -> tokio::sync::oneshot::Receiver<()> {
-        let (signal, rx) = tokio::sync::oneshot::channel();
-        *self
-            .controller
-            .retry
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Some(PreviewRetry {
-            signal,
-            speed: self.speed,
-            url: self.url.clone(),
-            grant: Arc::clone(&self.grant),
-        });
-        rx
-    }
 }
 
 #[async_trait::async_trait]
@@ -1210,34 +1020,25 @@ impl SessionObserver for DesktopObserver {
         if !crate::fastest::is_fastest(model) {
             return Ok(None);
         }
-        let path = self
-            .controller
-            .core
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .auth_file()
-            .to_owned();
-        let grant = self.grant.lock().unwrap_or_else(|e| e.into_inner()).take();
-        Ok(Some(
-            crate::fastest::authorize(&path, url, creds, grant).await?,
-        ))
-    }
-
-    fn on_handshake_failed(
-        &self,
-        error: &skyphone::skydive::handshake::SkydiveError,
-    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
-        use skyphone::skydive::handshake::SkydiveError;
-        let app_error = match error {
-            SkydiveError::Forbidden(reason) => AppError::from_skydive_http(403, reason),
-            SkydiveError::Unauthorized => AppError::from_skydive_http(401, ""),
-            SkydiveError::Http { status, .. } => AppError::from_skydive_http(*status, ""),
-            SkydiveError::Transport(_) => AppError::from_skydive_http(0, ""),
+        let (path, generation) = {
+            let mut core = self.controller.core.lock().unwrap();
+            (core.auth_file().to_owned(), core.begin_plan_check())
         };
-        self.voice_tx.send_replace(false);
-        let rx = self.register_retry();
-        self.controller.update(|core| core.preview_only(app_error));
-        Some(rx)
+        // Only explicit AI work may query the account plan. Recheck the
+        // entitlement against the account and URL used by this handshake.
+        let grant = crate::fastest::preflight(&path, url).await;
+        if let Some(generation) = generation {
+            let plan = if grant.is_ok() {
+                crate::fastest::Plan::Max
+            } else {
+                crate::fastest::Plan::Unknown
+            };
+            self.controller
+                .update(|core| core.finish_plan_check(generation, plan));
+        }
+        Ok(Some(
+            crate::fastest::authorize(&path, url, creds, Some(grant?)).await?,
+        ))
     }
 
     #[cfg(target_os = "macos")]
@@ -1246,44 +1047,34 @@ impl SessionObserver for DesktopObserver {
             .update(|core| core.push_log(core.bundle().t(key)));
     }
 
-    #[cfg(target_os = "macos")]
-    fn on_ios_control_unavailable(
-        &self,
-        error: &anyhow::Error,
-    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
-        let error = ios_control_error(error);
-        self.voice_tx.send_replace(false);
-        let rx = self.register_retry();
-        self.controller.update(|core| core.preview_only(error));
+    fn on_local_preview(&self) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        #[cfg(target_os = "macos")]
+        if let Some(rec) = self.input.lock().unwrap().recorder.as_mut() {
+            rec.event("session", "preview");
+        }
+        let (rx, state) = {
+            let mut core = self.controller.core.lock().unwrap();
+            (core.local_ready(), core.desktop_state())
+        };
+        self.controller.publish(&state);
         Some(rx)
     }
 
-    fn on_local_preview(&self) -> Option<tokio::sync::oneshot::Receiver<()>> {
-        let rx = self.register_retry();
-        self.controller.update(|core| core.enter_local_preview());
-        let snap = self.controller.snapshot();
-        if snap.auth.signed_in {
-            let ctrl = Arc::clone(&self.controller);
-            let grant = Arc::clone(&self.grant);
-            tauri::async_runtime::spawn(async move {
-                let _transition = ctrl.transition.lock().await;
-                // A late sign-in callback cannot restart a stopped preview
-                // or upgrade another session on the same phone.
-                let same_preview = ctrl
-                    .retry
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .as_ref()
-                    .is_some_and(|r| Arc::ptr_eq(&r.grant, &grant));
-                let current = ctrl.snapshot();
-                if same_preview && current.phase == AppPhase::PreviewOnly {
-                    let _ = ctrl
-                        .connect_device_locked(snap.active_device.map(|d| d.id), current)
-                        .await;
-                }
-            });
-        }
-        Some(rx)
+    fn take_cloud_request(&self) -> Option<CloudRequest> {
+        Some(self.controller.core.lock().unwrap().take_cloud_request())
+    }
+
+    fn on_cloud_task_started(&self) {
+        self.controller.core.lock().unwrap().cloud_task_started();
+    }
+
+    fn on_cloud_task_complete(&self) {
+        self.controller.update(AppCore::cloud_task_complete);
+    }
+
+    fn on_cloud_error(&self, error: &anyhow::Error) {
+        self.controller
+            .update(|core| core.cloud_failed(cloud_error(error)));
     }
 
     fn on_phase(&self, phase: SessionPhase) {
@@ -1296,16 +1087,8 @@ impl SessionObserver for DesktopObserver {
             }
         }
         self.controller.update(|core| {
-            if phase == SessionPhase::Reconnecting
-                && core
-                    .snapshot()
-                    .active_device
-                    .is_some_and(|d| d.platform == "ios")
-            {
-                self.voice_tx.send_replace(false);
-                core.set_voice(false);
-            }
-            core.on_session_phase(phase)
+            // Ignore trailing phase events after a cancel or final ACK.
+            core.cloud_phase(phase);
         });
     }
 
@@ -1354,6 +1137,24 @@ impl SessionObserver for DesktopObserver {
     }
 }
 
+fn cloud_error(error: &anyhow::Error) -> AppError {
+    use skyphone::skydive::handshake::SkydiveError;
+    if let Some(err) = error.downcast_ref::<AppError>() {
+        return err.clone();
+    }
+    #[cfg(target_os = "macos")]
+    if error.is::<skyphone::ios::SetupError>() {
+        return ios_control_error(error);
+    }
+    match error.downcast_ref::<SkydiveError>() {
+        Some(SkydiveError::Forbidden(reason)) => AppError::from_skydive_http(403, reason),
+        Some(SkydiveError::Unauthorized) => AppError::from_skydive_http(401, ""),
+        Some(SkydiveError::Http { status, .. }) => AppError::from_skydive_http(*status, ""),
+        Some(SkydiveError::Transport(_)) => AppError::from_skydive_http(0, ""),
+        None => clean_error(&format!("{error:#}")),
+    }
+}
+
 #[cfg(target_os = "macos")]
 fn ios_control_error(error: &anyhow::Error) -> AppError {
     use skyphone::ios::SetupError;
@@ -1371,13 +1172,13 @@ pub fn should_scan_devices(shutting_down: bool) -> bool {
     !shutting_down
 }
 
-/// Selecting an online device while signed out starts local preview only for that exact device.
+/// Selecting an online device starts local preview only for that exact device.
 /// A stale selection (e.g. an emulator that just shut down) must never fall back to another phone.
 pub(crate) fn explicit_preview_target(
     snap: &AppSnapshot,
     id: Option<&str>,
 ) -> Option<DeviceSummary> {
-    if snap.auth.signed_in || snap.phase.is_session_active() {
+    if snap.phase.is_session_active() {
         return None;
     }
     let want = id?;
@@ -1429,6 +1230,7 @@ pub fn clean_error(raw: &str) -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::AppPhase;
 
     #[test]
     fn error_messages_are_actionable_and_truncated() {

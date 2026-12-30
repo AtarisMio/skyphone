@@ -88,9 +88,11 @@ export function Toolbar({
         <span className="text-[14.5px] font-semibold tracking-[-0.02em] text-foreground">
           skyphone
         </span>
-        <Badge variant="outline" className="hidden text-[10px] font-medium sm:inline-flex">
-          Skydive
-        </Badge>
+        {state.snapshot.cloud_active && (
+          <Badge variant="outline" className="hidden text-[10px] font-medium sm:inline-flex">
+            Skydive
+          </Badge>
+        )}
       </div>
 
       <div className="no-drag flex min-w-0 items-center gap-1.5">

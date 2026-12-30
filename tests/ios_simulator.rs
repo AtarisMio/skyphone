@@ -1,7 +1,7 @@
 #![cfg(feature = "ios")]
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,8 +13,11 @@ use axum::{Json, Router};
 use base64::Engine;
 use serde_json::{json, Value};
 use skyphone::auth::{save_credentials, AuthCredentials};
-use skyphone::ios::session::{run_ios_session, IosSessionOptions};
-use tokio::sync::{mpsc, Mutex, Notify};
+use skyphone::ios::session::{run_ios_session, run_local_ios_preview, IosSessionOptions};
+use skyphone::skydive::cloud::CloudRequest;
+use skyphone::skydive::handshake::SkydiveError;
+use skyphone::skydive::{PreviewAction, PreviewTap, SessionObserver};
+use tokio::sync::{mpsc, oneshot, watch, Mutex, Notify};
 use webrtc::api::interceptor_registry::register_default_interceptors;
 use webrtc::api::APIBuilder;
 use webrtc::data_channel::RTCDataChannel;
@@ -254,6 +257,11 @@ struct SkydiveLoopback {
     timeline: std::sync::Mutex<Vec<String>>,
     video_ready: Arc<Notify>,
     commands: Value,
+    offers: AtomicU64,
+    refuse_next: AtomicBool,
+    closes: AtomicU64,
+    prompts: std::sync::Mutex<Vec<String>>,
+    audio_packets: AtomicU64,
 }
 
 impl SkydiveLoopback {
@@ -266,6 +274,11 @@ impl SkydiveLoopback {
             timeline: Default::default(),
             video_ready: Arc::new(Notify::new()),
             commands,
+            offers: AtomicU64::new(0),
+            refuse_next: AtomicBool::new(false),
+            closes: AtomicU64::new(0),
+            prompts: Default::default(),
+            audio_packets: AtomicU64::new(0),
         })
     }
 
@@ -311,6 +324,10 @@ async fn start_mock_skydive(lb: Arc<SkydiveLoopback>) -> String {
             move |Json(body): Json<Value>| {
                 let lb = Arc::clone(&lb);
                 async move {
+                    lb.offers.fetch_add(1, Ordering::SeqCst);
+                    if lb.refuse_next.swap(false, Ordering::SeqCst) {
+                        return (StatusCode::FORBIDDEN, Json(json!({"error":"mock denial"})));
+                    }
                     let offer = body["transport"]["sdp"].as_str().unwrap().to_owned();
                     assert!(offer.contains("H264/90000"));
                     assert!(offer.contains("packetization-mode=1"));
@@ -351,18 +368,19 @@ async fn answer_webrtc(offer_sdp: String, lb: Arc<SkydiveLoopback>) -> Result<St
             let _ = dc_tx.send(dc);
         })
     }));
-    let video_packets = Arc::clone(&lb.video_rtp_packets);
-    let video_ready = Arc::clone(&lb.video_ready);
+    let previous_packets = *lb.video_rtp_packets.lock().await;
+    let media = Arc::clone(&lb);
     pc.on_track(Box::new(move |track, _, _| {
-        let video_packets = Arc::clone(&video_packets);
-        let video_ready = Arc::clone(&video_ready);
+        let media = Arc::clone(&media);
         tokio::spawn(async move {
             let is_video = track.kind() == RTPCodecType::Video;
             let mut buf = vec![0u8; 1500];
             while track.read(&mut buf).await.is_ok() {
                 if is_video {
-                    *video_packets.lock().await += 1;
-                    video_ready.notify_waiters();
+                    *media.video_rtp_packets.lock().await += 1;
+                    media.video_ready.notify_waiters();
+                } else {
+                    media.audio_packets.fetch_add(1, Ordering::SeqCst);
                 }
             }
         });
@@ -399,7 +417,9 @@ async fn answer_webrtc(offer_sdp: String, lb: Arc<SkydiveLoopback>) -> Result<St
             .as_array_mut()
             .and_then(|u| u.pop())
             .filter(|u| u["command"]["type"] == "computer.stop");
+        let wire = Arc::clone(&lb);
         dc.on_message(Box::new(move |msg| {
+            let wire = Arc::clone(&wire);
             let ack_tx = ack_tx.clone();
             let dc = Arc::clone(&dc_for_cmds);
             let cmds = cmds.clone();
@@ -407,7 +427,17 @@ async fn answer_webrtc(offer_sdp: String, lb: Arc<SkydiveLoopback>) -> Result<St
                 let v: Value = serde_json::from_slice(&msg.data).unwrap();
                 match v["type"].as_str() {
                     Some("input.text.append") => {
+                        wire.prompts
+                            .lock()
+                            .unwrap()
+                            .push(v["text"].as_str().unwrap().to_owned());
+                        let _ = dc
+                            .send_text(json!({"type":"input.accepted"}).to_string())
+                            .await;
                         let _ = dc.send_text(cmds.to_string()).await;
+                    }
+                    Some("session.close") => {
+                        wire.closes.fetch_add(1, Ordering::SeqCst);
                     }
                     Some("computer.command.results") => {
                         let _ = ack_tx.send(v);
@@ -434,7 +464,7 @@ async fn answer_webrtc(offer_sdp: String, lb: Arc<SkydiveLoopback>) -> Result<St
                     loop {
                         let notified = lb.video_ready.notified();
                         if lb.encoded_frames.load(Ordering::SeqCst) >= 2
-                            && *lb.video_rtp_packets.lock().await > 0
+                            && *lb.video_rtp_packets.lock().await > previous_packets
                         {
                             break;
                         }
@@ -471,6 +501,191 @@ async fn answer_webrtc(offer_sdp: String, lb: Arc<SkydiveLoopback>) -> Result<St
         let _ = pc.close().await;
     });
     Ok(sdp)
+}
+
+struct DesktopObserver {
+    lb: Arc<SkydiveLoopback>,
+    idle: mpsc::UnboundedSender<oneshot::Sender<()>>,
+    taps: mpsc::UnboundedSender<mpsc::Sender<PreviewTap>>,
+    request: std::sync::Mutex<Option<CloudRequest>>,
+    cancel: std::sync::Mutex<Option<watch::Sender<bool>>>,
+    voice: watch::Sender<bool>,
+    active: AtomicBool,
+    refused: AtomicU64,
+}
+
+impl DesktopObserver {
+    fn wake(&self, start: oneshot::Sender<()>, prompt: String) {
+        let (cancel, stop_rx) = watch::channel(false);
+        let (tx, instruction_rx) = mpsc::unbounded_channel();
+        tx.send(prompt).unwrap();
+        self.cancel.lock().unwrap().replace(cancel);
+        self.request.lock().unwrap().replace(CloudRequest {
+            stop_rx,
+            voice_rx: self.voice.subscribe(),
+            instruction_rx,
+            mic: skyphone::cli::MicSource::Computer,
+            speed: skyphone::cli::SpeedTier::Default,
+            reasoning: "low".to_owned(),
+        });
+        start.send(()).unwrap();
+    }
+
+    fn stop(&self) {
+        self.cancel
+            .lock()
+            .unwrap()
+            .take()
+            .unwrap()
+            .send(true)
+            .unwrap();
+    }
+}
+
+impl SessionObserver for DesktopObserver {
+    fn on_local_preview(&self) -> Option<oneshot::Receiver<()>> {
+        let (start, wait) = oneshot::channel();
+        self.idle.send(start).unwrap();
+        Some(wait)
+    }
+
+    fn take_cloud_request(&self) -> Option<CloudRequest> {
+        Some(self.request.lock().unwrap().take().unwrap())
+    }
+
+    fn on_cloud_error(&self, e: &anyhow::Error) {
+        assert!(
+            matches!(
+                e.downcast_ref::<SkydiveError>(),
+                Some(SkydiveError::Forbidden(_))
+            ),
+            "unexpected cloud failure: {e:#}"
+        );
+        self.refused.fetch_add(1, Ordering::SeqCst);
+    }
+
+    fn on_preview_taps(&self, taps: mpsc::Sender<PreviewTap>) {
+        self.taps.send(taps).unwrap();
+    }
+
+    fn on_cloud_task_started(&self) {
+        self.active.store(true, Ordering::SeqCst);
+    }
+
+    fn on_cloud_task_complete(&self) {
+        assert!(self.active.swap(false, Ordering::SeqCst));
+        self.stop();
+    }
+
+    fn on_preview_image(&self, _: &[u8], _: bool) {
+        self.lb.encoded_frames.fetch_add(1, Ordering::SeqCst);
+        self.lb.video_ready.notify_waiters();
+    }
+}
+
+#[tokio::test]
+async fn signed_in_preview_only_opens_a_peer_per_explicit_request_then_releases_media() {
+    let _serial = ENV_LOCK.lock().await;
+    let _env = EnvGuard::set(&[("NO_PROXY", "127.0.0.1,localhost".to_owned())]);
+    let (wda_url, mjpeg_url, wda) = spawn_mock_wda().await;
+    let lb = SkydiveLoopback::new(json!({
+        "type":"computer.commands","batch_seq":1,
+        "updates":[
+            {"op":"ready","command_id":"go","command":{"type":"computer.press","key":"home"}},
+            {"op":"ready","command_id":"end","command":{"type":"computer.stop"}}
+        ]
+    }));
+    let tmp = tempfile::tempdir().unwrap();
+    let auth = tmp.path().join("auth.json");
+    save_credentials(&auth, &test_creds()).unwrap();
+    let (stop, stop_rx) = watch::channel(false);
+    let (idle, mut previews) = mpsc::unbounded_channel();
+    let (taps, mut controls) = mpsc::unbounded_channel();
+    let observer = Arc::new(DesktopObserver {
+        lb: lb.clone(),
+        idle,
+        taps,
+        request: Default::default(),
+        cancel: Default::default(),
+        voice: watch::channel(false).0,
+        active: Default::default(),
+        refused: Default::default(),
+    });
+    let opts = IosSessionOptions {
+        wda_url,
+        mjpeg_url: Some(mjpeg_url),
+        stop_rx: Some(stop_rx),
+        observer: Some(observer.clone()),
+        ..IosSessionOptions::for_device(
+            "desktop-mock",
+            false,
+            auth,
+            start_mock_skydive(lb.clone()).await,
+        )
+    };
+    let local = run_local_ios_preview(opts);
+    let user = async {
+        // Cancel a queued wake before its preview loop even consumes the signal.
+        observer.wake(previews.recv().await.unwrap(), "cancelled".into());
+        observer.stop();
+        let retry = previews.recv().await.unwrap();
+        assert_eq!(lb.offers.load(Ordering::SeqCst), 0);
+
+        // A refused activation must return control to local preview, without retries.
+        lb.refuse_next.store(true, Ordering::SeqCst);
+        observer.wake(retry, "denied".into());
+        let mut start = previews.recv().await.unwrap();
+        assert_eq!(observer.refused.load(Ordering::SeqCst), 1);
+        for n in 0u64..=2 {
+            let frames = lb.encoded_frames.load(Ordering::SeqCst);
+            let packets = *lb.video_rtp_packets.lock().await;
+            // Local preview frames and WDA gestures must survive both peer teardowns.
+            let taps = loop {
+                let tx = controls.recv().await.unwrap();
+                if !tx.is_closed() {
+                    break tx;
+                }
+            };
+            let (reply, result) = oneshot::channel();
+            taps.send(PreviewTap {
+                width: 480,
+                height: 1056,
+                action: PreviewAction::Tap { x: 0.6, y: 0.2 },
+                reply,
+            })
+            .await
+            .unwrap();
+            result.await.unwrap().unwrap();
+            loop {
+                let ready = lb.video_ready.notified();
+                if lb.encoded_frames.load(Ordering::SeqCst) >= frames + 2 {
+                    break;
+                }
+                ready.await;
+            }
+            assert_eq!(lb.offers.load(Ordering::SeqCst), 1 + n);
+            assert_eq!(lb.closes.load(Ordering::SeqCst), n);
+            assert_eq!(*lb.video_rtp_packets.lock().await, packets);
+            assert_eq!(lb.audio_packets.load(Ordering::SeqCst), 0);
+            if n == 2 {
+                break;
+            }
+            observer.wake(start, format!("turn-{n}"));
+            start = previews.recv().await.unwrap();
+            lb.done.notified().await;
+            assert!(*lb.video_rtp_packets.lock().await > packets);
+        }
+        assert_eq!(*lb.prompts.lock().unwrap(), ["turn-0", "turn-1"]);
+        assert_eq!(lb.acks.lock().await.len(), 4);
+        assert_eq!(wda.actions.lock().await.len(), 3);
+        assert_eq!(*wda.homescreens.lock().await, 2);
+        stop.send(true).unwrap();
+    };
+    let (result, ()) =
+        tokio::time::timeout(Duration::from_secs(55), async { tokio::join!(local, user) })
+            .await
+            .unwrap();
+    assert_eq!(result.unwrap().base.stop_reason, "stopped");
 }
 
 #[tokio::test]

@@ -20,11 +20,16 @@ use crate::geometry::{GeometrySnapshot, GeometryTracker};
 use crate::media::audio::{MicrophoneCapture, OpusVoipEncoder};
 use crate::media::webrtc::{create_peer_and_offer_with_codec, RtcpStats};
 use crate::scrcpy::VideoCodec;
+use crate::skydive::cloud::{CloudRequest, SESSION_CREATED_TIMEOUT};
 use crate::skydive::events::{
-    build_command_results, build_input_text_append, unix_millis_f64, CommandResult, ServerEvent,
+    build_command_results, build_input_text_append, unix_millis_f64, CommandResult,
+    ComputerCommand, ServerEvent,
 };
 use crate::skydive::handshake::{create_session_with_config, SessionConfig, TargetDevice};
-use crate::skydive::{preview_taps, ActionLogEntry, PreviewPixels, PreviewTap, SessionSummary};
+use crate::skydive::{
+    desktop_voice_uplink, flush_data_channel_on_exit, preview_taps, ActionLogEntry, PeerGuard,
+    PreviewPixels, PreviewTap, SessionObserver, SessionSummary,
+};
 
 use super::actions::{build_wda_swipe_actions, build_wda_tap_actions, IosActionExecutor};
 use super::discovery::{infer_scale, png_dimensions, simulator_screenshot_bytes};
@@ -429,7 +434,7 @@ enum IosPreviewOutcome {
 }
 
 /// Streams local iOS preview frames to the observer without credentials or Skydive.
-/// Upgrades in place to `run_ios_bridge` only after the observer signals retry.
+/// A desktop request borrows the preview and returns it when its cloud peer closes.
 pub async fn run_local_ios_preview(mut opts: IosSessionOptions) -> Result<IosSessionSummary> {
     if let Some(obs) = &opts.observer {
         obs.on_phase(crate::skydive::SessionPhase::Connecting);
@@ -729,18 +734,20 @@ async fn run_with_video(
                     } => result,
                 };
                 let error = match prepared {
-                    Ok(mut link) => match run_ios_bridge(opts, &creds, video, &mut link).await {
-                        Err(error)
-                            if opts.video == IosVideo::Usb
-                                && error.is::<crate::skydive::handshake::SkydiveError>() =>
-                        {
-                            input = Some(link);
-                            error
+                    Ok(mut link) => {
+                        match run_ios_bridge(opts, &creds, video, &mut link, None).await {
+                            Err(error)
+                                if opts.video == IosVideo::Usb
+                                    && error.is::<crate::skydive::handshake::SkydiveError>() =>
+                            {
+                                input = Some(link);
+                                error
+                            }
+                            #[cfg(target_os = "macos")]
+                            Err(error) if error.is::<super::SetupError>() => error,
+                            result => return result,
                         }
-                        #[cfg(target_os = "macos")]
-                        Err(error) if error.is::<super::SetupError>() => error,
-                        result => return result,
-                    },
+                    }
                     Err(error) if opts.video == IosVideo::Usb => error,
                     Err(error) => return Err(error),
                 };
@@ -769,6 +776,27 @@ async fn run_with_video(
             IosPreviewOutcome::Upgrade => {
                 if let Some(obs) = &opts.observer {
                     obs.on_phase(crate::skydive::SessionPhase::Connecting);
+                    if let Some(request) = obs.take_cloud_request() {
+                        let result = tokio::select! {
+                            biased;
+                            _ = stop_requested(opts.stop_rx.clone()) => return Ok(stopped_summary(video).await),
+                            result = run_desktop_request(opts, request, obs.as_ref(), wda, video, &mut input) => result,
+                        };
+                        // A failed video task ends the device session. Cloud failures
+                        // only end this request and never replay it after reconnect.
+                        if video.task.is_finished() {
+                            result?;
+                            anyhow::bail!("iOS video stream ended");
+                        }
+                        if let Err(e) = result {
+                            obs.on_cloud_error(&e);
+                        }
+                        control = IosControl::Preview(
+                            obs.on_local_preview()
+                                .context("local preview requires an observer")?,
+                        );
+                        continue;
+                    }
                 }
                 control = match ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await {
                     Ok(creds) => IosControl::Requested(creds),
@@ -785,6 +813,61 @@ async fn run_with_video(
                 };
             }
         }
+    }
+}
+
+/// The device stop signal stays with the preview. Only the temporary peer
+/// observes the activation's microphone, instruction and cancellation channels.
+async fn run_desktop_request(
+    local: &IosSessionOptions,
+    request: CloudRequest,
+    observer: &dyn SessionObserver,
+    wda: &WdaClient,
+    video: &mut IosPipeline,
+    input: &mut Option<IosInput>,
+) -> Result<()> {
+    let mut opts = IosSessionOptions {
+        stop_rx: Some(request.stop_rx),
+        voice_rx: Some(request.voice_rx),
+        instruction_rx: Some(request.instruction_rx),
+        speed: request.speed,
+        reasoning: request.reasoning,
+        text: None,
+        interactive_stdin: false,
+        voice: false,
+        once: false,
+        max_duration: None,
+        ..local.clone()
+    };
+    let creds = tokio::select! {
+        biased;
+        _ = stop_requested(opts.stop_rx.clone()) => return Ok(()),
+        result = &mut video.task => {
+            result??;
+            anyhow::bail!("iOS video stream ended");
+        }
+        result = async {
+            let creds = ensure_valid_credentials(&opts.auth_file, DEFAULT_TOKEN_URL).await?;
+            if input.is_none() {
+                *input = Some(IosInput::connect(&opts, wda, &video.geometry).await?);
+            }
+            Ok::<_, anyhow::Error>(creds)
+        } => result?,
+    };
+    let link = input.as_mut().unwrap();
+    anyhow::ensure!(!link.interrupted, "iPhone control is reconnecting");
+    // Keep the same WDA session, but a new peer must never continue a drag
+    // that was interrupted when the previous peer stopped.
+    link.executor = IosActionExecutor::new(
+        &opts.udid,
+        Arc::clone(&link.executor.transport),
+        Arc::clone(&video.geometry),
+        link.executor.screen,
+    );
+    let summary = run_ios_bridge(&mut opts, &creds, video, link, Some(observer)).await?;
+    match summary.base.stop_reason.as_str() {
+        "stopped" | "computer_hangup" | "server_closed" => Ok(()),
+        reason => anyhow::bail!("iOS cloud session ended: {reason}"),
     }
 }
 
@@ -851,6 +934,7 @@ async fn run_ios_bridge(
     creds: &crate::auth::AuthCredentials,
     video: &mut IosPipeline,
     input: &mut IosInput,
+    desktop: Option<&dyn SessionObserver>,
 ) -> Result<IosSessionSummary> {
     let IosPipeline {
         frames,
@@ -878,7 +962,12 @@ async fn run_ios_bridge(
     let http_client = crate::http::build_http_client()?;
     let actions_executed = AtomicU64::new(0);
 
-    let (peer, offer_sdp) = create_peer_and_offer_with_codec(VideoCodec::H264).await?;
+    let (peer, offer_sdp) = tokio::select! {
+        biased;
+        _ = &mut stop => return Ok(stopped_summary(video).await),
+        result = create_peer_and_offer_with_codec(VideoCodec::H264) => result?,
+    };
+    let peer_guard = PeerGuard::new(&peer.pc);
     let stop_notify = Arc::new(Notify::new());
     let (dc_msg_tx, mut dc_msg_rx) = mpsc::unbounded_channel();
     let control_epoch = Arc::new(AtomicU64::new(0));
@@ -895,6 +984,13 @@ async fn run_ios_bridge(
             }
         })
     }));
+    if desktop.is_some() {
+        let stop = Arc::clone(&stop_notify);
+        peer.data_channel.on_close(Box::new(move || {
+            stop.notify_one();
+            Box::pin(async {})
+        }));
+    }
     peer.pc.on_peer_connection_state_change(Box::new({
         let stop_notify = Arc::clone(&stop_notify);
         move |state| {
@@ -921,9 +1017,11 @@ async fn run_ios_bridge(
 
     let session_model = crate::cli::resolve_model(opts.speed, opts.model.as_deref());
     let session_client = if let Some(observer) = &opts.observer {
-        observer
-            .authorize_model(&opts.sd_url, &session_model, creds)
-            .await?
+        tokio::select! {
+            biased;
+            _ = &mut stop => return Ok(stopped_summary(video).await),
+            client = observer.authorize_model(&opts.sd_url, &session_model, creds) => client?,
+        }
     } else {
         None
     };
@@ -948,7 +1046,7 @@ async fn run_ios_bridge(
         // A cable loss must cancel an outstanding offer immediately, even
         // when the endpoint is still waiting to send its HTTP response.
         result = &mut *task => {
-            let _ = peer.pc.close().await;
+            peer_guard.close().await;
             result??;
             anyhow::bail!("iOS video stream ended");
         }
@@ -957,7 +1055,7 @@ async fn run_ios_bridge(
     let hs = match hs {
         Some(Ok(answer)) => answer,
         other => {
-            let _ = peer.pc.close().await;
+            peer_guard.close().await;
             if let Some(Err(error)) = other {
                 return Err(error.into());
             }
@@ -972,8 +1070,11 @@ async fn run_ios_bridge(
         opts.bitrate / 1000,
         opts.fps
     );
-    peer.apply_answer_with_codec(&hs.transport.sdp, VideoCodec::H264)
-        .await?;
+    tokio::select! {
+        biased;
+        _ = &mut stop => return Ok(stopped_summary(video).await),
+        result = peer.apply_answer_with_codec(&hs.transport.sdp, VideoCodec::H264) => result?,
+    }
 
     let rtcp_stats = Arc::new(Mutex::new(RtcpStats::default()));
     for sender in peer.pc.get_senders().await {
@@ -1035,19 +1136,29 @@ async fn run_ios_bridge(
 
     let (mic_pcm_tx, mut mic_pcm_rx) = mpsc::unbounded_channel::<Vec<i16>>();
     let (voice_active, mut voice_flag) = tokio::sync::watch::channel(false);
-    let mut _mic = None;
+    let mut mic_capture = None;
+    // Desktop mute must stop capture even mid-gesture. The desktop uplink
+    // owns the microphone and sends no silence or stale PCM while muted.
+    let desktop_voice = desktop.map(|_| {
+        voice_rx
+            .take()
+            .expect("desktop activation owns a voice channel")
+    });
     let want_voice = opts.voice || voice_rx.as_ref().is_some_and(|rx| *rx.borrow());
     if want_voice {
         match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
             Ok(mic) => {
                 voice_active.send_replace(true);
-                _mic = Some(mic);
+                mic_capture = Some(mic);
             }
             Err(e) => tracing::warn!("microphone unavailable for iOS session: {e}"),
         }
     }
     let audio_track = Arc::clone(&peer.audio_track);
     senders.spawn(async move {
+        if let Some(enabled) = desktop_voice {
+            return desktop_voice_uplink(enabled, None, audio_track).await;
+        }
         let mut encoder = OpusVoipEncoder::new().ok();
         let mut tick = tokio::time::interval(Duration::from_millis(20));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -1119,7 +1230,9 @@ async fn run_ios_bridge(
     tokio::pin!(deadline_sleep);
     let mut taps = preview_taps(opts.observer.as_deref());
     let mut instruction_rx = opts.instruction_rx.take();
-    let mut initial_prompt_sent = false;
+    let mut session_created = false;
+    let created_deadline = tokio::time::sleep(SESSION_CREATED_TIMEOUT);
+    tokio::pin!(created_deadline);
     let mut telemetry_tick = tokio::time::interval(Duration::from_secs(1));
     telemetry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     telemetry_tick.tick().await;
@@ -1127,6 +1240,11 @@ async fn run_ios_bridge(
     let outcome: Result<String> = async {
         let stop_reason: String = 'bridge: loop {
             tokio::select! {
+                biased;
+                _ = &mut stop => break 'bridge "stopped".to_owned(),
+                _ = &mut created_deadline, if desktop.is_some() && !session_created => {
+                    anyhow::bail!("Timed out waiting for Skydive session.created");
+                }
                 result = &mut *task => {
                     result??;
                     anyhow::bail!("iOS video stream ended");
@@ -1147,7 +1265,6 @@ async fn run_ios_bridge(
                 _ = stop_notify.notified() => {
                     break 'bridge "peer_closed".to_owned();
                 }
-                _ = &mut stop => break 'bridge "stopped".to_owned(),
                 _ = async {
                     match voice_rx.as_mut() {
                         Some(rx) => {
@@ -1159,13 +1276,16 @@ async fn run_ios_bridge(
                     }
                 } => {
                     let want = voice_rx.as_mut().is_some_and(|rx| *rx.borrow_and_update());
-                    if want && _mic.is_none() {
-                        if let Ok(mic) = MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
-                            voice_active.send_replace(true);
-                            _mic = Some(mic);
+                    if want && mic_capture.is_none() {
+                        match MicrophoneCapture::start_pcm(mic_pcm_tx.clone()) {
+                            Ok(mic) => {
+                                voice_active.send_replace(true);
+                                mic_capture = Some(mic);
+                            }
+                            Err(e) => tracing::warn!("microphone unavailable for iOS session: {e}"),
                         }
-                    } else if !want && _mic.is_some() {
-                        _mic = None;
+                    } else if !want && mic_capture.is_some() {
+                        mic_capture = None;
                         voice_active.send_replace(false);
                     }
                 }
@@ -1174,7 +1294,7 @@ async fn run_ios_bridge(
                         Some(rx) => rx.recv().await,
                         None => std::future::pending().await,
                     }
-                }, if current_phase != crate::skydive::SessionPhase::Reconnecting => {
+                }, if session_created && current_phase != crate::skydive::SessionPhase::Reconnecting => {
                     match maybe_instruction {
                         Some(text) => {
                             peer.data_channel
@@ -1215,8 +1335,12 @@ async fn run_ios_bridge(
                         #[cfg(target_os = "macos")]
                         Ok(ControlChange::Interrupted) => {
                             input.interrupted = true;
-                            _mic = None;
+                            mic_capture = None;
                             voice_active.send_replace(false);
+                            if desktop.is_some() {
+                                // Keep the WDA recovery stream alive for manual input only.
+                                anyhow::bail!("iPhone control interrupted");
+                            }
                             set_phase(crate::skydive::SessionPhase::Reconnecting, &mut current_phase);
                             if let Some(obs) = &opts.observer {
                                 obs.on_ios_control_progress("status.log.wdaRestoring");
@@ -1255,15 +1379,20 @@ async fn run_ios_bridge(
                             }
                             set_phase(crate::skydive::SessionPhase::Streaming, &mut current_phase);
                             keyframe_requested.store(true, Ordering::Relaxed);
-                            if !initial_prompt_sent {
+                            if !session_created {
+                                session_created = true;
                                 if let Some(prompt) = &opts.text {
                                     peer.data_channel
                                         .send_text(build_input_text_append(prompt).to_string())
                                         .await?;
-                                    initial_prompt_sent = true;
                                     set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
                                     println!("Sent instruction: {prompt}");
                                 }
+                            }
+                        }
+                        ServerEvent::InputAccepted(_) | ServerEvent::SafetyStarted(_) => {
+                            if let Some(obs) = desktop {
+                                obs.on_cloud_task_started();
                             }
                         }
                         ServerEvent::ComputerCommands { updates, .. } => {
@@ -1281,8 +1410,13 @@ async fn run_ios_bridge(
                                 set_phase(crate::skydive::SessionPhase::Controlling, &mut current_phase);
                             }
                             let mut results = Vec::with_capacity(updates.len());
-                            let mut stop_after_batch = false;
+                            let mut task_complete = false;
                             let mut hangup_after_batch = false;
+                            if let Some(obs) = desktop {
+                                if updates.iter().any(|u| !matches!(u.command, ComputerCommand::Stop | ComputerCommand::Hangup)) {
+                                    obs.on_cloud_task_started();
+                                }
+                            }
                             for u in updates {
                                 let ts = unix_millis_f64();
                                 if hangup_after_batch {
@@ -1294,6 +1428,9 @@ async fn run_ios_bridge(
                                         Some(input.executor.cursor_video_pos()));
                                 }
                                 let execute = async {
+                                    if matches!(u.command, ComputerCommand::Stop | ComputerCommand::Hangup) {
+                                        return Ok(Ok(()));
+                                    }
                                     if let Err(error) = input.executor.refresh_screen(&mut input.screen_epoch).await {
                                         if opts.manage_wda && opts.video == IosVideo::Usb {
                                             return Ok(Err("screen_metrics_failed".to_owned()));
@@ -1316,12 +1453,10 @@ async fn run_ios_bridge(
                                 let entry = match outcome {
                                     Ok(()) => {
                                         actions_executed.fetch_add(1, Ordering::SeqCst);
-                                        if matches!(u.command, crate::skydive::events::ComputerCommand::Hangup) {
+                                        if matches!(u.command, ComputerCommand::Hangup) {
                                             hangup_after_batch = true;
-                                        } else if matches!(u.command, crate::skydive::events::ComputerCommand::Stop)
-                                            && opts.once
-                                        {
-                                            stop_after_batch = true;
+                                        } else if matches!(u.command, ComputerCommand::Stop) {
+                                            task_complete = true;
                                         }
                                         CommandResult::succeeded(&u.command_id, ts)
                                     }
@@ -1354,9 +1489,13 @@ async fn run_ios_bridge(
                             if hangup_after_batch {
                                 break 'bridge "computer_hangup".to_owned();
                             }
-                            if stop_after_batch {
-                                tokio::time::sleep(Duration::from_millis(150)).await;
-                                break 'bridge "computer_stop".to_owned();
+                            if task_complete {
+                                if let Some(obs) = desktop {
+                                    obs.on_cloud_task_complete();
+                                } else if opts.once {
+                                    tokio::time::sleep(Duration::from_millis(150)).await;
+                                    break 'bridge "computer_stop".to_owned();
+                                }
                             }
                             if had_updates {
                                 // Input queued during a cloud gesture refers to an older screen.
@@ -1373,6 +1512,9 @@ async fn run_ios_bridge(
                             if code.as_deref() == Some("rate_limit_exceeded") {
                                 break 'bridge "rate_limit_exceeded".to_owned();
                             }
+                            if desktop.is_some() {
+                                anyhow::bail!("iOS Skydive error: {code:?}");
+                            }
                             tracing::warn!("Skydive error: {code:?} {message:?}");
                         }
                         _ => {}
@@ -1387,11 +1529,15 @@ async fn run_ios_bridge(
         while rx.try_recv().is_ok() {}
     }
     opts.instruction_rx = instruction_rx;
-    senders.abort_all();
+    drop(mic_capture);
+    senders.shutdown().await;
     if let Some(t) = stdin_task {
         t.abort();
     }
-    let _ = peer.pc.close().await;
+    if desktop.is_some() {
+        flush_data_channel_on_exit(&peer.data_channel, true).await;
+    }
+    peer_guard.close().await;
     let stop_reason = outcome?;
     let metrics = metrics.lock().await.clone();
     Ok(IosSessionSummary {

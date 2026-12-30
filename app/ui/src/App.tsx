@@ -6,7 +6,7 @@ import { NoticeBanner } from "@/components/notice-banner";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { PrivacyScreen } from "@/components/private-input";
-import { privacyTarget, recordingControls } from "@/lib/preview-input";
+import { privacyTarget, recordingControls, stopCommand } from "@/lib/preview-input";
 import { PhoneStage } from "@/components/phone-stage";
 import { RecordingControls } from "@/components/recording-controls";
 import { SessionPanel } from "@/components/session-panel";
@@ -47,7 +47,6 @@ export function App() {
     return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : null;
   }, [params]);
   const [dismissedNoticeKey, setDismissedNoticeKey] = React.useState<string | null>(null);
-  const [retryingControl, setRetryingControl] = React.useState(false);
   const [systemDark, setSystemDark] = React.useState(() => resolveDark("system"));
   const [frameInfo, setFrameInfo] = React.useState({ hasFrames: false, width: 480, height: 1056 });
   const [tapPulse, setTapPulse] = React.useState(0);
@@ -228,8 +227,9 @@ export function App() {
 
   const handleConnectDevice = React.useCallback(async () => {
     const current = stateRef.current;
+    setDismissedNoticeKey(null);
     await runCommand("connect_device", {
-      deviceId: current?.snapshot.selected_device ?? null,
+      deviceId: current?.snapshot.active_device?.id ?? current?.snapshot.selected_device ?? null,
     });
   }, [runCommand]);
 
@@ -241,28 +241,15 @@ export function App() {
     }
   }, [runCommand, handleConnectDevice]);
 
-  const handleRetrySession = React.useCallback(async () => {
-    setDismissedNoticeKey(null);
-    const current = stateRef.current;
-    if (current?.view.is_preview_only) setRetryingControl(true);
-    try {
-      await runCommand("connect_device", {
-        deviceId: current?.snapshot.active_device?.id ?? current?.snapshot.selected_device ?? null,
-      });
-    } finally {
-      setRetryingControl(false);
-    }
-  }, [runCommand]);
-
   const handleNoticeAction = React.useCallback(
     (command: NonNullable<NoticeView["action_command"]>) => {
       if (command === "start_oauth") void runCommand("start_oauth");
       else if (command === "logout") void runCommand("logout");
       else if (command === "refresh_devices") void handleRefreshDevices();
       else if (command === "use_default") void handleUpdatePreferences({ speed: "default" });
-      else if (command === "retry_session") void handleRetrySession();
+      else if (command === "retry_session") void handleConnectDevice();
     },
-    [runCommand, handleRefreshDevices, handleRetrySession, handleUpdatePreferences],
+    [runCommand, handleRefreshDevices, handleConnectDevice, handleUpdatePreferences],
   );
 
   const handleCompleteGuide = React.useCallback(async () => {
@@ -290,9 +277,10 @@ export function App() {
       } else if (mod && e.key === "/") {
         e.preventDefault();
         if (stateRef.current?.view.composer.can_type) inputRef.current?.focus();
-      } else if (e.key === "Escape" && !settingsOpen) {
+      } else if (e.key === "Escape" && !settingsOpen && !e.defaultPrevented &&
+        !e.isComposing && e.keyCode !== 229 && !e.repeat) {
         if (stateRef.current?.view.is_session) {
-          void runCommand("disconnect_device");
+          void runCommand(stopCommand(stateRef.current.snapshot));
         }
       }
     };
@@ -388,11 +376,7 @@ export function App() {
 
           <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
             {state.view.is_session ? (
-              <SessionPanel
-                state={state}
-                retrying={retryingControl}
-                onPreviewAction={handleNoticeAction}
-              />
+              <SessionPanel state={state} onPreviewAction={handleNoticeAction} />
             ) : (
               <OnboardingPanel
                 state={state}
@@ -429,7 +413,7 @@ export function App() {
             void runCommand("set_voice", { enabled: !state.snapshot.auth.oauth_waiting && !state.view.composer.voice_active })
           }
           onSetMic={(mic) => void handleUpdatePreferences({ mic })}
-          onStop={() => void runCommand("disconnect_device")}
+          onStop={() => void runCommand(stopCommand(state.snapshot))}
         />
 
         <SettingsDialog

@@ -46,7 +46,7 @@
       "android": "Android: turn on Developer options → USB debugging.",
       "ios": "iOS: boot a Simulator or trust this Mac on your iPhone."
     },
-    "popoverFootnote": "A single online device connects automatically. Change this in Settings."
+    "popoverFootnote": "Selecting a device starts local preview. Disconnect the current device before switching."
   },
   "stage": {
     "tapHint": "Click to tap or drag to swipe",
@@ -66,11 +66,12 @@
     "portrait": "Portrait",
     "landscape": "Landscape",
     "badge": {
-      "live": "LIVE",
+      "live": "Skydive",
       "reconnecting": "RECONNECTING",
       "acting": "ACTING",
       "voice": "VOICE",
-      "preview": "PREVIEW"
+      "preview": "LOCAL",
+      "cloudConnecting": "AI SETUP…"
     },
     "empty": {
       "signedOut": {
@@ -84,11 +85,11 @@
       },
       "ready": {
         "title": "Ready to stream",
-        "sub": "Press Start session to see your phone live"
+        "sub": "Select Preview screen to see your phone here"
       },
       "connecting": {
         "title": "Connecting to {name}…",
-        "sub": "Starting video bridge & Skydive session",
+        "sub": "Connecting to Skydive…",
         "previewSub": "Starting local video preview…",
         "loader": "Starting stream…"
       },
@@ -115,7 +116,7 @@
     },
     "ready": {
       "title": "Your phone is ready.",
-      "sub": "Start a live session to watch Skydive work in real time."
+      "sub": "Local preview and manual controls use no Skydive quota."
     },
     "error": {
       "title": "Let’s get you back on track.",
@@ -129,7 +130,7 @@
         },
         "signedIn": {
           "title": "Signed in to ChatGPT",
-          "desc": "Your account is ready for live Skydive sessions."
+          "desc": "Your screen is shared with Skydive only when you send an AI instruction or turn on voice."
         },
         "expired": {
           "title": "Sign in to ChatGPT",
@@ -147,15 +148,14 @@
         "desc": "Android (USB / Wi-Fi) or iOS Simulator & iPhone."
       },
       "start": {
-        "title": "Start live control",
+        "title": "Local preview",
         "locked": "Sign in and connect a phone to begin.",
         "noDevice": "Waiting for an online phone…",
         "ready": "Ready to stream from {name}.",
         "previewReady": "{name} is online. Preview locally or sign in to control.",
-        "auto": "Auto-connects when a single phone is plugged in.",
-        "button": "Start session",
+        "auto": "Local preview starts automatically for a single device.",
         "previewButton": "Preview screen",
-        "signInButton": "Sign in to start session",
+        "signInButton": "Sign in to use AI",
         "retry": "Retry connection",
         "connecting": "Connecting…"
       }
@@ -164,12 +164,12 @@
   "session": {
     "state": {
       "connected": {
-        "title": "Ready for instructions",
-        "sub": "Type below or turn on voice control"
+        "title": "Waiting for Skydive",
+        "sub": "Your AI task is still active. You can stop it at any time."
       },
       "connecting": {
         "title": "Connecting…",
-        "sub": "Setting up video and Skydive bridge"
+        "sub": "Connecting to Skydive. You can still use your phone."
       },
       "reconnecting": {
         "title": "Reconnecting…",
@@ -189,14 +189,13 @@
       },
       "preview": {
         "title": "Local preview",
-        "sub": "You can view your phone. Voice and text control are unavailable."
+        "sub": "Your screen is shared with Skydive only when you send an AI instruction or turn on voice."
       },
       "previewSignedOut": {
         "title": "Local preview active",
         "sub": "Sign in to ChatGPT for voice & text control"
       }
     },
-    "previewRetry": "Retry remote control",
     "taskLabel": "Task",
     "metrics": {
       "latency": "Latency",
@@ -216,17 +215,13 @@
         "title": "No actions yet",
         "sub": "Send an instruction and watch each tap, swipe, and keystroke here."
       },
-      "waiting": {
-        "title": "Waiting for live stream…",
-        "sub": "Skydive’s actions will appear here once your phone connects."
-      },
       "reconnect": {
         "title": "Stream reconnecting…",
         "sub": "Activity resumes automatically when the connection recovers."
       },
       "preview": {
-        "title": "Local preview active",
-        "sub": "Actions resume once remote control reconnects."
+        "title": "Manual controls use no Skydive quota",
+        "sub": "Taps, swipes, button presses and recording stay local."
       },
       "previewSignedOut": {
         "title": "Local preview uses no quota",
@@ -255,19 +250,19 @@
       "gesture": "Performed gesture"
     },
     "actionDone": "Done",
-    "actionFailed": "Failed",
-    "previewRetrying": "Retrying…"
+    "actionFailed": "Failed"
   },
   "composer": {
     "placeholder": {
       "live": "Tell your phone what to do…",
       "voice": "Listening… or type an instruction…",
       "offline": "Connect a phone to send instructions…",
-      "preview": "Local preview only",
+      "preview": "Give AI an instruction…",
       "signedOut": "Sign in to ChatGPT for voice & text control…"
     },
     "send": "Send instruction",
-    "stop": "Stop",
+    "stop": "Stop AI",
+    "disconnect": "Disconnect",
     "voiceToggle": "Toggle voice control",
     "micSource": "Switch microphone source",
     "mic": {
@@ -275,11 +270,12 @@
       "phone": "Phone mic"
     },
     "voiceOnTitle": "{mic} · click to mute voice",
-    "voiceOffTitle": "{mic} · click to start voice control",
+    "voiceOffTitle": "{mic} · Start AI voice control and share your screen",
     "voiceSignInTitle": "Sign in to ChatGPT to use voice control",
+    "quickTitle": "AI shortcuts",
     "quick": {
       "wechat": {
-        "label": "Open WeChat",
+        "label": "Check unread WeChat messages",
         "prompt": "Open WeChat and check unread messages"
       },
       "scroll": {
@@ -322,7 +318,7 @@
     },
     "speedDefaultHint": "Balanced latency and quota (sd-fast).",
     "speedUltraHint": "ChatGPT Pro Max only. May use up to about 10× your quota.",
-    "fastestUnverified": "Eligibility unverified. We’ll check again at startup.",
+    "fastestUnverified": "Eligibility is checked when you use AI.",
     "useDefault": "Use Default",
     "reasoning": "Reasoning effort",
     "reasoningOptions": {
@@ -332,11 +328,12 @@
       "xhigh": "Max"
     },
     "micSource": "Microphone source",
+    "micBusy": "Stop AI before switching microphones.",
     "micComputerHint": "Uses your computer’s default microphone.",
     "micPhoneHint": "Speak into your Android phone (Android 11+). Pauses phone audio capture.",
     "micIosHint": "iOS doesn’t support phone mic capture yet; using your computer mic.",
     "micIosDisabled": "Phone mic is not supported on iOS devices",
-    "autoConnect": "Auto-connect single device",
+    "autoConnect": "Auto-preview a single device locally",
     "accountSection": "Account",
     "signOut": "Sign out",
     "replayGuide": "Replay onboarding guide",
@@ -373,7 +370,7 @@
     "installed": "APK installed on {name}."
   },
   "toast": {
-    "sent": "Sent to your phone",
+    "sent": "AI instruction submitted",
     "codexImported": "Imported Codex CLI credentials",
     "refreshed": "Device list refreshed",
     "noOnlineDevices": "No online phones detected yet",
@@ -387,10 +384,6 @@
     "reconnect": {
       "title": "Reconnecting to {name}…",
       "body": "The stream dropped temporarily. skyphone retries automatically."
-    },
-    "preview": {
-      "title": "Preview only",
-      "body": "Remote control is unavailable. You can keep watching the screen or retry."
     },
     "previewSignedOut": {
       "title": "Local preview active",
@@ -550,7 +543,7 @@
       "streamRestored": "Stream restored",
       "streamConnected": "Live stream connected",
       "previewOnly": "Local preview only · {reason}",
-      "localPreview": "Local preview connected · sign in to control"
+      "localPreview": "Local preview active · Skydive offline"
     },
     "tray": {
       "show": "Show skyphone",

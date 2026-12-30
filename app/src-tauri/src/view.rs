@@ -329,15 +329,18 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     let phase = s.phase;
     let signed_in = s.auth.signed_in;
     let active = s.active_device.as_ref();
-    let is_preview_only = phase == AppPhase::PreviewOnly;
+    let is_preview_only = phase == AppPhase::PreviewOnly && !s.cloud_active;
     let is_live = matches!(
         phase,
         AppPhase::Streaming | AppPhase::Controlling | AppPhase::Reconnecting
     );
-    let is_connecting = phase == AppPhase::Connecting;
+    // A second request can already be queued while the previous peer closes.
+    let is_connecting =
+        phase == AppPhase::Connecting || (phase == AppPhase::PreviewOnly && s.cloud_active);
+    let cloud_connecting = s.cloud_active && is_connecting;
     let is_reconnecting = phase == AppPhase::Reconnecting;
     let is_session = is_live || is_connecting || is_preview_only;
-    let voice_active = s.voice_enabled && is_live && !is_reconnecting;
+    let voice_active = s.voice_enabled && s.cloud_active;
 
     let target_device = active
         .or_else(|| {
@@ -414,7 +417,11 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     let dot = if is_live {
         "live"
     } else if is_preview_only {
-        "warning"
+        if s.error.is_some() {
+            "warning"
+        } else {
+            "online"
+        }
     } else if is_connecting || s.refreshing {
         "connecting"
     } else if phase == AppPhase::Error {
@@ -457,6 +464,8 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     };
     let badge = if is_reconnecting {
         Some(t.t("stage.badge.reconnecting"))
+    } else if cloud_connecting {
+        Some(t.t("stage.badge.cloudConnecting"))
     } else if phase == AppPhase::Controlling {
         Some(t.t("stage.badge.acting"))
     } else if is_preview_only {
@@ -529,7 +538,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
                         .unwrap_or_else(|| t.t("status.deviceFallback")),
                 )]),
             ),
-            if signed_in {
+            if cloud_connecting {
                 t.t("stage.empty.connecting.sub")
             } else {
                 t.t("stage.empty.connecting.previewSub")
@@ -632,7 +641,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
             "done",
             "current",
             if is_connecting {
-                t.t("stage.empty.connecting.sub")
+                t.t("stage.empty.connecting.previewSub")
             } else if s.preferences.auto_connect && online_devices.len() == 1 && !is_err {
                 t.t("onboarding.step.start.auto")
             } else {
@@ -734,11 +743,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         start: StepView {
             state: start_state.to_owned(),
             title: t.t("onboarding.step.start.title"),
-            desc: if show_default && selected_online.is_some() {
-                t.t("settings.fastestUnverified")
-            } else {
-                start_desc
-            },
+            desc: start_desc,
         },
         start_disabled: if signed_in {
             is_connecting || selected_online.is_none() || auth_expired
@@ -755,7 +760,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         } else if phase == AppPhase::Error {
             t.t("onboarding.step.start.retry")
         } else {
-            t.t("onboarding.step.start.button")
+            t.t("onboarding.step.start.previewButton")
         },
         can_preview: s.can_preview(),
         preview_label: if is_connecting {
@@ -784,10 +789,10 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
             t.t("session.state.connecting.title"),
             if s.waiting_for_unlock {
                 t.t("stage.empty.preview.sub")
-            } else if signed_in {
-                iphone_step("session.state.connecting.sub")
+            } else if cloud_connecting {
+                t.t("session.state.connecting.sub")
             } else {
-                t.t("stage.empty.connecting.previewSub")
+                iphone_step("stage.empty.connecting.previewSub")
             },
         )
     } else if is_reconnecting {
@@ -839,11 +844,14 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         )
     };
 
-    let show_stream_metrics = (is_live || is_preview_only) && !is_reconnecting;
+    let show_stream_metrics = s.has_local_preview();
     let fps_val = s.telemetry.fps.round().max(0.0);
     let metrics = MetricsView {
         latency: metric_number(
-            s.telemetry.rtt_ms.filter(|v| *v > 0.0).map(f64::round),
+            s.telemetry
+                .rtt_ms
+                .filter(|v| is_live && *v > 0.0)
+                .map(f64::round),
             &t.t("session.units.ms"),
         ),
         fps: metric_number(
@@ -908,23 +916,15 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     timeline.reverse();
 
     let (empty_title, empty_sub) = match phase {
-        AppPhase::Connecting if !signed_in => (
-            t.t("session.stream.previewSignedOut.title"),
-            t.t("session.stream.previewSignedOut.sub"),
-        ),
-        AppPhase::Connecting => (
-            t.t("session.stream.waiting.title"),
-            t.t("session.stream.waiting.sub"),
-        ),
         AppPhase::Reconnecting => (
             t.t("session.stream.reconnect.title"),
             t.t("session.stream.reconnect.sub"),
         ),
-        AppPhase::PreviewOnly if !signed_in => (
+        AppPhase::Connecting | AppPhase::PreviewOnly if !signed_in => (
             t.t("session.stream.previewSignedOut.title"),
             t.t("session.stream.previewSignedOut.sub"),
         ),
-        AppPhase::PreviewOnly => (
+        AppPhase::Connecting | AppPhase::PreviewOnly if !s.cloud_active => (
             t.t("session.stream.preview.title"),
             t.t("session.stream.preview.sub"),
         ),
@@ -941,7 +941,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     let session = SessionView {
         mode: mode.to_owned(),
         title: sess_title,
-        subtitle: if is_connecting && fastest {
+        subtitle: if cloud_connecting && fastest {
             t.t("settings.speedUltraHint")
         } else {
             sess_sub
@@ -954,22 +954,10 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         empty_sub,
         logs,
         preview_only: is_preview_only,
-        preview_action_label: is_preview_only.then(|| {
-            if signed_in {
-                t.t("session.previewRetry")
-            } else {
-                t.t("onboarding.step.account.signIn")
-            }
-        }),
-        preview_action_command: is_preview_only.then(|| {
-            if signed_in {
-                "retry_session"
-            } else {
-                "start_oauth"
-            }
-            .to_owned()
-        }),
-        preview_variant: if signed_in { "warning" } else { "info" }.to_owned(),
+        preview_action_label: (is_preview_only && !signed_in)
+            .then(|| t.t("onboarding.step.account.signIn")),
+        preview_action_command: (is_preview_only && !signed_in).then(|| "start_oauth".to_owned()),
+        preview_variant: if s.error.is_some() { "warning" } else { "info" }.to_owned(),
     };
 
     // Composer
@@ -978,10 +966,10 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         t.t("composer.placeholder.signedOut")
     } else if voice_active {
         t.t("composer.placeholder.voice")
-    } else if can_type {
-        t.t("composer.placeholder.live")
     } else if is_preview_only {
         t.t("composer.placeholder.preview")
+    } else if can_type {
+        t.t("composer.placeholder.live")
     } else {
         t.t("composer.placeholder.offline")
     };
@@ -1003,9 +991,9 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         auth_required: !signed_in,
         placeholder,
         voice_active,
-        voice_disabled: !is_live || is_reconnecting,
+        voice_disabled: !can_type && !voice_active,
         voice_title,
-        mic_disabled: !is_live || target_is_ios,
+        mic_disabled: !is_preview_only || target_is_ios,
         mic_label: if voice_active {
             format!("{} · {}", t.t("toolbar.listening"), mic_label)
         } else {
@@ -1027,7 +1015,9 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     } else {
         t.t("settings.speedDefaultHint")
     };
-    let mic_hint = if target_is_ios {
+    let mic_hint = if s.cloud_active {
+        t.t("settings.micBusy")
+    } else if target_is_ios {
         t.t("settings.micIosHint")
     } else if effective_mic == "phone" {
         t.t("settings.micPhoneHint")
@@ -1082,61 +1072,18 @@ fn derive_notice(
     unpaid: bool,
     plan_label: &str,
 ) -> Option<NoticeView> {
-    if s.phase == AppPhase::PreviewOnly {
-        if !signed_in {
-            return Some(NoticeView {
-                key: "preview:signed_out".to_owned(),
-                variant: "info".to_owned(),
-                title: t.t("notice.previewSignedOut.title"),
-                body: t.t("notice.previewSignedOut.body"),
-                action_label: Some(t.t("onboarding.step.account.signIn")),
-                action_command: Some("start_oauth".to_owned()),
-            });
-        }
-        let err = s.error.as_ref();
-        let switch = matches!(
-            err.map(|e| e.kind()),
-            Some("fastest_unknown" | "fastest_required")
-        );
-        let title_key = err
-            .map(|e| format!("errors.{}.title", e.code))
-            .unwrap_or_else(|| "notice.preview.title".to_owned());
-        let title = {
-            let v = t.t(&title_key);
-            if v == title_key {
-                t.t("notice.preview.title")
-            } else {
-                v
-            }
-        };
-        let body = err
-            .map(|e| e.localize(t))
-            .unwrap_or_else(|| t.t("notice.preview.body"));
+    let preview = s.phase == AppPhase::PreviewOnly && !s.cloud_active;
+    if preview && !signed_in {
         return Some(NoticeView {
-            key: format!(
-                "preview:{}:{:?}",
-                err.map(|e| e.code.as_str()).unwrap_or("generic"),
-                body
-            ),
-            variant: "warning".to_owned(),
-            title,
-            body,
-            action_label: Some(t.t(if switch {
-                "settings.useDefault"
-            } else {
-                "session.previewRetry"
-            })),
-            action_command: Some(
-                if switch {
-                    "use_default"
-                } else {
-                    "retry_session"
-                }
-                .to_owned(),
-            ),
+            key: "preview:signed_out".to_owned(),
+            variant: "info".to_owned(),
+            title: t.t("notice.previewSignedOut.title"),
+            body: t.t("notice.previewSignedOut.body"),
+            action_label: Some(t.t("onboarding.step.account.signIn")),
+            action_command: Some("start_oauth".to_owned()),
         });
     }
-    if s.phase == AppPhase::Error {
+    if s.phase == AppPhase::Error || (preview && s.error.is_some()) {
         let err = s
             .error
             .clone()
@@ -1164,6 +1111,7 @@ fn derive_notice(
                 Some("use_default"),
             ),
             "plan_required" => ("warning", Some(t.t("notice.switchAccount")), Some("logout")),
+            _ if preview => ("warning", None, None),
             "access_denied" => ("warning", Some(t.t("notice.retry")), Some("retry_session")),
             "unauthorized" => (
                 "warning",
@@ -1380,6 +1328,7 @@ mod tests {
         let dev = online_device();
         let snap = AppSnapshot {
             phase: AppPhase::Streaming,
+            cloud_active: true,
             auth: AuthSnapshot {
                 signed_in: true,
                 is_paid: true,
@@ -1404,6 +1353,7 @@ mod tests {
         let thinking = derive_view(&snap, &de, 5_000.0);
         assert!(thinking.can_control_remote);
         assert!(thinking.composer.can_type);
+        assert!(thinking.composer.mic_disabled);
         assert!(!thinking.composer.auth_required);
         assert_eq!(thinking.session.mode, "thinking");
         assert_eq!(thinking.settings.plan_label, "ProMax");
@@ -1437,7 +1387,7 @@ mod tests {
     }
 
     #[test]
-    fn preview_only_keeps_session_shell_disables_controls_and_offers_retry() {
+    fn signed_in_preview_is_local_and_ready_for_explicit_ai() {
         let dev = online_device();
         let snap = AppSnapshot {
             phase: AppPhase::PreviewOnly,
@@ -1449,7 +1399,7 @@ mod tests {
             telemetry: TelemetrySnapshot {
                 fps: 23.4,
                 bitrate_kbps: 4000,
-                rtt_ms: None,
+                rtt_ms: Some(65.0),
                 width: 480,
                 height: 1056,
                 actions_executed: 0,
@@ -1457,24 +1407,30 @@ mod tests {
             },
             devices: vec![dev.clone()],
             active_device: Some(dev),
-            error: Some(AppError::new("access_denied")),
             ..AppSnapshot::default()
         };
         let bundle = LocaleBundle::with_system_locale(Some("zh"), None);
         let view = derive_view(&snap, &bundle, 0.0);
         assert!(view.is_session);
         assert!(view.is_preview_only);
-        assert!(!view.can_control_remote);
+        assert!(view.can_control_remote);
         assert!(!view.auth_required);
-        assert!(!view.composer.can_type);
+        assert!(view.composer.can_type);
         assert!(!view.composer.auth_required);
-        assert!(view.composer.voice_disabled);
+        assert!(!view.composer.voice_disabled);
+        assert!(!view.composer.voice_active);
+        assert!(!view.composer.mic_disabled);
         assert!(view.composer.stop_visible);
-        assert_eq!(view.session.preview_variant, "warning");
+        assert_eq!(view.toolbar.dot, "online");
+        assert_eq!(view.session.preview_variant, "info");
+        assert!(view.session.preview_action_command.is_none());
+        assert!(view.notice.is_none());
+        assert_eq!(view.stage.badge, Some(bundle.t("stage.badge.preview")));
         assert_eq!(
-            view.session.preview_action_command.as_deref(),
-            Some("retry_session")
+            view.composer.placeholder,
+            bundle.t("composer.placeholder.preview")
         );
+        assert!(!view.composer.quick_prompts.is_empty());
         assert_eq!(
             view.session.metrics.fps.display, "23",
             "local preview telemetry must show real stream FPS instead of —"
@@ -1486,12 +1442,79 @@ mod tests {
         assert_eq!(view.session.metrics.resolution, "480×1056");
         assert_eq!(
             view.session.metrics.latency.display, "—",
-            "local adb preview has no WebRTC RTT sample"
+            "a previous cloud RTT must not appear during local preview"
         );
-        let notice = view.notice.unwrap();
+
+        let mut error = snap;
+        error.error = Some(AppError::new("access_denied"));
+        let failed = derive_view(&error, &bundle, 0.0);
+        assert!(failed.composer.can_type);
+        assert!(failed.session.preview_action_command.is_none());
+        let notice = failed.notice.unwrap();
         assert_eq!(notice.variant, "warning");
-        assert_eq!(notice.action_command.as_deref(), Some("retry_session"));
-        assert_eq!(notice.action_label.as_deref(), Some("重试远程控制"));
+        assert!(notice.action_command.is_none());
+
+        error.error = Some(AppError::new("fastest_required"));
+        let failed = derive_view(&error, &bundle, 0.0);
+        assert_eq!(
+            failed.notice.unwrap().action_command.as_deref(),
+            Some("use_default")
+        );
+    }
+
+    #[test]
+    fn signed_in_device_connection_is_local_until_an_ai_request() {
+        let dev = online_device();
+        let mut snap = AppSnapshot {
+            phase: AppPhase::DeviceFound,
+            auth: AuthSnapshot {
+                signed_in: true,
+                is_paid: true,
+                ..AuthSnapshot::default()
+            },
+            devices: vec![dev.clone()],
+            ..AppSnapshot::default()
+        };
+        let bundle = LocaleBundle::with_system_locale(Some("en"), None);
+        let found = derive_view(&snap, &bundle, 0.0);
+        assert_eq!(
+            found.onboarding.start_label,
+            bundle.t("onboarding.step.start.previewButton")
+        );
+        assert_eq!(found.onboarding.start_action, "connect_device");
+
+        snap.phase = AppPhase::Connecting;
+        snap.active_device = Some(dev);
+        let setup = derive_view(&snap, &bundle, 0.0);
+        assert_eq!(
+            setup.session.subtitle,
+            bundle.t("stage.empty.connecting.previewSub")
+        );
+        assert!(setup.composer.voice_disabled);
+        assert!(setup.stage.badge.is_none());
+
+        snap.cloud_active = true;
+        snap.voice_enabled = true;
+        snap.telemetry.fps = 25.0;
+        let cloud = derive_view(&snap, &bundle, 0.0);
+        assert_eq!(
+            cloud.stage.badge,
+            Some(bundle.t("stage.badge.cloudConnecting"))
+        );
+        assert!(cloud.composer.mic_disabled);
+        assert_eq!(cloud.settings.mic_hint, bundle.t("settings.micBusy"));
+        assert!(cloud.toolbar.voice_active);
+        assert!(cloud.composer.voice_active);
+        assert!(!cloud.composer.voice_disabled);
+        assert!(cloud.composer.stop_visible);
+        assert_eq!(cloud.session.metrics.fps.display, "25");
+
+        snap.phase = AppPhase::PreviewOnly;
+        let queued = derive_view(&snap, &bundle, 0.0);
+        assert!(queued.is_connecting);
+        assert!(!queued.is_preview_only);
+        assert!(queued.composer.mic_disabled);
+        assert_eq!(queued.stage.badge, cloud.stage.badge);
     }
 
     #[test]

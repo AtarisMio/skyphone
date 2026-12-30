@@ -46,7 +46,7 @@
       "android": "Android: Entwickleroptionen → USB-Debugging aktivieren.",
       "ios": "iOS: Simulator starten oder diesem Mac auf dem iPhone vertrauen."
     },
-    "popoverFootnote": "Ein einzelnes Online-Gerät verbindet sich automatisch. In den Einstellungen änderbar."
+    "popoverFootnote": "Die Gerätewahl startet die lokale Vorschau. Zum Wechseln trenne zuerst das aktuelle Gerät."
   },
   "stage": {
     "tapHint": "Klicken zum Tippen, ziehen zum Wischen",
@@ -66,11 +66,12 @@
     "portrait": "Hochformat",
     "landscape": "Querformat",
     "badge": {
-      "live": "LIVE",
+      "live": "Skydive",
       "reconnecting": "VERBINDUNG",
       "acting": "AKTIV",
       "voice": "SPRACHE",
-      "preview": "VORSCHAU"
+      "preview": "LOKAL",
+      "cloudConnecting": "KI STARTET…"
     },
     "empty": {
       "signedOut": {
@@ -84,11 +85,11 @@
       },
       "ready": {
         "title": "Bereit zum Streamen",
-        "sub": "Auf „Sitzung starten“ klicken, um das Telefon live zu sehen"
+        "sub": "Öffne die Bildschirmvorschau, um dein Telefon zu sehen"
       },
       "connecting": {
         "title": "Verbinde mit {name}…",
-        "sub": "Video-Bridge & Skydive-Sitzung werden gestartet",
+        "sub": "Verbindung mit Skydive wird hergestellt…",
         "loader": "Stream wird gestartet…",
         "previewSub": "Lokale Videovorschau wird gestartet…"
       },
@@ -115,7 +116,7 @@
     },
     "ready": {
       "title": "Dein Telefon ist bereit.",
-      "sub": "Starte eine Live-Sitzung und sieh Skydive in Echtzeit bei der Arbeit zu."
+      "sub": "Lokale Vorschau und manuelle Bedienung verbrauchen kein Skydive-Kontingent."
     },
     "error": {
       "title": "Gleich geht es weiter.",
@@ -129,7 +130,7 @@
         },
         "signedIn": {
           "title": "Bei ChatGPT angemeldet",
-          "desc": "Dein Konto ist bereit für Live-Skydive-Sitzungen."
+          "desc": "Dein Bildschirm wird erst mit Skydive geteilt, wenn du eine KI-Anweisung sendest oder die Sprachsteuerung aktivierst."
         },
         "expired": {
           "title": "Bei ChatGPT anmelden",
@@ -147,29 +148,28 @@
         "desc": "Android (USB / WLAN) oder iOS-Simulator & iPhone."
       },
       "start": {
-        "title": "Live-Steuerung starten",
+        "title": "Lokale Vorschau",
         "locked": "Melde dich an und verbinde ein Telefon, um zu beginnen.",
         "noDevice": "Warte auf ein Online-Telefon…",
         "ready": "Bereit zum Streamen von {name}.",
-        "auto": "Verbindet sich automatisch, wenn ein Telefon angeschlossen ist.",
-        "button": "Sitzung starten",
+        "auto": "Bei einem Gerät startet die lokale Vorschau automatisch.",
         "retry": "Verbindung wiederholen",
         "connecting": "Verbinde…",
         "previewReady": "{name} ist online. Lokal ansehen oder anmelden, um zu steuern.",
         "previewButton": "Bildschirmvorschau",
-        "signInButton": "Anmelden & Sitzung starten"
+        "signInButton": "Für KI anmelden"
       }
     }
   },
   "session": {
     "state": {
       "connected": {
-        "title": "Bereit für Anweisungen",
-        "sub": "Unten tippen oder Sprachsteuerung aktivieren"
+        "title": "Warten auf Skydive",
+        "sub": "Die KI bearbeitet deine Aufgabe. Du kannst sie jederzeit stoppen."
       },
       "connecting": {
         "title": "Verbinde…",
-        "sub": "Video- und Skydive-Bridge werden eingerichtet"
+        "sub": "Skydive verbindet sich. Du kannst dein Telefon weiter bedienen."
       },
       "reconnecting": {
         "title": "Verbinde erneut…",
@@ -189,14 +189,13 @@
       },
       "preview": {
         "title": "Lokale Vorschau",
-        "sub": "Du kannst dein Telefon sehen. Sprach- und Textsteuerung sind nicht verfügbar."
+        "sub": "Dein Bildschirm wird erst mit Skydive geteilt, wenn du eine KI-Anweisung sendest oder die Sprachsteuerung aktivierst."
       },
       "previewSignedOut": {
         "title": "Lokale Vorschau aktiv",
         "sub": "Bei ChatGPT anmelden für Sprach- & Textsteuerung"
       }
     },
-    "previewRetry": "Fernsteuerung wiederholen",
     "taskLabel": "Aufgabe",
     "metrics": {
       "latency": "Latenz",
@@ -216,17 +215,13 @@
         "title": "Noch keine Aktionen",
         "sub": "Sende eine Anweisung und verfolge jedes Tippen, Wischen und jede Eingabe hier."
       },
-      "waiting": {
-        "title": "Warte auf Live-Stream…",
-        "sub": "Skydive-Aktionen erscheinen hier, sobald dein Telefon verbunden ist."
-      },
       "reconnect": {
         "title": "Stream verbindet erneut…",
         "sub": "Die Aktivität wird automatisch fortgesetzt, sobald die Verbindung steht."
       },
       "preview": {
-        "title": "Lokale Vorschau aktiv",
-        "sub": "Aktionen erscheinen wieder, sobald die Fernsteuerung verbunden ist."
+        "title": "Manuelle Bedienung verbraucht kein Skydive-Kontingent",
+        "sub": "Tippen, Wischen, Tastendrücke und Aufnahmen bleiben lokal."
       },
       "previewSignedOut": {
         "title": "Lokale Vorschau verbraucht kein Kontingent",
@@ -255,19 +250,19 @@
       "gesture": "Geste ausgeführt"
     },
     "actionDone": "Fertig",
-    "actionFailed": "Fehlgeschlagen",
-    "previewRetrying": "Wiederhole…"
+    "actionFailed": "Fehlgeschlagen"
   },
   "composer": {
     "placeholder": {
       "live": "Sag deinem Telefon, was es tun soll…",
       "voice": "Hört zu… oder tippe eine Anweisung…",
       "offline": "Verbinde ein Telefon, um Anweisungen zu senden…",
-      "preview": "Nur lokale Vorschau",
+      "preview": "Gib der KI eine Anweisung…",
       "signedOut": "Bei ChatGPT anmelden für Sprach- & Textsteuerung…"
     },
     "send": "Anweisung senden",
-    "stop": "Stopp",
+    "stop": "KI stoppen",
+    "disconnect": "Trennen",
     "voiceToggle": "Sprachsteuerung umschalten",
     "micSource": "Mikrofonquelle wechseln",
     "mic": {
@@ -275,10 +270,11 @@
       "phone": "Telefon-Mikrofon"
     },
     "voiceOnTitle": "{mic} · Klicken, um Sprache stummzuschalten",
-    "voiceOffTitle": "{mic} · Klicken, um Sprachsteuerung zu starten",
+    "voiceOffTitle": "{mic} · KI-Sprachsteuerung starten und Bildschirm teilen",
+    "quickTitle": "KI-Befehle",
     "quick": {
       "wechat": {
-        "label": "WeChat öffnen",
+        "label": "Ungelesene WeChat-Nachrichten prüfen",
         "prompt": "Öffne WeChat und prüfe ungelesene Nachrichten"
       },
       "scroll": {
@@ -322,7 +318,7 @@
     },
     "speedDefaultHint": "Ausgewogene Latenz und Kontingent (sd-fast).",
     "speedUltraHint": "Nur für ChatGPT Pro Max. Kann bis zu etwa 10× so viel Kontingent verbrauchen.",
-    "fastestUnverified": "Berechtigung unklar. Beim Start wird erneut geprüft.",
+    "fastestUnverified": "Die Berechtigung wird bei Verwendung der KI geprüft.",
     "useDefault": "Standard nutzen",
     "reasoning": "Denkaufwand",
     "reasoningOptions": {
@@ -332,11 +328,12 @@
       "xhigh": "Max"
     },
     "micSource": "Mikrofonquelle",
+    "micBusy": "Stoppe die KI, bevor du das Mikrofon wechselst.",
     "micComputerHint": "Verwendet das Standardmikrofon deines Computers.",
     "micPhoneHint": "Sprich in dein Android-Telefon (Android 11+). Pausiert die Tonaufnahme.",
     "micIosHint": "iOS unterstützt noch kein Telefonmikrofon; das Computer-Mikrofon wird genutzt.",
     "micIosDisabled": "Telefonmikrofon wird auf iOS-Geräten nicht unterstützt",
-    "autoConnect": "Einzelnes Gerät automatisch verbinden",
+    "autoConnect": "Lokale Vorschau bei einem Gerät automatisch starten",
     "accountSection": "Konto",
     "signOut": "Abmelden",
     "replayGuide": "Einführung erneut ansehen",
@@ -373,7 +370,7 @@
     "installed": "APK auf {name} installiert."
   },
   "toast": {
-    "sent": "An dein Telefon gesendet",
+    "sent": "KI-Anweisung gesendet",
     "codexImported": "Codex-CLI-Zugangsdaten importiert",
     "refreshed": "Geräteliste aktualisiert",
     "noOnlineDevices": "Noch keine Online-Telefone erkannt",
@@ -387,10 +384,6 @@
     "reconnect": {
       "title": "Verbinde erneut mit {name}…",
       "body": "Der Stream wurde kurz unterbrochen. skyphone versucht es automatisch erneut."
-    },
-    "preview": {
-      "title": "Nur Vorschau",
-      "body": "Fernsteuerung ist nicht verfügbar. Du kannst den Bildschirm weiter ansehen oder es erneut versuchen."
     },
     "retry": "Neu verbinden",
     "switchAccount": "Konto wechseln",
@@ -550,7 +543,7 @@
       "streamRestored": "Stream wiederhergestellt",
       "streamConnected": "Live-Stream verbunden",
       "previewOnly": "Nur lokale Vorschau · {reason}",
-      "localPreview": "Lokale Vorschau verbunden · anmelden, um zu steuern"
+      "localPreview": "Lokale Vorschau aktiv · Skydive getrennt"
     },
     "tray": {
       "show": "skyphone anzeigen",

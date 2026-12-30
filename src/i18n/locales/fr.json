@@ -46,7 +46,7 @@
       "android": "Android : activez Options pour les développeurs → Débogage USB.",
       "ios": "iOS : lancez un simulateur ou faites confiance à ce Mac sur votre iPhone."
     },
-    "popoverFootnote": "Un seul appareil en ligne se connecte automatiquement. Modifiable dans les réglages."
+    "popoverFootnote": "La sélection démarre l’aperçu local. Déconnectez l’appareil actuel avant d’en choisir un autre."
   },
   "stage": {
     "tapHint": "Cliquez pour toucher ou faites glisser pour balayer",
@@ -66,11 +66,12 @@
     "portrait": "Portrait",
     "landscape": "Paysage",
     "badge": {
-      "live": "EN DIRECT",
+      "live": "Skydive",
       "reconnecting": "RECONNEXION",
       "acting": "EN COURS",
       "voice": "VOIX",
-      "preview": "APERÇU"
+      "preview": "LOCAL",
+      "cloudConnecting": "CONNEXION IA…"
     },
     "empty": {
       "signedOut": {
@@ -84,11 +85,11 @@
       },
       "ready": {
         "title": "Prêt à diffuser",
-        "sub": "Appuyez sur Démarrer la session pour voir votre téléphone en direct"
+        "sub": "Sélectionnez Aperçu de l’écran pour afficher votre téléphone"
       },
       "connecting": {
         "title": "Connexion à {name}…",
-        "sub": "Démarrage du pont vidéo et de la session Skydive",
+        "sub": "Connexion à Skydive…",
         "loader": "Démarrage du flux…",
         "previewSub": "Démarrage de l’aperçu vidéo local…"
       },
@@ -115,7 +116,7 @@
     },
     "ready": {
       "title": "Votre téléphone est prêt.",
-      "sub": "Démarrez une session en direct pour voir Skydive agir en temps réel."
+      "sub": "L’aperçu local et les commandes manuelles ne consomment pas de quota Skydive."
     },
     "error": {
       "title": "Remettons tout en marche.",
@@ -129,7 +130,7 @@
         },
         "signedIn": {
           "title": "Connecté à ChatGPT",
-          "desc": "Votre compte est prêt pour les sessions Skydive en direct."
+          "desc": "L’écran est partagé avec Skydive uniquement lorsque vous envoyez une consigne à l’IA ou activez la voix."
         },
         "expired": {
           "title": "Se connecter à ChatGPT",
@@ -147,29 +148,28 @@
         "desc": "Android (USB / Wi-Fi) ou simulateur iOS et iPhone."
       },
       "start": {
-        "title": "Démarrer le contrôle en direct",
+        "title": "Aperçu local",
         "locked": "Connectez-vous et branchez un téléphone pour commencer.",
         "noDevice": "En attente d’un téléphone en ligne…",
         "ready": "Prêt à diffuser depuis {name}.",
-        "auto": "Se connecte automatiquement lorsqu’un seul téléphone est branché.",
-        "button": "Démarrer la session",
+        "auto": "L’aperçu local démarre automatiquement si un seul appareil est connecté.",
         "retry": "Réessayer la connexion",
         "connecting": "Connexion…",
         "previewReady": "{name} est en ligne. Prévisualisez localement ou connectez-vous pour contrôler.",
         "previewButton": "Aperçu de l’écran",
-        "signInButton": "Se connecter pour démarrer"
+        "signInButton": "Se connecter pour utiliser l’IA"
       }
     }
   },
   "session": {
     "state": {
       "connected": {
-        "title": "Prêt pour vos instructions",
-        "sub": "Écrivez ci-dessous ou activez le contrôle vocal"
+        "title": "En attente de Skydive",
+        "sub": "La tâche IA est en cours. Vous pouvez l’arrêter à tout moment."
       },
       "connecting": {
         "title": "Connexion…",
-        "sub": "Configuration du pont vidéo et Skydive"
+        "sub": "Connexion à Skydive. Vous pouvez continuer à utiliser votre téléphone."
       },
       "reconnecting": {
         "title": "Reconnexion…",
@@ -189,14 +189,13 @@
       },
       "preview": {
         "title": "Aperçu local",
-        "sub": "Vous pouvez voir votre téléphone. Le contrôle vocal et texte est indisponible."
+        "sub": "L’écran est partagé avec Skydive uniquement lorsque vous envoyez une consigne à l’IA ou activez la voix."
       },
       "previewSignedOut": {
         "title": "Aperçu local actif",
         "sub": "Connectez-vous à ChatGPT pour le contrôle vocal et texte"
       }
     },
-    "previewRetry": "Réessayer le contrôle à distance",
     "taskLabel": "Tâche",
     "metrics": {
       "latency": "Latence",
@@ -216,17 +215,13 @@
         "title": "Aucune action pour le moment",
         "sub": "Envoyez une instruction et suivez chaque toucher, balayage et frappe ici."
       },
-      "waiting": {
-        "title": "En attente du flux en direct…",
-        "sub": "Les actions de Skydive apparaîtront ici dès la connexion de votre téléphone."
-      },
       "reconnect": {
         "title": "Reconnexion du flux…",
         "sub": "L’activité reprend automatiquement dès le rétablissement de la connexion."
       },
       "preview": {
-        "title": "Aperçu local actif",
-        "sub": "Les actions reprendront dès la reconnexion du contrôle à distance."
+        "title": "Les commandes manuelles ne consomment pas de quota Skydive",
+        "sub": "Les appuis, balayages, commandes des boutons et enregistrements restent locaux."
       },
       "previewSignedOut": {
         "title": "L’aperçu local ne consomme aucun quota",
@@ -255,19 +250,19 @@
       "gesture": "Geste effectué"
     },
     "actionDone": "Terminé",
-    "actionFailed": "Échec",
-    "previewRetrying": "Nouvelle tentative…"
+    "actionFailed": "Échec"
   },
   "composer": {
     "placeholder": {
       "live": "Dites à votre téléphone quoi faire…",
       "voice": "À l’écoute… ou saisissez une instruction…",
       "offline": "Connectez un téléphone pour envoyer des instructions…",
-      "preview": "Aperçu local uniquement",
+      "preview": "Donnez une consigne à l’IA…",
       "signedOut": "Connectez-vous à ChatGPT pour le contrôle vocal et texte…"
     },
     "send": "Envoyer l’instruction",
-    "stop": "Arrêter",
+    "stop": "Arrêter l’IA",
+    "disconnect": "Déconnecter",
     "voiceToggle": "Activer ou couper le contrôle vocal",
     "micSource": "Changer de source microphone",
     "mic": {
@@ -275,10 +270,11 @@
       "phone": "Micro du téléphone"
     },
     "voiceOnTitle": "{mic} · cliquer pour couper la voix",
-    "voiceOffTitle": "{mic} · cliquer pour démarrer le contrôle vocal",
+    "voiceOffTitle": "{mic} · Activer la commande vocale IA et partager l’écran",
+    "quickTitle": "Commandes IA",
     "quick": {
       "wechat": {
-        "label": "Ouvrir WeChat",
+        "label": "Voir les messages WeChat non lus",
         "prompt": "Ouvre WeChat et vérifie les messages non lus"
       },
       "scroll": {
@@ -322,7 +318,7 @@
     },
     "speedDefaultHint": "Latence et quota équilibrés (sd-fast).",
     "speedUltraHint": "Réservé à ChatGPT Pro Max. Peut consommer jusqu’à environ 10 fois plus de quota.",
-    "fastestUnverified": "Accès non confirmé. Nouvelle vérification au démarrage.",
+    "fastestUnverified": "L’accès sera vérifié à l’utilisation de l’IA.",
     "useDefault": "Mode par défaut",
     "reasoning": "Niveau de réflexion",
     "reasoningOptions": {
@@ -332,11 +328,12 @@
       "xhigh": "Max"
     },
     "micSource": "Source du microphone",
+    "micBusy": "Arrêtez l’IA avant de changer de micro.",
     "micComputerHint": "Utilise le microphone par défaut de votre ordinateur.",
     "micPhoneHint": "Parlez dans votre téléphone Android (Android 11+). Coupe la capture audio du téléphone.",
     "micIosHint": "iOS ne prend pas encore en charge le micro du téléphone ; le micro de l’ordinateur est utilisé.",
     "micIosDisabled": "Le micro du téléphone n’est pas pris en charge sur iOS",
-    "autoConnect": "Connexion automatique d’un appareil unique",
+    "autoConnect": "Aperçu local automatique pour un seul appareil",
     "accountSection": "Compte",
     "signOut": "Se déconnecter",
     "replayGuide": "Revoir le guide de démarrage",
@@ -373,7 +370,7 @@
     "installed": "APK installé sur {name}."
   },
   "toast": {
-    "sent": "Envoyé à votre téléphone",
+    "sent": "Consigne envoyée à l’IA",
     "codexImported": "Identifiants Codex CLI importés",
     "refreshed": "Liste des appareils actualisée",
     "noOnlineDevices": "Aucun téléphone en ligne détecté pour le moment",
@@ -387,10 +384,6 @@
     "reconnect": {
       "title": "Reconnexion à {name}…",
       "body": "Le flux a été temporairement interrompu. skyphone réessaie automatiquement."
-    },
-    "preview": {
-      "title": "Aperçu uniquement",
-      "body": "Le contrôle à distance est indisponible. Vous pouvez continuer à regarder l’écran ou réessayer."
     },
     "retry": "Reconnecter",
     "switchAccount": "Changer de compte",
@@ -550,7 +543,7 @@
       "streamRestored": "Flux rétabli",
       "streamConnected": "Flux en direct connecté",
       "previewOnly": "Aperçu local uniquement · {reason}",
-      "localPreview": "Aperçu local connecté · connectez-vous pour contrôler"
+      "localPreview": "Aperçu local actif · Skydive déconnecté"
     },
     "tray": {
       "show": "Afficher skyphone",

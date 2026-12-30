@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { handleCommandEnter } from "./ui/src/lib/command-input.ts";
 import {
   apkDropError, apkTarget, buttonAction, framePoint, gestureAction, phoneButtons, privacyTarget,
-  recordingControls, recordingTime, tapTarget,
+  recordingControls, recordingTime, stopCommand, tapTarget,
 } from "./ui/src/lib/preview-input.ts";
 
 test("IME confirmation keeps the draft until a separate Enter press", () => {
@@ -80,10 +81,56 @@ const android = { id: "phone", platform: "android", status: "online" };
 const ios = { id: "ios", platform: "ios", status: "online" };
 const snapshot = {
   phase: "preview_only",
+  cloud_active: false,
   devices: [android, ios],
   active_device: ios,
   selected_device: android.id,
 };
+
+test("Stop and Escape cancel AI without disconnecting, including during setup", () => {
+  assert.equal(stopCommand(snapshot), "disconnect_device");
+  assert.equal(stopCommand({ ...snapshot, phase: "connecting" }), "disconnect_device");
+  for (const phase of ["connecting", "streaming", "controlling", "reconnecting"]) {
+    assert.equal(stopCommand({ ...snapshot, phase, cloud_active: true }), "stop_ai");
+  }
+});
+
+test("desktop fixtures distinguish local preview, sign-in and active AI in every locale", () => {
+  const path = new URL("./ui/src/lib/rust-preview-fixture.json", import.meta.url);
+  const { catalogs, scenarios } = JSON.parse(readFileSync(path, "utf8"));
+  for (const [lang, { messages }] of Object.entries(catalogs)) {
+    const { local, signed_out_preview, connecting_cloud, voice, acting, connected, preview_only } = scenarios[lang];
+    assert.equal(local.snapshot.auth.signed_in, true);
+    assert.equal(local.snapshot.cloud_active, false);
+    assert.equal(local.view.composer.can_type, true);
+    assert.equal(local.view.composer.voice_disabled, false);
+    assert.equal(local.view.composer.mic_disabled, false);
+    assert.equal(local.view.notice, null);
+    assert.equal(local.view.session.preview_action_command, null);
+    assert.equal(local.view.stage.badge, messages["stage.badge.preview"]);
+    assert.ok(messages["composer.quickTitle"]);
+    assert.notEqual(messages["composer.stop"], messages["composer.disconnect"]);
+    assert.equal(signed_out_preview.view.composer.can_type, false);
+    assert.equal(signed_out_preview.view.session.preview_action_command, "start_oauth");
+    assert.equal(preview_only.view.notice.action_command, null);
+    for (const active of [connecting_cloud, voice, acting, connected]) {
+      assert.equal(stopCommand(active.snapshot), "stop_ai");
+      assert.equal(active.view.composer.mic_disabled, true);
+      assert.ok(tapTarget(active.snapshot, true));
+    }
+  }
+});
+
+test("cloud setup preserves local gestures, recording and Android installs on the active phone", () => {
+  for (const device of [android, ios]) {
+    const pending = { ...snapshot, active_device: device, phase: "connecting", cloud_active: true };
+    assert.equal(tapTarget(pending, true), device.id);
+    assert.equal(recordingControls(pending, true).deviceId, device.id);
+    assert.equal(apkTarget(pending), device === android ? android : undefined);
+    assert.equal(tapTarget(pending, false), null);
+    assert.equal(recordingControls({ ...pending, private_input: "stopping" }, true), null);
+  }
+});
 
 test("physical buttons match each transport and iOS back is a left-edge swipe", () => {
   assert.deepEqual(phoneButtons(android), ["back", "home", "recents", "volume_up", "volume_down", "power"]);

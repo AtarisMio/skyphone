@@ -76,6 +76,12 @@ For Android, connect through USB or wireless ADB with debugging enabled, or choo
 
 ### Device discovery & local preview · No sign-in required
 
+**Auto-connect starts local mirroring, even when signed in.** A single online phone connects automatically. Select a phone when several are available. Taps, swipes, phone buttons, local recording and Android APK installation do not start or prolong a Skydive session.
+
+**When the screen is shared.** Sending an AI instruction, choosing an AI shortcut or turning on voice opens a Skydive session and shares the screen. Only voice mode sends microphone audio. Muting or closing the desktop window to the tray stops audio. Pending tasks can still finish in the background.
+
+When the last task finishes and voice is off, Skyphone closes the cloud connection and keeps the local preview running. **Stop AI** or `Esc` cancels active and queued work and turns voice off. While local, **Disconnect device** or `Esc` ends mirroring. Reconnecting a device or restarting the desktop app never resumes cloud control automatically.
+
 Click to tap or drag and release to swipe on an Android or iPhone preview. This works locally without signing in. On iPhone, Xcode starts WebDriverAgent on the first interaction. If asked, repeat the action once it is ready.
 
 Use the buttons beside the phone for Home and volume. Android also has Back, Recents and Power. On iPhone, Lock turns off the screen and the back gesture swipes in from the left edge in apps that support it. Volume controls on iOS require a physical phone.
@@ -84,7 +90,7 @@ To install an Android app, select the target phone and drag one trusted `.apk` i
 
 On Mac, choose **Record screen** below a live preview to record the phone display and actions sent through Skyphone. Choose **Stop recording** → **Show in Finder**. Each folder in `~/Movies/Skyphone/` contains a silent `screen.mp4`, an `actions.jsonl` timeline and an offline `replay.html`. Keep the three files together and open the HTML file to jump to an action, see swipe directions and identify button presses.
 
-Recording uses the local preview, so its frame rate can differ from the phone’s. Taps made directly on the phone show up through their visible effects only. The log omits typed text, but the video can still show sensitive information. Entering **Private input**, ending the session, switching devices or quitting stops and saves the recording. Reconnecting never starts a new recording automatically.
+Recording uses the local preview, so its frame rate can differ from the phone’s. Taps made directly on the phone show up through their visible effects only. The log omits typed text, but the video can still show sensitive information. Entering **Private input**, disconnecting the phone, switching devices or quitting stops and saves the recording. Stopping AI alone keeps the recording running. Reconnecting never starts a new recording automatically.
 
 On macOS, select a USB phone and click **Private input** before opening a sensitive page. Wait for Skyphone to stop capture and control. You can unlock on the phone or fill a supported password field from a separate Mac prompt. [Requirements and limits](docs/private-input.md) apply. Reconnect manually when finished.
 
@@ -466,11 +472,11 @@ UDID='YOUR_IPHONE_UDID'  # Replace with the identifier shown above
 
 Look for `source` set to `usb_videotoolbox` with a positive frame count. To build from source with Xcode, Rust, `opus` and `pkg-config`, run `export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"` and `cargo build --locked --release --features ios` at the repository root, then run the examples from `target/release`.
 
-**Control the iPhone.** Set up Xcode once on this Mac with a local Apple Development signing identity and a team that can run tests on the iPhone. Pair and unlock the phone, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/) and accept any device trust prompts. Sign in to a Skydive-enabled account. Online sessions send screen video to the cloud and can send microphone audio when voice is enabled.
+**Control the iPhone.** Set up Xcode once on this Mac with a local Apple Development signing identity and a team that can run tests on the iPhone. Pair and unlock the phone, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/) and accept any device trust prompts. Local controls work without signing in. For AI control, sign in to a Skydive-enabled account and send an instruction or enable voice.
 
-With Auto-connect enabled, plug in one iPhone or select the intended phone if several devices are online. Skyphone shows USB video while Xcode builds, signs, installs and starts the bundled WebDriverAgent (WDA) test. USB forwarding uses a temporary Mac loopback port bound to that phone. No `iproxy`, Appium server or separate WDA checkout is needed. If setup fails, the desktop keeps the local preview open and offers a retry.
+With Auto-connect enabled, plug in one iPhone or select the intended phone if several devices are online. On the first control request, Xcode builds, signs, installs and starts the bundled WebDriverAgent (WDA) test while the USB preview stays open. USB forwarding uses a temporary Mac loopback port bound to that phone. No `iproxy`, Appium server or separate WDA checkout is needed. If setup fails, the desktop keeps the local preview open and offers a retry.
 
-- When WDA stops, Skyphone attempts to restart it and refresh touch coordinates. The desktop reconnects to the same iPhone after a USB replug when Auto-connect is on. A manual stop cancels a pending reconnect.
+- When WDA stops, Skyphone attempts to restart it and refresh touch coordinates. After a USB replug, Auto-connect restores the same iPhone’s local preview. Disconnecting the device manually cancels a pending reconnect.
 - If several signing teams are eligible, set `SKYPHONE_WDA_TEAM` to the intended Team ID. For a self-managed endpoint, set `SKYPHONE_WDA_URL` or pass `--wda-url` to bypass automatic setup. The simulator and WDA video paths still use an external WDA.
 - Simply watching the local preview or using USB `--dry-run` skips signing and installation. The first tap, swipe or button press starts local XCTest control. Live USB control also works from the CLI.
 

@@ -46,7 +46,7 @@
       "android": "Android：开启「开发者选项」→「USB 调试」。",
       "ios": "iOS：启动模拟器，或在 iPhone 上信任这台 Mac。"
     },
-    "popoverFootnote": "检测到单台在线设备时会自动连接，可在设置中更改。"
+    "popoverFootnote": "选择设备只会开启本地投屏。切换前请先断开当前设备。"
   },
   "stage": {
     "tapHint": "单击点按，按住鼠标拖动可滑动",
@@ -66,11 +66,12 @@
     "portrait": "竖屏",
     "landscape": "横屏",
     "badge": {
-      "live": "实时",
+      "live": "Skydive",
       "reconnecting": "重连中",
       "acting": "执行中",
       "voice": "语音",
-      "preview": "仅预览"
+      "preview": "本地投屏",
+      "cloudConnecting": "连接 AI…"
     },
     "empty": {
       "signedOut": {
@@ -84,11 +85,11 @@
       },
       "ready": {
         "title": "准备就绪",
-        "sub": "点击「开始会话」查看实时画面"
+        "sub": "点击「本地预览画面」查看手机屏幕"
       },
       "connecting": {
         "title": "正在连接 {name}…",
-        "sub": "正在启动视频桥接与 Skydive 会话",
+        "sub": "正在连接 Skydive…",
         "previewSub": "正在启动本地画面预览…",
         "loader": "正在建立画面…"
       },
@@ -115,7 +116,7 @@
     },
     "ready": {
       "title": "手机已就绪。",
-      "sub": "开启实时会话，看 Skydive 一步步完成你的指令。"
+      "sub": "本地投屏和手动操作不消耗 Skydive 额度。"
     },
     "error": {
       "title": "排查后即可继续。",
@@ -129,7 +130,7 @@
         },
         "signedIn": {
           "title": "已登录 ChatGPT",
-          "desc": "账号已就绪，可以进行实时控制。"
+          "desc": "发送 AI 指令或开启语音时才会向 Skydive 共享屏幕。"
         },
         "expired": {
           "title": "登录 ChatGPT 账号",
@@ -147,15 +148,14 @@
         "desc": "支持 Android（USB / 无线）与 iOS 模拟器 / iPhone。"
       },
       "start": {
-        "title": "开始实时控制",
+        "title": "本地投屏",
         "locked": "完成登录并连接手机后即可开始。",
         "noDevice": "正在等待在线手机…",
         "ready": "已准备好连接 {name}。",
         "previewReady": "{name} 已在线，可本地预览或登录后远程操控。",
-        "auto": "接入单台手机时会自动连接。",
-        "button": "开始会话",
+        "auto": "仅接入一台手机时自动开启本地投屏。",
         "previewButton": "本地预览画面",
-        "signInButton": "登录后开始会话",
+        "signInButton": "登录后可使用 AI",
         "retry": "重新连接",
         "connecting": "连接中…"
       }
@@ -164,12 +164,12 @@
   "session": {
     "state": {
       "connected": {
-        "title": "待命，随时听候指令",
-        "sub": "在下方输入指令，或开启语音控制"
+        "title": "等待 Skydive 响应",
+        "sub": "AI 仍在处理任务，可随时停止。"
       },
       "connecting": {
         "title": "正在连接…",
-        "sub": "正在建立视频流与 Skydive 通道"
+        "sub": "正在连接 Skydive，可以继续操作手机。"
       },
       "reconnecting": {
         "title": "正在重连…",
@@ -189,14 +189,13 @@
       },
       "preview": {
         "title": "本地预览",
-        "sub": "你可以查看手机画面，语音与文字控制暂不可用。"
+        "sub": "发送 AI 指令或开启语音时才会向 Skydive 共享屏幕。"
       },
       "previewSignedOut": {
         "title": "本地预览中",
         "sub": "登录 ChatGPT 后可语音/文字操控"
       }
     },
-    "previewRetry": "重试远程控制",
     "taskLabel": "当前任务",
     "metrics": {
       "latency": "延迟",
@@ -216,17 +215,13 @@
         "title": "还没有操作记录",
         "sub": "发送一条指令，每次点击、滑动和输入都会实时显示在这里。"
       },
-      "waiting": {
-        "title": "正在等待实时画面…",
-        "sub": "手机连接成功后，Skydive 的每一步操作都会显示在这里。"
-      },
       "reconnect": {
         "title": "正在恢复连接…",
         "sub": "连接恢复后，动作流会自动继续更新。"
       },
       "preview": {
-        "title": "本地预览进行中",
-        "sub": "恢复远程控制后即可在此查看操作记录。"
+        "title": "手动操作不消耗 Skydive 额度",
+        "sub": "点击、滑动、按键和录屏都在本地完成。"
       },
       "previewSignedOut": {
         "title": "本地预览不消耗账号额度",
@@ -255,19 +250,19 @@
       "gesture": "执行手势"
     },
     "actionDone": "已完成",
-    "actionFailed": "失败",
-    "previewRetrying": "正在重试…"
+    "actionFailed": "失败"
   },
   "composer": {
     "placeholder": {
       "live": "告诉手机要做什么…",
       "voice": "正在聆听… 也可以直接输入…",
       "offline": "连接手机后即可发送指令…",
-      "preview": "仅本地预览模式",
+      "preview": "向 AI 发送指令…",
       "signedOut": "登录 ChatGPT 后可语音/文字操控手机…"
     },
     "send": "发送指令",
-    "stop": "停止",
+    "stop": "停止 AI",
+    "disconnect": "断开设备",
     "voiceToggle": "切换语音控制",
     "micSource": "切换麦克风来源",
     "mic": {
@@ -275,11 +270,12 @@
       "phone": "手机麦克风"
     },
     "voiceOnTitle": "{mic} · 点击关闭语音",
-    "voiceOffTitle": "{mic} · 点击开启语音控制",
+    "voiceOffTitle": "{mic} · 开启 AI 语音并共享屏幕",
     "voiceSignInTitle": "登录 ChatGPT 后使用语音操控",
+    "quickTitle": "AI 快捷指令",
     "quick": {
       "wechat": {
-        "label": "打开微信",
+        "label": "查看微信未读消息",
         "prompt": "打开微信看看未读消息"
       },
       "scroll": {
@@ -322,7 +318,7 @@
     },
     "speedDefaultHint": "兼顾延迟与额度消耗（sd-fast）。",
     "speedUltraHint": "仅支持 ChatGPT Pro Max，可能消耗最高约 10 倍额度。",
-    "fastestUnverified": "资格尚未确认，启动时会重新检查。",
+    "fastestUnverified": "将在使用 AI 时检查资格。",
     "useDefault": "切回标准",
     "reasoning": "推理强度",
     "reasoningOptions": {
@@ -332,11 +328,12 @@
       "xhigh": "最高"
     },
     "micSource": "麦克风来源",
+    "micBusy": "请先停止 AI，再切换麦克风。",
     "micComputerHint": "使用电脑默认麦克风。",
     "micPhoneHint": "对着 Android 手机说话（需 Android 11+），与手机声音采集互斥。",
     "micIosHint": "iOS 暂不支持采集手机麦克风，请使用电脑麦克风。",
     "micIosDisabled": "iOS 设备暂不支持手机麦克风",
-    "autoConnect": "单台设备自动连接",
+    "autoConnect": "单台设备自动连接（仅本地投屏）",
     "accountSection": "账号",
     "signOut": "退出登录",
     "replayGuide": "重新查看新手引导",
@@ -373,7 +370,7 @@
     "installed": "APK 已安装到 {name}。"
   },
   "toast": {
-    "sent": "指令已发送到手机",
+    "sent": "已提交 AI 指令",
     "codexImported": "已导入 Codex CLI 凭据",
     "refreshed": "设备列表已刷新",
     "noOnlineDevices": "暂未检测到在线手机",
@@ -387,10 +384,6 @@
     "reconnect": {
       "title": "正在重连 {name}…",
       "body": "视频流暂时中断，skyphone 正在自动恢复。"
-    },
-    "preview": {
-      "title": "仅本地预览",
-      "body": "远程控制暂不可用，你可以继续查看画面或重试。"
     },
     "previewSignedOut": {
       "title": "本地预览中",
@@ -550,7 +543,7 @@
       "streamRestored": "画面已恢复",
       "streamConnected": "实时画面已连接",
       "previewOnly": "仅本地预览 · {reason}",
-      "localPreview": "本地预览已连接 · 登录后可操控"
+      "localPreview": "本地预览已连接 · Skydive 未连接"
     },
     "tray": {
       "show": "显示 skyphone",

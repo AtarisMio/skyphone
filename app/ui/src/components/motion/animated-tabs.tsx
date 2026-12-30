@@ -30,7 +30,7 @@ export function AnimatedTabs({
   const layoutId = React.useId();
   const activeValue = options.some((o) => o.value === value && !o.disabled)
     ? value
-    : options.find((o) => !o.disabled)?.value;
+    : options.find((o) => !o.disabled)?.value ?? value;
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const enabled = options.filter((o) => !o.disabled);

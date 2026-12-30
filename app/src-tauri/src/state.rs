@@ -1,3 +1,5 @@
+mod cloud;
+
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -189,6 +191,8 @@ pub struct AppSnapshot {
     pub selected_device: Option<String>,
     pub active_device: Option<DeviceSummary>,
     pub telemetry: TelemetrySnapshot,
+    #[serde(default)]
+    pub cloud_active: bool,
     pub voice_enabled: bool,
     pub preferences: Preferences,
     pub mic_source: String,
@@ -245,9 +249,17 @@ impl AppSnapshot {
         !self.phase.is_session_active() && self.preview_target().is_some()
     }
 
-    /// Remote Skydive control requires both sign-in and an established remote stream.
+    /// The existing device stream remains available during a cloud handshake.
+    pub fn has_local_preview(&self) -> bool {
+        matches!(
+            self.phase,
+            AppPhase::PreviewOnly | AppPhase::Streaming | AppPhase::Controlling
+        ) || (self.phase == AppPhase::Connecting && self.cloud_active)
+    }
+
+    /// Permission to submit a request, independent of whether a peer exists.
     pub fn can_control_remote(&self) -> bool {
-        self.auth.signed_in && matches!(self.phase, AppPhase::Streaming | AppPhase::Controlling)
+        self.auth.signed_in && self.private_input.is_none() && self.has_local_preview()
     }
 }
 
@@ -272,6 +284,7 @@ enum AutoConnect {
 }
 
 pub struct AppCore {
+    cloud: cloud::Cloud,
     fastest_status: crate::fastest::Status,
     auth_file: PathBuf,
     config_path: PathBuf,
@@ -298,6 +311,7 @@ impl AppCore {
         let prefs = load_preferences(&config_path);
         let bundle = LocaleBundle::new(prefs.language.as_deref());
         let mut core = Self {
+            cloud: Default::default(),
             fastest_status: Default::default(),
             auth_file,
             config_path,
@@ -386,16 +400,14 @@ impl AppCore {
         }
     }
 
-    pub fn begin_plan_check(&mut self) -> Option<(u64, skyphone::auth::AuthCredentials)> {
-        if !self.snapshot.auth.signed_in
+    pub fn begin_plan_check(&mut self) -> Option<u64> {
+        if !self.snapshot.cloud_active
+            || !self.snapshot.auth.signed_in
             || self.snapshot.preferences.speed != "ultrafast"
-            || !matches!(self.snapshot.phase, AppPhase::Idle | AppPhase::DeviceFound)
         {
             return None;
         }
-        let generation = self.fastest_status.begin()?;
-        let creds = skyphone::auth::load_credentials(&self.auth_file).ok()?;
-        Some((generation, creds))
+        self.fastest_status.begin()
     }
 
     pub fn finish_plan_check(&mut self, generation: u64, plan: crate::fastest::Plan) {
@@ -449,6 +461,7 @@ impl AppCore {
             }
         };
         if self.snapshot.auth.account_id != previous_account {
+            self.stop_ai();
             self.clear_fastest_error();
         }
         if !self.snapshot.auth.signed_in
@@ -471,10 +484,11 @@ impl AppCore {
     }
 
     pub fn signed_out(&mut self) {
+        self.stop_ai();
         self.cancel_iphone_reconnect();
-        self.snapshot.active_device = None;
-        self.snapshot.telemetry = TelemetrySnapshot::default();
-        self.snapshot.phase = AppPhase::SignedOut;
+        if self.snapshot.active_device.is_none() {
+            self.snapshot.phase = AppPhase::SignedOut;
+        }
         self.snapshot.error = None;
         self.snapshot.error_kind = None;
         self.snapshot.current_instruction = None;
@@ -719,6 +733,9 @@ impl AppCore {
 
     pub fn enter_local_preview(&mut self) {
         if self.snapshot.active_device.is_some() {
+            self.snapshot.cloud_active = false;
+            self.snapshot.telemetry.rtt_ms = None;
+            self.set_instruction(None);
             self.snapshot.phase = AppPhase::PreviewOnly;
             self.snapshot.error = None;
             self.snapshot.error_kind = None;
@@ -780,7 +797,11 @@ impl AppCore {
         self.snapshot.telemetry = TelemetrySnapshot {
             fps: t.fps,
             bitrate_kbps: t.bitrate_kbps,
-            rtt_ms: t.rtt_ms,
+            rtt_ms: if self.snapshot.cloud_active {
+                t.rtt_ms
+            } else {
+                None
+            },
             width: t.width,
             height: t.height,
             actions_executed: t.actions_executed,
@@ -817,6 +838,9 @@ impl AppCore {
     }
 
     pub fn on_session_ended(&mut self, error: Option<AppError>) {
+        self.stop_ai();
+        self.cloud = cloud::Cloud::default();
+        self.snapshot.cloud_active = false;
         self.snapshot.waiting_for_unlock = false;
         if let Some(device) = &self.snapshot.active_device {
             let resume = error.is_some()
@@ -899,15 +923,14 @@ impl AppCore {
 
     pub fn set_preferences(&mut self, prefs: Preferences) -> Result<(), AppError> {
         let mut prefs = prefs.validate()?;
-        let mic = MicSource::parse_opt(&prefs.mic).unwrap_or_default();
-        if mic == MicSource::Phone
-            && self
-                .target_device()
-                .is_some_and(|d| d.platform.eq_ignore_ascii_case("ios"))
-        {
-            return Err(AppError::new("ios_phone_mic"));
+        if self.snapshot.cloud_active && prefs.mic != self.snapshot.preferences.mic {
+            return Err(AppError::new("remote_unavailable"));
         }
-        prefs.mic = mic.as_str().to_owned();
+        if let Some(device) = self.target_device() {
+            prefs.mic = crate::session::resolve_device_mic(&prefs, device)?
+                .as_str()
+                .to_owned();
+        }
         save_preferences(&self.config_path, &prefs)?;
         let prev_locale = self.bundle.locale.clone();
         self.bundle = LocaleBundle::new(prefs.language.as_deref());
@@ -1157,6 +1180,146 @@ mod tests {
         core.snapshot.auth.is_paid = true;
         core.snapshot.phase = AppPhase::Idle;
         core
+    }
+
+    fn local_phone() -> (AppCore, tokio::sync::oneshot::Receiver<()>) {
+        let mut core = signed_in_core();
+        let device = sample_device("usb", "Local fixture");
+        let target = core.apply_devices(vec![device]).expect("auto-connect");
+        core.begin_connect(&target).unwrap();
+        let wake = core.local_ready();
+        (core, wake)
+    }
+
+    #[test]
+    fn login_polling_and_local_operations_never_wake_the_cloud() {
+        use tokio::sync::oneshot::error::TryRecvError;
+        let (mut core, mut wake) = local_phone();
+        core.snapshot.preferences.speed = "ultrafast".into();
+        assert!(core.begin_plan_check().is_none());
+        assert_eq!(core.snapshot().phase, AppPhase::PreviewOnly);
+        assert!(core.snapshot().can_control_remote());
+        for _ in 0..3 {
+            let device = core.snapshot().active_device.unwrap();
+            core.select_device(Some(device.id.clone()));
+            assert!(core.apply_devices(vec![device]).is_none());
+            core.on_telemetry(&SessionTelemetry::default());
+            core.request_voice(false).unwrap();
+            assert!(!core.snapshot().cloud_active);
+            assert_eq!(wake.try_recv(), Err(TryRecvError::Empty));
+        }
+        core.signed_out();
+        assert!(core.snapshot().has_local_preview());
+        assert!(core.submit_instruction("blocked".into()).is_err());
+        assert!(core.request_voice(true).is_err());
+        core.snapshot.auth.signed_in = true;
+        assert!(core.snapshot().can_control_remote());
+        assert_eq!(wake.try_recv(), Err(TryRecvError::Empty));
+    }
+
+    #[test]
+    fn prompts_survive_startup_and_teardown_and_only_finish_on_terminal_ack() {
+        let (mut core, mut wake) = local_phone();
+        core.submit_instruction("one".into()).unwrap();
+        wake.try_recv().unwrap();
+        assert_eq!(core.snapshot().phase, AppPhase::Connecting);
+        assert!(core.snapshot().has_local_preview());
+        core.submit_instruction("two".into()).unwrap();
+        let mut first = core.take_cloud_request();
+        assert_eq!(first.instruction_rx.try_recv().unwrap(), "one");
+        assert!(first.instruction_rx.try_recv().is_err());
+        core.request_voice(true).unwrap();
+        core.request_voice(false).unwrap(); // hidden before acceptance
+        assert!(!*first.stop_rx.borrow());
+        core.cloud_phase(SessionPhase::Controlling);
+        core.cloud_task_started();
+        core.cloud_phase(SessionPhase::Streaming); // between batches
+        core.on_telemetry(&SessionTelemetry::default());
+        assert!(!*first.stop_rx.borrow());
+        assert!(first.instruction_rx.try_recv().is_err());
+        core.cloud_task_complete();
+        assert_eq!(first.instruction_rx.try_recv().unwrap(), "two");
+        assert!(!*first.stop_rx.borrow());
+        core.cloud_task_complete();
+        assert!(*first.stop_rx.borrow());
+        assert!(!core.snapshot().cloud_active);
+        assert!(core.snapshot().current_instruction.is_none());
+        core.submit_instruction("three".into()).unwrap();
+        core.cloud_phase(SessionPhase::Streaming); // late callback from old peer
+        core.cloud_failed(AppError::new("session_closing"));
+        core.local_ready().try_recv().unwrap();
+        let mut next = core.take_cloud_request();
+        assert_eq!(next.instruction_rx.try_recv().unwrap(), "three");
+        assert!(next.instruction_rx.try_recv().is_err());
+        core.stop_ai();
+        assert!(*next.stop_rx.borrow());
+        assert_eq!(core.snapshot().phase, AppPhase::PreviewOnly);
+    }
+
+    #[test]
+    fn microphone_owns_only_the_voice_part_of_a_session() {
+        let (mut core, mut wake) = local_phone();
+        core.request_voice(true).unwrap();
+        wake.try_recv().unwrap();
+        let voice = core.take_cloud_request();
+        assert!(*voice.voice_rx.borrow());
+        core.request_voice(false).unwrap();
+        assert!(!*voice.voice_rx.borrow() && *voice.stop_rx.borrow());
+        let mut wake = core.local_ready();
+        core.request_voice(true).unwrap();
+        wake.try_recv().unwrap();
+        let next = core.take_cloud_request();
+        core.cloud_task_started(); // a spoken request was accepted
+        core.request_voice(false).unwrap();
+        assert!(!*next.voice_rx.borrow() && !*next.stop_rx.borrow());
+        core.cloud_task_complete();
+        assert!(*next.stop_rx.borrow());
+        assert!(!core.snapshot().cloud_active);
+        let mut wake = core.local_ready();
+        core.request_voice(true).unwrap();
+        wake.try_recv().unwrap();
+        let last = core.take_cloud_request();
+        core.cloud_task_started();
+        core.cloud_task_complete();
+        assert!(!*last.stop_rx.borrow()); // explicitly listening
+        core.signed_out();
+        assert!(*last.stop_rx.borrow());
+        assert!(!core.snapshot().voice_enabled);
+        assert!(core.snapshot().has_local_preview());
+    }
+
+    #[test]
+    fn cancellation_failure_and_replug_do_not_replay_old_requests() {
+        use tokio::sync::oneshot::error::TryRecvError;
+        let (mut core, mut wake) = local_phone();
+        core.submit_instruction("cancel".into()).unwrap();
+        core.submit_instruction("queued".into()).unwrap();
+        core.stop_ai();
+        wake.try_recv().unwrap();
+        assert!(*core.take_cloud_request().stop_rx.borrow());
+        let mut wake = core.local_ready();
+        assert_eq!(wake.try_recv(), Err(TryRecvError::Empty));
+        core.submit_instruction("rejected".into()).unwrap();
+        wake.try_recv().unwrap();
+        let mut request = core.take_cloud_request();
+        assert_eq!(request.instruction_rx.try_recv().unwrap(), "rejected");
+        core.cloud_failed(AppError::new("access_denied"));
+        assert!(*request.stop_rx.borrow());
+        let mut wake = core.local_ready();
+        assert_eq!(wake.try_recv(), Err(TryRecvError::Empty));
+        assert_eq!(core.snapshot().error_kind.as_deref(), Some("access_denied"));
+        core.request_voice(true).unwrap();
+        wake.try_recv().unwrap();
+        let voice = core.take_cloud_request();
+        core.on_session_ended(Some(AppError::new("device_disconnected")));
+        assert!(*voice.stop_rx.borrow());
+        let phone = iphone("phone");
+        core.begin_connect(&phone).unwrap();
+        let mut wake = core.local_ready();
+        assert_eq!(wake.try_recv(), Err(TryRecvError::Empty));
+        assert!(!core.snapshot().voice_enabled);
+        assert!(!core.snapshot().cloud_active);
+        assert!(core.snapshot().current_instruction.is_none());
     }
 
     #[cfg(target_os = "macos")]
@@ -1572,6 +1735,10 @@ mod tests {
         core.apply_devices(vec![dev.clone()]);
         core.begin_connect(&dev).unwrap();
 
+        let mut wake = core.local_ready();
+        core.submit_instruction("one".into()).unwrap();
+        wake.try_recv().unwrap();
+        let _peer = core.take_cloud_request();
         core.on_session_phase(SessionPhase::Streaming);
         assert_eq!(core.snapshot().phase, AppPhase::Streaming);
 

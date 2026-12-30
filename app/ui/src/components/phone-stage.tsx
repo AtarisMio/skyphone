@@ -186,7 +186,7 @@ export function PhoneStage({
 
   const layout = layoutOverride ?? localLayout;
   const badgeTone = state.view.is_preview_only
-    ? "preview"
+    ? "neutral"
     : state.view.phase === "reconnecting"
       ? "reconnecting"
       : state.view.phase === "controlling"

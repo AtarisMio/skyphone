@@ -46,7 +46,7 @@
       "android": "Android：「開発者向けオプション」→「USB デバッグ」をオンにします。",
       "ios": "iOS：シミュレーターを起動するか、iPhone でこの Mac を信頼します。"
     },
-    "popoverFootnote": "オンラインのデバイスが 1 台の場合は自動接続します。設定で変更できます。"
+    "popoverFootnote": "端末を選ぶとローカル表示を開始します。切り替える前に現在の端末を切断してください。"
   },
   "stage": {
     "tapHint": "クリックでタップ、ドラッグでスワイプ",
@@ -66,11 +66,12 @@
     "portrait": "縦向き",
     "landscape": "横向き",
     "badge": {
-      "live": "LIVE",
+      "live": "Skydive",
       "reconnecting": "再接続中",
       "acting": "操作中",
       "voice": "音声",
-      "preview": "プレビュー"
+      "preview": "ローカル",
+      "cloudConnecting": "AI 接続中…"
     },
     "empty": {
       "signedOut": {
@@ -84,11 +85,11 @@
       },
       "ready": {
         "title": "ストリーミングの準備完了",
-        "sub": "「セッション開始」を押すとスマホ画面が表示されます"
+        "sub": "「画面をプレビュー」でスマートフォンを表示"
       },
       "connecting": {
         "title": "{name} に接続中…",
-        "sub": "映像ブリッジと Skydive セッションを起動中",
+        "sub": "Skydive に接続中…",
         "previewSub": "ローカル映像プレビューを開始中…",
         "loader": "ストリームを開始中…"
       },
@@ -115,7 +116,7 @@
     },
     "ready": {
       "title": "スマホの準備ができました。",
-      "sub": "ライブセッションを開始して、Skydive の操作をリアルタイムで確認。"
+      "sub": "ローカル表示と手動操作では Skydive の利用枠を消費しません。"
     },
     "error": {
       "title": "問題を解決して再開しましょう。",
@@ -129,7 +130,7 @@
         },
         "signedIn": {
           "title": "ChatGPT にサインイン済み",
-          "desc": "リアルタイムの Skydive セッションを利用できます。"
+          "desc": "AI に指示を送るか音声操作をオンにしたときだけ、画面を Skydive と共有します。"
         },
         "expired": {
           "title": "ChatGPT にサインイン",
@@ -147,15 +148,14 @@
         "desc": "Android（USB / Wi-Fi）、iOS シミュレーター、iPhone に対応。"
       },
       "start": {
-        "title": "ライブ操作を開始",
+        "title": "ローカルプレビュー",
         "locked": "サインインしてスマホを接続すると開始できます。",
         "noDevice": "オンラインのスマホを待っています…",
         "ready": "{name} からストリーミングできます。",
         "previewReady": "{name} はオンラインです。ローカルプレビューまたはサインインして操作できます。",
-        "auto": "スマホを 1 台接続すると自動的に接続します。",
-        "button": "セッション開始",
+        "auto": "接続した端末が 1 台ならローカルプレビューが自動で始まります。",
         "previewButton": "画面をプレビュー",
-        "signInButton": "サインインしてセッション開始",
+        "signInButton": "ログインして AI を使う",
         "retry": "接続を再試行",
         "connecting": "接続中…"
       }
@@ -164,12 +164,12 @@
   "session": {
     "state": {
       "connected": {
-        "title": "指示を待っています",
-        "sub": "下に入力するか音声操作をオンにしてください"
+        "title": "Skydive の応答待ち",
+        "sub": "AI が処理中です。いつでも停止できます。"
       },
       "connecting": {
         "title": "接続中…",
-        "sub": "映像と Skydive ブリッジを準備中"
+        "sub": "Skydive に接続中です。手動操作は引き続き使えます。"
       },
       "reconnecting": {
         "title": "再接続中…",
@@ -189,14 +189,13 @@
       },
       "preview": {
         "title": "ローカルプレビュー",
-        "sub": "画面を表示できます。音声とテキスト操作は利用できません。"
+        "sub": "AI に指示を送るか音声操作をオンにしたときだけ、画面を Skydive と共有します。"
       },
       "previewSignedOut": {
         "title": "ローカルプレビュー中",
         "sub": "ChatGPT にサインインすると音声・文字で操作できます"
       }
     },
-    "previewRetry": "リモート操作を再試行",
     "taskLabel": "タスク",
     "metrics": {
       "latency": "レイテンシ",
@@ -216,17 +215,13 @@
         "title": "操作履歴はまだありません",
         "sub": "指示を送ると、タップ・スワイプ・入力がここに表示されます。"
       },
-      "waiting": {
-        "title": "ライブ映像を待っています…",
-        "sub": "接続されると Skydive の操作がここに表示されます。"
-      },
       "reconnect": {
         "title": "ストリームを再接続中…",
         "sub": "接続が回復すると自動的に再開します。"
       },
       "preview": {
-        "title": "ローカルプレビュー表示中",
-        "sub": "リモート操作が再接続されると操作履歴が表示されます。"
+        "title": "手動操作は Skydive の利用枠を消費しません",
+        "sub": "タップ、スワイプ、ボタン操作、録画はすべてローカルで実行します。"
       },
       "previewSignedOut": {
         "title": "ローカルプレビューはクォータを消費しません",
@@ -255,19 +250,19 @@
       "gesture": "ジェスチャーを実行"
     },
     "actionDone": "完了",
-    "actionFailed": "失敗",
-    "previewRetrying": "再試行中…"
+    "actionFailed": "失敗"
   },
   "composer": {
     "placeholder": {
       "live": "スマホへの指示を入力…",
       "voice": "聞き取り中… テキストでも指示できます…",
       "offline": "スマホを接続すると指示を送れます…",
-      "preview": "ローカルプレビューのみ",
+      "preview": "AI への指示を入力…",
       "signedOut": "ChatGPT にサインインして音声・文字で操作…"
     },
     "send": "指示を送信",
-    "stop": "停止",
+    "stop": "AI を停止",
+    "disconnect": "接続解除",
     "voiceToggle": "音声操作を切り替え",
     "micSource": "マイクの切り替え",
     "mic": {
@@ -275,11 +270,12 @@
       "phone": "スマホのマイク"
     },
     "voiceOnTitle": "{mic} · クリックして音声をミュート",
-    "voiceOffTitle": "{mic} · クリックして音声操作を開始",
+    "voiceOffTitle": "{mic} · AI 音声操作と画面共有を開始",
     "voiceSignInTitle": "音声操作には ChatGPT へのサインインが必要です",
+    "quickTitle": "AI 指示",
     "quick": {
       "wechat": {
-        "label": "WeChat を開く",
+        "label": "WeChat の未読を確認",
         "prompt": "WeChat を開いて未読メッセージを確認して"
       },
       "scroll": {
@@ -322,7 +318,7 @@
     },
     "speedDefaultHint": "遅延とクォータのバランスに優れたモード（sd-fast）。",
     "speedUltraHint": "ChatGPT Pro Max 専用です。利用枠を最大約 10 倍消費する場合があります。",
-    "fastestUnverified": "利用資格は未確認です。開始時に再確認します。",
+    "fastestUnverified": "AI の使用時に利用資格を確認します。",
     "useDefault": "標準に戻す",
     "reasoning": "推論レベル",
     "reasoningOptions": {
@@ -332,11 +328,12 @@
       "xhigh": "最大"
     },
     "micSource": "マイク入力元",
+    "micBusy": "マイクを切り替えるには、先に AI を停止してください。",
     "micComputerHint": "コンピューターの標準マイクを使用します。",
     "micPhoneHint": "Android スマホのマイクを使用します（Android 11 以降）。",
     "micIosHint": "iOS はスマホのマイクに未対応のため、PC のマイクを使用します。",
     "micIosDisabled": "iOS デバイスではスマホのマイクを利用できません",
-    "autoConnect": "デバイスが 1 台のとき自動接続",
+    "autoConnect": "端末が 1 台のときローカルプレビューを自動開始",
     "accountSection": "アカウント",
     "signOut": "サインアウト",
     "replayGuide": "オンボーディングを再表示",
@@ -373,7 +370,7 @@
     "installed": "{name} に APK をインストールしました。"
   },
   "toast": {
-    "sent": "スマホに送信しました",
+    "sent": "AI への指示を送信しました",
     "codexImported": "Codex CLI の認証情報を読み込みました",
     "refreshed": "デバイス一覧を更新しました",
     "noOnlineDevices": "オンラインのスマホが見つかりません",
@@ -387,10 +384,6 @@
     "reconnect": {
       "title": "{name} に再接続中…",
       "body": "ストリームが一時的に切断されました。skyphone が自動で再試行します。"
-    },
-    "preview": {
-      "title": "プレビューのみ",
-      "body": "リモート操作は利用できません。画面の表示を続けるか再試行できます。"
     },
     "previewSignedOut": {
       "title": "ローカルプレビュー中",
@@ -550,7 +543,7 @@
       "streamRestored": "ストリームが復旧しました",
       "streamConnected": "ライブストリームに接続しました",
       "previewOnly": "ローカルプレビューのみ · {reason}",
-      "localPreview": "ローカルプレビュー接続済み · サインインで操作可能"
+      "localPreview": "ローカル表示中 · Skydive 未接続"
     },
     "tray": {
       "show": "skyphone を表示",

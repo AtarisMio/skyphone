@@ -66,6 +66,7 @@ export interface AppSnapshot {
     name: string;
   };
   phase: AppPhase;
+  cloud_active: boolean;
   auth: {
     signed_in: boolean;
     email: string | null;
@@ -210,7 +211,7 @@ export interface ViewModel {
     logs: string;
     preview_only: boolean;
     preview_action_label: string | null;
-    preview_action_command: "start_oauth" | "retry_session" | null;
+    preview_action_command: "start_oauth" | null;
     preview_variant: "info" | "warning";
   };
   composer: {

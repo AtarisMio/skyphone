@@ -241,6 +241,10 @@ elif args[:2] == ["forward", "--remove"]:
     log(f"remove {args[2]}")
 elif args[0] == "shell" and "pidof app_process" in args[1]:
     log("kill_remote")
+elif args[0] == "shell" and "video=false" in args[1] and "app_process" in args[1]:
+    assert "audio_source=mic" in args[1] and "control=false" in args[1]
+    log("mic")
+    time.sleep(10)
 elif args[0] == "shell" and "scid=" in args[1] and "app_process" in args[1]:
     scid = [p for p in args[1].split() if p.startswith("scid=")][0]
     codec = [p for p in args[1].split() if p.startswith("video_codec=")][0]
@@ -252,8 +256,13 @@ fn spawn_fake_scrcpy_server(state_dir: &Path) {
     spawn_fake_scrcpy_server_with_drop(state_dir, None);
 }
 
-fn spawn_fake_scrcpy_server_with_drop(state_dir: &Path, drop_after_frames: Option<usize>) {
+fn spawn_fake_scrcpy_server_with_drop(
+    state_dir: &Path,
+    drop_after_frames: Option<usize>,
+) -> Arc<Notify> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let disconnect = Arc::new(Notify::new());
+    let drop_now = disconnect.clone();
     let state_dir = state_dir.to_path_buf();
     let std_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     std_listener.set_nonblocking(true).unwrap();
@@ -324,11 +333,15 @@ fn spawn_fake_scrcpy_server_with_drop(state_dir: &Path, drop_after_frames: Optio
                     break;
                 }
                 pts += 50_000;
-                tokio::time::sleep(Duration::from_millis(50)).await;
+                tokio::select! {
+                    _ = drop_now.notified() => break,
+                    _ = tokio::time::sleep(Duration::from_millis(50)) => {}
+                }
             }
             drop(video);
         }
     });
+    disconnect
 }
 
 fn write_fake_adb(dir: &Path) -> (Adb, PathBuf) {
@@ -1214,6 +1227,9 @@ struct H264OnlyEndpoint {
     script: EndpointScript,
     offers: Arc<Mutex<Vec<String>>>,
     video_packets: Arc<Mutex<Vec<Arc<std::sync::atomic::AtomicUsize>>>>,
+    audio_packets: Arc<std::sync::atomic::AtomicUsize>,
+    desktop: Option<mpsc::UnboundedSender<DesktopPeer>>,
+    reject_next: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl H264OnlyEndpoint {
@@ -1222,6 +1238,9 @@ impl H264OnlyEndpoint {
             script,
             offers: Arc::new(Mutex::new(Vec::new())),
             video_packets: Arc::new(Mutex::new(Vec::new())),
+            audio_packets: Arc::default(),
+            desktop: None,
+            reject_next: Arc::default(),
         }
     }
 
@@ -1268,7 +1287,9 @@ impl H264OnlyEndpoint {
                 let _ = dc_tx.send(dc);
             })
         }));
+        let audio_count = self.audio_packets.clone();
         pc.on_track(Box::new(move |track, _, _| {
+            let audio_count = audio_count.clone();
             let video_count = Arc::clone(&video_count);
             tokio::spawn(async move {
                 let is_video = track.kind() == RTPCodecType::Video;
@@ -1276,6 +1297,8 @@ impl H264OnlyEndpoint {
                 while track.read(&mut buf).await.is_ok() {
                     if is_video {
                         video_count.fetch_add(1, Ordering::SeqCst);
+                    } else {
+                        audio_count.fetch_add(1, Ordering::SeqCst);
                     }
                 }
             });
@@ -1306,6 +1329,7 @@ impl H264OnlyEndpoint {
         ));
 
         let script = self.script;
+        let desktop = self.desktop.clone();
         tokio::spawn(async move {
             let Some(dc) = dc_rx.recv().await else { return };
             let mut close_rx = on_dc_close(&dc);
@@ -1316,6 +1340,23 @@ impl H264OnlyEndpoint {
                     let _ = open_tx.send(());
                 })
             }));
+            if let Some(desktop) = desktop {
+                let (tx, events) = mpsc::unbounded_channel();
+                dc.on_message(Box::new(move |msg| {
+                    tx.send(serde_json::from_slice(&msg.data).unwrap()).unwrap();
+                    Box::pin(async {})
+                }));
+                open_rx.recv().await.unwrap();
+                desktop
+                    .send(DesktopPeer {
+                        dc: dc.clone(),
+                        events,
+                    })
+                    .unwrap();
+                wait_client_close(&mut close_rx, &dc).await;
+                pc.close().await.unwrap();
+                return;
+            }
             let (ack_tx, mut ack_rx) = mpsc::unbounded_channel::<()>();
             dc.on_message(Box::new(move |msg| {
                 let ack_tx = ack_tx.clone();
@@ -1377,6 +1418,12 @@ async fn serve_h264_only_endpoint(endpoint: H264OnlyEndpoint) -> String {
         post(move |Json(body): Json<Value>| {
             let endpoint = endpoint.clone();
             async move {
+                if endpoint
+                    .reject_next
+                    .swap(false, std::sync::atomic::Ordering::SeqCst)
+                {
+                    return (StatusCode::UNAUTHORIZED, Json(json!({})));
+                }
                 let offer = body["transport"]["sdp"].as_str().unwrap().to_owned();
                 match endpoint.answer(offer).await {
                     Ok(sdp) => (
@@ -2630,4 +2677,277 @@ async fn user_stop_sends_session_close_before_peer_close() {
         .as_str()
         .is_some_and(|s| !s.is_empty()));
     assert!(closes[0].get("reason").is_none());
+}
+
+struct DesktopPeer {
+    dc: Arc<RTCDataChannel>,
+    events: mpsc::UnboundedReceiver<Value>,
+}
+
+#[tokio::test]
+async fn desktop_preview_only_uplinks_during_explicit_android_turns() {
+    use skyphone::cli::{MicSource, SpeedTier};
+    use skyphone::skydive::cloud::CloudRequest;
+    use skyphone::skydive::{run_local_preview, EncodedVideoFrame, SessionObserver};
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    use tokio::io::AsyncWriteExt;
+    use tokio::sync::{oneshot, watch};
+
+    struct Desktop {
+        ready: mpsc::UnboundedSender<oneshot::Sender<()>>,
+        request: std::sync::Mutex<Option<CloudRequest>>,
+        frames: AtomicUsize,
+        started: Notify,
+        complete: Notify,
+        errors: AtomicUsize,
+    }
+
+    impl SessionObserver for Desktop {
+        fn on_local_preview(&self) -> Option<oneshot::Receiver<()>> {
+            let (tx, rx) = oneshot::channel();
+            self.ready.send(tx).unwrap();
+            Some(rx)
+        }
+
+        fn take_cloud_request(&self) -> Option<CloudRequest> {
+            self.request.lock().unwrap().take()
+        }
+
+        fn on_encoded_frame(&self, _: EncodedVideoFrame) {
+            self.frames.fetch_add(1, SeqCst);
+        }
+
+        fn on_cloud_task_started(&self) {
+            self.started.notify_one();
+        }
+
+        fn on_cloud_task_complete(&self) {
+            self.complete.notify_one();
+        }
+
+        fn on_cloud_error(&self, error: &anyhow::Error) {
+            assert!(
+                matches!(
+                    error.downcast_ref::<SkydiveError>(),
+                    Some(SkydiveError::Unauthorized)
+                ),
+                "{error:#}"
+            );
+            self.errors.fetch_add(1, SeqCst);
+        }
+    }
+
+    let _serial = ENV_LOCK.lock().await;
+    let real_home = std::env::var("HOME").ok();
+    let tmp = tempfile::tempdir().unwrap();
+    let Some((adb, state_dir, _env)) = setup_awake_mock_env(tmp.path(), real_home.as_deref())
+    else {
+        eprintln!("skipping desktop loopback: no cached scrcpy-server");
+        return;
+    };
+    let disconnect = spawn_fake_scrcpy_server_with_drop(&state_dir, None);
+    let video_port = std::fs::read(state_dir.join("listener_port")).unwrap();
+    let (peers_tx, mut peers) = mpsc::unbounded_channel();
+    let mut endpoint = H264OnlyEndpoint::new(EndpointScript::Hold);
+    endpoint.desktop = Some(peers_tx);
+    let url = serve_h264_only_endpoint(endpoint.clone()).await;
+    let auth = tmp.path().join("auth.json");
+    save_credentials(&auth, &test_creds()).unwrap();
+    let (ready, mut local) = mpsc::unbounded_channel();
+    let desktop = Arc::new(Desktop {
+        ready,
+        request: Default::default(),
+        frames: AtomicUsize::new(0),
+        started: Notify::new(),
+        complete: Notify::new(),
+        errors: AtomicUsize::new(0),
+    });
+    let (stop, stop_rx) = watch::channel(false);
+    let (control, mut control_rx) = watch::channel(None);
+    let mut opts = SessionOptions::for_device(
+        adb,
+        "fake-serial",
+        ScrcpyConfig::default(),
+        auth.clone(),
+        url,
+    );
+    opts.observer = Some(desktop.clone());
+    opts.stop_rx = Some(stop_rx);
+    opts.shared_control = Some(control);
+    opts.reconnect_policy = skyphone::reconnect::ReconnectPolicy::Always;
+    let idle = Duration::from_millis(300);
+    let test = async {
+        let mut activate = local.recv().await.unwrap();
+        let frames = desktop.frames.load(SeqCst);
+        let control = control_rx.borrow_and_update().clone().unwrap();
+        control.tap_pixel(60, 30, 480, 1056).await.unwrap();
+        tokio::time::sleep(idle).await;
+        assert!(desktop.frames.load(SeqCst) > frames);
+        assert!(endpoint.offers.lock().await.is_empty());
+
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        enum Case {
+            PreCancelled,
+            NoCredentials,
+            Denied,
+            Text,
+            WithVoice,
+            Cancel,
+            UsbDrop,
+        }
+        use Case::*;
+        let mut sessions = 0;
+        let mut errors = 0;
+        for case in [
+            PreCancelled,
+            NoCredentials,
+            Denied,
+            Text,
+            WithVoice,
+            Cancel,
+            UsbDrop,
+        ] {
+            let (cancel, stop_rx) = watch::channel(case == PreCancelled);
+            let (voice, voice_rx) = watch::channel(false);
+            let (send, instruction_rx) = mpsc::unbounded_channel();
+            let prompt = format!("turn {case:?}");
+            send.send(prompt.clone()).unwrap();
+            *desktop.request.lock().unwrap() = Some(CloudRequest {
+                stop_rx,
+                voice_rx,
+                instruction_rx,
+                mic: MicSource::Phone,
+                speed: SpeedTier::Default,
+                reasoning: "low".into(),
+            });
+            if case == NoCredentials {
+                std::fs::remove_file(&auth).unwrap();
+            }
+            endpoint.reject_next.store(case == Denied, SeqCst);
+            activate.send(()).unwrap();
+            if matches!(case, PreCancelled | NoCredentials | Denied) {
+                activate = local.recv().await.unwrap();
+                errors += usize::from(case != PreCancelled);
+                assert_eq!(desktop.errors.load(SeqCst), errors);
+                assert!(endpoint.offers.lock().await.is_empty());
+                assert!(!endpoint.reject_next.load(SeqCst));
+                save_credentials(&auth, &test_creds()).unwrap();
+                continue;
+            }
+
+            let DesktopPeer { dc, mut events } = peers.recv().await.unwrap();
+            // No queued text can escape while the channel is open but the
+            // server has not announced session.created.
+            tokio::time::sleep(idle).await;
+            assert!(events.try_recv().is_err());
+            dc.send_text(
+                json!({"type":"session.created","session":{"id":format!("turn-{case:?}")}})
+                    .to_string(),
+            )
+            .await
+            .unwrap();
+            let text = events.recv().await.unwrap();
+            assert_eq!(text["type"], "input.text.append");
+            assert_eq!(text["text"], prompt);
+            dc.send_text(json!({"type":"input.accepted"}).to_string())
+                .await
+                .unwrap();
+            desktop.started.notified().await;
+            let packets = endpoint.video_packets.lock().await[sessions].clone();
+            sessions += 1;
+            let audio = endpoint.audio_packets.load(SeqCst);
+
+            if case == WithVoice {
+                // Map only the next (microphone) forward to the audio socket.
+                let mic = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                std::fs::write(
+                    state_dir.join("listener_port"),
+                    mic.local_addr().unwrap().port().to_string(),
+                )
+                .unwrap();
+                voice.send(true).unwrap();
+                let (mut socket, _) = mic.accept().await.unwrap();
+                socket.write_all(b"opus").await.unwrap();
+                let packet = skyphone::media::audio::OpusVoipEncoder::new()
+                    .unwrap()
+                    .encode_silence()
+                    .unwrap();
+                for i in 0..15u64 {
+                    socket.write_u64(i * 20_000).await.unwrap();
+                    socket.write_u32(packet.len() as u32).await.unwrap();
+                    socket.write_all(&packet).await.unwrap();
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                assert!(endpoint.audio_packets.load(SeqCst) > audio);
+                voice.send(false).unwrap();
+                use tokio::io::AsyncReadExt;
+                assert_eq!(socket.read(&mut [0]).await.unwrap(), 0);
+                std::fs::write(state_dir.join("listener_port"), &video_port).unwrap();
+                tokio::time::sleep(Duration::from_millis(75)).await;
+            } else {
+                assert_eq!(endpoint.audio_packets.load(SeqCst), audio);
+            }
+
+            // Pending text survives a mute and an interval without commands.
+            let before = packets.load(SeqCst);
+            let muted = endpoint.audio_packets.load(SeqCst);
+            tokio::time::sleep(idle).await;
+            assert_eq!(endpoint.audio_packets.load(SeqCst), muted);
+            assert!(packets.load(SeqCst) > before);
+            assert!(events.try_recv().is_err());
+            if matches!(case, Text | WithVoice) {
+                dc.send_text(
+                    json!({"type":"computer.commands", "batch_seq":1, "updates":[
+                        {"op":"ready","command_id":"done","command":{"type":"computer.stop"}}
+                    ]})
+                    .to_string(),
+                )
+                .await
+                .unwrap();
+                desktop.complete.notified().await;
+                assert_eq!(
+                    events.recv().await.unwrap()["type"],
+                    "computer.command.results"
+                );
+            }
+            if case == UsbDrop {
+                disconnect.notify_one();
+            } else {
+                cancel.send(true).unwrap();
+            }
+            assert_eq!(events.recv().await.unwrap()["type"], "session.close");
+            activate = local.recv().await.unwrap();
+            if case == UsbDrop {
+                control_rx.wait_for(Option::is_none).await.unwrap();
+                control_rx.wait_for(Option::is_some).await.unwrap();
+                activate = local.recv().await.unwrap();
+            }
+            let end = packets.load(SeqCst);
+            let frames = desktop.frames.load(SeqCst);
+            tokio::time::sleep(idle).await;
+            assert_eq!(packets.load(SeqCst), end, "video after release");
+            assert_eq!(
+                endpoint.audio_packets.load(SeqCst),
+                muted,
+                "audio after release"
+            );
+            assert_eq!(
+                endpoint.offers.lock().await.len(),
+                sessions,
+                "implicit reconnect"
+            );
+            assert!(desktop.frames.load(SeqCst) > frames, "preview stalled");
+        }
+        assert_eq!(desktop.errors.load(SeqCst), 2);
+        let adb_log = std::fs::read_to_string(state_dir.join("events.log")).unwrap();
+        assert_eq!(adb_log.matches("start scid=").count(), 2);
+        assert_eq!(adb_log.lines().filter(|line| *line == "mic").count(), 1);
+        stop.send(true).unwrap();
+    };
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let (result, ()) = tokio::join!(run_local_preview(opts), test);
+        assert_eq!(result.unwrap().stop_reason, "stopped");
+    })
+    .await
+    .unwrap();
 }

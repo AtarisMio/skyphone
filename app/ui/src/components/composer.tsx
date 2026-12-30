@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowUp, ChevronDown, Mic, MicOff, Square } from "lucide-react";
+import { ArrowUp, ChevronDown, Mic, MicOff, Sparkles, Square, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -35,6 +35,7 @@ export function Composer({
   onStop,
 }: ComposerProps) {
   const { composer, settings } = state.view;
+  const cloudActive = state.snapshot.cloud_active;
   const { i18n } = state;
   const t = (key: string) => translate(i18n, key);
   const [draft, setDraft] = React.useState("");
@@ -64,19 +65,27 @@ export function Composer({
   };
 
   const showQuick =
-    composer.can_type && !state.view.session.current_instruction && !draft.trim();
+    composer.can_type && (!cloudActive || !state.view.session.current_instruction) && !draft.trim();
 
   return (
     <footer className="relative z-20 flex shrink-0 flex-col items-center gap-1.5 px-4 pb-2.5 pt-1">
       {showQuick && (
         <div
           id="quick-prompts"
+          role="group"
+          aria-label={t("composer.quickTitle")}
           className="flex w-full max-w-[820px] items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <Sparkles className="h-3 w-3" />
+            {t("composer.quickTitle")}
+          </span>
           {composer.quick_prompts.map((chip) => (
             <button
               key={chip.label}
               type="button"
+              title={chip.prompt}
+              disabled={sending}
               onClick={() => void handleSubmit(chip.prompt)}
               className="h-6 shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-2.5 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:border-zinc-900/30 hover:text-foreground dark:hover:border-white/30"
             >
@@ -115,7 +124,7 @@ export function Composer({
             }}
             onKeyDown={(e) => {
               if (composer.auth_required) {
-                if (e.key !== "Tab" && !(e.metaKey || e.ctrlKey)) {
+                if (e.key !== "Tab" && e.key !== "Escape" && !(e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
                   onRequestAuth();
                 }
@@ -256,13 +265,13 @@ export function Composer({
         {composer.stop_visible && (
           <Button
             id="stop-btn"
-            variant="destructive"
+            variant={cloudActive ? "destructive" : "outline"}
             onClick={onStop}
             className="h-8 shrink-0 gap-1.5 px-2.5 text-[11.5px]"
           >
-            <Square className="h-3 w-3 fill-current" />
-            <span>{t("composer.stop")}</span>
-            <kbd className="rounded border border-white/25 px-1 font-sans text-[9.5px] leading-tight opacity-85">
+            {cloudActive ? <Square className="h-3 w-3 fill-current" /> : <Unplug className="h-3 w-3" />}
+            <span>{t(cloudActive ? "composer.stop" : "composer.disconnect")}</span>
+            <kbd className="rounded border border-current/25 px-1 font-sans text-[9.5px] leading-tight opacity-85">
               esc
             </kbd>
           </Button>

@@ -119,6 +119,46 @@ fn register_common_header_extensions(media_engine: &mut MediaEngine) -> Result<(
     Ok(())
 }
 
+const PEER_CLOSE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// WebRTC owns background tasks that can retain the peer even after a
+/// cancelled handshake or a failed data-channel write drops our references.
+pub(crate) struct PeerGuard(Option<Arc<RTCPeerConnection>>);
+
+impl PeerGuard {
+    pub(crate) fn new(pc: &Arc<RTCPeerConnection>) -> Self {
+        Self(Some(Arc::clone(pc)))
+    }
+
+    pub(crate) async fn close(self) {
+        close_peer_bounded(self.0.as_ref().unwrap()).await;
+        self.disarm();
+    }
+
+    fn disarm(mut self) {
+        self.0.take();
+    }
+}
+
+impl Drop for PeerGuard {
+    fn drop(&mut self) {
+        if let Some(pc) = self.0.take() {
+            tokio::spawn(async move { close_peer_bounded(&pc).await });
+        }
+    }
+}
+
+pub(crate) async fn close_peer_bounded(pc: &RTCPeerConnection) {
+    match tokio::time::timeout(PEER_CLOSE_TIMEOUT, pc.close()).await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => tracing::debug!("peer close returned error: {e}"),
+        Err(_) => tracing::warn!(
+            "timed out closing WebRTC peer connection after {:?}; continuing teardown",
+            PEER_CLOSE_TIMEOUT
+        ),
+    }
+}
+
 pub async fn create_peer_and_offer() -> Result<(RtcPeer, String)> {
     create_peer_and_offer_with_codec(VideoCodec::H264).await
 }
@@ -155,6 +195,9 @@ pub async fn create_peer_and_offer_with_codec(codec: VideoCodec) -> Result<(RtcP
             .context("failed to create RTCPeerConnection")?,
     );
 
+    // The caller cannot own a guard until offer creation returns. Cover
+    // cancellation while setting up tracks or waiting for ICE here.
+    let guard = PeerGuard::new(&pc);
     let audio_track = Arc::new(TrackLocalStaticSample::new(
         RTCRtpCodecCapability {
             mime_type: MIME_TYPE_OPUS.to_owned(),
@@ -211,6 +254,7 @@ pub async fn create_peer_and_offer_with_codec(codec: VideoCodec) -> Result<(RtcP
         .local_description()
         .await
         .context("missing local description after ICE gathering")?;
+    guard.disarm();
     Ok((
         RtcPeer {
             pc,
@@ -355,6 +399,30 @@ mod tests {
             a=rtpmap:116 H265/90000\r\n";
         assert!(!answer_supports_codec(rejected_video, VideoCodec::H265));
         assert!(!answer_supports_codec(rejected_video, VideoCodec::H264));
+    }
+
+    #[tokio::test]
+    async fn cancelling_peer_setup_closes_the_unreturned_connection() {
+        use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
+
+        let (peer, _) = create_peer_and_offer().await.unwrap();
+        assert_ne!(peer.pc.connection_state(), RTCPeerConnectionState::Closed);
+        let setup = async {
+            let _guard = PeerGuard::new(&peer.pc);
+            std::future::pending::<()>().await;
+        };
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(1), setup)
+                .await
+                .is_err()
+        );
+        tokio::time::timeout(PEER_CLOSE_TIMEOUT, async {
+            while peer.pc.connection_state() != RTCPeerConnectionState::Closed {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
     }
 
     #[tokio::test]

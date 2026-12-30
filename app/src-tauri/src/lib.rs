@@ -217,6 +217,12 @@ async fn disconnect_device(ctrl: tauri::State<'_, Arc<AppController>>) -> Result
 }
 
 #[tauri::command]
+async fn stop_ai(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppError> {
+    ctrl.stop_ai().await;
+    Ok(())
+}
+
+#[tauri::command]
 async fn send_instruction(
     text: String,
     ctrl: tauri::State<'_, Arc<AppController>>,
@@ -265,6 +271,7 @@ async fn refresh_devices(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(
 
 #[tauri::command]
 fn hide_to_tray(window: tauri::WebviewWindow) {
+    window.state::<Arc<AppController>>().window_hidden();
     let _ = window.hide();
 }
 
@@ -316,6 +323,7 @@ pub fn run() {
             logout,
             connect_device,
             disconnect_device,
+            stop_ai,
             send_instruction,
             set_voice,
             select_device,
@@ -346,7 +354,10 @@ pub fn run() {
                 #[cfg(windows)]
                 quit_app(window.app_handle(), &window.state::<Arc<AppController>>());
                 #[cfg(not(windows))]
-                let _ = window.hide();
+                {
+                    window.state::<Arc<AppController>>().window_hidden();
+                    let _ = window.hide();
+                }
             }
         });
 

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  AlertTriangle,
   ArrowLeft,
   Brain,
   CheckCircle2,
@@ -15,7 +16,6 @@ import {
   MousePointerClick,
   MoveUpRight,
   Play,
-  RotateCw,
   Sparkles,
   Type,
 } from "lucide-react";
@@ -30,7 +30,6 @@ import { cn } from "@/lib/utils";
 
 interface SessionPanelProps {
   state: DesktopState;
-  retrying?: boolean;
   onPreviewAction: (command: NonNullable<NoticeView["action_command"]>) => void;
 }
 
@@ -66,7 +65,7 @@ function ActionIcon({ kind }: { kind: string | null }) {
   }
 }
 
-export function SessionPanel({ state, retrying = false, onPreviewAction }: SessionPanelProps) {
+export function SessionPanel({ state, onPreviewAction }: SessionPanelProps) {
   const { session } = state.view;
   const { i18n } = state;
   const t = (key: string) => translate(i18n, key);
@@ -92,7 +91,7 @@ export function SessionPanel({ state, retrying = false, onPreviewAction }: Sessi
           : session.mode === "preview"
             ? session.preview_variant === "info"
               ? Eye
-              : RotateCw
+              : AlertTriangle
             : CheckCircle2;
 
   const formatTime = (ts: number) => {
@@ -138,26 +137,13 @@ export function SessionPanel({ state, retrying = false, onPreviewAction }: Sessi
         </div>
         {session.preview_only && session.preview_action_command && (
           <Button
-            id="preview-retry-btn"
-            variant={session.preview_variant === "info" ? "default" : "secondary"}
+            id="preview-sign-in-btn"
             size="sm"
-            disabled={retrying}
             onClick={() => onPreviewAction(session.preview_action_command!)}
-            className={cn(
-              "mt-2.5 w-full",
-              session.preview_variant === "info" ? "shimmer-button font-semibold" : "bg-card",
-            )}
+            className="mt-2.5 w-full shimmer-button font-semibold"
           >
-            {retrying ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : session.preview_action_command === "start_oauth" ? (
-              <Sparkles className="h-3 w-3" />
-            ) : (
-              <RotateCw className="h-3 w-3" />
-            )}
-            <span className="truncate">
-              {retrying ? t("session.previewRetrying") : session.preview_action_label}
-            </span>
+            <Sparkles className="h-3 w-3" />
+            <span className="truncate">{session.preview_action_label}</span>
           </Button>
         )}
         {session.current_instruction && (

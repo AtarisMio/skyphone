@@ -200,7 +200,7 @@ export function createBridge(): SkyphoneBridge {
     for (const cb of listeners) cb(next);
     if (frameSink) {
       const active = next.snapshot.active_device;
-      if (active && (next.view.is_live || next.view.is_preview_only)) {
+      if (active && (next.snapshot.cloud_active || next.view.is_preview_only)) {
         void svgToJpegBytes(
           mockPhoneSvg(active.width > active.height, locale),
           active.width || 480,
@@ -225,7 +225,7 @@ export function createBridge(): SkyphoneBridge {
       frameSink = onFrame;
       if (
         state?.snapshot.active_device &&
-        (state.view.is_live || state.view.is_preview_only)
+        (state.snapshot.cloud_active || state.view.is_preview_only)
       ) {
         const dev = state.snapshot.active_device;
         const bytes = await svgToJpegBytes(
@@ -253,7 +253,7 @@ export function createBridge(): SkyphoneBridge {
         case "update_preferences": {
           const prefs = args.prefs as DesktopState["snapshot"]["preferences"];
           if (prefs.speed === "default" && state?.view.notice?.action_command === "use_default") {
-            scenario = "idle";
+            scenario = state.view.is_preview_only ? "local" : "idle";
           } else if (["idle", "ultrafast", "fastest_max", "fastest_unverified"].includes(scenario)) {
             scenario = prefs.speed === "default" ? "idle" : scenario === "idle" ? "ultrafast" : scenario;
           }
@@ -284,8 +284,8 @@ export function createBridge(): SkyphoneBridge {
         case "select_device": {
           const nextId = (args.deviceId as string) || null;
           state.snapshot.selected_device = nextId;
-          if (!state.snapshot.auth.signed_in && nextId && state.view.can_preview) {
-            scenario = "signed_out_preview";
+          if (nextId && state.view.can_preview) {
+            scenario = state.snapshot.auth.signed_in ? "local" : "signed_out_preview";
             const next = await resolveState();
             next.snapshot.selected_device = nextId;
             emit(next);
@@ -297,12 +297,9 @@ export function createBridge(): SkyphoneBridge {
           emit(state);
           return undefined as T;
         }
-        case "connect_device": {
-          if (!state?.snapshot.auth.signed_in) {
-            scenario = "signed_out_preview";
-          } else {
-            scenario = state?.snapshot.phase === "preview_only" ? "connecting" : "connected";
-          }
+        case "connect_device":
+        case "stop_ai": {
+          scenario = state.snapshot.auth.signed_in ? "local" : "signed_out_preview";
           emit(await resolveState());
           return undefined as T;
         }
@@ -311,31 +308,27 @@ export function createBridge(): SkyphoneBridge {
           emit(await resolveState());
           return undefined as T;
         }
-        case "send_instruction": {
-          scenario = "acting";
-          const next = await resolveState();
-          if (args.text) {
-            next.snapshot.current_instruction = String(args.text);
-            next.view.session.current_instruction = String(args.text);
-          }
-          emit(next);
-          return undefined as T;
-        }
+        case "send_instruction":
         case "set_voice": {
-          scenario = args.enabled ? "voice" : "connected";
-          emit(await resolveState());
+          const voice = command === "set_voice" ? args.enabled : state.view.composer.voice_active;
+          const text = command === "send_instruction" ? String(args.text) : state.snapshot.current_instruction;
+          scenario = voice ? "voice" : text ? "acting" : "local";
+          const next = await resolveState();
+          next.snapshot.current_instruction = text;
+          next.view.session.current_instruction = text;
+          emit(next);
           return undefined as T;
         }
         case "start_oauth": {
           scenario = state?.view.is_preview_only && !state?.snapshot.auth.signed_in
-            ? "signed_out_preview"
+            ? "local"
             : "waiting";
           emit(await resolveState());
           return "https://chatgpt.com" as T;
         }
         case "cancel_oauth":
         case "logout": {
-          scenario = "signed_out";
+          scenario = state.snapshot.active_device ? "signed_out_preview" : "signed_out";
           emit(await resolveState());
           return undefined as T;
         }

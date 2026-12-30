@@ -31,11 +31,15 @@ export function privacyTarget(snapshot: AppSnapshot) {
 }
 
 export function tapTarget(snapshot: AppSnapshot, hasFrames: boolean) {
-  if (snapshot.private_input || !hasFrames || !["preview_only", "streaming", "controlling"].includes(snapshot.phase)) {
-    return null;
-  }
+  const localReady = ["preview_only", "streaming", "controlling"].includes(snapshot.phase) ||
+    (snapshot.phase === "connecting" && snapshot.cloud_active);
+  if (snapshot.private_input || !hasFrames || !localReady) return null;
   const active = snapshot.active_device;
   return active?.status === "online" ? active.id : null;
+}
+
+export function stopCommand(snapshot: AppSnapshot) {
+  return snapshot.cloud_active ? "stop_ai" : "disconnect_device";
 }
 
 export function recordingControls(snapshot: AppSnapshot, hasFrames: boolean) {

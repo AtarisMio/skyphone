@@ -181,11 +181,11 @@ export function SettingsDialog({
                 value={settings.mic}
                 onChange={(v) => onUpdatePreferences({ mic: v })}
                 options={[
-                  { value: "computer", label: t("composer.mic.computer") },
+                  { value: "computer", label: t("composer.mic.computer"), disabled: state.snapshot.cloud_active },
                   {
                     value: "phone",
                     label: t("composer.mic.phone"),
-                    disabled: settings.phone_mic_disabled,
+                    disabled: settings.phone_mic_disabled || state.snapshot.cloud_active,
                     title: settings.phone_mic_disabled ? t("settings.micIosDisabled") : undefined,
                   },
                 ]}

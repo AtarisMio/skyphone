@@ -581,7 +581,7 @@ impl ServerEvent {
                     raw: v,
                 }
             }
-            "closed" => Self::Closed(v),
+            "closed" | "session.closed" => Self::Closed(v),
             _ => Self::Other {
                 event_type: ty.to_owned(),
                 raw: v,
@@ -967,6 +967,10 @@ mod tests {
         ));
         assert!(matches!(
             ServerEvent::parse(r#"{"type":"closed"}"#).unwrap(),
+            ServerEvent::Closed(_)
+        ));
+        assert!(matches!(
+            ServerEvent::parse(r#"{"type":"session.closed"}"#).unwrap(),
             ServerEvent::Closed(_)
         ));
         match ServerEvent::parse(

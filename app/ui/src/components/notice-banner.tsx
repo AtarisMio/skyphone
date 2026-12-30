@@ -45,7 +45,7 @@ export function NoticeBanner({ state, dismissedKey, onDismiss, onAction }: Notic
       <div className="flex shrink-0 items-center gap-1.5">
         {notice.action_label &&
           notice.action_command &&
-          (state.view.phase !== "preview_only" || notice.action_command === "use_default") && (
+          notice.action_command !== state.view.session.preview_action_command && (
             <Button
               id="notice-action-btn"
               size="sm"

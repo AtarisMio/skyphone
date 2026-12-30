@@ -135,13 +135,17 @@ fn build_state(scenario: &str, bundle: &LocaleBundle) -> crate::view::DesktopSta
             snap.selected_device = Some(dev.id.clone());
             snap.phase = AppPhase::SignedOut;
         }
-        "signed_out_preview" => {
+        "signed_out_preview" | "local" | "connecting_cloud" => {
             let mut dev = android_device();
             dev.detail = dev.localized_detail(&bundle.locale);
             snap.devices = vec![dev.clone()];
             snap.selected_device = Some(dev.id.clone());
             snap.active_device = Some(dev);
-            snap.phase = AppPhase::PreviewOnly;
+            snap.phase = if scenario == "connecting_cloud" {
+                AppPhase::Connecting
+            } else {
+                AppPhase::PreviewOnly
+            };
             snap.telemetry = TelemetrySnapshot {
                 fps: 24.0,
                 bitrate_kbps: 4000,
@@ -243,6 +247,10 @@ fn build_state(scenario: &str, bundle: &LocaleBundle) -> crate::view::DesktopSta
         _ => {}
     }
 
+    snap.cloud_active = matches!(
+        snap.phase,
+        AppPhase::Streaming | AppPhase::Controlling | AppPhase::Reconnecting
+    ) || scenario == "connecting_cloud";
     let view = derive_view(&snap, bundle, FIXED_NOW_MS);
     crate::view::DesktopState {
         snapshot: snap,
@@ -264,6 +272,8 @@ fn write_ui_preview_fixture_when_requested() {
         "signed_out_devices",
         "signed_out_unauthorized",
         "signed_out_preview",
+        "local",
+        "connecting_cloud",
         "waiting",
         "idle",
         "ultrafast",

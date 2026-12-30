@@ -471,6 +471,67 @@ pub async fn push_server_if_needed(adb: &Adb, serial: &str, local: &Path, len: u
     Ok(())
 }
 
+/// Start a separate audio-only scrcpy socket. The main preview never holds
+/// a microphone open, and muting leaves its video, control and recording intact.
+pub(crate) async fn start_phone_mic(adb: &Adb, serial: &str) -> Result<(ScrcpyGuard, TcpStream)> {
+    let (path, len) = ensure_server_binary().await?;
+    push_server_if_needed(adb, serial, &path, len).await?;
+    let mut failures = Vec::new();
+    for source in AudioSource::PHONE_MIC_FALLBACKS {
+        let scid = rand::thread_rng().gen_range(1..=0x7fff_ffff);
+        let port = allocate_forward(adb, serial, scid).await?;
+        let mut guard = ScrcpyGuard {
+            adb: adb.clone(),
+            serial: serial.to_owned(),
+            port: Some(port),
+            scid,
+            child: None,
+            control: None,
+            woke_display: false,
+            power_snapshot: None,
+        };
+        let cmd = format!(
+            "CLASSPATH={DEVICE_SERVER_PATH} app_process / com.genymobile.scrcpy.Server {SCRCPY_VERSION} \
+             tunnel_forward=true video=false control=false audio=true audio_codec=opus audio_source={source} \
+             send_device_meta=false send_frame_meta=true send_dummy_byte=false cleanup=false log_level=warn {}",
+            scid_arg(scid)
+        );
+        guard.child = Some(
+            adb.command()
+                .args(["-s", serial, "shell", &cmd])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .kill_on_drop(true)
+                .spawn()
+                .context("failed to start scrcpy microphone")?,
+        );
+        // ADB accepts forwarded TCP sockets before the server starts listening.
+        let connect = async {
+            loop {
+                if let Some(status) = guard.child.as_mut().unwrap().try_wait()? {
+                    bail!("scrcpy microphone exited with {status}");
+                }
+                if let Ok(mut socket) = TcpStream::connect(("127.0.0.1", port)).await {
+                    if let Ok(codec) = audio::read_audio_codec_id(&mut socket).await {
+                        if codec != audio::CODEC_OPUS {
+                            bail!("device rejected audio (codec={codec:?})");
+                        }
+                        return Ok::<_, anyhow::Error>(socket);
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        };
+        match tokio::time::timeout(Duration::from_secs(5), connect).await {
+            Ok(Ok(socket)) => return Ok((guard, socket)),
+            Ok(Err(error)) => failures.push(format!("{source}: {error}")),
+            Err(_) => failures.push(format!("{source}: timed out")),
+        }
+    }
+    bail!("Android microphone unavailable ({})", failures.join(", "))
+}
+
 pub async fn start_scrcpy(adb: &Adb, serial: &str, config: ScrcpyConfig) -> Result<ScrcpySession> {
     let (server_path, server_len) = ensure_server_binary().await?;
     start_scrcpy_with_binary(adb, serial, config, &server_path, server_len).await

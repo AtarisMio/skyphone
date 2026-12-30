@@ -76,6 +76,12 @@
 
 ### 设备发现与免登录本地预览
 
+**已登录也默认只在本地投屏。** 开启自动连接后，只有一台在线设备时会自动投屏，多台设备在线时可手动选择。点击、滑动、按键、本地录屏和给 Android 拖拽安装 APK 都不会开启或延长 Skydive 会话。
+
+**什么时候会共享画面？** 发送 AI 指令、点击 AI 快捷指令或开启语音时，桌面端才连接 Skydive 并上传手机画面。只有开启语音才会发送麦克风音频。关麦或把窗口关闭到托盘后停止采音，已提交的任务会继续执行或等待结果。
+
+最后一条任务完成且语音已关闭时，程序会自动断开云连接，保留投屏。点 **停止 AI** 或按 `Esc` 可取消当前和排队中的任务并关麦。纯本地投屏时，点 **断开设备** 或按 `Esc` 会结束投屏。重连设备、重启桌面端都不会自动恢复云会话。
+
 在 Android 或 iPhone 预览画面里单击即可点按，按住鼠标左键拖动，松开后执行滑动。未登录时也能在本地操作。首次操作 iPhone 时，Xcode 会启动 WebDriverAgent。若提示控制已就绪，请再操作一次。
 
 预览旁边有主屏幕和音量键。Android 还提供返回、最近任务和电源键。iPhone 提供锁屏和侧滑返回，返回会从屏幕左边缘向右滑，需要应用支持。iOS 模拟器不显示音量键。
@@ -88,7 +94,7 @@
 - `screen.mp4` 是无声的手机预览视频，帧率取决于本地预览。直接在手机上操作时，视频只记录画面变化。
 - `actions.jsonl` 按毫秒记录通过 Skyphone 发出的点按、滑动、按键、Agent 动作和结果、指令发送、麦克风开关以及 APK 安装。日志不保存输入正文，画面仍可能显示敏感信息。
 
-进入 **隐私输入**、结束会话、切换串流设备或正常退出时会自动停止并保存。重新连接后需手动开启下一次录屏。
+进入 **隐私输入**、断开设备、切换串流设备或正常退出时会自动停止并保存。只停止 AI 会保留本地录屏。重新连接后需手动开启下一次录屏。
 
 在 Mac 上选中 USB 真机，打开敏感页面前点 **隐私输入**，等 Skyphone 确认已暂停采集与控制。解锁请在手机上操作。应用和网站的隐藏密码框可尝试用 Mac 独立窗口填写。完成后需手动重连。[使用说明和限制](../private-input.md)
 
@@ -463,9 +469,9 @@ UDID='YOUR_IPHONE_UDID'  # 替换为上一步列出的真机标识
 
 确认输出中的 `source` 为 `usb_videotoolbox`，且帧数大于零。若从源码编译，请准备好 Xcode、Rust、`opus` 和 `pkg-config`。先在仓库根目录执行 `export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"` 和 `cargo build --locked --release --features ios`，再进入 `target/release` 目录执行示例。
 
-**启用控制。** 在 Xcode 中完成真机配对，准备好 Apple Development 开发签名，并在 iPhone 上开启[开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)。首次使用按系统提示解锁和确认信任。登录具备 Skydive 权限的账号后，开启自动连接，插上 iPhone 即可。多台设备同时在线时，先选中要控制的 iPhone。
+**启用控制。** 在 Xcode 中完成真机配对，准备好 Apple Development 开发签名，并在 iPhone 上开启[开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)。首次使用按系统提示解锁和确认信任。开启自动连接，插上 iPhone 即可本地投屏和手动操作。需要 AI 控制时，再登录具备 Skydive 权限的账号并发送指令或开启语音。多台设备同时在线时，先选中要控制的 iPhone。
 
-桌面端先显示画面，再用本机 Xcode 构建、签名、安装并启动内置的 WebDriverAgentRunner。USB 转发由 Skyphone 自动完成，无需另装 `iproxy`。如果 WDA 中断，程序会尝试恢复控制。启用自动连接后，拔线重插会重新连接原 iPhone。启动失败时保留本地预览，按提示处理后即可重试。
+桌面端先显示画面，第一次控制时才用本机 Xcode 构建、签名、安装并启动内置的 WebDriverAgentRunner。USB 转发由 Skyphone 自动完成，无需另装 `iproxy`。如果 WDA 中断，程序会尝试恢复控制。启用自动连接后，拔线重插会恢复原 iPhone 的本地投屏，云会话需手动开启。启动失败时保留本地预览，按提示处理后即可重试。
 
 CLI 默认也会自动配置。如果本机有多个符合条件的团队，可以用 `SKYPHONE_WDA_TEAM` 指定团队 ID。若要自己运行 WDA 并管理端口转发，可以设置 `SKYPHONE_WDA_URL` 或使用 `--wda-url`。
 
