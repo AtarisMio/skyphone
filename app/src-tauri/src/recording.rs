@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use skyphone::geometry::GeometrySnapshot;
 use skyphone::skydive::events::{ComputerCommand, Coord};
-use skyphone::skydive::{command_type_name, ActionLogEntry};
+use skyphone::skydive::{command_type_name, ActionLogEntry, PreviewAction};
 use tokio::sync::{mpsc, OwnedSemaphorePermit, Semaphore};
 
 use crate::movie_writer::MovieWriter;
@@ -185,8 +185,22 @@ impl Recorder {
         }
     }
 
-    pub fn tap(&mut self, x: f64, y: f64) -> Operation {
-        self.begin("mouse", "tap", json!({"x":x,"y":y}))
+    pub fn preview(&mut self, action: PreviewAction) -> Operation {
+        match action {
+            PreviewAction::Tap { x, y } => self.begin("mouse", "tap", json!({"x":x,"y":y})),
+            PreviewAction::Swipe {
+                x,
+                y,
+                to_x,
+                to_y,
+                duration_ms,
+            } => self.begin(
+                "mouse",
+                "swipe",
+                json!({"x":x, "y":y, "to_x":to_x, "to_y":to_y, "duration_ms":duration_ms}),
+            ),
+            PreviewAction::Key { key } => self.begin("mouse", "press", json!({"control":key})),
+        }
     }
 
     pub fn install(&mut self) -> Operation {
@@ -448,7 +462,7 @@ mod tests {
         let dir = tmp.path().join(&rec.status.name);
         let geometry = GeometrySnapshot::new(320, 640, 160, 320, 1);
         let canary = "SYNTHETIC-INPUT</script>";
-        let tap = rec.tap(0.5, 0.25);
+        let tap = rec.preview(PreviewAction::Tap { x: 0.5, y: 0.25 });
         rec.command(
             "click",
             &ComputerCommand::Click {
@@ -498,6 +512,18 @@ mod tests {
             status: "failed".into(),
             timestamp_ms: 17.,
         });
+        let swipe = rec.preview(PreviewAction::Swipe {
+            x: 0.0,
+            y: 0.5,
+            to_x: 0.8,
+            to_y: 0.5,
+            duration_ms: 320,
+        });
+        rec.complete(swipe, true);
+        let key = rec.preview(PreviewAction::Key {
+            key: skyphone::skydive::PreviewKey::Home,
+        });
+        rec.complete(key, true);
         rec.frame(frame(320, 160), (320, 160));
         rec.finish("privacy").await.unwrap();
         let events = read_events(&dir);
@@ -512,6 +538,15 @@ mod tests {
         );
         assert_eq!(events[1]["id"], events[3]["id"]);
         assert_eq!(events[3]["status"], "succeeded");
+        assert!(events.iter().any(|e| e["action"] == "swipe"
+            && e["to_x"] == 0.8
+            && e["to_y"] == 0.5
+            && e["duration_ms"] == 320
+            && e["width"] == 160
+            && e["height"] == 320));
+        assert!(events
+            .iter()
+            .any(|e| e["action"] == "press" && e["control"] == "home"));
         assert!(events.iter().any(|e| e["action"] == "click"
             && e["status"] == "failed"
             && e["id"] == events[2]["id"]));

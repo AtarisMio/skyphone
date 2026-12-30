@@ -35,6 +35,14 @@
   .stage { position: relative; background: #09090b }
   video { position: absolute; width: 100%; height: 100%; object-fit: contain }
   #error { position: absolute; inset: 40% 8% auto; text-align: center; color: #f4f4f5 }
+  #trail {
+    position: absolute; pointer-events: none; height: 3px; background: #267cff;
+    box-shadow: 0 0 0 1px #fff9; border-radius: 2px; transform-origin: 0 50%;
+  }
+  #trail::after {
+    content: ""; position: absolute; right: 0; top: 50%; width: 10px; height: 10px;
+    border: solid #267cff; border-width: 3px 3px 0 0; transform: translateY(-50%) rotate(45deg);
+  }
   #point {
     position: absolute; pointer-events: none; transform: translate(-50%, -50%);
     border: 2px solid white; background: #267cff80; box-shadow: 0 0 0 2px #1867e7, 0 1px 8px #0007;
@@ -79,6 +87,7 @@
 <main>
   <div class="stage">
     <video src="screen.mp4" controls playsinline preload="metadata"></video>
+    <span id="trail" hidden></span>
     <span id="point" hidden></span>
     <p id="error" role="alert"></p>
   </div>
@@ -103,6 +112,11 @@
   $("label span").textContent = t("跟随播放", "Follow playback");
 
   const sources = { session: t("会话", "Session"), agent: "Agent", user: t("用户", "User"), mouse: t("鼠标", "Mouse") };
+  const buttons = {
+    back: t("返回", "Back"), home: t("主屏幕", "Home"), recents: t("最近任务", "Recents"),
+    volume_up: t("增大音量", "Volume up"), volume_down: t("减小音量", "Volume down"),
+    power: t("电源", "Power"), lock: t("锁屏", "Lock")
+  };
   const statuses = {
     succeeded: t("成功", "Done"), failed: t("失败", "Failed"),
     started: t("已发起", "Started"), cancelled: t("已取消", "Cancelled")
@@ -143,7 +157,7 @@
   $("#events").remove();
   pending.clear();
   $("#count").textContent = items.length.toLocaleString();
-  const video = $("video"), point = $("#point"), follow = $("#follow");
+  const video = $("video"), point = $("#point"), trail = $("#trail"), follow = $("#follow");
   const timeline = $("#timeline"), rows = $("#rows");
   const pad = n => String(n).padStart(2, "0");
   function timecode(ms) {
@@ -154,6 +168,9 @@
   }
   function hasPoint(e) {
     return Number.isFinite(e.x) && Number.isFinite(e.y) && e.width > 0 && e.height > 0;
+  }
+  function hasEnd(e) {
+    return Number.isFinite(e.to_x) && Number.isFinite(e.to_y);
   }
   function label(dict, key) {
     return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key;
@@ -169,10 +186,11 @@
     if (e.platform) parts.push(label({ ios: "iOS", android: "Android" }, e.platform));
     if (hasPoint(e)) {
       const pixel = e.source === "mouse" ? Math.floor : Math.round;
-      parts.push(pixel(e.x * e.width) + ", " + pixel(e.y * e.height));
+      const coords = (x, y) => pixel(x * e.width) + ", " + pixel(y * e.height);
+      parts.push(coords(e.x, e.y) + (hasEnd(e) ? " → " + coords(e.to_x, e.to_y) : ""));
     }
     if (e.dx != null || e.dy != null) parts.push("Δ " + (e.dx || 0) + ", " + (e.dy || 0));
-    if (e.control) parts.push(e.control);
+    if (e.control) parts.push(label(buttons, e.control));
     if (e.scale != null) parts.push(e.scale + "×");
     if (e.duration_ms != null) parts.push(e.duration_ms + " ms");
     if (e.action === "resize" && e.width && e.height) parts.push(e.width + " × " + e.height);
@@ -234,6 +252,13 @@
     const scale = Math.min(w / vw, h / vh) * Math.min(vw / e.width, vh / e.height);
     point.style.left = w / 2 + (e.x - 0.5) * e.width * scale + "px";
     point.style.top = h / 2 + (e.y - 0.5) * e.height * scale + "px";
+    if (hasEnd(e)) {
+      const dx = (e.to_x - e.x) * e.width * scale, dy = (e.to_y - e.y) * e.height * scale;
+      trail.style.left = point.style.left;
+      trail.style.top = point.style.top;
+      trail.style.width = Math.hypot(dx, dy) + "px";
+      trail.style.transform = "translateY(-50%) rotate(" + Math.atan2(dy, dx) + "rad)";
+    }
   }
   function sync() {
     const ms = Math.round(video.currentTime * 1000);
@@ -246,7 +271,7 @@
     if (selected !== -1 && items[selected].t_ms !== ms) selected = -1;
     const next = selected === -1 ? lo - 1 : selected;
     const e = items[next];
-    const show = e && video.videoWidth && hasPoint(e) && ms - e.t_ms < 650;
+    const show = e && video.videoWidth && hasPoint(e) && ms - e.t_ms < Math.max(650, e.duration_ms || 0);
     if (active === next && point.hidden === !show) return;
     if (active !== next) {
       active = next;
@@ -254,6 +279,7 @@
     }
     if (show) positionPoint(e);
     point.hidden = !show;
+    trail.hidden = !show || !hasEnd(e);
   }
   // A browser may throttle timeupdate to several hundred milliseconds. While
   // playing, track fast successive gestures at display refresh instead.

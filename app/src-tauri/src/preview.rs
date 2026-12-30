@@ -47,7 +47,7 @@ impl PreviewDecoder {
         should_emit_at(&mut self.last_emit, now, keyframe)
     }
 
-    pub fn accept_encoded(&mut self, frame: EncodedVideoFrame) -> Option<DecodedPreview> {
+    fn accept_encoded(&mut self, frame: EncodedVideoFrame, render: bool) -> Option<DecodedPreview> {
         if frame.codec != VideoCodec::H264 {
             return None;
         }
@@ -65,7 +65,9 @@ impl PreviewDecoder {
                     return None;
                 }
                 self.last_size = Some((w, h));
-                if !should_emit_at(&mut self.last_emit, Instant::now(), frame.keyframe) {
+                // Decode every reference, but only convert the newest frame to
+                // RGB/JPEG. Encoding obsolete frames can starve the decoder.
+                if !render || !should_emit_at(&mut self.last_emit, Instant::now(), frame.keyframe) {
                     return None;
                 }
                 self.rgb_buf.resize(yuv.rgb8_len(), 0);
@@ -152,8 +154,14 @@ pub fn encode_jpeg_rgb(width: u32, height: u32, rgb: &[u8]) -> Option<Vec<u8>> {
 /// Independently decodable images can replace the entire queue.
 #[derive(Clone)]
 pub struct PreviewMailbox {
-    slot: std::sync::Arc<std::sync::Mutex<std::collections::VecDeque<PreviewSlot>>>,
+    slot: std::sync::Arc<std::sync::Mutex<PreviewQueue>>,
     ready: std::sync::mpsc::SyncSender<()>,
+}
+
+#[derive(Default)]
+struct PreviewQueue {
+    frames: std::collections::VecDeque<PreviewSlot>,
+    needs_keyframe: bool,
 }
 
 enum PreviewSlot {
@@ -161,17 +169,31 @@ enum PreviewSlot {
     Image(Vec<u8>, bool),
 }
 
-impl PreviewMailbox {
-    fn push(&self, frame: PreviewSlot) {
-        let mut queue = self.slot.lock().unwrap_or_else(|e| e.into_inner());
+impl PreviewQueue {
+    fn push(&mut self, frame: PreviewSlot) -> bool {
         if !matches!(&frame, PreviewSlot::H264(f) if !f.keyframe) {
-            queue.clear();
+            self.frames.clear();
+            self.needs_keyframe = false;
+        } else if self.needs_keyframe || self.frames.len() >= 12 {
+            // A gap breaks the reference chain. Resume at the next IDR.
+            self.frames.clear();
+            self.needs_keyframe = true;
+            return false;
         }
-        if queue.len() >= 12 {
+        self.frames.push_back(frame);
+        true
+    }
+}
+
+impl PreviewMailbox {
+    pub fn needs_keyframe(&self) -> bool {
+        self.slot.lock().unwrap().needs_keyframe
+    }
+
+    fn push(&self, frame: PreviewSlot) {
+        if !self.slot.lock().unwrap().push(frame) {
             return;
         }
-        queue.push_back(frame);
-        drop(queue);
         // A pending notification already covers the newest frame.
         let _ = self.ready.try_send(());
     }
@@ -190,7 +212,7 @@ where
     F: FnMut(DecodedPreview) + Send + 'static,
 {
     let (ready, notifications) = std::sync::mpsc::sync_channel(1);
-    let slot = std::sync::Arc::new(std::sync::Mutex::new(std::collections::VecDeque::new()));
+    let slot = std::sync::Arc::new(std::sync::Mutex::new(PreviewQueue::default()));
     let mailbox = PreviewMailbox {
         slot: slot.clone(),
         ready,
@@ -199,11 +221,15 @@ where
         let mut decoder = PreviewDecoder::new();
         while notifications.recv().is_ok() {
             loop {
-                let Some(item) = slot.lock().unwrap_or_else(|e| e.into_inner()).pop_front() else {
-                    break;
+                let (item, latest) = {
+                    let mut queue = slot.lock().unwrap();
+                    let Some(item) = queue.frames.pop_front() else {
+                        break;
+                    };
+                    (item, queue.frames.is_empty())
                 };
                 let next = match item {
-                    PreviewSlot::H264(frame) => decoder.accept_encoded(frame),
+                    PreviewSlot::H264(frame) => decoder.accept_encoded(frame, latest),
                     PreviewSlot::Image(bytes, is_jpeg) => decoder.accept_image(&bytes, is_jpeg),
                 };
                 if let Some(frame) = next {
@@ -254,6 +280,50 @@ mod tests {
     }
 
     #[test]
+    fn overflow_discards_the_broken_chain_and_requests_a_keyframe_until_recovery() {
+        let mut queue = PreviewQueue::default();
+        let h264 = |keyframe| {
+            PreviewSlot::H264(EncodedVideoFrame {
+                codec: VideoCodec::H264,
+                keyframe,
+                data: Default::default(),
+            })
+        };
+        for i in 0..12 {
+            assert!(queue.push(h264(i == 0)));
+        }
+        assert!(!queue.push(h264(false)));
+        assert!(queue.needs_keyframe);
+        assert!(queue.frames.is_empty());
+        assert!(!queue.push(h264(false)));
+        assert!(queue.push(h264(true)));
+        assert!(!queue.needs_keyframe);
+        assert!(queue.push(h264(false)));
+        assert_eq!(queue.frames.len(), 2);
+    }
+
+    #[test]
+    fn queued_reference_frame_is_decoded_without_emitting_an_obsolete_jpeg() {
+        let (w, h) = (160, 320);
+        let rgb = gradient_rgb(w, h);
+        let yuv = YUVBuffer::from_rgb8_source(RgbSliceU8::new(&rgb, (w, h)));
+        let mut encoder = Encoder::with_api_config(
+            OpenH264API::from_source(),
+            EncoderConfig::new().skip_frames(false),
+        )
+        .unwrap();
+        let mut decoder = PreviewDecoder::new();
+        let mut encode = |keyframe| EncodedVideoFrame {
+            codec: VideoCodec::H264,
+            keyframe,
+            data: skyphone::media::h264::ensure_annexb(&encoder.encode(&yuv).unwrap().to_vec()),
+        };
+        assert!(decoder.accept_encoded(encode(true), false).is_none());
+        let latest = decoder.accept_encoded(encode(false), true).unwrap();
+        assert_eq!((latest.width, latest.height), (160, 320));
+    }
+
+    #[test]
     fn decodes_openh264_annexb_stream_into_valid_jpeg() {
         let (w, h) = (320usize, 640usize);
         let mut encoder = Encoder::with_api_config(
@@ -269,11 +339,14 @@ mod tests {
             let yuv = YUVBuffer::from_rgb8_source(RgbSliceU8::new(&rgb, (w, h)));
             let bits = encoder.encode(&yuv).unwrap().to_vec();
             let annexb = skyphone::media::h264::ensure_annexb(&bits);
-            if let Some(preview) = decoder.accept_encoded(EncodedVideoFrame {
-                codec: VideoCodec::H264,
-                keyframe: true,
-                data: annexb,
-            }) {
+            if let Some(preview) = decoder.accept_encoded(
+                EncodedVideoFrame {
+                    codec: VideoCodec::H264,
+                    keyframe: true,
+                    data: annexb,
+                },
+                true,
+            ) {
                 assert_eq!((preview.width, preview.height), (w as u32, h as u32));
                 assert!(preview.jpeg.starts_with(&[0xFF, 0xD8]));
                 assert!(preview.jpeg.ends_with(&[0xFF, 0xD9]));

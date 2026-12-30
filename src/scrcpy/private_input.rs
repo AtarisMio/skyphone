@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use anyhow::{bail, ensure, Context, Result};
 use rand::Rng;
+use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::process::Command;
@@ -47,6 +48,12 @@ impl Target {
     }
 
     fn parse(transport: u64, metadata: &str) -> Result<Self> {
+        let (target, shown) = Self::editor(transport, metadata)?;
+        ensure!(shown, "Focus a password field and show the keyboard");
+        Ok(target)
+    }
+
+    fn editor(transport: u64, metadata: &str) -> Result<(Self, bool)> {
         let one = |key: &str| -> Result<&str> {
             let mut values = metadata.lines().filter_map(|line| line.strip_prefix(key));
             let v = values.next().context("Missing Android editor metadata")?;
@@ -57,8 +64,7 @@ impl Target {
             one("mInteractive=")? == "true"
                 && one("showing=")? == "false"
                 && one("inputRestricted=")? == "false"
-                && one("display=")? == "0"
-                && one("mInputShown=")? == "true",
+                && one("display=")? == "0",
             "Unlock the device and focus a password field"
         );
         let app = one("app=")?;
@@ -83,15 +89,19 @@ impl Target {
             matches!(kind, 0x81 | 0xe1 | 0x12),
             "Expected a masked password field"
         );
-        Ok(Self {
-            transport,
-            app: app.to_owned(),
-            user: one("user=")?.parse()?,
-            window: u64::from_str_radix(one("window=")?, 16)?,
-            sequence: one("mCurSeq=")?.parse()?,
-            field: one("field=")?.parse()?,
-            kind,
-        })
+        let shown = one("mInputShown=")?.parse()?;
+        Ok((
+            Self {
+                transport,
+                app: app.to_owned(),
+                user: one("user=")?.parse()?,
+                window: u64::from_str_radix(one("window=")?, 16)?,
+                sequence: one("mCurSeq=")?.parse()?,
+                field: one("field=")?.parse()?,
+                kind,
+            },
+            shown,
+        ))
     }
 }
 
@@ -180,6 +190,11 @@ fn verified_shell(command: &str) -> String {
 }
 
 pub async fn focused_app(serial: &str) -> Result<Target> {
+    let (id, metadata) = editor_metadata(serial).await?;
+    Target::parse(id, &metadata)
+}
+
+async fn editor_metadata(serial: &str) -> Result<(u64, String)> {
     timeout(Duration::from_secs(5), async {
         let mut host = adb_socket().await?;
         ensure!(
@@ -199,7 +214,7 @@ pub async fn focused_app(serial: &str) -> Result<Target> {
         let mut metadata = String::new();
         device.take(4096).read_to_string(&mut metadata).await?;
         ensure!(metadata.len() < 4096, "Ambiguous Android focus");
-        Target::parse(id, &metadata)
+        Ok((id, metadata))
     })
     .await?
 }
@@ -264,6 +279,62 @@ pub async fn send(serial: &str, target: &Target, secret: &str) -> Result<()> {
     .await?
 }
 
+const RELEASE_FOCUS: &[u8] = include_bytes!("focus/ReleaseFocus.dex");
+
+fn focus_command(app: &str) -> String {
+    // The package is restricted to ASCII letters, digits, '_' and '.' in Target::parse.
+    // No APK, permanent service or password on this connection. Read the exact
+    // DEX length so that the remaining stdin byte can authorize the action.
+    format!(
+        r#"exec:set -e; umask 077
+(
+d=$(mktemp -d /data/local/tmp/skyphone-focus.XXXXXXXX)
+trap 'rm -f "$d/f.dex"; rmdir "$d"' EXIT
+head -c {} > "$d/f.dex"
+chmod 400 "$d/f.dex"
+test "$(sha256sum "$d/f.dex" | cut -d' ' -f1)" = {:x}
+CLASSPATH="$d/f.dex" timeout --foreground -k 1 7 app_process / skyphone.ReleaseFocus {app} 2>/dev/null
+)
+printf D"#,
+        RELEASE_FOCUS.len(),
+        Sha256::digest(RELEASE_FOCUS)
+    )
+}
+
+/// Post-delivery only. An app may already have navigated or moved focus.
+/// Never simulate Back, Tab, Enter or a tap to blur an unknown target.
+pub async fn clear_focus(serial: &str, target: &Target) -> Result<()> {
+    timeout(Duration::from_secs(9), async {
+        let mut link = device_socket(target.transport).await?;
+        ensure!(
+            request(&mut link, &focus_command(target.app())).await?,
+            "Focus helper unavailable"
+        );
+        link.write_all(RELEASE_FOCUS).await?;
+        ensure!(link.read_u8().await? == b'R', "No active password field");
+        // Some keyboards hide after typing while the original field stays focused.
+        let (transport, metadata) = editor_metadata(serial).await?;
+        let (current, _) = Target::editor(transport, &metadata)?;
+        authorize_blur(&mut link, target, &current).await
+    })
+    .await?
+}
+
+async fn authorize_blur(
+    link: &mut (impl tokio::io::AsyncRead + AsyncWrite + Unpin),
+    expected: &Target,
+    current: &Target,
+) -> Result<()> {
+    ensure!(expected == current, "Password field changed");
+    link.write_u8(b'Y').await?;
+    ensure!(
+        link.read_u8().await? == b'C',
+        "Password field still focused"
+    );
+    ensure!(link.read_u8().await? == b'D', "Focus helper did not exit");
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,6 +395,39 @@ mod tests {
         let digits = Target::parse(2, &FOCUSED.replace("0x80081", "0x12")).unwrap();
         assert!(inject(&mut wire, &digits, &digits, "1x").await.is_err());
         assert!(wire.is_empty());
+    }
+
+    #[tokio::test]
+    async fn blur_only_confirms_the_original_field_and_waits_for_cleanup() {
+        let target = Target::parse(2, FOCUSED).unwrap();
+        let (mut client, mut device) = tokio::io::duplex(8);
+        for changed in [
+            Target::parse(3, FOCUSED).unwrap(),
+            Target::parse(2, &FOCUSED.replace("191", "192")).unwrap(),
+            Target::parse(2, &FOCUSED.replace("42", "43")).unwrap(),
+            Target::parse(2, &FOCUSED.replace("abc123", "abc124")).unwrap(),
+        ] {
+            assert!(authorize_blur(&mut client, &target, &changed)
+                .await
+                .is_err());
+        }
+        let hidden = FOCUSED.replace("mInputShown=true", "mInputShown=false");
+        assert!(Target::parse(2, &hidden).is_err());
+        let (original, shown) = Target::editor(2, &hidden).unwrap();
+        assert!(!shown);
+        device.write_all(b"CD").await.unwrap();
+        authorize_blur(&mut client, &target, &original)
+            .await
+            .unwrap();
+        drop(client);
+        let mut sent = vec![];
+        device.read_to_end(&mut sent).await.unwrap();
+        assert_eq!(sent, b"Y");
+
+        let (mut client, mut device) = tokio::io::duplex(8);
+        device.write_u8(b'C').await.unwrap();
+        device.shutdown().await.unwrap();
+        assert!(authorize_blur(&mut client, &target, &target).await.is_err());
     }
 
     #[tokio::test]

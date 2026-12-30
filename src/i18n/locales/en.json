@@ -49,7 +49,18 @@
     "popoverFootnote": "A single online device connects automatically. Change this in Settings."
   },
   "stage": {
-    "tapHint": "Click the preview to tap the phone",
+    "tapHint": "Click to tap or drag to swipe",
+    "controls": {
+      "group": "Phone controls",
+      "back": "Back",
+      "home": "Home",
+      "recents": "Recent apps",
+      "volume_up": "Volume up",
+      "volume_down": "Volume down",
+      "power": "Power",
+      "lock": "Lock screen",
+      "swipe_back": "Swipe back (where supported)"
+    },
     "phonePreview": "Phone preview",
     "notConnected": "Not connected",
     "portrait": "Portrait",
@@ -346,13 +357,14 @@
     "ready": "Unlock on your phone. For sign-in, focus a masked password field on the phone and verify the app or website before opening the Mac prompt.",
     "open": "Open secure prompt",
     "entering": "Checking the password field. Type only in the separate Mac prompt and confirm with macOS authentication.",
-    "sent": "Input sent once. Check the result and finish signing in on your phone.",
+    "sent": "Password sent. If the field is still focused, leave it on your phone. Check the result and finish signing in there.",
+    "focus_cleared": "Password sent and focus cleared. Finish signing in on your phone.",
     "cancelled": "Cancelled. No password was sent.",
     "no_target": "Could not verify the field. Check USB, unlock and focus. Android needs a previous USB preview. iPhone requires Xcode setup.",
     "auth_failed": "macOS authentication unavailable or failed. No password was sent.",
     "failed": "Delivery uncertain. Check the phone. Skyphone will not retry.",
     "busy": "Could not confirm all sessions stopped. Do not enter a password. Close other Skyphone sessions and try again.",
-    "resumeHint": "Leave any sensitive screen first. Reconnect manually after exiting.",
+    "resumeHint": "Some apps block screen sharing and show a black preview. Leave sensitive screens before exiting private mode, then reconnect manually.",
     "exit": "Exit private mode"
   },
   "apk": {
@@ -394,8 +406,8 @@
     "recording_unavailable": "Recording unavailable. Check the stream or the saved files.",
     "privacy_active": "Device control is paused for private input.",
     "private_device": "Select a physical phone connected by USB.",
-    "preview_tap_expired": "iPhone control is ready. Click again.",
-    "preview_tap_failed": "Tap failed. Check your device and try again.",
+    "preview_tap_expired": "iPhone controls are ready. Retry your last action.",
+    "preview_tap_failed": "Could not control the phone. Check the device and try again.",
     "apk_invalid": "Drop one APK file at a time.",
     "apk_target": "Select an online Android device and drop the APK again.",
     "apk_installing": "An APK is already being installed.",

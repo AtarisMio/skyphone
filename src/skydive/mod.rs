@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use bytes::Bytes;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::{mpsc, Mutex, Notify};
 use webrtc::media::Sample;
 use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
@@ -143,25 +143,70 @@ pub struct EncodedVideoFrame {
     pub data: Bytes,
 }
 
-/// One local click, relative to the displayed image (excluding letterboxing).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PreviewKey {
+    Back,
+    Home,
+    Recents,
+    VolumeUp,
+    VolumeDown,
+    Power,
+    Lock,
+}
+
+/// The webview sends coordinates relative to the image, excluding letterboxing.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PreviewAction<T = f64> {
+    Tap {
+        x: T,
+        y: T,
+    },
+    Swipe {
+        x: T,
+        y: T,
+        to_x: T,
+        to_y: T,
+        duration_ms: u32,
+    },
+    Key {
+        key: PreviewKey,
+    },
+}
+
+pub type PreviewPixels = PreviewAction<u32>;
+
+impl PreviewAction {
+    pub fn validate(&self) -> Result<()> {
+        let point = |x: f64, y: f64| (0.0..1.0).contains(&x) && (0.0..1.0).contains(&y);
+        let valid = match *self {
+            Self::Tap { x, y } => point(x, y),
+            Self::Swipe {
+                x,
+                y,
+                to_x,
+                to_y,
+                duration_ms,
+            } => point(x, y) && point(to_x, to_y) && (80..=1500).contains(&duration_ms),
+            Self::Key { .. } => true,
+        };
+        anyhow::ensure!(valid, "Invalid preview input");
+        Ok(())
+    }
+}
+
 #[derive(Debug)]
 pub struct PreviewTap {
-    pub x: f64,
-    pub y: f64,
+    pub action: PreviewAction,
     pub width: u32,
     pub height: u32,
     pub reply: tokio::sync::oneshot::Sender<Result<()>>,
 }
 
 impl PreviewTap {
-    pub fn pixel(&self, video_w: u32, video_h: u32) -> Result<(u32, u32)> {
-        anyhow::ensure!(
-            (0.0..1.0).contains(&self.x)
-                && (0.0..1.0).contains(&self.y)
-                && video_w > 0
-                && video_h > 0,
-            "Invalid preview coordinates"
-        );
+    pub fn pixels(&self, video_w: u32, video_h: u32) -> Result<PreviewPixels> {
+        anyhow::ensure!(video_w > 0 && video_h > 0, "Missing preview frame");
         // H.264 uses the decoded size. Image previews can be resized by the desktop decoder.
         let frame = (self.width, self.height);
         anyhow::ensure!(
@@ -174,14 +219,29 @@ impl PreviewTap {
                     ),
             "Preview size changed"
         );
-        Ok((
-            (self.x * f64::from(video_w)) as u32,
-            (self.y * f64::from(video_h)) as u32,
-        ))
+        let px = |x: f64| (x * f64::from(video_w)) as u32;
+        let py = |y: f64| (y * f64::from(video_h)) as u32;
+        Ok(match self.action {
+            PreviewAction::Tap { x, y } => PreviewPixels::Tap { x: px(x), y: py(y) },
+            PreviewAction::Swipe {
+                x,
+                y,
+                to_x,
+                to_y,
+                duration_ms,
+            } => PreviewPixels::Swipe {
+                x: px(x),
+                y: py(y),
+                to_x: px(to_x),
+                to_y: py(to_y),
+                duration_ms,
+            },
+            PreviewAction::Key { key } => PreviewPixels::Key { key },
+        })
     }
 }
 
-/// A new preview replaces the previous input channel, so clicks never cross sessions.
+/// A new preview replaces the previous input channel, so controls never cross sessions.
 pub fn preview_taps(observer: Option<&dyn SessionObserver>) -> mpsc::Receiver<PreviewTap> {
     let (tx, rx) = mpsc::channel(1);
     if let Some(observer) = observer {
@@ -228,6 +288,10 @@ pub trait SessionObserver: Send + Sync {
     }
     fn on_telemetry(&self, _telemetry: &SessionTelemetry) {}
     fn on_encoded_frame(&self, _frame: EncodedVideoFrame) {}
+    /// A bounded preview queue lost a reference frame and needs a new IDR.
+    fn preview_needs_keyframe(&self) -> bool {
+        false
+    }
     fn on_preview_image(&self, _bytes: &[u8], _is_jpeg: bool) {}
     /// About to execute a remote action. An async scroll may finish in a later batch.
     fn on_command_started(
@@ -683,6 +747,13 @@ fn spawn_video_reader<R>(
                                 keyframe: is_key,
                                 data: prepared,
                             });
+                            if let Some(ctrl) = &control {
+                                if obs.preview_needs_keyframe() {
+                                    if let Err(error) = ctrl.request_keyframe() {
+                                        tracing::warn!("Preview keyframe request failed: {error}");
+                                    }
+                                }
+                            }
                         }
                         shared.notify.notify_waiters();
                     }
@@ -3134,21 +3205,87 @@ mod tests {
     use crate::scrcpy::protocol::{FLAG_CODEC_CONFIG, FLAG_KEYFRAME, FLAG_STREAM_META};
 
     #[test]
-    fn preview_taps_use_displayed_frame_and_reject_stale_rotation() {
+    fn preview_controls_use_displayed_frame_and_reject_stale_rotation() {
         let (reply, _rx) = tokio::sync::oneshot::channel();
         let mut tap = PreviewTap {
-            x: 0.5,
-            y: 0.75,
+            action: PreviewAction::Tap { x: 0.5, y: 0.75 },
             width: 480,
             height: 1056,
             reply,
         };
-        assert_eq!(tap.pixel(480, 1056).unwrap(), (240, 792));
-        assert!(tap.pixel(1056, 480).is_err());
-        assert_eq!(tap.pixel(960, 2112).unwrap(), (480, 1584));
+        assert_eq!(
+            tap.pixels(480, 1056).unwrap(),
+            PreviewPixels::Tap { x: 240, y: 792 }
+        );
+        assert!(tap.pixels(1056, 480).is_err());
+        assert_eq!(
+            tap.pixels(960, 2112).unwrap(),
+            PreviewPixels::Tap { x: 480, y: 1584 }
+        );
+        tap.action = PreviewAction::Swipe {
+            x: 0.,
+            y: 0.75,
+            to_x: 0.5,
+            to_y: 0.25,
+            duration_ms: 350,
+        };
+        assert_eq!(
+            tap.pixels(960, 2112).unwrap(),
+            PreviewPixels::Swipe {
+                x: 0,
+                y: 1584,
+                to_x: 480,
+                to_y: 528,
+                duration_ms: 350
+            }
+        );
+        assert!(tap.pixels(2112, 960).is_err());
+        tap.action = PreviewAction::Key {
+            key: PreviewKey::Home,
+        };
+        assert_eq!(
+            tap.pixels(480, 1056).unwrap(),
+            PreviewPixels::Key {
+                key: PreviewKey::Home
+            }
+        );
+        assert!(tap.pixels(0, 0).is_err());
+    }
+
+    #[test]
+    fn preview_control_validation_accepts_only_bounded_actions() {
+        let swipe = |to_y, duration_ms| PreviewAction::Swipe {
+            x: 0.0,
+            y: 0.5,
+            to_x: 0.99,
+            to_y,
+            duration_ms,
+        };
+        for duration in [80, 1500] {
+            swipe(0.1, duration).validate().unwrap();
+        }
+        for duration in [0, 79, 1501, u32::MAX] {
+            assert!(swipe(0.1, duration).validate().is_err());
+        }
         for x in [1.0, -0.1, f64::NAN, f64::INFINITY] {
-            tap.x = x;
-            assert!(tap.pixel(480, 1056).is_err());
+            assert!(PreviewAction::Tap { x, y: 0.5 }.validate().is_err());
+            assert!(swipe(x, 200).validate().is_err());
+        }
+        let key: PreviewAction =
+            serde_json::from_str(r#"{"kind":"key","key":"volume_up"}"#).unwrap();
+        assert_eq!(
+            key,
+            PreviewAction::Key {
+                key: PreviewKey::VolumeUp
+            }
+        );
+        for value in [
+            r#"{"kind":"key","key":"unknown"}"#,
+            r#"{"kind":"key","key":"home","text":"foo"}"#,
+            r#"{"kind":"tap","x":0,"y":0,"key":"home"}"#,
+            r#"{"kind":"swipe","x":0,"y":0.5,"duration_ms":350}"#,
+        ] {
+            assert!(serde_json::from_str::<PreviewAction>(value).is_err());
         }
     }
 
@@ -3285,16 +3422,21 @@ mod tests {
 
     #[tokio::test]
     async fn prelogin_local_preview_upgrades_without_credentials_and_stops_cleanly() {
-        struct TelemetryProbe(Arc<AtomicU64>);
+        #[derive(Default)]
+        struct TelemetryProbe {
+            ticks: AtomicU64,
+            observed: Notify,
+        }
         impl SessionObserver for TelemetryProbe {
             fn on_telemetry(&self, _telemetry: &SessionTelemetry) {
-                self.0.fetch_add(1, Ordering::SeqCst);
+                self.ticks.fetch_add(1, Ordering::SeqCst);
+                self.observed.notify_one();
             }
         }
 
         let video = SharedVideo::new();
         let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
-        let ticks = Arc::new(AtomicU64::new(0));
+        let probe = Arc::new(TelemetryProbe::default());
         let (_stop_tx, stop_rx) = tokio::sync::watch::channel(false);
         let mut opts = SessionOptions::for_device(
             Adb::new(PathBuf::from("/bin/true")),
@@ -3304,7 +3446,7 @@ mod tests {
             "http://127.0.0.1:1",
         );
         opts.stop_rx = Some(stop_rx);
-        opts.observer = Some(Arc::new(TelemetryProbe(Arc::clone(&ticks))));
+        opts.observer = Some(probe.clone());
 
         let (upgrade_tx, upgrade_rx) = tokio::sync::oneshot::channel();
         let wait = tokio::spawn({
@@ -3322,8 +3464,10 @@ mod tests {
                 .await
             }
         });
-        tokio::time::sleep(Duration::from_millis(1_100)).await;
-        assert!(ticks.load(Ordering::SeqCst) >= 1);
+        tokio::time::timeout(Duration::from_secs(5), probe.observed.notified())
+            .await
+            .expect("local preview must emit telemetry");
+        assert!(probe.ticks.load(Ordering::SeqCst) >= 1);
         upgrade_tx.send(()).unwrap();
         assert!(matches!(
             wait.await.unwrap().unwrap(),

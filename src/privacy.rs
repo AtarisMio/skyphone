@@ -58,6 +58,23 @@ mod tests {
     fn no_capture_or_control_during_private_input_even_when_parent_exits() {
         let tmp = tempfile::NamedTempFile::new().unwrap();
         let open = |kind| lock(tmp.reopen().unwrap(), kind);
+        // Concurrent process creation can keep a descriptor alive until exec.
+        // Wait only for release. All exclusion checks below remain immediate.
+        let after_drop = |kind| {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+            loop {
+                match open(kind) {
+                    Ok(file) => break file,
+                    Err(e)
+                        if e.kind() == io::ErrorKind::WouldBlock
+                            && std::time::Instant::now() < deadline =>
+                    {
+                        std::thread::sleep(std::time::Duration::from_millis(1));
+                    }
+                    Err(e) => panic!("Lock unavailable after last owner exited: {e}"),
+                }
+            }
+        };
         let a = open(libc::LOCK_SH).unwrap();
         let b = open(libc::LOCK_SH).unwrap();
         assert_eq!(
@@ -67,12 +84,12 @@ mod tests {
         drop(a);
         assert!(open(libc::LOCK_EX).is_err());
         drop(b);
-        let pause = open(libc::LOCK_EX).unwrap();
+        let pause = after_drop(libc::LOCK_EX);
         let helper = pause.try_clone().unwrap();
         drop(pause);
         assert!(open(libc::LOCK_SH).is_err());
         assert!(open(libc::LOCK_EX).is_err());
         drop(helper);
-        assert!(open(libc::LOCK_SH).is_ok());
+        drop(after_drop(libc::LOCK_SH));
     }
 }

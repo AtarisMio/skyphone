@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { handleCommandEnter } from "./ui/src/lib/command-input.ts";
 import {
-  apkDropError, apkTarget, framePoint, privacyTarget, recordingControls, recordingTime, tapTarget,
+  apkDropError, apkTarget, buttonAction, framePoint, gestureAction, phoneButtons, privacyTarget,
+  recordingControls, recordingTime, tapTarget,
 } from "./ui/src/lib/preview-input.ts";
 
 test("IME confirmation keeps the draft until a separate Enter press", () => {
@@ -46,6 +47,35 @@ test("landscape taps account for letterboxing, offsets and fractional CSS pixels
   assert.equal(point(NaN, 182), null);
 });
 
+const pointer = (clientX, clientY, timeStamp = 0) => ({ clientX, clientY, timeStamp });
+
+test("small pointer jitter taps, but a drag returning to its origin does not tap", () => {
+  const action = (end, dragged = false) => gestureAction(rect, 480, 960, pointer(162, 178), end, dragged);
+  assert.deepEqual(action(pointer(165, 182)), { kind: "tap", x: 0.5, y: 0.5 });
+  assert.equal(action(pointer(165, 182), true), null);
+  assert.equal(action(pointer(168, 178)).kind, "swipe");
+  assert.equal(gestureAction(rect, 480, 960, pointer(90, 175), pointer(89, 175), false), null);
+});
+
+test("edge swipes use the image, exclude padding and finish inside the last pixel", () => {
+  const swipe = (from, to) => gestureAction(rect, 480, 960, from, to, true);
+  assert.equal(swipe(pointer(89, 182), pointer(200, 182)), null);
+  assert.equal(swipe(pointer(92, 182), pointer(0, 182)), null);
+  assert.deepEqual(swipe(pointer(90, 182, 25), pointer(210, 182, 345.4)), {
+    kind: "swipe", x: 0, y: 0.5, to_x: 0.8, to_y: 0.5, duration_ms: 320,
+  });
+  const last = swipe(pointer(165, 182), pointer(900, 600, 3000));
+  assert.equal(Math.floor(last.to_x * 480), 479);
+  assert.equal(Math.floor(last.to_y * 960), 959);
+  assert.equal(last.duration_ms, 1500);
+  assert.deepEqual(swipe(pointer(165, 182), pointer(0, 0, 25)), {
+    kind: "swipe", x: 0.5, y: 0.5, to_x: 0, to_y: 0, duration_ms: 80,
+  });
+  assert.deepEqual(gestureAction(rect, 1920, 960, pointer(90, 219.5), pointer(90, 1), true), {
+    kind: "swipe", x: 0.25, y: 0.75, to_x: 0.25, to_y: 0, duration_ms: 80,
+  });
+});
+
 const android = { id: "phone", platform: "android", status: "online" };
 const ios = { id: "ios", platform: "ios", status: "online" };
 const snapshot = {
@@ -54,6 +84,20 @@ const snapshot = {
   active_device: ios,
   selected_device: android.id,
 };
+
+test("physical buttons match each transport and iOS back is a left-edge swipe", () => {
+  assert.deepEqual(phoneButtons(android), ["back", "home", "recents", "volume_up", "volume_down", "power"]);
+  assert.deepEqual(phoneButtons(ios), ["swipe_back", "home", "volume_up", "volume_down", "lock"]);
+  assert.deepEqual(phoneButtons({ ...ios, is_simulator: true }), ["swipe_back", "home", "lock"]);
+  for (const key of [...phoneButtons(android), "lock"]) {
+    assert.deepEqual(buttonAction(key), { kind: "key", key });
+  }
+  const back = buttonAction("swipe_back");
+  assert.equal(back.kind, "swipe");
+  assert.equal(back.x, 0);
+  assert.equal(back.y, back.to_y);
+  assert.ok(back.to_x > 0.5 && back.to_x < 1);
+});
 
 test("taps require a frame and use the live preview, even when signed out", () => {
   assert.equal(tapTarget(snapshot, true), ios.id);

@@ -11,6 +11,12 @@
 5. 优先用 Touch ID。只有合盖且 Touch ID 在开始前不可用时才启用 [macOS 系统身份验证](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication)。Mac 登录密码只在系统认证框中输入。取消或验证失败不会切换到其他方式。密码窗口失焦或输入及认证合计超过 60 秒，本次输入取消。
 6. 在手机上检查填写结果并完成登录。程序只尝试填写一次，不发送回车或点击登录。目标应用本身可能自动提交。结果不明时先检查手机，避免重复输入。**离开敏感页面后**点「退出隐私模式」，再手动重连。
 
+### 填写后仍然黑屏
+
+在 Android 上，收起键盘后密码框仍可能保留焦点。从 Mac 发送完成后，Skyphone 会在手机上运行一个临时[辅助程序](../src/scrcpy/focus/ReleaseFocus.java)，再次核对设备、应用、窗口和原密码框，只对匹配的输入框请求[清除焦点](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo.AccessibilityAction#ACTION_CLEAR_FOCUS)。辅助程序不读取输入内容，退出时清理临时文件，不安装应用或常驻服务。清除焦点不会自动恢复采集，也不保证键盘收起。
+
+如果手机不支持、已切换输入框，或使用 iPhone，请在手机上手动移开焦点。若应用为[整个页面设置防截屏](https://developer.android.com/security/fraud-prevention/activities)，取消焦点后投屏仍会黑屏。请在手机上完成登录并离开该页，不要重复发送密码。
+
 ## 保护范围
 
 - 桌面端先结束当前会话，停止投屏、语音和远程控制并清空预览。当前 Mac 用户下支持该机制的 Skyphone 进程通过同一把锁互斥。其他会话未释放设备时，密码入口不会开放。退出隐私模式前，无法通过当前窗口重连或拖入 APK。
@@ -30,5 +36,7 @@
 Select a USB phone and choose **Private input** before opening a sensitive page. Wait for the pause confirmation. Unlock the device on the phone itself. For an app or website, focus a masked field and verify the app and full web address on your phone. Skyphone can identify the browser only. Choose **Open secure prompt**, check the device and app, type the password in the separate Mac window and approve with Touch ID. Only a closed lid and unavailable Touch ID enable macOS system authentication. Enter a Mac login password only in the system dialog.
 
 Android requires an earlier USB preview, Google-signed ADB on port 5037, a visible keyboard and a supported masked field. Use up to 256 printable ASCII characters. iPhone requires a working Xcode signing setup and a recognized secure field in a third-party app or Safari. The limit is 256 UTF-8 bytes. Delivery is attempted once. Check the phone and leave sensitive pages before exiting private mode and reconnecting manually.
+
+After sending on Android, a temporary [helper](../src/scrcpy/focus/ReleaseFocus.java) tries to clear focus on the same masked field after checking the device, app, window and editor again. It runs without installing an app, reads no field text and cleans up on exit. The keyboard can remain visible. On iPhone or when focus cannot be cleared, move focus on the phone. Android apps that protect the whole window still show a blank preview. Finish signing in on the device and leave the protected page before resuming.
 
 This experimental feature stops capture and control in cooperating Skyphone processes for the same Mac user. Close older builds, other screen recorders and independent agents first. The operating system, input method and destination app remain trusted. For sensitive accounts, prefer on-device autofill while paused.

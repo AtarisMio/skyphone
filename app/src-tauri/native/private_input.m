@@ -142,6 +142,7 @@ static NSUInteger readPassword(NSString *target, BOOL android, BOOL zh, NSDate *
         }
         [field abortEditing];
         field.stringValue = @"";
+        [window makeFirstResponder:nil];
         [window orderOut:nil];
         return written;
     }

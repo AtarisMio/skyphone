@@ -24,9 +24,9 @@ use crate::skydive::events::{
     build_command_results, build_input_text_append, unix_millis_f64, CommandResult, ServerEvent,
 };
 use crate::skydive::handshake::{create_session_with_config, SessionConfig, TargetDevice};
-use crate::skydive::{preview_taps, ActionLogEntry, PreviewTap, SessionSummary};
+use crate::skydive::{preview_taps, ActionLogEntry, PreviewPixels, PreviewTap, SessionSummary};
 
-use super::actions::IosActionExecutor;
+use super::actions::{build_wda_swipe_actions, build_wda_tap_actions, IosActionExecutor};
 use super::discovery::{infer_scale, png_dimensions, simulator_screenshot_bytes};
 use super::geometry::{IosCoordMapper, IosScreenGeometry};
 use super::video::{IosFrameSource, IosH264Encoder, IosStreamMetrics};
@@ -264,7 +264,11 @@ impl VideoInput {
             #[cfg(target_os = "macos")]
             Self::Usb(stream) => {
                 let started = Instant::now();
-                let frame = stream.next_frame(force_idr).await?;
+                let frame = stream
+                    .next_frame(
+                        force_idr || observer.is_some_and(|obs| obs.preview_needs_keyframe()),
+                    )
+                    .await?;
                 let capture = started.elapsed();
                 if let Some(obs) = observer {
                     obs.on_encoded_frame(crate::skydive::EncodedVideoFrame {
@@ -483,9 +487,9 @@ async fn prepare_control(
     ))
 }
 
-/// Signing and starting XCTest can outlive the screen the user clicked.
+/// Signing and starting XCTest can outlive the screen the user acted on.
 #[derive(Debug, thiserror::Error)]
-#[error("iPhone control is ready. Click again.")]
+#[error("iPhone control is ready. Try again.")]
 pub struct PreviewTapExpired;
 
 struct IosInput {
@@ -530,42 +534,71 @@ impl IosInput {
         self.interrupted = false;
     }
 
-    async fn tap(&mut self, tap: &PreviewTap, epoch: u64, clicked: Instant) -> Result<()> {
+    async fn preview_input(
+        &mut self,
+        tap: &PreviewTap,
+        epoch: u64,
+        started: Instant,
+    ) -> Result<()> {
         anyhow::ensure!(!self.interrupted, "iPhone control is reconnecting");
         tokio::select! {
             biased;
             Some(_) = std::pin::Pin::new(&mut self.changes).peek() => anyhow::bail!("iPhone control changed"),
-            result = self.executor.preview_tap(&mut self.screen_epoch, tap, epoch, clicked) => result,
+            result = self.executor.preview_input(&mut self.screen_epoch, tap, epoch, started) => result,
         }
     }
 }
 
 impl IosActionExecutor<SessionTransport> {
-    async fn preview_tap(
+    async fn preview_input(
         &mut self,
         screen_epoch: &mut u64,
         tap: &PreviewTap,
         epoch: u64,
-        clicked: Instant,
+        started: Instant,
     ) -> Result<()> {
         self.refresh_screen(screen_epoch).await?;
         self.transport.wda.ensure_session().await?;
         let snap = self.geometry.load();
-        let (vx, vy) = tap.pixel(snap.video_w, snap.video_h)?;
+        let pixels = tap.pixels(snap.video_w, snap.video_h)?;
         anyhow::ensure!(
             epoch == snap.rotation_epoch
                 && self.screen.orientation.is_landscape() == (snap.video_w > snap.video_h),
             "Preview size changed"
         );
         anyhow::ensure!(
-            clicked.elapsed() < Duration::from_secs(2),
+            started.elapsed() < Duration::from_secs(2),
             PreviewTapExpired
         );
-        anyhow::ensure!(!tap.reply.is_closed(), "Click cancelled");
-        // A preview click is already in video coordinates. Never move the cloud cursor.
-        let (x, y) =
-            IosCoordMapper::from_snapshot(self.screen, &snap).video_to_points(vx as f64, vy as f64);
-        self.transport.wda.preview_tap(x, y).await
+        anyhow::ensure!(!tap.reply.is_closed(), "Preview input cancelled");
+        // Map both endpoints against one frame without moving the cloud cursor.
+        let mapper = IosCoordMapper::from_snapshot(self.screen, &snap);
+        let point = |x: u32, y: u32| mapper.video_to_points(f64::from(x), f64::from(y));
+        let actions = match pixels {
+            PreviewPixels::Tap { x, y } => {
+                let (x, y) = point(x, y);
+                build_wda_tap_actions(x, y)
+            }
+            PreviewPixels::Swipe {
+                x,
+                y,
+                to_x,
+                to_y,
+                duration_ms,
+            } => {
+                let (x, y) = point(x, y);
+                let (to_x, to_y) = point(to_x, to_y);
+                build_wda_swipe_actions(x, y, to_x, to_y, u64::from(duration_ms))
+            }
+            PreviewPixels::Key { key } => {
+                return self
+                    .transport
+                    .wda
+                    .preview_key(key, self.transport.is_simulator)
+                    .await;
+            }
+        };
+        self.transport.wda.preview_actions(actions).await
     }
 
     async fn refresh_screen(&mut self, screen_epoch: &mut u64) -> Result<()> {
@@ -582,7 +615,7 @@ impl IosActionExecutor<SessionTransport> {
     }
 }
 
-// The enclosing select cancels both initial WDA setup and an in-flight click
+// The enclosing select cancels both initial WDA setup and in-flight input
 // on Stop, upgrade or USB loss. Telemetry and frames continue while Xcode runs.
 async fn local_taps(
     opts: &IosSessionOptions,
@@ -622,7 +655,7 @@ async fn local_taps(
                 if tap.reply.is_closed() {
                     continue;
                 }
-                let clicked = Instant::now();
+                let started = Instant::now();
                 let epoch = geometry.load().rotation_epoch;
                 if input.is_none() {
                     let prepared = IosInput::connect(opts, wda, geometry).await;
@@ -634,7 +667,7 @@ async fn local_taps(
                         }
                     }
                 }
-                let result = input.as_mut().unwrap().tap(&tap, epoch, clicked).await;
+                let result = input.as_mut().unwrap().preview_input(&tap, epoch, started).await;
                 let _ = tap.reply.send(result);
             }
         }
@@ -1206,7 +1239,7 @@ async fn run_ios_bridge(
                             result??;
                             anyhow::bail!("iOS video stream ended");
                         }
-                        result = input.tap(&tap, geometry.load().rotation_epoch, Instant::now()) => result,
+                        result = input.preview_input(&tap, geometry.load().rotation_epoch, Instant::now()) => result,
                     };
                     let _ = tap.reply.send(result);
                 }
@@ -1326,7 +1359,7 @@ async fn run_ios_bridge(
                                 break 'bridge "computer_stop".to_owned();
                             }
                             if had_updates {
-                                // A click queued during a cloud gesture refers to an older screen.
+                                // Input queued during a cloud gesture refers to an older screen.
                                 if let Ok(tap) = taps.try_recv() {
                                     let _ = tap.reply.send(Err(PreviewTapExpired.into()));
                                 }
@@ -1430,7 +1463,7 @@ impl super::IosTransport for SessionTransport {
 mod tests {
     use super::*;
     use crate::auth::{save_credentials, AuthCredentials};
-    use crate::skydive::SessionObserver;
+    use crate::skydive::{PreviewAction, PreviewKey, SessionObserver};
     use tokio::sync::{oneshot, watch};
 
     struct PreviewObserver(mpsc::UnboundedSender<oneshot::Sender<()>>);
@@ -1454,12 +1487,15 @@ mod tests {
         }
     }
 
-    fn click(width: u32, height: u32) -> (PreviewTap, oneshot::Receiver<Result<()>>) {
+    fn preview(
+        width: u32,
+        height: u32,
+        action: PreviewAction,
+    ) -> (PreviewTap, oneshot::Receiver<Result<()>>) {
         let (reply, response) = oneshot::channel();
         (
             PreviewTap {
-                x: 0.5,
-                y: 0.5,
+                action,
                 width,
                 height,
                 reply,
@@ -1469,7 +1505,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn local_click_starts_wda_on_demand_and_maps_rotated_frames_without_login() {
+    async fn local_preview_maps_taps_swipes_and_buttons_without_login() {
         use axum::{
             routing::{get, post},
             Json, Router,
@@ -1479,6 +1515,7 @@ mod tests {
         let screen = geometry.clone();
         let (events, mut requests) = mpsc::unbounded_channel();
         let (actions, mut touches) = mpsc::unbounded_channel();
+        let (presses, mut keys) = mpsc::unbounded_channel();
         let router = Router::new()
             .route(
                 "/session/test/wda/screen",
@@ -1504,6 +1541,16 @@ mod tests {
                     actions.send(body).unwrap();
                     Json(json!({"value":null}))
                 }),
+            )
+            .route(
+                "/session/test/wda/:command",
+                post(
+                    move |axum::extract::Path(command): axum::extract::Path<String>,
+                          Json(body): Json<Value>| async move {
+                        presses.send((command, body)).unwrap();
+                        Json(json!({"value":null}))
+                    },
+                ),
             );
         let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let wda = WdaClient::new(format!("http://{}", server.local_addr().unwrap()), None)
@@ -1531,33 +1578,78 @@ mod tests {
         let session = run_with_video(&mut opts, &wda, &mut video, IosControl::Preview(retry));
         let user = async {
             let tx = input.recv().await.unwrap();
+            let send = async |width, height, action| {
+                let (request, done) = preview(width, height, action);
+                tx.send(request).await.unwrap();
+                done.await.unwrap()
+            };
             assert!(requests.try_recv().is_err());
+            let center = PreviewAction::Tap { x: 0.5, y: 0.5 };
+            let swipe = PreviewAction::Swipe {
+                x: 0.0,
+                y: 0.5,
+                to_x: 0.9999,
+                to_y: 0.5,
+                duration_ms: 327,
+            };
             for _ in 0..2 {
-                let (tap, done) = click(480, 1056);
-                tx.send(tap).await.unwrap();
-                done.await.unwrap().unwrap();
+                send(480, 1056, center).await.unwrap();
                 assert_eq!(
                     touches.recv().await.unwrap(),
-                    super::super::build_wda_tap_actions(195, 422)
+                    build_wda_tap_actions(195, 422)
                 );
             }
+            send(480, 1056, swipe).await.unwrap();
+            assert_eq!(
+                touches.recv().await.unwrap(),
+                build_wda_swipe_actions(0, 422, 389, 422, 327)
+            );
             requests.try_recv().unwrap();
             assert!(
                 requests.try_recv().is_err(),
-                "reuse measured WDA on the next click"
+                "reuse measured WDA across preview actions"
             );
             geometry.update_video_size(1056, 480);
-            let (stale, done) = click(480, 1056);
-            tx.send(stale).await.unwrap();
-            assert!(done.await.unwrap().is_err());
+            for action in [
+                center,
+                swipe,
+                PreviewAction::Key {
+                    key: PreviewKey::Lock,
+                },
+            ] {
+                assert!(send(480, 1056, action).await.is_err());
+            }
             assert!(touches.try_recv().is_err());
-            let (landscape, done) = click(1056, 480);
-            tx.send(landscape).await.unwrap();
-            done.await.unwrap().unwrap();
+            assert!(keys.try_recv().is_err());
+            send(1056, 480, center).await.unwrap();
             assert_eq!(
                 touches.recv().await.unwrap(),
-                super::super::build_wda_tap_actions(422, 195)
+                build_wda_tap_actions(422, 195)
             );
+            send(1056, 480, swipe).await.unwrap();
+            assert_eq!(
+                touches.recv().await.unwrap(),
+                build_wda_swipe_actions(0, 195, 843, 195, 327)
+            );
+            for (key, route, body) in [
+                (PreviewKey::Home, "pressButton", json!({"name":"home"})),
+                (
+                    PreviewKey::VolumeUp,
+                    "pressButton",
+                    json!({"name":"volumeUp"}),
+                ),
+                (
+                    PreviewKey::VolumeDown,
+                    "pressButton",
+                    json!({"name":"volumeDown"}),
+                ),
+                (PreviewKey::Lock, "lock", json!({})),
+            ] {
+                send(1056, 480, PreviewAction::Key { key }).await.unwrap();
+                assert_eq!(keys.recv().await.unwrap(), (route.to_owned(), body));
+            }
+            assert!(touches.try_recv().is_err());
+            assert!(keys.try_recv().is_err());
             requests.try_recv().unwrap();
             assert!(requests.try_recv().is_err());
             stop.send(true).unwrap();
@@ -1572,7 +1664,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn expired_or_cancelled_click_is_rejected_before_post() {
+    async fn stale_cancelled_or_interrupted_preview_input_is_rejected_before_post() {
         let geometry = GeometryTracker::new(GeometrySnapshot::passthrough(480, 1056));
         let opts = IosSessionOptions::for_device("test", false, PathBuf::new(), "");
         let ready = ReadyControl {
@@ -1586,21 +1678,45 @@ mod tests {
             changes: futures_util::stream::pending().boxed().peekable(),
             interrupted: false,
         };
-        let (tap, rx) = click(480, 1056);
-        let err = input
-            .tap(&tap, 0, Instant::now() - Duration::from_secs(3))
-            .await
-            .unwrap_err();
-        assert!(err.is::<PreviewTapExpired>());
-        drop(rx);
-        assert_eq!(
-            input
-                .tap(&tap, 0, Instant::now())
+        for action in [
+            PreviewAction::Tap { x: 0.5, y: 0.5 },
+            PreviewAction::Swipe {
+                x: 0.0,
+                y: 0.5,
+                to_x: 0.75,
+                to_y: 0.5,
+                duration_ms: 300,
+            },
+            PreviewAction::Key {
+                key: PreviewKey::Lock,
+            },
+        ] {
+            let (tap, rx) = preview(480, 1056, action);
+            let err = input
+                .preview_input(&tap, 0, Instant::now() - Duration::from_secs(3))
                 .await
-                .unwrap_err()
-                .to_string(),
-            "Click cancelled"
-        );
+                .unwrap_err();
+            assert!(err.is::<PreviewTapExpired>());
+            input.interrupted = true;
+            assert_eq!(
+                input
+                    .preview_input(&tap, 0, Instant::now())
+                    .await
+                    .unwrap_err()
+                    .to_string(),
+                "iPhone control is reconnecting"
+            );
+            input.interrupted = false;
+            drop(rx);
+            assert_eq!(
+                input
+                    .preview_input(&tap, 0, Instant::now())
+                    .await
+                    .unwrap_err()
+                    .to_string(),
+                "Preview input cancelled"
+            );
+        }
     }
 
     #[tokio::test]

@@ -19,6 +19,7 @@ const CANCELLED: i32 = 11;
 const NO_TARGET: i32 = 12;
 const AUTH_FAILED: i32 = 13;
 const FAILED: i32 = 14;
+const FOCUS_CLEARED: i32 = 15;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -146,6 +147,7 @@ fn outcome(code: Option<i32>) -> Phase {
         Some(CANCELLED) => Phase::Cancelled,
         Some(NO_TARGET) => Phase::NoTarget,
         Some(AUTH_FAILED) => Phase::AuthFailed,
+        Some(FOCUS_CLEARED) => Phase::FocusCleared,
         _ => Phase::Failed,
     }
 }
@@ -233,15 +235,24 @@ async fn fill(request: Request, pid: i32) -> i32 {
     if parent() != Some(pid) {
         return CANCELLED;
     }
-    let sent = match target {
-        Target::Android(a) => android::send(&request.serial, &a, secret.as_str()).await,
-        Target::Iphone(a) => a.send(secret.as_str()).await,
-    };
-    drop(secret);
-    if sent.is_ok() {
-        0
-    } else {
-        FAILED
+    match target {
+        Target::Android(a) => {
+            let sent = android::send(&request.serial, &a, secret.as_str()).await;
+            drop(secret);
+            if sent.is_err() {
+                return FAILED;
+            }
+            // A failed focus change must never trigger another password send.
+            if parent() == Some(pid) && android::clear_focus(&request.serial, &a).await.is_ok() {
+                FOCUS_CLEARED
+            } else {
+                0
+            }
+        }
+        Target::Iphone(a) => match a.send(secret.as_str()).await {
+            Ok(()) => 0,
+            Err(_) => FAILED,
+        },
     }
 }
 
@@ -287,8 +298,11 @@ mod tests {
 
     #[test]
     fn every_worker_exit_requires_manual_resume() {
+        assert_eq!(outcome(Some(FOCUS_CLEARED)), Phase::FocusCleared);
+        assert_eq!(outcome(Some(0)), Phase::Sent);
         for code in [
             Some(0),
+            Some(FOCUS_CLEARED),
             Some(CANCELLED),
             Some(NO_TARGET),
             Some(AUTH_FAILED),

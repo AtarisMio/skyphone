@@ -8,6 +8,7 @@ use tokio::sync::{Mutex, OnceCell};
 
 use super::discovery::{default_wda_mjpeg_url, default_wda_url};
 use super::geometry::{IosOrientation, IosScreenGeometry};
+use crate::skydive::PreviewKey;
 
 #[derive(Debug, thiserror::Error)]
 #[error("WDA error (invalid session id): {0}")]
@@ -184,10 +185,27 @@ impl WdaClient {
         self.session_request(path, Some(body), true).await
     }
 
-    /// Never transfer mouse coordinates to a replacement XCTest session.
-    pub(super) async fn preview_tap(&self, x: u32, y: u32) -> Result<()> {
-        let body = super::actions::build_wda_tap_actions(x, y);
-        self.session_request("/actions", Some(&body), false).await?;
+    /// Never replay the user's gesture or device button in a replacement XCTest session.
+    pub(super) async fn preview_actions(&self, actions: Value) -> Result<()> {
+        self.session_request("/actions", Some(&actions), false)
+            .await?;
+        Ok(())
+    }
+
+    pub(super) async fn preview_key(&self, key: PreviewKey, is_simulator: bool) -> Result<()> {
+        let (path, body) = match key {
+            PreviewKey::Home => ("/wda/pressButton", json!({"name":"home"})),
+            PreviewKey::VolumeUp if !is_simulator => {
+                ("/wda/pressButton", json!({"name":"volumeUp"}))
+            }
+            PreviewKey::VolumeDown if !is_simulator => {
+                ("/wda/pressButton", json!({"name":"volumeDown"}))
+            }
+            // WDA's lock endpoint is idempotent. Never toggle or unlock the screen.
+            PreviewKey::Lock => ("/wda/lock", json!({})),
+            _ => anyhow::bail!("Unsupported iOS preview key"),
+        };
+        self.session_request(path, Some(&body), false).await?;
         Ok(())
     }
 
@@ -506,15 +524,44 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn preview_tap_does_not_restart_an_expired_session_or_replay() {
-        let (wda, calls) =
-            mock_wda(|_| (StatusCode::NOT_FOUND, json!({"error":"invalid session id"}))).await;
-        assert!(wda
-            .preview_tap(123, 456)
-            .await
-            .unwrap_err()
-            .is::<InvalidSession>());
-        assert_eq!(*calls.lock().await, ["POST /session/old/actions"]);
+    async fn preview_input_does_not_restart_an_expired_session_or_replay() {
+        for (key, path) in [
+            (None, "actions"),
+            (Some(PreviewKey::Home), "wda/pressButton"),
+            (Some(PreviewKey::Lock), "wda/lock"),
+        ] {
+            let (wda, calls) =
+                mock_wda(|_| (StatusCode::NOT_FOUND, json!({"error":"invalid session id"}))).await;
+            let result = match key {
+                None => {
+                    wda.preview_actions(super::super::build_wda_tap_actions(123, 456))
+                        .await
+                }
+                Some(key) => wda.preview_key(key, false).await,
+            };
+            assert!(result.unwrap_err().is::<InvalidSession>());
+            assert_eq!(*calls.lock().await, [format!("POST /session/old/{path}")]);
+        }
+    }
+
+    #[tokio::test]
+    async fn only_exposed_xctest_buttons_reach_wda() {
+        let (wda, calls) = mock_wda(|_| (StatusCode::OK, Value::Null)).await;
+        for key in [PreviewKey::Back, PreviewKey::Recents, PreviewKey::Power] {
+            assert!(wda.preview_key(key, false).await.is_err());
+        }
+        for key in [PreviewKey::VolumeUp, PreviewKey::VolumeDown] {
+            assert!(wda.preview_key(key, true).await.is_err());
+        }
+        wda.preview_key(PreviewKey::Home, true).await.unwrap();
+        wda.preview_key(PreviewKey::Lock, true).await.unwrap();
+        assert_eq!(
+            *calls.lock().await,
+            [
+                "POST /session/old/wda/pressButton",
+                "POST /session/old/wda/lock"
+            ]
+        );
     }
 
     #[tokio::test]

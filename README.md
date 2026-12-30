@@ -76,11 +76,13 @@ For Android, connect through USB or wireless ADB with debugging enabled, or choo
 
 ### Device discovery & local preview · No sign-in required
 
-Click the phone image to tap the same spot on Android or iPhone. This works locally without signing in. A first iPhone click can take time while Xcode starts WebDriverAgent. If prompted, click again once it is ready.
+Click to tap or drag and release to swipe on an Android or iPhone preview. This works locally without signing in. On iPhone, Xcode starts WebDriverAgent on the first interaction. If asked, repeat the action once it is ready.
+
+Use the buttons beside the phone for Home and volume. Android also has Back, Recents and Power. On iPhone, Lock turns off the screen and the back gesture swipes in from the left edge in apps that support it. Volume controls on iOS require a physical phone.
 
 To install an Android app, select the target phone and drag one trusted `.apk` into the window. Check the displayed device name before dropping it. Skyphone uses `adb install -r` to keep existing app data. Approve installation on the phone if prompted.
 
-On Mac, choose **Record screen** below a live preview to record the phone display and actions sent through Skyphone. Choose **Stop recording** → **Show in Finder**. Each folder in `~/Movies/Skyphone/` contains a silent `screen.mp4`, an `actions.jsonl` timeline and an offline `replay.html`. Keep the three files together and open the HTML file to jump to an action.
+On Mac, choose **Record screen** below a live preview to record the phone display and actions sent through Skyphone. Choose **Stop recording** → **Show in Finder**. Each folder in `~/Movies/Skyphone/` contains a silent `screen.mp4`, an `actions.jsonl` timeline and an offline `replay.html`. Keep the three files together and open the HTML file to jump to an action, see swipe directions and identify button presses.
 
 Recording uses the local preview, so its frame rate can differ from the phone’s. Taps made directly on the phone show up through their visible effects only. The log omits typed text, but the video can still show sensitive information. Entering **Private input**, ending the session, switching devices or quitting stops and saves the recording. Reconnecting never starts a new recording automatically.
 
@@ -470,7 +472,7 @@ With Auto-connect enabled, plug in one iPhone or select the intended phone if se
 
 - When WDA stops, Skyphone attempts to restart it and refresh touch coordinates. The desktop reconnects to the same iPhone after a USB replug when Auto-connect is on. A manual stop cancels a pending reconnect.
 - If several signing teams are eligible, set `SKYPHONE_WDA_TEAM` to the intended Team ID. For a self-managed endpoint, set `SKYPHONE_WDA_URL` or pass `--wda-url` to bypass automatic setup. The simulator and WDA video paths still use an external WDA.
-- Simply watching the local preview or using USB `--dry-run` skips signing and installation. Clicking the preview starts local XCTest control. Live USB control also works from the CLI.
+- Simply watching the local preview or using USB `--dry-run` skips signing and installation. The first tap, swipe or button press starts local XCTest control. Live USB control also works from the CLI.
 
 ```bash
 ./skyphone login

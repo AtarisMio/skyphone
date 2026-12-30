@@ -55,7 +55,7 @@ export interface DeviceSummary {
 }
 
 export type PrivateInputPhase =
-  | "stopping" | "ready" | "entering" | "sent" | "cancelled"
+  | "stopping" | "ready" | "entering" | "sent" | "focus_cleared" | "cancelled"
   | "no_target" | "auth_failed" | "failed" | "busy";
 
 export interface AppSnapshot {

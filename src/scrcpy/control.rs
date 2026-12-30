@@ -9,6 +9,7 @@ use tokio::sync::{mpsc, oneshot, Mutex, Notify};
 
 use crate::geometry::GeometryTracker;
 use crate::skydive::events::{ComputerCommand, Coord};
+use crate::skydive::{PreviewKey, PreviewPixels};
 
 pub const TYPE_INJECT_KEYCODE: u8 = 0;
 pub const TYPE_INJECT_TEXT: u8 = 1;
@@ -458,6 +459,12 @@ fn resolve_hotkey_injection(name: &str, held: &[&'static str]) -> Result<KeyInje
 enum ControlMsg {
     Packets(Vec<Vec<u8>>),
     Touch(TouchAction, u32, u32, u32, u32),
+    Preview {
+        input: PreviewPixels,
+        width: u32,
+        height: u32,
+        done: oneshot::Sender<Result<()>>,
+    },
     PasteText {
         text: String,
         restore_clipboard: bool,
@@ -607,6 +614,7 @@ impl ControlHandle {
 
         tokio::spawn(async move {
             let mut writer = writer;
+            let mut dragging = false;
             while let Some(msg) = rx.recv().await {
                 let res = match msg {
                     ControlMsg::Packets(pkts) => {
@@ -620,8 +628,24 @@ impl ControlHandle {
                         r
                     }
                     ControlMsg::Touch(action, x, y, w, h) => {
+                        dragging = action != TouchAction::Up;
                         let pkt = encode_touch(action, x, y, w, h);
                         writer.write_all(&pkt).await
+                    }
+                    ControlMsg::Preview {
+                        input,
+                        width,
+                        height,
+                        done,
+                    } => {
+                        if done.is_closed() {
+                            continue;
+                        }
+                        if dragging {
+                            let _ = done.send(Err(anyhow::anyhow!("Android drag in progress")));
+                            continue;
+                        }
+                        write_preview(&mut writer, input, width, height, done).await
                     }
                     ControlMsg::PasteText {
                         text,
@@ -906,6 +930,95 @@ impl ControlHandle {
         tokio::time::timeout(Duration::from_secs(3), rx).await??;
         Ok(())
     }
+
+    /// Reserve the writer for the entire gesture, including its release.
+    pub async fn preview_input(&self, input: PreviewPixels, width: u32, height: u32) -> Result<()> {
+        let (done, rx) = oneshot::channel();
+        self.tx
+            .send(ControlMsg::Preview {
+                input,
+                width,
+                height,
+                done,
+            })
+            .context("control channel closed")?;
+        tokio::time::timeout(Duration::from_secs(3), rx)
+            .await
+            .context("preview control timed out")?
+            .context("preview writer closed")?
+    }
+}
+
+async fn write_preview(
+    writer: &mut OwnedWriteHalf,
+    input: PreviewPixels,
+    width: u32,
+    height: u32,
+    mut done: oneshot::Sender<Result<()>>,
+) -> std::io::Result<()> {
+    let touch = |action, x, y| encode_touch(action, x, y, width, height);
+    match input {
+        PreviewPixels::Tap { x, y } => {
+            writer.write_all(&touch(TouchAction::Down, x, y)).await?;
+            writer.write_all(&touch(TouchAction::Up, x, y)).await?;
+        }
+        PreviewPixels::Swipe {
+            x,
+            y,
+            to_x,
+            to_y,
+            duration_ms,
+        } => {
+            // Keep edge coordinates for Android navigation. Absolute deadlines
+            // avoid accumulating timer rounding errors over a slow swipe.
+            let duration = u64::from(duration_ms);
+            let count = duration.div_ceil(16);
+            let start = tokio::time::Instant::now();
+            let mut at = (x, y);
+            writer.write_all(&touch(TouchAction::Down, x, y)).await?;
+            for i in 1..=count {
+                let deadline = start + Duration::from_millis(i * duration / count);
+                tokio::select! {
+                    biased;
+                    _ = done.closed() => break,
+                    _ = tokio::time::sleep_until(deadline) => {}
+                }
+                let lerp = |a: u32, b: u32| {
+                    ((u64::from(a) * (count - i) + u64::from(b) * i + count / 2) / count) as u32
+                };
+                at = (lerp(x, to_x), lerp(y, to_y));
+                writer
+                    .write_all(&touch(TouchAction::Move, at.0, at.1))
+                    .await?;
+            }
+            // A cancelled preview must still lift the finger where it stopped.
+            writer
+                .write_all(&touch(TouchAction::Up, at.0, at.1))
+                .await?;
+        }
+        PreviewPixels::Key { key } => {
+            let keycode = match key {
+                PreviewKey::Back => 4,
+                PreviewKey::Home => 3,
+                PreviewKey::Recents => 187,
+                PreviewKey::VolumeUp => 24,
+                PreviewKey::VolumeDown => 25,
+                PreviewKey::Power => 26,
+                PreviewKey::Lock => {
+                    let _ = done.send(Err(anyhow::anyhow!("Unsupported Android button")));
+                    return Ok(());
+                }
+            };
+            writer
+                .write_all(&encode_key(KeyAction::Down, keycode))
+                .await?;
+            writer
+                .write_all(&encode_key(KeyAction::Up, keycode))
+                .await?;
+        }
+    }
+    let _ = done.send(Ok(()));
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1732,6 +1845,162 @@ pub fn parse_system_gesture(name: &str) -> Option<crate::gestures::SystemGesture
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn preview_socket() -> (ControlHandle, tokio::net::TcpStream) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = tokio::net::TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (server, _) = listener.accept().await.unwrap();
+        let (rd, wr) = client.into_split();
+        (ControlHandle::new(rd, wr, true), server)
+    }
+
+    #[tokio::test]
+    async fn preview_swipe_keeps_edge_and_finishes_before_buttons() {
+        let (ctrl, mut server) = preview_socket().await;
+        let mut swipe = Box::pin(ctrl.preview_input(
+            PreviewPixels::Swipe {
+                x: 0,
+                y: 500,
+                to_x: 150,
+                to_y: 300,
+                duration_ms: 80,
+            },
+            480,
+            1056,
+        ));
+        assert!(futures_util::poll!(&mut swipe).is_pending());
+        ctrl.preview_input(
+            PreviewPixels::Key {
+                key: PreviewKey::Back,
+            },
+            480,
+            1056,
+        )
+        .await
+        .unwrap();
+        swipe.await.unwrap();
+        let mut packet = [0; 32];
+        server.read_exact(&mut packet).await.unwrap();
+        assert_eq!(packet, encode_touch(TouchAction::Down, 0, 500, 480, 1056));
+        for i in 1..=5 {
+            server.read_exact(&mut packet).await.unwrap();
+            assert_eq!(
+                packet,
+                encode_touch(TouchAction::Move, 30 * i, 500 - 40 * i, 480, 1056)
+            );
+        }
+        server.read_exact(&mut packet).await.unwrap();
+        assert_eq!(packet, encode_touch(TouchAction::Up, 150, 300, 480, 1056));
+        assert!(ctrl
+            .preview_input(
+                PreviewPixels::Key {
+                    key: PreviewKey::Lock
+                },
+                480,
+                1056
+            )
+            .await
+            .is_err());
+        for (key, code) in [
+            (PreviewKey::Back, 4),
+            (PreviewKey::Home, 3),
+            (PreviewKey::Recents, 187),
+            (PreviewKey::VolumeUp, 24),
+            (PreviewKey::VolumeDown, 25),
+            (PreviewKey::Power, 26),
+        ] {
+            if key != PreviewKey::Back {
+                ctrl.preview_input(PreviewPixels::Key { key }, 480, 1056)
+                    .await
+                    .unwrap();
+            }
+            for phase in [KeyAction::Down, KeyAction::Up] {
+                let mut packet = [0; 14];
+                server.read_exact(&mut packet).await.unwrap();
+                assert_eq!(packet, encode_key(phase, code));
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn preview_input_cannot_interrupt_an_agent_drag() {
+        let (ctrl, mut server) = preview_socket().await;
+        let input = PreviewPixels::Key {
+            key: PreviewKey::Home,
+        };
+        let touch = |phase| {
+            ctrl.tx
+                .send(ControlMsg::Touch(phase, 70, 110, 480, 1056))
+                .unwrap()
+        };
+        touch(TouchAction::Down);
+        assert!(ctrl.preview_input(input, 480, 1056).await.is_err());
+        touch(TouchAction::Up);
+        ctrl.preview_input(input, 480, 1056).await.unwrap();
+        drop(ctrl);
+        let mut packets = vec![];
+        server.read_to_end(&mut packets).await.unwrap();
+        assert_eq!(
+            packets,
+            [
+                encode_touch(TouchAction::Down, 70, 110, 480, 1056).as_slice(),
+                encode_touch(TouchAction::Up, 70, 110, 480, 1056).as_slice(),
+                encode_key(KeyAction::Down, 3).as_slice(),
+                encode_key(KeyAction::Up, 3).as_slice(),
+            ]
+            .concat()
+        );
+    }
+
+    #[tokio::test]
+    async fn preview_cancellation_skips_pending_keys_and_lifts_the_finger() {
+        let (ctrl, mut server) = preview_socket().await;
+        {
+            let mut key = Box::pin(ctrl.preview_input(
+                PreviewPixels::Key {
+                    key: PreviewKey::Power,
+                },
+                480,
+                1056,
+            ));
+            assert!(futures_util::poll!(&mut key).is_pending());
+        }
+        let mut packet = [0; 32];
+        {
+            let mut swipe = Box::pin(ctrl.preview_input(
+                PreviewPixels::Swipe {
+                    x: 12,
+                    y: 30,
+                    to_x: 420,
+                    to_y: 1000,
+                    duration_ms: 1500,
+                },
+                480,
+                1056,
+            ));
+            assert!(futures_util::poll!(&mut swipe).is_pending());
+            server.read_exact(&mut packet).await.unwrap();
+            assert_eq!(packet, encode_touch(TouchAction::Down, 12, 30, 480, 1056));
+        }
+        ctrl.preview_input(PreviewPixels::Tap { x: 17, y: 19 }, 480, 1056)
+            .await
+            .unwrap();
+        loop {
+            let previous = packet;
+            server.read_exact(&mut packet).await.unwrap();
+            if packet[1] != ACTION_MOVE {
+                assert_eq!(packet[1], ACTION_UP);
+                assert_eq!(&packet[2..22], &previous[2..22]);
+                break;
+            }
+        }
+        for phase in [TouchAction::Down, TouchAction::Up] {
+            server.read_exact(&mut packet).await.unwrap();
+            assert_eq!(packet, encode_touch(phase, 17, 19, 480, 1056));
+        }
+    }
 
     #[test]
     fn touch_packet_32b_byte_exact() {

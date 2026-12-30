@@ -49,7 +49,18 @@
     "popoverFootnote": "Un único dispositivo en línea se conecta automáticamente. Cámbialo en Ajustes."
   },
   "stage": {
-    "tapHint": "Haz clic en la vista previa para tocar la pantalla del teléfono",
+    "tapHint": "Haz clic para tocar o arrastra para deslizar",
+    "controls": {
+      "group": "Botones del teléfono",
+      "back": "Atrás",
+      "home": "Inicio",
+      "recents": "Aplicaciones recientes",
+      "volume_up": "Subir volumen",
+      "volume_down": "Bajar volumen",
+      "power": "Encendido",
+      "lock": "Bloquear pantalla",
+      "swipe_back": "Deslizar para volver (si se admite)"
+    },
     "phonePreview": "Vista previa del teléfono",
     "notConnected": "No conectado",
     "portrait": "Vertical",
@@ -346,13 +357,14 @@
     "ready": "Desbloquea el teléfono en el propio dispositivo. Para iniciar sesión, selecciona un campo de contraseña oculta y comprueba la app o la web.",
     "open": "Abrir ventana segura",
     "entering": "Verificando el campo. Escribe solo en la ventana independiente del Mac y confirma con la autenticación de macOS.",
-    "sent": "Entrada enviada una vez. Comprueba el resultado y termina de iniciar sesión en el teléfono.",
+    "sent": "Contraseña enviada. Si el campo sigue activo, quita el foco y completa el inicio de sesión en el teléfono.",
+    "focus_cleared": "Contraseña enviada. El campo ya no está activo. Completa el inicio de sesión en el teléfono.",
     "cancelled": "Se canceló el envío. No se envió ninguna contraseña.",
     "no_target": "No se pudo verificar el campo. Revisa el USB, el desbloqueo y el foco. Android necesita una vista previa USB anterior y el iPhone requiere configurar Xcode.",
     "auth_failed": "La autenticación de macOS falló o no está disponible. No se envió la contraseña.",
     "failed": "Entrega sin confirmar. Comprueba el teléfono. No se volverá a intentar.",
     "busy": "No se ha podido confirmar la desconexión. No escribas la contraseña. Cierra las demás sesiones de Skyphone.",
-    "resumeHint": "Cierra las pantallas sensibles antes de salir y vuelve a conectar manualmente.",
+    "resumeHint": "Algunas apps bloquean la captura y la vista previa se ve negra. Sal de las pantallas sensibles antes de salir del modo privado y vuelve a conectar manualmente.",
     "exit": "Salir del modo privado"
   },
   "apk": {
@@ -394,8 +406,8 @@
     "recording_unavailable": "Grabación no disponible. Comprueba la transmisión o los archivos guardados.",
     "privacy_active": "El control se pausa durante la entrada privada.",
     "private_device": "Selecciona un teléfono físico conectado por USB.",
-    "preview_tap_expired": "El iPhone está listo para el control. Vuelve a hacer clic.",
-    "preview_tap_failed": "No se pudo enviar el toque. Comprueba el dispositivo e inténtalo de nuevo.",
+    "preview_tap_expired": "El control del iPhone está listo. Repite la acción.",
+    "preview_tap_failed": "No se pudo controlar el teléfono. Comprueba el dispositivo e inténtalo de nuevo.",
     "apk_invalid": "Suelta un solo archivo APK a la vez.",
     "apk_target": "Selecciona un dispositivo Android conectado y vuelve a soltar el APK.",
     "apk_installing": "Ya se está instalando otro APK.",

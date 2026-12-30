@@ -12,8 +12,8 @@ use skyphone::i18n::LocaleBundle;
 use skyphone::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
 use skyphone::scrcpy::{ensure_server_binary, ScrcpyConfig, VideoCodec};
 use skyphone::skydive::{
-    preview_taps, run_local_preview, run_session, ActionLogEntry, EncodedVideoFrame, PreviewTap,
-    SessionObserver, SessionOptions, SessionPhase, SessionTelemetry,
+    preview_taps, run_local_preview, run_session, ActionLogEntry, EncodedVideoFrame, PreviewAction,
+    PreviewTap, SessionObserver, SessionOptions, SessionPhase, SessionTelemetry,
 };
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{mpsc, watch};
@@ -77,8 +77,7 @@ impl PreviewInput {
             .as_ref()
             .is_some_and(|d| d.id == device && d.is_online())
             || self.frame != Some((tap.width, tap.height))
-            || !(0.0..1.0).contains(&tap.x)
-            || !(0.0..1.0).contains(&tap.y)
+            || tap.action.validate().is_err()
         {
             return Err(AppError::new("preview_tap_failed"));
         }
@@ -667,11 +666,17 @@ impl AppController {
                     if tap.reply.is_closed() { continue; }
                     let handle = current.borrow().clone();
                     let frame = geometry.load();
-                    let result = async {
-                        let (x, y) = tap.pixel(frame.video_w, frame.video_h)?;
+                    let send = async {
+                        let input = tap.pixels(frame.video_w, frame.video_h)?;
                         let control = handle.ok_or_else(|| anyhow::anyhow!("scrcpy disconnected"))?;
-                        control.tap_pixel(x, y, frame.video_w, frame.video_h).await
-                    }.await;
+                        control.preview_input(input, frame.video_w, frame.video_h).await
+                    };
+                    // Keep driving the live stream and disconnect signal during a swipe.
+                    let result = tokio::select! {
+                        biased;
+                        result = &mut session => return result.map(|_| ()),
+                        result = send => result,
+                    };
                     let _ = tap.reply.send(result);
                 }
             }
@@ -713,11 +718,10 @@ impl AppController {
         })
     }
 
-    pub async fn preview_tap(
+    pub async fn preview_input(
         &self,
         device: &str,
-        x: f64,
-        y: f64,
+        action: PreviewAction,
         width: u32,
         height: u32,
     ) -> Result<(), AppError> {
@@ -736,8 +740,7 @@ impl AppController {
                 &self.snapshot(),
                 device,
                 PreviewTap {
-                    x,
-                    y,
+                    action,
                     width,
                     height,
                     reply,
@@ -748,7 +751,7 @@ impl AppController {
                 let mut input = input;
                 recorded = input.recorder.as_mut().map(|rec| RecordedOperation {
                     input: Arc::downgrade(&handle.input),
-                    operation: rec.tap(x, y),
+                    operation: rec.preview(action),
                 });
             }
         }
@@ -768,7 +771,7 @@ impl AppController {
                 } else if err.is::<skyphone::ios::SetupError>() {
                     return ios_control_error(&err);
                 }
-                tracing::warn!("preview tap failed: {err}");
+                tracing::warn!("preview input failed: {err}");
                 failed()
             })
     }
@@ -1321,6 +1324,10 @@ impl SessionObserver for DesktopObserver {
         self.mailbox.push_h264(frame);
     }
 
+    fn preview_needs_keyframe(&self) -> bool {
+        self.mailbox.needs_keyframe()
+    }
+
     fn on_preview_image(&self, bytes: &[u8], is_jpeg: bool) {
         self.mailbox.push_image(bytes, is_jpeg);
     }
@@ -1508,8 +1515,7 @@ mod tests {
             ..Default::default()
         };
         let tap = || PreviewTap {
-            x: 0.6,
-            y: 0.3,
+            action: PreviewAction::Tap { x: 0.6, y: 0.3 },
             width: 480,
             height: 1056,
             reply: tokio::sync::oneshot::channel().0,
@@ -1520,9 +1526,35 @@ mod tests {
         assert!(input.send(&snapshot, id, tap()).is_err());
         input.frame = Some((480, 1056));
         assert!(input.send(&snapshot, "other", tap()).is_err());
+        let swipe = |to_x| PreviewTap {
+            action: PreviewAction::Swipe {
+                x: 0.1,
+                y: 0.5,
+                to_x,
+                to_y: 0.5,
+                duration_ms: 200,
+            },
+            ..tap()
+        };
+        let back = || PreviewTap {
+            action: PreviewAction::Key {
+                key: skyphone::skydive::PreviewKey::Back,
+            },
+            ..tap()
+        };
+        assert!(input.send(&snapshot, id, swipe(1.0)).is_err());
+        snapshot.private_input = Some(crate::state::PrivateInput::FocusCleared);
+        assert!(input.send(&snapshot, id, back()).is_err());
+        assert!(input.send(&snapshot, id, swipe(0.8)).is_err());
+        snapshot.private_input = None;
         snapshot.phase = AppPhase::Reconnecting;
         assert!(input.send(&snapshot, id, tap()).is_err());
         assert!(rx.try_recv().is_err());
+        snapshot.phase = AppPhase::PreviewOnly;
+        input.send(&snapshot, id, back()).unwrap();
+        assert_eq!(rx.try_recv().unwrap().action, back().action);
+        input.send(&snapshot, id, swipe(0.8)).unwrap();
+        assert_eq!(rx.try_recv().unwrap().action, swipe(0.8).action);
         for phase in [
             AppPhase::PreviewOnly,
             AppPhase::Streaming,
@@ -1530,7 +1562,10 @@ mod tests {
         ] {
             snapshot.phase = phase;
             input.send(&snapshot, id, tap()).unwrap();
-            assert_eq!(rx.try_recv().unwrap().pixel(480, 1056).unwrap(), (288, 316));
+            assert_eq!(
+                rx.try_recv().unwrap().pixels(480, 1056).unwrap(),
+                skyphone::skydive::PreviewPixels::Tap { x: 288, y: 316 }
+            );
         }
     }
 

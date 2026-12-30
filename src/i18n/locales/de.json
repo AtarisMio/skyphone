@@ -49,7 +49,18 @@
     "popoverFootnote": "Ein einzelnes Online-Gerät verbindet sich automatisch. In den Einstellungen änderbar."
   },
   "stage": {
-    "tapHint": "Zum Tippen auf dem Gerät in die Vorschau klicken",
+    "tapHint": "Klicken zum Tippen, ziehen zum Wischen",
+    "controls": {
+      "group": "Gerätetasten",
+      "back": "Zurück",
+      "home": "Startbildschirm",
+      "recents": "Letzte Apps",
+      "volume_up": "Lauter",
+      "volume_down": "Leiser",
+      "power": "Ein/Aus",
+      "lock": "Bildschirm sperren",
+      "swipe_back": "Zurückwischen (falls unterstützt)"
+    },
     "phonePreview": "Telefonvorschau",
     "notConnected": "Nicht verbunden",
     "portrait": "Hochformat",
@@ -346,13 +357,14 @@
     "ready": "Entsperre das Gerät direkt am Telefon. Wähle dort ein verdecktes Passwortfeld und prüfe die App oder Website.",
     "open": "Sichere Eingabe öffnen",
     "entering": "Das Feld wird geprüft. Gib das Passwort nur im separaten Mac-Fenster ein und bestätige mit der macOS-Authentifizierung.",
-    "sent": "Eingabe einmal gesendet. Prüfe das Ergebnis und melde dich am Telefon an.",
+    "sent": "Passwort gesendet. Verlasse bei Bedarf das Passwortfeld auf dem Gerät und schließe die Anmeldung ab.",
+    "focus_cleared": "Passwort gesendet und Fokus aufgehoben. Schließe die Anmeldung auf dem Gerät ab.",
     "cancelled": "Abgebrochen. Kein Passwort gesendet.",
     "no_target": "Feld nicht bestätigt. Prüfe USB, Entsperrung und Fokus. Android benötigt eine vorherige USB-Vorschau, das iPhone eine Xcode-Konfiguration.",
     "auth_failed": "macOS-Authentifizierung nicht verfügbar oder Prüfung fehlgeschlagen. Kein Passwort gesendet.",
     "failed": "Zustellung unklar. Prüfe das Telefon. Kein erneuter Versand.",
     "busy": "Sitzungsende nicht bestätigt. Gib kein Passwort ein und schließe andere Skyphone-Sitzungen.",
-    "resumeHint": "Schließe sensible Ansichten. Stelle die Verbindung danach manuell wieder her.",
+    "resumeHint": "Manche Apps blockieren die Bildschirmübertragung. Die Vorschau bleibt dann schwarz. Verlasse sensible Seiten vor dem Beenden des privaten Modus und verbinde das Gerät manuell.",
     "exit": "Privatmodus verlassen"
   },
   "apk": {
@@ -394,8 +406,8 @@
     "recording_unavailable": "Aufnahme nicht verfügbar. Stream oder gesicherte Dateien prüfen.",
     "privacy_active": "Die Gerätesteuerung ist für die private Eingabe pausiert.",
     "private_device": "Wähle ein per USB verbundenes Telefon.",
-    "preview_tap_expired": "Die iPhone-Steuerung ist bereit. Klicke erneut.",
-    "preview_tap_failed": "Tippen fehlgeschlagen. Prüfe das Gerät und versuche es erneut.",
+    "preview_tap_expired": "Die iPhone-Steuerung ist bereit. Aktion erneut versuchen.",
+    "preview_tap_failed": "Steuerung fehlgeschlagen. Gerät prüfen und erneut versuchen.",
     "apk_invalid": "Lege jeweils eine APK-Datei ab.",
     "apk_target": "Wähle ein verbundenes Android-Gerät aus und lege die APK erneut ab.",
     "apk_installing": "Eine andere APK wird bereits installiert.",

@@ -107,15 +107,14 @@ fn subscribe_frames(channel: tauri::ipc::Channel, ctrl: tauri::State<'_, Arc<App
 }
 
 #[tauri::command]
-async fn preview_tap(
+async fn preview_input(
     device_id: String,
-    x: f64,
-    y: f64,
+    action: skyphone::skydive::PreviewAction,
     width: u32,
     height: u32,
     ctrl: tauri::State<'_, Arc<AppController>>,
 ) -> Result<(), AppError> {
-    ctrl.preview_tap(&device_id, x, y, width, height).await
+    ctrl.preview_input(&device_id, action, width, height).await
 }
 
 #[cfg(target_os = "macos")]
@@ -297,7 +296,7 @@ pub fn run() {
             fit_preview_frame,
             localize_action,
             subscribe_frames,
-            preview_tap,
+            preview_input,
             #[cfg(target_os = "macos")]
             enter_privacy,
             #[cfg(target_os = "macos")]

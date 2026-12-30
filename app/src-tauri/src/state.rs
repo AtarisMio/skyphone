@@ -157,6 +157,7 @@ pub enum PrivateInput {
     Ready,
     Entering,
     Sent,
+    FocusCleared,
     Cancelled,
     NoTarget,
     AuthFailed,
@@ -1173,6 +1174,7 @@ mod tests {
             PrivateInput::Ready,
             PrivateInput::Entering,
             PrivateInput::Sent,
+            PrivateInput::FocusCleared,
         ] {
             core.set_private_input(Some(phase));
             assert!(!core.snapshot().voice_enabled);
