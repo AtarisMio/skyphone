@@ -9,8 +9,8 @@ use skyphone::auth::{
 use skyphone::cli::MicSource;
 use skyphone::geometry::{GeometrySnapshot, GeometryTracker};
 use skyphone::i18n::LocaleBundle;
-use skyphone::reconnect::{ConnectionKind, ReconnectPolicy, StreamTier};
-use skyphone::scrcpy::{ensure_server_binary, ScrcpyConfig, VideoCodec};
+use skyphone::reconnect::{ReconnectPolicy, StreamTier};
+use skyphone::scrcpy::{ensure_server_binary, ScrcpyConfig};
 use skyphone::skydive::{
     cloud::CloudRequest, preview_taps, run_local_preview, ActionLogEntry, EncodedVideoFrame,
     PreviewAction, PreviewTap, SessionObserver, SessionOptions, SessionPhase, SessionTelemetry,
@@ -21,7 +21,7 @@ use tokio::sync::{mpsc, watch};
 use crate::config::Preferences;
 use crate::devices::DevicePoller;
 use crate::error::AppError;
-use crate::preview::{spawn_preview_worker, PreviewMailbox, PreviewPacing};
+use crate::preview::{spawn_preview_worker, PreviewMailbox, PreviewPacing, ANDROID_USB_FPS};
 #[cfg(target_os = "macos")]
 use crate::recording::{Operation, Phase as RecordingPhase, Recorder};
 use crate::state::{AppCore, AppSnapshot, DeviceSummary};
@@ -35,6 +35,25 @@ fn preview_pacing(device: &DeviceSummary) -> PreviewPacing {
         PreviewPacing::Source
     } else {
         PreviewPacing::Throttled
+    }
+}
+
+fn android_preview_config(device: &DeviceSummary) -> ScrcpyConfig {
+    // Use the transport identified during discovery. An emulator serial can
+    // look like a physical USB device to the CLI's two-tier selector.
+    let tier = match device.connection.as_str() {
+        "usb" => StreamTier {
+            fps: ANDROID_USB_FPS,
+            ..StreamTier::USB_DEFAULT
+        },
+        "emulator" => StreamTier::USB_DEFAULT,
+        "wireless" => StreamTier::WIRELESS_DEFAULT,
+        other => unreachable!("unknown Android transport: {other}"),
+    };
+    ScrcpyConfig {
+        fps: tier.fps,
+        bitrate: tier.bitrate,
+        ..ScrcpyConfig::default()
     }
 }
 
@@ -486,16 +505,7 @@ impl AppController {
 
         let adb = Adb::discover(None)?;
         ensure_server_binary().await?;
-        let tier = StreamTier::default_for(ConnectionKind::from_serial(&device.id));
-        let scrcpy = ScrcpyConfig {
-            max_long_edge: 1056,
-            fps: tier.fps,
-            bitrate: tier.bitrate,
-            display_id: None,
-            video_codec: VideoCodec::H264,
-            phone_audio: false,
-            phone_mic: false,
-        };
+        let scrcpy = android_preview_config(&device);
         let mut opts =
             SessionOptions::for_device(adb, device.id.clone(), scrcpy, auth_file, sd_url);
         opts.platform = platform;
@@ -1313,6 +1323,31 @@ mod tests {
             height: 1056,
             status: "online".to_owned(),
             connection: "emulator".to_owned(),
+        }
+    }
+
+    #[test]
+    fn desktop_scrcpy_requests_60_fps_only_for_wired_android() {
+        for (serial, fps, bitrate) in [
+            ("ABC123", 60, 4_000_000),
+            ("emulator-5554", 24, 4_000_000),
+            ("192.168.1.7:5555", 15, 2_000_000),
+            ("adb-test._adb-tls-connect._tcp", 15, 2_000_000),
+        ] {
+            let device = DeviceSummary {
+                id: serial.into(),
+                platform: "android".into(),
+                connection: crate::devices::android_connection(serial).into(),
+                ..Default::default()
+            };
+            let config = android_preview_config(&device);
+            let command = skyphone::scrcpy::build_server_command(1, &config);
+            assert!(command
+                .split_whitespace()
+                .any(|s| s == format!("max_fps={fps}")));
+            assert_eq!(config.bitrate, bitrate);
+            assert_eq!(config.max_long_edge, 1056);
+            assert!(!config.audio_enabled());
         }
     }
 

@@ -82,7 +82,7 @@ For Android, connect through USB or wireless ADB with debugging enabled, or choo
 
 When the last task finishes and voice is off, Skyphone closes the cloud connection and keeps the local preview running. **Stop AI** or `Esc` cancels active and queued work and turns voice off. While local, **Disconnect device** or `Esc` ends mirroring. Reconnecting a device or restarting the desktop app never resumes cloud control automatically.
 
-**Android over USB.** Connect a data cable and select the device marked **USB**. Skyphone uses ADB and scrcpy for video and manual input. The desktop preview follows the phone’s video stream up to 24 fps and drops stale frames if decoding falls behind. WebRTC connects to Skydive only when you use AI.
+**Android over USB.** Connect a data cable and select the device marked **USB**. Skyphone uses ADB and scrcpy for video and manual input. The desktop app requests up to **60 fps** at 4 Mbps on a wired Android phone. Actual frame rate depends on screen activity, the phone’s encoder and desktop rendering. The preview skips stale frames if decoding falls behind. WebRTC connects to Skydive only when you use AI.
 
 Click to tap or drag and release to swipe on an Android or iPhone preview. This works locally without signing in. On iPhone, Xcode starts WebDriverAgent on the first interaction. If asked, repeat the action once it is ready.
 
@@ -430,7 +430,7 @@ Combine with `--reasoning low|medium|high|xhigh` (default `low`) to tune per-ste
 | **Median per-step action interval** | **~0.93 s** | End-to-end model command → scrcpy injection loop |
 | **Android video CPU / frame rate** | **~2% CPU · 17–24 fps** | Hardware H.264 passthrough; no host video decode |
 | **Android control injection** | **~2 ms** | Local scrcpy control socket write |
-| **Android · USB / wireless stream tiers** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | RTCP loss & RTT adaptive bitrate (`--no-adaptive-bitrate` to disable) |
+| **Android CLI · USB / wireless stream tiers** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | RTCP loss & RTT adaptive bitrate (`--no-adaptive-bitrate` to disable) |
 | **[iPhone 12 over USB](#ios-simulator-and-device-support)** | **29.99 fps · 262 ms median tap feedback** | iOS 17.6.1, local H.264 output at 480×1056, 24 taps |
 | **iOS Simulator pipeline** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 Simulator (`480×1056 @ 2 Mbps`, `--release`), WDA MJPEG → OpenH264; W3C tap HTTP RTT ~0.58 s |
 | **Automated verification** | **Unit, integration & mock-device tests · Ubuntu + macOS CI** | `cargo fmt`, `cargo clippy -D warnings`, `cargo test` ([workflow](.github/workflows/ci.yml)) |

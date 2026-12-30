@@ -11,6 +11,7 @@ use skyphone::skydive::EncodedVideoFrame;
 
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(45);
 const PREVIEW_MAX_LONG_EDGE: u32 = 1056;
+pub(crate) const ANDROID_USB_FPS: u32 = 60;
 
 #[derive(Debug, Clone)]
 pub struct DecodedPreview {
@@ -21,8 +22,7 @@ pub struct DecodedPreview {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PreviewPacing {
-    // scrcpy already caps the USB stream at 24 fps. A second 45 ms gate
-    // would discard alternate frames arriving 41.7 ms apart.
+    // scrcpy already caps wired Android. Let each fresh frame through.
     Source,
     Throttled,
 }
@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn usb_preview_keeps_each_scrcpy_frame_and_other_streams_keep_their_gate() {
-        let fps = u64::from(skyphone::reconnect::StreamTier::USB_DEFAULT.fps);
+        let fps = u64::from(ANDROID_USB_FPS);
         let start = Instant::now();
         let mut usb = None;
         for i in 0..fps {

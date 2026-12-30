@@ -82,7 +82,7 @@
 
 最后一条任务完成且语音已关闭时，程序会自动断开云连接，保留投屏。点 **停止 AI** 或按 `Esc` 可取消当前和排队中的任务并关麦。纯本地投屏时，点 **断开设备** 或按 `Esc` 会结束投屏。重连设备、重启桌面端都不会自动恢复云会话。
 
-**Android USB 模式。** 插上数据线，选择标有 **USB** 的设备，画面和手动操作就会通过 ADB 和 scrcpy 传输。桌面预览跟随手机输出，最高 24 帧/秒。解码跟不上时，优先显示最新画面。使用 AI 时才会通过 WebRTC 连接 Skydive。
+**Android USB 模式。** 插上数据线，选择标有 **USB** 的设备，画面和手动操作就会通过 ADB 和 scrcpy 传输。桌面版连接有线 Android 真机时，默认以 4 Mbps 请求最高 **60 帧/秒**。实际帧率取决于画面变化、手机编码和电脑渲染速度。解码跟不上时，优先显示最新画面。使用 AI 时才会通过 WebRTC 连接 Skydive。
 
 在 Android 或 iPhone 预览画面里单击即可点按，按住鼠标左键拖动，松开后执行滑动。未登录时也能在本地操作。首次操作 iPhone 时，Xcode 会启动 WebDriverAgent。若提示控制已就绪，请再操作一次。
 
@@ -427,7 +427,7 @@ flowchart LR
 | **单步操作间隔中位数** | **~0.93 s** | 从模型下发指令到 scrcpy 完成注入的端到端闭环 |
 | **安卓视频 CPU / 帧率** | **~2% CPU · 17–24 fps** | 硬件 H.264 直通，电脑端零视频解码 |
 | **安卓触控注入耗时** | **~2 ms** | 本地 scrcpy 控制 Socket 写入耗时 |
-| **安卓 · USB / 无线推流档位** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | 基于 RTCP 丢包率与 RTT 自适应码率（可用 `--no-adaptive-bitrate` 关闭） |
+| **安卓命令行 · USB / 无线推流档位** | **4 Mbps @ 24 fps / 2 Mbps @ 15 fps** | 基于 RTCP 丢包率与 RTT 自适应码率（可用 `--no-adaptive-bitrate` 关闭） |
 | **[iPhone 12 USB 直采](#ios-simulator-and-device-support)** | **29.99 fps · 点击反馈中位数 262 ms** | iOS 17.6.1，本地 H.264 输出 480×1056，共 24 次点击 |
 | **iOS 模拟器链路** | **~19.7 fps · ~49 ms capture+encode** | iPhone 17 模拟器（`480×1056 @ 2 Mbps`，`--release` 构建），WDA MJPEG → OpenH264；W3C 点击 HTTP 往返约 0.58 s |
 | **自动化测试保障** | **单元、集成与模拟设备测试 · Ubuntu + macOS 双平台 CI** | `cargo fmt`、`cargo clippy -D warnings`、`cargo test`（[CI 工作流](../../.github/workflows/ci.yml)） |
