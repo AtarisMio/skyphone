@@ -179,6 +179,10 @@
         "title": "듣는 중",
         "sub": "자연스럽게 말씀하세요 · {mic}"
       },
+      "omlx": {
+        "title": "이 Mac에서 처리 중…",
+        "sub": "텍스트 명령을 보내면 oMLX가 이 Mac에서만 휴대폰 화면을 분석합니다."
+      },
       "thinking": {
         "title": "생각 중…",
         "sub": "Skydive가 다음 단계를 계획하고 있습니다"
@@ -297,6 +301,32 @@
       "settings": "설정"
     },
     "voiceSignInTitle": "음성 제어를 사용하려면 ChatGPT에 로그인하세요"
+  },
+  "models": {
+    "stopped": "로컬 작업 중지됨",
+    "title": "AI 모델",
+    "cloud": "작업 중 화면을 클라우드와 공유합니다. ChatGPT 로그인이 필요합니다.",
+    "local": "이 Mac에서 실행 · oMLX",
+    "privacy": "텍스트 명령만 지원합니다. 화면은 이 Mac에서만 분석하며 각 동작을 실행하기 전에 확인을 요청합니다. Skydive 할당량은 사용하지 않습니다.",
+    "review": "다음 동작 확인",
+    "tap": "미리보기에서 원으로 표시된 지점 탭하기",
+    "swipe": "원에서 화살표 방향으로 쓸어넘기기",
+    "key": "‘{key}’ 버튼 누르기",
+    "confirm": "이 단계 실행",
+    "setup": "처음 다운로드할 때 oMLX 실행 환경(약 400 MB)도 설치합니다. 완료 후 ‘사용’을 클릭해 전환하세요.",
+    "unsupported": "로컬 모델을 사용하려면 Apple Silicon이 탑재된 Mac과 macOS 15 이상이 필요합니다.",
+    "active": "사용 중",
+    "use": "사용",
+    "busy": "작업이나 음성 세션이 끝나면 전환할 수 있습니다.",
+    "download": "다운로드",
+    "prepare": "엔진 설정",
+    "installed": "다운로드됨",
+    "cancel": "취소",
+    "retry": "재시도",
+    "runtime": "oMLX 다운로드 중…",
+    "installing": "oMLX를 설치하고 확인하는 중입니다. 몇 분 정도 걸릴 수 있습니다.",
+    "checking": "모델 확인 중…",
+    "about": "skyphone {version} · oMLX"
   },
   "settings": {
     "title": "설정",
@@ -492,6 +522,14 @@
     },
     "device_not_found": "선택한 기기가 더 이상 온라인 상태가 아닙니다.",
     "no_device_selected": "선택된 기기가 없습니다.",
+    "model_busy": "모델을 전환하기 전에 현재 작업을 마치거나 음성 제어를 꺼 주세요.",
+    "model_missing": "설정에서 oMLX를 준비하고 선택한 모델을 다운로드하세요.",
+    "model_start_failed": "oMLX를 시작할 수 없습니다. 모델 파일과 사용 가능한 메모리를 확인하세요.",
+    "model_inference": "로컬 추론에 실패했습니다. 사용 가능한 메모리를 확인하거나 모델을 전환하세요.",
+    "model_action_invalid": "모델이 반환한 동작을 인식할 수 없어 작업을 중지했습니다.",
+    "model_limit": "단계 수가 한도에 도달했거나 같은 동작이 반복되어 작업을 중지했습니다.",
+    "model_review_expired": "2분 동안 확인하지 않아 이 단계를 취소했습니다. 다시 시도하려면 명령을 다시 보내세요.",
+    "model_screen_changed": "휴대폰 화면이 바뀌어 잘못된 탭을 방지하기 위해 작업을 중지했습니다.",
     "instruction_empty": "명령은 비워 둘 수 없습니다.",
     "not_connected": "먼저 휴대폰을 연결하세요.",
     "session_closing": "세션이 종료되는 중입니다.",

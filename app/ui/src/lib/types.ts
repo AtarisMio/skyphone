@@ -1,3 +1,5 @@
+import type { PreviewAction } from "./preview-input";
+
 export type AppPhase =
   | "idle"
   | "signed_out"
@@ -31,7 +33,29 @@ export interface LocaleBundle {
   messages: Record<string, string>;
 }
 
+export type AiChoice =
+  | { provider: "skydive" }
+  | { provider: "omlx"; model: string };
+
+export interface ModelProposal {
+  id: string;
+  action: PreviewAction;
+}
+
+export interface ModelCatalog {
+  supported: boolean;
+  runtime_ready: boolean;
+  models: { id: string; name: string; bytes: number; installed: boolean }[];
+  download: {
+    id: string;
+    stage: "runtime" | "installing" | "weights" | "checking";
+    bytes: number;
+    total: number;
+  } | null;
+}
+
 export interface Preferences {
+  ai?: AiChoice;
   speed: string;
   reasoning: string;
   auto_connect: boolean;
@@ -228,6 +252,10 @@ export interface ViewModel {
     quick_prompts: QuickPromptView[];
   };
   settings: {
+    ai?: AiChoice;
+    ai_busy?: boolean;
+    ai_result?: string | null;
+    proposal?: ModelProposal | null;
     theme: string;
     language: string | null;
     speed: string;

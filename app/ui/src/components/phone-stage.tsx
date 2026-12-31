@@ -9,7 +9,7 @@ import { fitPreviewLocal } from "@/lib/bridge";
 import type { SkyphoneBridge } from "@/lib/bridge";
 import type { DesktopState, PreviewLayout } from "@/lib/types";
 import { localizeError, translate } from "@/lib/i18n";
-import { buttonAction, framePoint, gestureAction, movedPastTap, phoneButtons, tapTarget } from "@/lib/preview-input";
+import { buttonAction, framePoint, gestureAction, movedPastTap, phoneButtons, proposalMarker, tapTarget } from "@/lib/preview-input";
 import type { PhoneButton, PreviewAction } from "@/lib/preview-input";
 import { cn } from "@/lib/utils";
 
@@ -146,6 +146,8 @@ export function PhoneStage({
 
   const streamW = hasFrames ? frameSize.width : stage.width || 480;
   const streamH = hasFrames ? frameSize.height : stage.height || 1056;
+  const proposal = state.view.settings.proposal;
+  const marker = deviceId && proposal ? proposalMarker(proposal.action, streamW, streamH) : null;
 
   // Leave room for the 40px control rail and its 14px gap in landscape too.
   const controlsWidth = buttons.length ? 54 : 0;
@@ -335,7 +337,7 @@ export function PhoneStage({
                 </span>
               )}
 
-              {tapPulse > 0 && (
+              {tapPulse > 0 && state.view.settings.ai?.provider !== "omlx" && (
                 <span
                   key={tapPulse}
                   aria-hidden="true"
@@ -343,6 +345,18 @@ export function PhoneStage({
                 />
               )}
             </div>
+            {marker && (
+              <div aria-hidden="true" className="pointer-events-none absolute inset-[7px] z-20">
+                <svg
+                  id="proposal-marker"
+                  className="size-full overflow-visible"
+                  viewBox={`0 0 ${streamW} ${streamH}`}
+                  preserveAspectRatio="xMidYMid meet"
+                >
+                  <ActionMarker marker={marker} radius={Math.max(streamW, streamH) / 30} />
+                </svg>
+              </div>
+            )}
           </div>
         </div>
         {buttons.length > 0 && (
@@ -368,5 +382,32 @@ export function PhoneStage({
         {recordingControls}
       </div>
     </section>
+  );
+}
+
+function ActionMarker({ marker, radius }: {
+  marker: NonNullable<ReturnType<typeof proposalMarker>>;
+  radius: number;
+}) {
+  const { x, y, tip } = marker;
+  const target = (
+    <>
+      {tip && <line x1={x} y1={y} x2={tip.x} y2={tip.y} />}
+      <circle cx={x} cy={y} r={radius} />
+      <circle cx={x} cy={y} r={radius * 0.15} />
+    </>
+  );
+  return (
+    <g fill="none" strokeLinecap="round">
+      <g stroke="#18181b" strokeWidth={radius * 0.32}>{target}</g>
+      <g stroke="#fbbf24" strokeWidth={radius * 0.18}>{target}</g>
+      {tip && (
+        <path
+          transform={`translate(${tip.x} ${tip.y}) rotate(${tip.angle}) scale(${radius})`}
+          d="M 0 0 L -1.25 -.65 L -1 .0 L -1.25 .65 Z"
+          fill="#fbbf24" stroke="#18181b" strokeLinejoin="round" strokeWidth=".09"
+        />
+      )}
+    </g>
   );
 }

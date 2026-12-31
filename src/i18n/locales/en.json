@@ -179,6 +179,10 @@
         "title": "Listening to you",
         "sub": "Speak naturally · {mic}"
       },
+      "omlx": {
+        "title": "Processing on this Mac…",
+        "sub": "When you send a text command, oMLX analyzes your phone screen only on this Mac."
+      },
       "thinking": {
         "title": "Thinking…",
         "sub": "Skydive is planning the next steps"
@@ -297,6 +301,32 @@
       "focus": "Focus input",
       "settings": "Settings"
     }
+  },
+  "models": {
+    "stopped": "Local task stopped",
+    "title": "AI models",
+    "cloud": "Shares your screen during tasks. Requires ChatGPT sign-in.",
+    "local": "On this Mac · oMLX",
+    "privacy": "Text only. Screenshots stay on this Mac. You confirm each action. No Skydive quota is used.",
+    "review": "Review the next step",
+    "tap": "Tap the circled spot on the preview",
+    "swipe": "Swipe from the circle along the arrow",
+    "key": "Press the {key} button",
+    "confirm": "Run this step",
+    "setup": "The first download adds the oMLX runtime (about 400 MB extra). Click Use when ready to switch.",
+    "unsupported": "Local models require Apple silicon and macOS 15 or later.",
+    "active": "In use",
+    "use": "Use",
+    "busy": "Finish the task or voice session before switching.",
+    "download": "Download",
+    "prepare": "Set up",
+    "installed": "Downloaded",
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "runtime": "Downloading oMLX…",
+    "installing": "Installing and verifying oMLX. This may take a few minutes…",
+    "checking": "Verifying model…",
+    "about": "skyphone {version} · oMLX"
   },
   "settings": {
     "title": "Settings",
@@ -492,6 +522,14 @@
     },
     "device_not_found": "Selected device is no longer online.",
     "no_device_selected": "No device selected.",
+    "model_busy": "Finish the current task or turn off voice control before switching models.",
+    "model_missing": "Set up oMLX and download the selected model in Settings.",
+    "model_start_failed": "oMLX couldn’t start. Check the model files and available memory.",
+    "model_inference": "Local inference failed. Check available memory or switch models.",
+    "model_action_invalid": "The model returned an unrecognized action. The task stopped.",
+    "model_limit": "The task stopped because it reached the step limit or kept repeating an action.",
+    "model_review_expired": "The step was cancelled after two minutes without confirmation. Send the instruction again to retry.",
+    "model_screen_changed": "The phone screen changed. The task stopped to avoid an unintended tap.",
     "instruction_empty": "Instruction must not be empty.",
     "not_connected": "Connect to a phone first.",
     "session_closing": "Session is closing.",

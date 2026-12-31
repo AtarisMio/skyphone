@@ -25,12 +25,71 @@ import { NumberTicker } from "@/components/motion/number-ticker";
 import { SpotlightCard } from "@/components/motion/spotlight-card";
 import { Button } from "@/components/ui/button";
 import { translate } from "@/lib/i18n";
-import type { DesktopState, NoticeView } from "@/lib/types";
+import type { DesktopState, LocaleBundle, ModelProposal, NoticeView } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface SessionPanelProps {
   state: DesktopState;
   onPreviewAction: (command: NonNullable<NoticeView["action_command"]>) => void;
+  onCommand: (command: "confirm_model_action" | "stop_ai", args?: { id: string }) => Promise<unknown>;
+  canConfirm: boolean;
+}
+
+function ReviewStep({ proposal, i18n, canConfirm, onCommand }: {
+  proposal: ModelProposal;
+  i18n: LocaleBundle;
+  canConfirm: boolean;
+  onCommand: SessionPanelProps["onCommand"];
+}) {
+  const { action, id } = proposal;
+  const [pending, setPending] = React.useState(false);
+  const sent = React.useRef(false);
+  const description = action.kind === "key"
+    ? translate(i18n, "models.key", { key: translate(i18n, `stage.controls.${action.key}`) })
+    : translate(i18n, `models.${action.kind}`);
+
+  const decide = async (confirm: boolean) => {
+    if (sent.current) return;
+    sent.current = true;
+    setPending(true);
+    const result = confirm
+      ? await onCommand("confirm_model_action", { id })
+      : await onCommand("stop_ai");
+    // A successful command consumes this proposal. Only re-enable it on an
+    // IPC failure, already reported through the app's localized error toast.
+    if (result === undefined) {
+      sent.current = false;
+      setPending(false);
+    }
+  };
+
+  return (
+    <div id="review-step" className="space-y-2.5">
+      <div role="status" className="flex items-center gap-2.5">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-warning/25 bg-card text-warning">
+          <ActionIcon kind={action.kind === "tap" ? "click" : action.kind === "key" ? action.key : "swipe"} />
+        </span>
+        <div className="min-w-0">
+          <div className="text-[13px] font-semibold">{translate(i18n, "models.review")}</div>
+          <div className="text-[11.5px] leading-snug">{description}</div>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <Button
+          id="confirm-step"
+          className="h-8 flex-1 text-[12px] font-semibold"
+          disabled={!canConfirm || pending}
+          onClick={(e) => { if (e.detail <= 1) void decide(true); }}
+        >
+          <Play className="fill-current" />{translate(i18n, "models.confirm")}
+        </Button>
+        <Button id="cancel-step" size="sm" variant="outline" className="h-8"
+          disabled={pending} onClick={() => void decide(false)}>
+          {translate(i18n, "models.cancel")}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 function ActionIcon({ kind }: { kind: string | null }) {
@@ -65,8 +124,9 @@ function ActionIcon({ kind }: { kind: string | null }) {
   }
 }
 
-export function SessionPanel({ state, onPreviewAction }: SessionPanelProps) {
+export function SessionPanel({ state, onPreviewAction, onCommand, canConfirm }: SessionPanelProps) {
   const { session } = state.view;
+  const { proposal } = state.view.settings;
   const { i18n } = state;
   const t = (key: string) => translate(i18n, key);
   const reduceMotion = useReducedMotion();
@@ -114,7 +174,7 @@ export function SessionPanel({ state, onPreviewAction }: SessionPanelProps) {
         id="session-state-card"
         className={cn(
           "shrink-0 rounded-xl border p-3 transition-colors duration-200",
-          session.mode === "reconnecting" ||
+          proposal || session.mode === "reconnecting" ||
           session.mode === "thinking" ||
           (session.mode === "preview" && session.preview_variant === "warning")
             ? "border-warning/25 bg-warning-soft"
@@ -123,18 +183,22 @@ export function SessionPanel({ state, onPreviewAction }: SessionPanelProps) {
               : "border-border bg-secondary/45",
         )}
       >
-        {session.mode === "acting" && <BorderBeam />}
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground shadow-sm">
-            {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ModeIcon className="h-4 w-4" />}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-semibold leading-snug text-foreground">
-              {session.title}
+        {!proposal && session.mode === "acting" && <BorderBeam />}
+        {proposal ? (
+          <ReviewStep key={proposal.id} proposal={proposal} i18n={i18n} canConfirm={canConfirm} onCommand={onCommand} />
+        ) : (
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground shadow-sm">
+              {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ModeIcon className="h-4 w-4" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-semibold leading-snug text-foreground">
+                {session.title}
+              </div>
+              <div className="text-[11px] leading-snug text-muted-foreground">{session.subtitle}</div>
             </div>
-            <div className="text-[11px] leading-snug text-muted-foreground">{session.subtitle}</div>
           </div>
-        </div>
+        )}
         {session.preview_only && session.preview_action_command && (
           <Button
             id="preview-sign-in-btn"
@@ -151,9 +215,14 @@ export function SessionPanel({ state, onPreviewAction }: SessionPanelProps) {
             <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               {t("session.taskLabel")}
             </span>
-            <span className="line-clamp-2 select-text break-words text-foreground">
+            <span className={cn("min-w-0 select-text break-words text-foreground", proposal ? "line-clamp-1" : "line-clamp-2")}>
               {session.current_instruction}
             </span>
+          </div>
+        )}
+        {!proposal && state.view.settings.ai_result && (
+          <div role="status" className="mt-2 max-h-20 select-text overflow-y-auto whitespace-pre-wrap break-words border-t border-border/80 pt-2 text-[11.5px]">
+            {state.view.settings.ai_result}
           </div>
         )}
       </SpotlightCard>

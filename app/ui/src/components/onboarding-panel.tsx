@@ -99,6 +99,7 @@ export function OnboardingPanel({
   onUseDefault,
 }: OnboardingPanelProps) {
   const { onboarding } = state.view;
+  const skydive = state.view.settings.ai?.provider !== "omlx";
   const t = (key: string) => translate(state.i18n, key);
 
   return (
@@ -113,7 +114,7 @@ export function OnboardingPanel({
       </div>
 
       <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
-        <StepShell
+        {skydive && <StepShell
           dataTestId="step-account"
           keepDescription={onboarding.show_default}
           index={1}
@@ -183,11 +184,11 @@ export function OnboardingPanel({
               </Badge>
             </div>
           )}
-        </StepShell>
+        </StepShell>}
 
         <StepShell
           dataTestId="step-device"
-          index={2}
+          index={skydive ? 2 : 1}
           step={onboarding.device}
           trailing={
             <Tooltip>
@@ -276,7 +277,7 @@ export function OnboardingPanel({
           )}
         </StepShell>
 
-        <StepShell dataTestId="step-start" index={3} step={onboarding.start}>
+        <StepShell dataTestId="step-start" index={skydive ? 3 : 2} step={onboarding.start}>
           {state.view.auth_required ? (
             <>
               <ShimmerButton

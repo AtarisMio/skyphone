@@ -1,5 +1,6 @@
 import { Check, ChevronDown, ChevronRight, Globe, LogOut, RotateCcw } from "lucide-react";
 import { AnimatedTabs } from "@/components/motion/animated-tabs";
+import { ModelPicker } from "@/components/model-picker";
 import { Badge } from "@/components/ui/badge";
 import logoUrl from "../../assets/logo.svg?url";
 import { Button } from "@/components/ui/button";
@@ -20,13 +21,15 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { translate } from "@/lib/i18n";
+import type { SkyphoneBridge } from "@/lib/bridge";
 import type { DesktopState, Preferences } from "@/lib/types";
 
 interface SettingsDialogProps {
   state: DesktopState;
+  modelBridge?: SkyphoneBridge;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onUpdatePreferences: (patch: Partial<Preferences>) => void;
+  onUpdatePreferences: (patch: Partial<Preferences>) => Promise<void>;
   onSetLocale: (locale: string | null) => void;
   onLogout: () => void;
   onReplayGuide: () => void;
@@ -34,6 +37,7 @@ interface SettingsDialogProps {
 
 export function SettingsDialog({
   state,
+  modelBridge,
   open,
   onOpenChange,
   onUpdatePreferences,
@@ -56,6 +60,9 @@ export function SettingsDialog({
         </DialogHeader>
 
         <div className="settings-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5">
+          {modelBridge && (
+            <ModelPicker bridge={modelBridge} state={state} onSelect={(ai) => onUpdatePreferences({ ai })} />
+          )}
           <section className="space-y-3">
             <h3 className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
               {t("settings.appearance")}
@@ -130,6 +137,7 @@ export function SettingsDialog({
           </section>
 
           <section className="space-y-3 border-t border-border pt-3">
+            {settings.ai?.provider !== "omlx" && <>
             <h3 className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
               {t("settings.sessionSection")}
             </h3>
@@ -192,6 +200,7 @@ export function SettingsDialog({
               />
               <p className="text-[11px] leading-relaxed text-muted-foreground">{settings.mic_hint}</p>
             </div>
+            </>}
 
             <label className="flex cursor-pointer items-center justify-between gap-3 pt-0.5 text-[12px] font-medium text-foreground">
               <span>{t("settings.autoConnect")}</span>
@@ -277,7 +286,9 @@ export function SettingsDialog({
             className="h-3.5 w-3.5 shrink-0 rounded-[3px] object-contain"
           />
           <span className="truncate">
-            {translate(i18n, "app.about", { version: __SKYPHONE_VERSION__ })}
+            {translate(i18n, settings.ai?.provider === "omlx" ? "models.about" : "app.about", {
+              version: __SKYPHONE_VERSION__,
+            })}
           </span>
         </div>
       </DialogContent>

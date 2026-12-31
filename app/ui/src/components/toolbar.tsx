@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 interface ToolbarProps {
   state: DesktopState;
   isMac: boolean;
+  showModels: boolean;
   settingsOpen: boolean;
   langMenuOpen?: boolean;
   onLangMenuOpenChange?: (open: boolean) => void;
@@ -43,6 +44,7 @@ interface ToolbarProps {
 export function Toolbar({
   state,
   isMac,
+  showModels,
   settingsOpen,
   langMenuOpen,
   onLangMenuOpenChange,
@@ -56,6 +58,11 @@ export function Toolbar({
   const { i18n, view } = state;
   const t = (key: string) => translate(i18n, key);
   const { toolbar, onboarding } = view;
+  const { ai } = view.settings;
+  const modelsTitle = t("models.title");
+  const modelLabel = ai?.provider === "omlx"
+    ? `oMLX · ${ai.model.split("/").at(-1)}`
+    : state.snapshot.cloud_active ? "Skydive" : modelsTitle;
   const currentLocale =
     i18n.locales.find((l) => l.code === i18n.locale)?.native_name || "English";
 
@@ -88,7 +95,24 @@ export function Toolbar({
         <span className="text-[14.5px] font-semibold tracking-[-0.02em] text-foreground">
           skyphone
         </span>
-        {state.snapshot.cloud_active && (
+        {showModels ? (
+          <button
+            type="button"
+            id="models-btn"
+            aria-haspopup="dialog"
+            aria-label={`${modelsTitle} · ${ai?.provider === "omlx" ? modelLabel : "Skydive"}`}
+            aria-expanded={settingsOpen}
+            title={ai?.provider === "omlx" ? modelLabel : `${modelsTitle} · Skydive`}
+            onClick={onOpenSettings}
+            className="no-drag inline-flex h-6 min-w-0 max-w-[232px] items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            {(view.settings.ai_busy || state.snapshot.cloud_active) && (
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+            )}
+            <span className="truncate">{modelLabel}</span>
+            <ChevronDown className="h-3 w-3 shrink-0" />
+          </button>
+        ) : state.snapshot.cloud_active && (
           <Badge variant="outline" className="hidden text-[10px] font-medium sm:inline-flex">
             Skydive
           </Badge>

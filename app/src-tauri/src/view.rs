@@ -155,6 +155,11 @@ pub struct ComposerView {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SettingsView {
+    pub ai: crate::config::AiChoice,
+    pub ai_busy: bool,
+    pub ai_result: Option<String>,
+    #[cfg(target_os = "macos")]
+    pub proposal: Option<crate::state::Proposal>,
     pub theme: String,
     pub language: Option<String>,
     pub speed: String,
@@ -328,12 +333,15 @@ fn metric_number(value: Option<f64>, unit: &str) -> MetricView {
 pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel {
     let phase = s.phase;
     let signed_in = s.auth.signed_in;
+    let auth_required = s.requires_login();
+    let local = s.preferences.ai.local_model().is_some();
     let active = s.active_device.as_ref();
-    let is_preview_only = phase == AppPhase::PreviewOnly && !s.cloud_active;
-    let is_live = matches!(
-        phase,
-        AppPhase::Streaming | AppPhase::Controlling | AppPhase::Reconnecting
-    );
+    let is_preview_only = phase == AppPhase::PreviewOnly && !s.ai_busy();
+    let is_live = s.model_active()
+        || matches!(
+            phase,
+            AppPhase::Streaming | AppPhase::Controlling | AppPhase::Reconnecting
+        );
     // A second request can already be queued while the previous peer closes.
     let is_connecting =
         phase == AppPhase::Connecting || (phase == AppPhase::PreviewOnly && s.cloud_active);
@@ -367,12 +375,12 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     };
 
     let err_kind = s.error.as_ref().map(|e| e.kind());
-    let auth_expired = phase == AppPhase::Error && err_kind == Some("auth_expired");
+    let auth_expired = !local && phase == AppPhase::Error && err_kind == Some("auth_expired");
     use crate::fastest::Plan;
-    let fastest = signed_in && s.preferences.speed == "ultrafast";
+    let fastest = !local && signed_in && s.preferences.speed == "ultrafast";
     let plan_error = matches!(err_kind, Some("fastest_unknown" | "fastest_required"));
     let show_default = fastest && !auth_expired && !plan_error && s.fastest_plan != Plan::Max;
-    let unpaid = signed_in && !s.auth.is_paid && !fastest;
+    let unpaid = !local && signed_in && !s.auth.is_paid && !fastest;
     let plan_label = if fastest {
         match (&s.fastest_plan, err_kind) {
             (_, Some("fastest_unknown"))
@@ -443,7 +451,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     };
 
     // Notice banner
-    let notice = derive_notice(s, t, is_session, signed_in, unpaid, &plan_label);
+    let notice = derive_notice(s, t, is_session, unpaid, &plan_label);
 
     // Stage
     let res_w = if s.telemetry.width > 0 {
@@ -466,6 +474,8 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         Some(t.t("stage.badge.reconnecting"))
     } else if cloud_connecting {
         Some(t.t("stage.badge.cloudConnecting"))
+    } else if s.model_active() {
+        Some("oMLX".to_owned())
     } else if phase == AppPhase::Controlling {
         Some(t.t("stage.badge.acting"))
     } else if is_preview_only {
@@ -480,6 +490,11 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         None
     };
     let (empty_title, empty_sub, show_loader) = match phase {
+        AppPhase::SignedOut if local => (
+            t.t("stage.empty.idle.title"),
+            t.t("stage.empty.idle.sub"),
+            false,
+        ),
         AppPhase::SignedOut => {
             if let Some(online) = selected_online {
                 (
@@ -597,7 +612,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
             "dimmed",
             t.t("onboarding.step.start.locked"),
         )
-    } else if !signed_in {
+    } else if auth_required {
         let has_unauth = s.devices.iter().any(|d| d.status == "unauthorized");
         let (dev_state, start_state, start_desc) = if let Some(online) = selected_online {
             (
@@ -706,7 +721,9 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
 
     let onboarding = OnboardingView {
         title: onb_title,
-        subtitle: if fastest && s.phase != AppPhase::Error {
+        subtitle: if local && s.phase != AppPhase::Error {
+            t.t("session.state.omlx.sub")
+        } else if fastest && s.phase != AppPhase::Error {
             format!(
                 "{} · {}",
                 t.t("settings.speed.ultrafast"),
@@ -727,7 +744,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         },
         account_done: signed_in && !auth_expired,
         show_default,
-        show_auth_actions: !signed_in && !auth_expired,
+        show_auth_actions: auth_required && !auth_expired,
         show_reauth: auth_expired,
         oauth_waiting: s.auth.oauth_waiting,
         codex_available: s.auth.codex_available,
@@ -745,17 +762,17 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
             title: t.t("onboarding.step.start.title"),
             desc: start_desc,
         },
-        start_disabled: if signed_in {
+        start_disabled: if !auth_required {
             is_connecting || selected_online.is_none() || auth_expired
         } else {
             auth_expired
         },
-        start_action: if signed_in {
+        start_action: if !auth_required {
             "connect_device".to_owned()
         } else {
             "start_oauth".to_owned()
         },
-        start_label: if !signed_in {
+        start_label: if auth_required {
             t.t("onboarding.step.start.signInButton")
         } else if phase == AppPhase::Error {
             t.t("onboarding.step.start.retry")
@@ -775,7 +792,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     // During a first build the camera already has frames. Show the active
     // XCTest step on the session card, not just in the activity history.
     let iphone_step = |fallback: &str| {
-        if signed_in && active.is_some_and(|d| d.platform == "ios" && !d.is_simulator) {
+        if !auth_required && active.is_some_and(|d| d.platform == "ios" && !d.is_simulator) {
             if let Some(step) = s.activity_log.last() {
                 return step.clone();
             }
@@ -800,6 +817,18 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
             "reconnecting",
             t.t("session.state.reconnecting.title"),
             iphone_step("session.state.reconnecting.sub"),
+        )
+    } else if s.model_active() {
+        (
+            "thinking",
+            t.t("session.state.omlx.title"),
+            t.t("session.state.connected.sub"),
+        )
+    } else if is_preview_only && local {
+        (
+            "preview",
+            t.t("session.state.preview.title"),
+            t.t("session.state.omlx.sub"),
         )
     } else if is_preview_only {
         if signed_in {
@@ -920,11 +949,11 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
             t.t("session.stream.reconnect.title"),
             t.t("session.stream.reconnect.sub"),
         ),
-        AppPhase::Connecting | AppPhase::PreviewOnly if !signed_in => (
+        AppPhase::Connecting | AppPhase::PreviewOnly if auth_required => (
             t.t("session.stream.previewSignedOut.title"),
             t.t("session.stream.previewSignedOut.sub"),
         ),
-        AppPhase::Connecting | AppPhase::PreviewOnly if !s.cloud_active => (
+        AppPhase::Connecting | AppPhase::PreviewOnly if !s.cloud_active && !local => (
             t.t("session.stream.preview.title"),
             t.t("session.stream.preview.sub"),
         ),
@@ -954,16 +983,23 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         empty_sub,
         logs,
         preview_only: is_preview_only,
-        preview_action_label: (is_preview_only && !signed_in)
+        preview_action_label: (is_preview_only && auth_required)
             .then(|| t.t("onboarding.step.account.signIn")),
-        preview_action_command: (is_preview_only && !signed_in).then(|| "start_oauth".to_owned()),
+        preview_action_command: (is_preview_only && auth_required)
+            .then(|| "start_oauth".to_owned()),
         preview_variant: if s.error.is_some() { "warning" } else { "info" }.to_owned(),
     };
 
     // Composer
-    let can_type = s.can_control_remote();
-    let placeholder = if !signed_in {
+    let can_type = if local {
+        s.has_local_preview() && !s.model_active() && s.private_input.is_none()
+    } else {
+        s.can_control_remote()
+    };
+    let placeholder = if auth_required {
         t.t("composer.placeholder.signedOut")
+    } else if s.model_active() {
+        t.t("session.state.omlx.title")
     } else if voice_active {
         t.t("composer.placeholder.voice")
     } else if is_preview_only {
@@ -988,12 +1024,12 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
     let composer = ComposerView {
         can_type,
         disabled: !is_session,
-        auth_required: !signed_in,
+        auth_required,
         placeholder,
         voice_active,
-        voice_disabled: !can_type && !voice_active,
+        voice_disabled: local || (!can_type && !voice_active),
         voice_title,
-        mic_disabled: !is_preview_only || target_is_ios,
+        mic_disabled: local || !is_preview_only || target_is_ios,
         mic_label: if voice_active {
             format!("{} · {}", t.t("toolbar.listening"), mic_label)
         } else {
@@ -1025,6 +1061,11 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         t.t("settings.micComputerHint")
     };
     let settings = SettingsView {
+        ai: s.preferences.ai.clone(),
+        ai_busy: s.ai_busy(),
+        ai_result: s.model_result.clone(),
+        #[cfg(target_os = "macos")]
+        proposal: None,
         theme: s.preferences.theme.clone(),
         language: s.preferences.language.clone(),
         speed: s.preferences.speed.clone(),
@@ -1053,7 +1094,7 @@ pub fn derive_view(s: &AppSnapshot, t: &LocaleBundle, now_ms: f64) -> ViewModel 
         can_scan: s.can_scan_devices(),
         can_preview: s.can_preview(),
         can_control_remote: s.can_control_remote(),
-        auth_required: !signed_in,
+        auth_required,
         toolbar,
         notice,
         stage,
@@ -1068,12 +1109,11 @@ fn derive_notice(
     s: &AppSnapshot,
     t: &LocaleBundle,
     is_session: bool,
-    signed_in: bool,
     unpaid: bool,
     plan_label: &str,
 ) -> Option<NoticeView> {
     let preview = s.phase == AppPhase::PreviewOnly && !s.cloud_active;
-    if preview && !signed_in {
+    if preview && s.requires_login() {
         return Some(NoticeView {
             key: "preview:signed_out".to_owned(),
             variant: "info".to_owned(),
@@ -1090,7 +1130,9 @@ fn derive_notice(
             .unwrap_or_else(|| crate::error::AppError::new("generic"));
         let kind = err.kind().to_owned();
         let title_key = format!("errors.{}.title", err.code);
-        let title = {
+        let title = if preview && s.preferences.ai.local_model().is_some() {
+            t.t("models.stopped")
+        } else {
             let v = t.t(&title_key);
             if v == title_key {
                 t.t("errors.generic.title")

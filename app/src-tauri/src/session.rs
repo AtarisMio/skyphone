@@ -1,3 +1,6 @@
+#[cfg(target_os = "macos")]
+mod local;
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -59,6 +62,8 @@ fn android_preview_config(device: &DeviceSummary) -> ScrcpyConfig {
 
 struct SessionHandle {
     input: Arc<Mutex<PreviewInput>>,
+    #[cfg(target_os = "macos")]
+    model_task: Option<tokio::task::JoinHandle<()>>,
     stop_tx: watch::Sender<bool>,
     join: tauri::async_runtime::JoinHandle<()>,
 }
@@ -70,6 +75,8 @@ struct PreviewInput {
     taps: Option<mpsc::Sender<PreviewTap>>,
     #[cfg(target_os = "macos")]
     last_image: Option<Arc<[u8]>>,
+    #[cfg(target_os = "macos")]
+    preview_epoch: u64,
     #[cfg(target_os = "macos")]
     recorder: Option<Recorder>,
 }
@@ -396,12 +403,18 @@ impl AppController {
             let mut slot = ctrl.session.lock().await;
             if let Some(_ended) = slot.take() {
                 #[cfg(target_os = "macos")]
-                ctrl.finish_recording(&_ended.input, "disconnect").await;
+                {
+                    let mut ended = _ended;
+                    ended.cancel_model().await;
+                    ctrl.finish_recording(&ended.input, "disconnect").await;
+                }
                 ctrl.update(|core| core.on_session_ended(err));
             }
         });
         *session = Some(SessionHandle {
             input,
+            #[cfg(target_os = "macos")]
+            model_task: None,
             stop_tx,
             join,
         });
@@ -597,6 +610,23 @@ impl AppController {
         width: u32,
         height: u32,
     ) -> Result<(), AppError> {
+        #[cfg(target_os = "macos")]
+        if self.snapshot().model_active() {
+            // A manual gesture takes over before a delayed prediction can land.
+            self.stop_ai().await;
+        }
+        self.inject_input(device, action, width, height, "mouse")
+            .await
+    }
+
+    async fn inject_input(
+        &self,
+        device: &str,
+        action: PreviewAction,
+        width: u32,
+        height: u32,
+        _source: &'static str,
+    ) -> Result<(), AppError> {
         let failed = || AppError::new("preview_tap_failed");
         let _busy = self.tapping.try_lock().map_err(|_| failed())?;
         let (reply, result) = tokio::sync::oneshot::channel();
@@ -623,7 +653,7 @@ impl AppController {
                 let mut input = input;
                 recorded = input.recorder.as_mut().map(|rec| RecordedOperation {
                     input: Arc::downgrade(&handle.input),
-                    operation: rec.preview(action),
+                    operation: rec.input(_source, action),
                 });
             }
         }
@@ -648,16 +678,20 @@ impl AppController {
             })
     }
 
-    pub async fn send_instruction(&self, text: String) -> Result<(), AppError> {
+    pub async fn send_instruction(self: &Arc<Self>, text: String) -> Result<(), AppError> {
         let text = text.trim();
         if text.is_empty() {
             return Err(AppError::new("instruction_empty"));
         }
-        let guard = self.session.lock().await;
+        let mut guard = self.session.lock().await;
         let _handle = guard
-            .as_ref()
+            .as_mut()
             .ok_or_else(|| AppError::new("not_connected"))?;
-        self.change_cloud(|core| core.submit_instruction(text.to_owned()))?;
+        #[cfg(target_os = "macos")]
+        if let Some(id) = self.snapshot().preferences.ai.local_model() {
+            return self.start_model(_handle, id, text);
+        }
+        self.change_ai(|core| core.submit_instruction(text.to_owned()))?;
         #[cfg(target_os = "macos")]
         if let Some(rec) = _handle.input.lock().unwrap().recorder.as_mut() {
             rec.event("user", "instruction");
@@ -665,7 +699,7 @@ impl AppController {
         Ok(())
     }
 
-    fn change_cloud(
+    fn change_ai(
         &self,
         change: impl FnOnce(&mut AppCore) -> Result<(), AppError>,
     ) -> Result<(), AppError> {
@@ -686,7 +720,7 @@ impl AppController {
                 Ok(())
             };
         };
-        self.change_cloud(|core| core.request_voice(enabled))?;
+        self.change_ai(|core| core.request_voice(enabled))?;
         #[cfg(target_os = "macos")]
         if let Some(rec) = _handle.input.lock().unwrap().recorder.as_mut() {
             rec.event("user", if enabled { "voice_on" } else { "voice_off" });
@@ -708,17 +742,20 @@ impl AppController {
     }
 
     pub async fn stop_ai(&self) {
-        let _session = self.session.lock().await;
-        if !self.snapshot().cloud_active {
+        let mut session = self.session.lock().await;
+        let Some(_handle) = session.as_mut() else {
+            return;
+        };
+        if !self.snapshot().ai_busy() {
             return;
         }
+        #[cfg(target_os = "macos")]
+        _handle.cancel_model().await;
         self.update(AppCore::stop_ai);
         #[cfg(target_os = "macos")]
-        if let Some(handle) = _session.as_ref() {
-            if let Some(rec) = handle.input.lock().unwrap().recorder.as_mut() {
-                rec.event("user", "stop_ai");
-            }
-        }
+        if let Some(rec) = _handle.input.lock().unwrap().recorder.as_mut() {
+            rec.event("user", "stop_ai");
+        };
     }
 
     pub async fn select_device(self: &Arc<Self>, id: Option<String>) {
@@ -757,6 +794,8 @@ impl AppController {
         prefs: Preferences,
     ) -> Result<DesktopState, AppError> {
         let _transition = self.transition.lock().await;
+        // A provider change and dispatching the first instruction must be atomic.
+        let _session = self.session.lock().await;
         let state = {
             let mut core = self.core.lock().unwrap();
             core.set_preferences(prefs)?;
@@ -853,6 +892,8 @@ impl AppController {
         let handle = self.session.lock().await.take();
         let mut clean = true;
         if let Some(mut h) = handle {
+            #[cfg(target_os = "macos")]
+            h.cancel_model().await;
             self.core.lock().unwrap().stop_ai();
             h.stop_tx.send_replace(true);
             #[cfg(target_os = "macos")]
@@ -885,6 +926,8 @@ impl AppController {
     }
 
     pub async fn shutdown(&self) {
+        #[cfg(target_os = "macos")]
+        crate::mlx::cancel();
         if let Some(task) = self.oauth_task.lock().await.take() {
             task.abort();
         }
@@ -1071,8 +1114,12 @@ impl SessionObserver for DesktopObserver {
 
     fn on_local_preview(&self) -> Option<tokio::sync::oneshot::Receiver<()>> {
         #[cfg(target_os = "macos")]
-        if let Some(rec) = self.input.lock().unwrap().recorder.as_mut() {
-            rec.event("session", "preview");
+        {
+            let mut input = self.input.lock().unwrap();
+            input.preview_epoch += 1;
+            if let Some(rec) = input.recorder.as_mut() {
+                rec.event("session", "preview");
+            }
         }
         let (rx, state) = {
             let mut core = self.controller.core.lock().unwrap();

@@ -6,7 +6,13 @@ mod fastest;
 #[cfg(test)]
 mod fixture;
 #[cfg(target_os = "macos")]
+mod mlx;
+#[cfg(target_os = "macos")]
+mod model_actions;
+#[cfg(target_os = "macos")]
 mod movie_writer;
+#[cfg(target_os = "macos")]
+mod omlx;
 mod preview;
 #[cfg(target_os = "macos")]
 mod private_input;
@@ -16,6 +22,8 @@ mod private_prompt;
 mod recording;
 mod session;
 mod state;
+#[cfg(target_os = "macos")]
+mod targets;
 mod tray;
 mod view;
 
@@ -222,6 +230,33 @@ async fn stop_ai(ctrl: tauri::State<'_, Arc<AppController>>) -> Result<(), AppEr
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn model_catalog() -> mlx::Catalog {
+    mlx::catalog()
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn download_model(id: String) -> Result<(), AppError> {
+    mlx::download(&id).await
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn cancel_model_download() {
+    mlx::cancel();
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn confirm_model_action(
+    id: String,
+    ctrl: tauri::State<'_, Arc<AppController>>,
+) -> Result<(), AppError> {
+    ctrl.confirm_model_action(&id)
+}
+
 #[tauri::command]
 async fn send_instruction(
     text: String,
@@ -324,6 +359,14 @@ pub fn run() {
             connect_device,
             disconnect_device,
             stop_ai,
+            #[cfg(target_os = "macos")]
+            model_catalog,
+            #[cfg(target_os = "macos")]
+            download_model,
+            #[cfg(target_os = "macos")]
+            cancel_model_download,
+            #[cfg(target_os = "macos")]
+            confirm_model_action,
             send_instruction,
             set_voice,
             select_device,

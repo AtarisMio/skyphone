@@ -6,6 +6,18 @@ export type PreviewAction =
   | { kind: "swipe"; x: number; y: number; to_x: number; to_y: number; duration_ms: number }
   | { kind: "key"; key: Exclude<PhoneButton, "swipe_back"> };
 
+// Work in image pixels so SVG's xMidYMid meet matches object-fit: contain.
+export function proposalMarker(action: PreviewAction, width: number, height: number) {
+  if (action.kind === "key") return null;
+  const x = action.x * width;
+  const y = action.y * height;
+  if (action.kind === "tap") return { x, y, tip: null };
+  const toX = action.to_x * width;
+  const toY = action.to_y * height;
+  const angle = Math.atan2(toY - y, toX - x) * 180 / Math.PI;
+  return { x, y, tip: { x: toX, y: toY, angle } };
+}
+
 export function phoneButtons(device: DeviceSummary): PhoneButton[] {
   if (device.platform === "android") return ["back", "home", "recents", "volume_up", "volume_down", "power"];
   if (device.platform === "ios") {
@@ -38,8 +50,8 @@ export function tapTarget(snapshot: AppSnapshot, hasFrames: boolean) {
   return active?.status === "online" ? active.id : null;
 }
 
-export function stopCommand(snapshot: AppSnapshot) {
-  return snapshot.cloud_active ? "stop_ai" : "disconnect_device";
+export function stopCommand(snapshot: AppSnapshot, aiBusy = false) {
+  return snapshot.cloud_active || aiBusy ? "stop_ai" : "disconnect_device";
 }
 
 export function recordingControls(snapshot: AppSnapshot, hasFrames: boolean) {

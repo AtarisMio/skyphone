@@ -179,6 +179,10 @@
         "title": "正在聆听",
         "sub": "直接说出你的需求 · {mic}"
       },
+      "omlx": {
+        "title": "正在本机处理…",
+        "sub": "收到文字指令后，oMLX 仅在 Mac 上分析手机画面。"
+      },
       "thinking": {
         "title": "正在思考…",
         "sub": "Skydive 正在规划下一步操作"
@@ -297,6 +301,32 @@
       "focus": "聚焦输入",
       "settings": "设置"
     }
+  },
+  "models": {
+    "stopped": "本地任务已停止",
+    "title": "AI 模型",
+    "cloud": "语音和文字任务向云端共享画面，需登录 ChatGPT。",
+    "local": "本机 oMLX",
+    "privacy": "仅支持文字指令，画面留在本机，不消耗 Skydive 额度。每一步操作都需你确认。",
+    "review": "确认下一步",
+    "tap": "点击预览中圈出的位置",
+    "swipe": "从圆圈处沿箭头方向滑动",
+    "key": "按下「{key}」键",
+    "confirm": "执行这一步",
+    "setup": "首次下载还需安装约 400 MB 的 oMLX 运行环境。完成后点击「使用」切换。",
+    "unsupported": "本机模型需要搭载 Apple 芯片的 Mac 和 macOS 15 或更高版本。",
+    "active": "当前使用",
+    "use": "使用",
+    "busy": "任务或语音结束后即可切换。",
+    "download": "下载",
+    "prepare": "准备引擎",
+    "installed": "已下载",
+    "cancel": "取消",
+    "retry": "重试",
+    "runtime": "正在下载 oMLX…",
+    "installing": "正在安装并验证 oMLX，可能需要几分钟…",
+    "checking": "正在校验模型…",
+    "about": "skyphone {version} · oMLX"
   },
   "settings": {
     "title": "设置",
@@ -492,6 +522,14 @@
     },
     "device_not_found": "所选设备已不在线。",
     "no_device_selected": "未选择设备。",
+    "model_busy": "请先结束当前任务或语音控制，再切换模型。",
+    "model_missing": "请在设置中准备 oMLX 并下载所选模型。",
+    "model_start_failed": "oMLX 启动失败，请检查模型文件和可用内存。",
+    "model_inference": "本地推理失败，请检查可用内存或切换模型。",
+    "model_action_invalid": "无法识别模型返回的操作，已停止任务。",
+    "model_limit": "操作步骤达到上限或多次重复，已停止任务。",
+    "model_review_expired": "两分钟内未确认，已取消这一步。可以重新发送指令。",
+    "model_screen_changed": "手机画面已变化，为避免误点，已停止任务。",
     "instruction_empty": "指令不能为空。",
     "not_connected": "请先连接手机。",
     "session_closing": "会话正在关闭。",

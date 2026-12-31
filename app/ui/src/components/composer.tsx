@@ -35,9 +35,11 @@ export function Composer({
   onStop,
 }: ComposerProps) {
   const { composer, settings } = state.view;
-  const cloudActive = state.snapshot.cloud_active;
+  const aiBusy = state.snapshot.cloud_active || settings.ai_busy;
+  const skydive = settings.ai?.provider !== "omlx";
   const { i18n } = state;
   const t = (key: string) => translate(i18n, key);
+  const placeholder = settings.proposal ? t("models.review") : composer.placeholder;
   const [draft, setDraft] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const mod = isMac ? "⌘" : "Ctrl+";
@@ -65,7 +67,7 @@ export function Composer({
   };
 
   const showQuick =
-    composer.can_type && (!cloudActive || !state.view.session.current_instruction) && !draft.trim();
+    composer.can_type && (!aiBusy || !state.view.session.current_instruction) && !draft.trim();
 
   return (
     <footer className="relative z-20 flex shrink-0 flex-col items-center gap-1.5 px-4 pb-2.5 pt-1">
@@ -111,8 +113,8 @@ export function Composer({
             readOnly={composer.auth_required}
             disabled={!composer.auth_required && (!composer.can_type || sending)}
             data-auth-required={composer.auth_required || undefined}
-            placeholder={composer.placeholder}
-            aria-label={composer.placeholder}
+            placeholder={placeholder}
+            aria-label={placeholder}
             autoComplete="off"
             spellCheck={false}
             onClick={() => {
@@ -166,7 +168,7 @@ export function Composer({
           </Tooltip>
         </div>
 
-        <div
+        {skydive && <div
           className={cn(
             "flex h-8 shrink-0 items-center overflow-hidden rounded-lg border border-border bg-card transition-colors",
             composer.voice_active && "border-zinc-900/30 bg-secondary dark:border-white/30",
@@ -260,17 +262,17 @@ export function Composer({
               </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        </div>}
 
         {composer.stop_visible && (
           <Button
             id="stop-btn"
-            variant={cloudActive ? "destructive" : "outline"}
+            variant={aiBusy ? "destructive" : "outline"}
             onClick={onStop}
             className="h-8 shrink-0 gap-1.5 px-2.5 text-[11.5px]"
           >
-            {cloudActive ? <Square className="h-3 w-3 fill-current" /> : <Unplug className="h-3 w-3" />}
-            <span>{t(cloudActive ? "composer.stop" : "composer.disconnect")}</span>
+            {aiBusy ? <Square className="h-3 w-3 fill-current" /> : <Unplug className="h-3 w-3" />}
+            <span>{t(aiBusy ? "composer.stop" : "composer.disconnect")}</span>
             <kbd className="rounded border border-current/25 px-1 font-sans text-[9.5px] leading-tight opacity-85">
               esc
             </kbd>

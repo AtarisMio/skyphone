@@ -39,6 +39,11 @@ impl Cloud {
 
 impl AppCore {
     pub fn local_ready(&mut self) -> oneshot::Receiver<()> {
+        // A proposal from the previous stream cannot follow a reconnect.
+        #[cfg(target_os = "macos")]
+        {
+            self.pending_action = None;
+        }
         // A server close, handshake error or transport loss is terminal. Never
         // re-send work from that peer. Input accepted *after* a clean stop,
         // while the peer was closing, belongs to the next activation.
@@ -177,6 +182,9 @@ impl AppCore {
     }
 
     pub fn stop_ai(&mut self) {
+        if self.snapshot.model_active() {
+            self.set_instruction(None);
+        }
         self.cloud.pending.clear();
         self.cloud.close_peer();
         if self.snapshot.cloud_active {

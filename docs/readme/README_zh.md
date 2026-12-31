@@ -6,7 +6,7 @@
 
 # skyphone
 
-**用 ChatGPT Skydive 通过语音或文字操控安卓手机和 iPhone。**
+**通过 ChatGPT Skydive 操控安卓手机和 iPhone，也可以在 Apple 芯片 Mac 上用 oMLX 本地执行文字指令。**
 
 **[在 Mac 上使用 iOS](#ios-simulator-and-device-support)** · 连接 USB 即可免登录预览 iPhone 画面，开始操控时自动配置 XCTest 和 WebDriverAgent。
 
@@ -74,15 +74,31 @@
 
 > 安卓和桌面应用中的 **Fastest** 模式仅支持 **ChatGPT Pro Max**，额度消耗最高可能约为默认模式的 **10 倍**。
 
+### 在 Mac 上用 [oMLX](https://github.com/jundot/omlx) 运行本地模型
+
+在搭载 Apple 芯片、运行 macOS 15 或更高版本的 Mac 上，打开 **设置 → AI 模型**，或点击左上角的模型名称。选择 **下载**，完成后点 **使用**。下载不会自动切换模型。应用会记住选择，初始默认使用 Skydive。
+
+| 本地模型 | 下载大小 |
+| --- | ---: |
+| [Qwen3-VL-2B Instruct · 4-bit](https://huggingface.co/mlx-community/Qwen3-VL-2B-Instruct-4bit) | 1.80 GB |
+| [Qwen3-VL-4B Instruct · 4-bit](https://huggingface.co/mlx-community/Qwen3-VL-4B-Instruct-4bit) | 3.11 GB |
+| [AutoGLM-Phone-9B Multilingual · 4-bit](https://huggingface.co/mlx-community/AutoGLM-Phone-9B-Multilingual-4bit) | 7.09 GB |
+
+Skyphone 会复用已安装且兼容的 oMLX。首次配置时如果缺少运行环境，会自动下载并校验约 400 MB 的[官方安装包](https://github.com/jundot/omlx/releases/tag/v0.8.9)。模型保存在 `~/.omlx/models/`，支持断点续传，校验通过后才可切换。
+
+连接手机后，直接发送文字指令。使用「屏幕上有什么？」快捷指令或带问号的提问时，只显示回答。需要操控时，先核对预览里的点击位置、滑动箭头或主屏幕和返回按键，再点 **执行这一步**。模型可能认错目标，按 `Esc` 或手动操作预览即可接管。
+
+oMLX 随任务启动，任务结束后退出。手机画面在本机处理，无需登录 ChatGPT，也不消耗 Skydive 额度。本地推理失败时任务会停止。要使用语音或云端控制，请手动切回 **Skydive**。
+
 ### 设备发现与免登录本地预览
 
 **已登录也默认只在本地投屏。** 开启自动连接后，只有一台在线设备时会自动投屏，多台设备在线时可手动选择。点击、滑动、按键、本地录屏和给 Android 拖拽安装 APK 都不会开启或延长 Skydive 会话。
 
-**什么时候会共享画面？** 发送 AI 指令、点击 AI 快捷指令或开启语音时，桌面端才连接 Skydive 并上传手机画面。只有开启语音才会发送麦克风音频。关麦或把窗口关闭到托盘后停止采音，已提交的任务会继续执行或等待结果。
+**什么时候会共享画面？** 选用 Skydive 后，发送 AI 指令、点击 AI 快捷指令或开启语音时，桌面端才连接 Skydive 并上传手机画面。只有开启语音才会发送麦克风音频。关麦或把窗口关闭到托盘后停止采音，已提交的任务会继续执行或等待结果。
 
 最后一条任务完成且语音已关闭时，程序会自动断开云连接，保留投屏。点 **停止 AI** 或按 `Esc` 可取消当前和排队中的任务并关麦。纯本地投屏时，点 **断开设备** 或按 `Esc` 会结束投屏。重连设备、重启桌面端都不会自动恢复云会话。
 
-**Android USB 模式。** 插上数据线，选择标有 **USB** 的设备，画面和手动操作就会通过 ADB 和 scrcpy 传输。桌面版连接有线 Android 真机时，默认以 4 Mbps 请求最高 **60 帧/秒**。实际帧率取决于画面变化、手机编码和电脑渲染速度。解码跟不上时，优先显示最新画面。使用 AI 时才会通过 WebRTC 连接 Skydive。
+**Android USB 模式。** 插上数据线，选择标有 **USB** 的设备，画面和手动操作就会通过 ADB 和 scrcpy 传输。桌面版连接有线 Android 真机时，默认以 4 Mbps 请求最高 **60 帧/秒**。实际帧率取决于画面变化、手机编码和电脑渲染速度。解码跟不上时，优先显示最新画面。只有云端任务和语音控制会通过 WebRTC 连接 Skydive。
 
 在 Android 或 iPhone 预览画面里单击即可点按，按住鼠标左键拖动，松开后执行滑动。未登录时也能在本地操作。首次操作 iPhone 时，Xcode 会启动 WebDriverAgent。若提示控制已就绪，请再操作一次。
 
@@ -100,7 +116,7 @@
 
 在 Mac 上选中 USB 真机，打开敏感页面前点 **隐私输入**，等 Skyphone 确认已暂停采集与控制。解锁请在手机上操作。应用和网站的隐藏密码框可尝试用 Mac 独立窗口填写。完成后需手动重连。[使用说明和限制](../private-input.md)
 
-无需登录即可发现 USB、无线 ADB 与模拟器设备并在本地预览画面，且不消耗 ChatGPT 账号额度。语音与文字操控需登录 ChatGPT 后才会解锁。与下方的模拟新手引导不同，以下为本地测试版本的真实免登录界面实拍（非云端会话，也非最终签名发布版）。
+无需登录即可发现 USB、无线 ADB 与模拟器设备并在本地预览画面，且不消耗 ChatGPT 账号额度。使用 Skydive 进行语音与文字操控需登录 ChatGPT。与下方的模拟新手引导不同，以下为本地测试版本的真实免登录界面实拍（非云端会话，也非最终签名发布版）。
 
 <div align="center">
 <img src="../assets/desktop-prelogin-devices-light.png" alt="未登录状态下的设备发现界面，列出 USB 安卓手机与安卓模拟器，可在登录 ChatGPT 前开启本地预览（简体中文界面）" width="880" height="598" loading="lazy" decoding="async" />
@@ -112,7 +128,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/desktop-prelogin-preview-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="../assets/desktop-prelogin-preview-light.png" />
-  <img src="../assets/desktop-prelogin-preview-light.png" alt="OPPO PHY110（Android 16，USB）真机计算器的免登录本地预览实拍，显示实际帧率与码率指标；语音与文字操控需登录 ChatGPT（浅色：English，深色：简体中文界面）" width="880" height="598" loading="lazy" decoding="async" />
+  <img src="../assets/desktop-prelogin-preview-light.png" alt="OPPO PHY110（Android 16，USB）真机计算器的免登录本地预览实拍，显示实际帧率与码率指标；Skydive 操控需登录 ChatGPT（浅色：English，深色：简体中文界面）" width="880" height="598" loading="lazy" decoding="async" />
 </picture>
 <br />
 <sub>真机免登录本地预览实拍 · OPPO PHY110 USB 计算器（浅色：11 fps · 4.0 Mbps，English 界面 · 深色：1 fps · 4.0 Mbps，简体中文界面）· 不消耗额度，本地测试版；帧率与码率仅为截图时刻瞬时值，不代表持续性能</sub>
@@ -471,7 +487,7 @@ UDID='YOUR_IPHONE_UDID'  # 替换为上一步列出的真机标识
 
 确认输出中的 `source` 为 `usb_videotoolbox`，且帧数大于零。若从源码编译，请准备好 Xcode、Rust、`opus` 和 `pkg-config`。先在仓库根目录执行 `export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"` 和 `cargo build --locked --release --features ios`，再进入 `target/release` 目录执行示例。
 
-**启用控制。** 在 Xcode 中完成真机配对，准备好 Apple Development 开发签名，并在 iPhone 上开启[开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)。首次使用按系统提示解锁和确认信任。开启自动连接，插上 iPhone 即可本地投屏和手动操作。需要 AI 控制时，再登录具备 Skydive 权限的账号并发送指令或开启语音。多台设备同时在线时，先选中要控制的 iPhone。
+**启用控制。** 在 Xcode 中完成真机配对，准备好 Apple Development 开发签名，并在 iPhone 上开启[开发者模式](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)。首次使用按系统提示解锁和确认信任。开启自动连接，插上 iPhone 即可本地投屏和手动操作。文字指令可以选择本地模型，也可以登录具备 Skydive 权限的账号。语音控制需要 Skydive。多台设备同时在线时，先选中要控制的 iPhone。
 
 桌面端先显示画面，第一次控制时才用本机 Xcode 构建、签名、安装并启动内置的 WebDriverAgentRunner。USB 转发由 Skyphone 自动完成，无需另装 `iproxy`。如果 WDA 中断，程序会尝试恢复控制。启用自动连接后，拔线重插会恢复原 iPhone 的本地投屏，云会话需手动开启。启动失败时保留本地预览，按提示处理后即可重试。
 

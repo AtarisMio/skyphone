@@ -15,9 +15,30 @@ fn default_theme() -> String {
     "system".to_owned()
 }
 
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "provider", rename_all = "lowercase", deny_unknown_fields)]
+pub enum AiChoice {
+    #[default]
+    Skydive,
+    #[cfg(target_os = "macos")]
+    Omlx { model: String },
+}
+
+impl AiChoice {
+    pub fn local_model(&self) -> Option<&str> {
+        match self {
+            Self::Skydive => None,
+            #[cfg(target_os = "macos")]
+            Self::Omlx { model } => Some(model),
+        }
+    }
+}
+
 /// Persisted user preferences owned by the Rust core (`~/.skyphone/config.json`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Preferences {
+    #[serde(default)]
+    pub ai: AiChoice,
     pub speed: String,
     pub reasoning: String,
     pub auto_connect: bool,
@@ -36,6 +57,7 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
+            ai: AiChoice::default(),
             speed: "default".to_owned(),
             reasoning: "low".to_owned(),
             auto_connect: true,
@@ -119,6 +141,7 @@ mod tests {
     #[test]
     fn validates_preferences_and_normalizes_locale() {
         let ok = Preferences {
+            ai: AiChoice::default(),
             speed: "ultrafast".into(),
             reasoning: "high".into(),
             auto_connect: false,
@@ -194,6 +217,7 @@ mod tests {
         )
         .unwrap();
         let migrated = load_preferences(&legacy);
+        assert_eq!(migrated.ai, AiChoice::Skydive);
         assert!(!migrated.onboarding_completed);
         assert_eq!(migrated.speed, "ultrafast");
         assert_eq!(migrated.theme, "dark");

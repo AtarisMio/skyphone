@@ -6,7 +6,7 @@
 
 # skyphone
 
-**Control Android phones and iPhones by voice or text with ChatGPT Skydive.**
+**Control Android phones and iPhones with ChatGPT Skydive or run text instructions locally with oMLX on Apple silicon.**
 
 **[iOS on Mac](#ios-simulator-and-device-support)** · Preview a wired iPhone without signing in. Skyphone sets up XCTest controls through Xcode when you first click the preview or start live control.
 
@@ -74,15 +74,31 @@ For Android, connect through USB or wireless ADB with debugging enabled, or choo
 
 > In the Android and desktop apps, only **ChatGPT Pro Max** users can select **Fastest**. It can use up to about **10×** as much quota as **Default**.
 
+### Local AI on Mac with [oMLX](https://github.com/jundot/omlx)
+
+On Apple silicon with macOS 15 or later, open **Settings → AI models** or click the model name in the toolbar. Click **Download**, then **Use**. Downloads do not change the active model. The app remembers your selection. Skydive remains the default and handles voice.
+
+| Local model | Download |
+| --- | ---: |
+| [Qwen3-VL-2B Instruct · 4-bit](https://huggingface.co/mlx-community/Qwen3-VL-2B-Instruct-4bit) | 1.80 GB |
+| [Qwen3-VL-4B Instruct · 4-bit](https://huggingface.co/mlx-community/Qwen3-VL-4B-Instruct-4bit) | 3.11 GB |
+| [AutoGLM-Phone-9B Multilingual · 4-bit](https://huggingface.co/mlx-community/AutoGLM-Phone-9B-Multilingual-4bit) | 7.09 GB |
+
+Skyphone reuses a compatible oMLX installation or downloads the signed [oMLX runtime](https://github.com/jundot/omlx/releases/tag/v0.8.9) once (about 400 MB). Model files go into `~/.omlx/models/`. An interrupted model download can resume. Skyphone verifies files before making a new model available.
+
+Connect your phone and send a text instruction. For the screen description shortcut and questions with a question mark, Skyphone displays the answer without executing actions. For control, check the tap marker, swipe arrow or Home/Back button before choosing **Run this step**. Models can misidentify controls. Press `Esc` or operate the preview manually to take over.
+
+Each local task starts oMLX on this Mac and releases it when done. Screenshots stay local. No ChatGPT login or Skydive quota is needed. If inference fails, Skyphone stops the task. To use the cloud again, select **Skydive → Use**.
+
 ### Device discovery & local preview · No sign-in required
 
 **Auto-connect starts local mirroring, even when signed in.** A single online phone connects automatically. Select a phone when several are available. Taps, swipes, phone buttons, local recording and Android APK installation do not start or prolong a Skydive session.
 
-**When the screen is shared.** Sending an AI instruction, choosing an AI shortcut or turning on voice opens a Skydive session and shares the screen. Only voice mode sends microphone audio. Muting or closing the desktop window to the tray stops audio. Pending tasks can still finish in the background.
+**When the screen is shared.** With Skydive selected, sending an AI instruction, choosing an AI shortcut or turning on voice opens a Skydive session and shares the screen. Only voice mode sends microphone audio. Muting or closing the desktop window to the tray stops audio. Pending tasks can still finish in the background.
 
 When the last task finishes and voice is off, Skyphone closes the cloud connection and keeps the local preview running. **Stop AI** or `Esc` cancels active and queued work and turns voice off. While local, **Disconnect device** or `Esc` ends mirroring. Reconnecting a device or restarting the desktop app never resumes cloud control automatically.
 
-**Android over USB.** Connect a data cable and select the device marked **USB**. Skyphone uses ADB and scrcpy for video and manual input. The desktop app requests up to **60 fps** at 4 Mbps on a wired Android phone. Actual frame rate depends on screen activity, the phone’s encoder and desktop rendering. The preview skips stale frames if decoding falls behind. WebRTC connects to Skydive only when you use AI.
+**Android over USB.** Connect a data cable and select the device marked **USB**. Skyphone uses ADB and scrcpy for video and manual input. The desktop app requests up to **60 fps** at 4 Mbps on a wired Android phone. Actual frame rate depends on screen activity, the phone’s encoder and desktop rendering. The preview skips stale frames if decoding falls behind. Only cloud tasks and voice use WebRTC to connect to Skydive.
 
 Click to tap or drag and release to swipe on an Android or iPhone preview. This works locally without signing in. On iPhone, Xcode starts WebDriverAgent on the first interaction. If asked, repeat the action once it is ready.
 
@@ -96,7 +112,7 @@ Recording uses the local preview, so its frame rate can differ from the phone’
 
 On macOS, select a USB phone and click **Private input** before opening a sensitive page. Wait for Skyphone to stop capture and control. You can unlock on the phone or fill a supported password field from a separate Mac prompt. [Requirements and limits](docs/private-input.md) apply. Reconnect manually when finished.
 
-Discover USB, wireless ADB, and emulator devices and preview the screen locally before signing in — local preview uses no ChatGPT quota. Voice and text control stay locked until you sign in with ChatGPT. Unlike the simulated onboarding demo below, these are real signed-out captures from a local test build (not a cloud session or signed release build).
+Discover USB, wireless ADB, and emulator devices and preview the screen locally before signing in — local preview uses no ChatGPT quota. Skydive voice and text control require ChatGPT sign-in. Unlike the simulated onboarding demo below, these are real signed-out captures from a local test build (not a cloud session or signed release build).
 
 <div align="center">
 <img src="docs/assets/desktop-prelogin-devices-light.png" alt="Signed-out device discovery listing a USB Android phone and an Android emulator, with local preview available before ChatGPT sign-in (简体中文 UI)" width="880" height="598" loading="lazy" decoding="async" />
@@ -108,7 +124,7 @@ Discover USB, wireless ADB, and emulator devices and preview the screen locally 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/desktop-prelogin-preview-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/desktop-prelogin-preview-light.png" />
-  <img src="docs/assets/desktop-prelogin-preview-light.png" alt="Real signed-out local preview of an OPPO PHY110 (Android 16, USB) showing Calculator with live preview frame rate and bitrate telemetry; voice and text control require ChatGPT sign-in (light: English, dark: 简体中文 UI)" width="880" height="598" loading="lazy" decoding="async" />
+  <img src="docs/assets/desktop-prelogin-preview-light.png" alt="Real signed-out local preview of an OPPO PHY110 (Android 16, USB) showing Calculator with live preview frame rate and bitrate telemetry. Skydive control requires ChatGPT sign-in (light: English, dark: 简体中文 UI)" width="880" height="598" loading="lazy" decoding="async" />
 </picture>
 <br />
 <sub>Real signed-out local preview · OPPO PHY110 Calculator over USB (light: 11 fps · 4.0 Mbps, English UI · dark: 1 fps · 4.0 Mbps, 简体中文 UI) — no quota used, local test build; frame rate and bitrate are capture-time readings, not sustained performance guarantees</sub>
@@ -474,7 +490,7 @@ UDID='YOUR_IPHONE_UDID'  # Replace with the identifier shown above
 
 Look for `source` set to `usb_videotoolbox` with a positive frame count. To build from source with Xcode, Rust, `opus` and `pkg-config`, run `export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"` and `cargo build --locked --release --features ios` at the repository root, then run the examples from `target/release`.
 
-**Control the iPhone.** Set up Xcode once on this Mac with a local Apple Development signing identity and a team that can run tests on the iPhone. Pair and unlock the phone, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/) and accept any device trust prompts. Local controls work without signing in. For AI control, sign in to a Skydive-enabled account and send an instruction or enable voice.
+**Control the iPhone.** Set up Xcode once on this Mac with a local Apple Development signing identity and a team that can run tests on the iPhone. Pair and unlock the phone, enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/) and accept any device trust prompts. Local controls work without signing in. For text instructions, select a local model or sign in to a Skydive-enabled account. Voice requires Skydive.
 
 With Auto-connect enabled, plug in one iPhone or select the intended phone if several devices are online. On the first control request, Xcode builds, signs, installs and starts the bundled WebDriverAgent (WDA) test while the USB preview stays open. USB forwarding uses a temporary Mac loopback port bound to that phone. No `iproxy`, Appium server or separate WDA checkout is needed. If setup fails, the desktop keeps the local preview open and offers a retry.
 

@@ -6,7 +6,7 @@ import { NoticeBanner } from "@/components/notice-banner";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { PrivacyScreen } from "@/components/private-input";
-import { privacyTarget, recordingControls, stopCommand } from "@/lib/preview-input";
+import { privacyTarget, recordingControls, stopCommand, tapTarget } from "@/lib/preview-input";
 import { PhoneStage } from "@/components/phone-stage";
 import { RecordingControls } from "@/components/recording-controls";
 import { SessionPanel } from "@/components/session-panel";
@@ -96,7 +96,8 @@ export function App() {
       }
       return;
     }
-    if (!prev && next.view.is_live && next.view.settings.speed === "ultrafast") {
+    if (!prev && next.view.is_live && next.view.settings.speed === "ultrafast" &&
+      next.view.settings.ai?.provider !== "omlx") {
       toast.info(next.view.settings.speed_hint);
     }
     if (next.snapshot.recording?.phase === "saved" && prev?.snapshot.recording?.phase !== "saved") {
@@ -279,8 +280,9 @@ export function App() {
         if (stateRef.current?.view.composer.can_type) inputRef.current?.focus();
       } else if (e.key === "Escape" && !settingsOpen && !e.defaultPrevented &&
         !e.isComposing && e.keyCode !== 229 && !e.repeat) {
-        if (stateRef.current?.view.is_session) {
-          void runCommand(stopCommand(stateRef.current.snapshot));
+        const current = stateRef.current;
+        if (current?.view.is_session) {
+          void runCommand(stopCommand(current.snapshot, current.view.settings.ai_busy));
         }
       }
     };
@@ -337,6 +339,7 @@ export function App() {
         <Toolbar
           state={state}
           isMac={isMac}
+          showModels={isMac && !bridge.isMock}
           settingsOpen={settingsOpen}
           langMenuOpen={langMenuOpen}
           onLangMenuOpenChange={setLangMenuOpen}
@@ -376,7 +379,12 @@ export function App() {
 
           <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
             {state.view.is_session ? (
-              <SessionPanel state={state} onPreviewAction={handleNoticeAction} />
+              <SessionPanel
+                state={state}
+                onPreviewAction={handleNoticeAction}
+                onCommand={runCommand}
+                canConfirm={!!tapTarget(state.snapshot, frameInfo.hasFrames)}
+              />
             ) : (
               <OnboardingPanel
                 state={state}
@@ -404,7 +412,9 @@ export function App() {
           onSend={async (text) => {
             const res = await runCommand("send_instruction", { text });
             if (res !== undefined || bridge.isMock) {
-              toast.success(translate(state.i18n, "toast.sent"));
+              if (state.view.settings.ai?.provider !== "omlx") {
+                toast.success(translate(state.i18n, "toast.sent"));
+              }
               return true;
             }
             return false;
@@ -413,14 +423,15 @@ export function App() {
             void runCommand("set_voice", { enabled: !state.snapshot.auth.oauth_waiting && !state.view.composer.voice_active })
           }
           onSetMic={(mic) => void handleUpdatePreferences({ mic })}
-          onStop={() => void runCommand(stopCommand(state.snapshot))}
+          onStop={() => void runCommand(stopCommand(state.snapshot, state.view.settings.ai_busy))}
         />
 
         <SettingsDialog
           state={state}
+          modelBridge={isMac && !bridge.isMock ? bridge : undefined}
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
-          onUpdatePreferences={(patch) => void handleUpdatePreferences(patch)}
+          onUpdatePreferences={handleUpdatePreferences}
           onSetLocale={(loc) => void handleSetLocale(loc)}
           onLogout={() => {
             setSettingsOpen(false);

@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { handleCommandEnter } from "./ui/src/lib/command-input.ts";
+import { downloadPercent, modelAction, modelSize } from "./ui/src/lib/models.ts";
 import {
   apkDropError, apkTarget, buttonAction, framePoint, gestureAction, phoneButtons, privacyTarget,
-  recordingControls, recordingTime, stopCommand, tapTarget,
+  proposalMarker, recordingControls, recordingTime, stopCommand, tapTarget,
 } from "./ui/src/lib/preview-input.ts";
 
 test("IME confirmation keeps the draft until a separate Enter press", () => {
@@ -48,6 +49,19 @@ test("landscape taps account for letterboxing, offsets and fractional CSS pixels
   assert.equal(point(NaN, 182), null);
 });
 
+test("proposal targets follow the phone pixels, not the padded preview or the window", () => {
+  assert.deepEqual(proposalMarker({ kind: "tap", x: 0.25, y: 0.5 }, 480, 1056),
+    { x: 120, y: 528, tip: null });
+  assert.equal(proposalMarker({ kind: "key", key: "home" }, 480, 1056), null);
+  const back = proposalMarker(buttonAction("swipe_back"), 1056, 480);
+  assert.equal(back.x, 0);
+  assert.equal(back.tip.angle, 0);
+  assert.equal(back.tip.x, 1056 * 0.8);
+  const diagonal = { kind: "swipe", x: 0.25, y: 0.75, to_x: 0.75, to_y: 0.5 };
+  assert.deepEqual(proposalMarker(diagonal, 480, 960),
+    { x: 120, y: 720, tip: { x: 360, y: 480, angle: -45 } });
+});
+
 const pointer = (clientX, clientY, timeStamp = 0) => ({ clientX, clientY, timeStamp });
 
 test("small pointer jitter taps, but a drag returning to its origin does not tap", () => {
@@ -89,10 +103,40 @@ const snapshot = {
 
 test("Stop and Escape cancel AI without disconnecting, including during setup", () => {
   assert.equal(stopCommand(snapshot), "disconnect_device");
+  assert.equal(stopCommand(snapshot, true), "stop_ai", "oMLX works without a cloud peer");
+  assert.equal(stopCommand(snapshot, false), "disconnect_device");
   assert.equal(stopCommand({ ...snapshot, phase: "connecting" }), "disconnect_device");
   for (const phase of ["connecting", "streaming", "controlling", "reconnecting"]) {
     assert.equal(stopCommand({ ...snapshot, phase, cloud_active: true }), "stop_ai");
   }
+});
+
+test("oMLX downloads and runtime setup are separate from selecting a model", () => {
+  const model = { id: "mlx-community/phone", installed: false };
+  const selected = { provider: "omlx", model: model.id };
+  const catalog = { supported: true, runtime_ready: false, download: null };
+  assert.equal(modelAction(catalog, model), "download");
+  assert.equal(modelAction(catalog, model, selected), "download", "missing local files need a download");
+  model.installed = true;
+  assert.equal(modelAction(catalog, model), "prepare");
+  catalog.runtime_ready = true;
+  for (const stage of ["runtime", "installing", "weights", "checking"]) {
+    catalog.download = { id: model.id, stage };
+    assert.equal(modelAction(catalog, model), "cancel");
+  }
+  catalog.download = null;
+  assert.equal(modelAction(catalog, model, { provider: "skydive" }), "use");
+  assert.equal(modelAction(catalog, model, selected), "active");
+  assert.equal(modelAction(catalog, { ...model, id: "mlx-community/other" }, selected), "use");
+  assert.equal(modelSize(7_073_000_000), "7.07 GB");
+});
+
+test("runtime progress uses the runtime size and installation stays indeterminate", () => {
+  assert.equal(downloadPercent({ stage: "runtime", bytes: 250, total: 400 }), 62);
+  assert.equal(downloadPercent({ stage: "runtime", bytes: 250, total: 0 }), null);
+  assert.equal(downloadPercent({ stage: "installing", bytes: 400, total: 400 }), null);
+  assert.equal(downloadPercent({ stage: "weights", bytes: 1280, total: 5120 }), 25);
+  assert.equal(downloadPercent({ stage: "checking", bytes: 5120, total: 5120 }), null);
 });
 
 test("desktop fixtures distinguish local preview, sign-in and active AI in every locale", () => {

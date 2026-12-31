@@ -139,6 +139,13 @@ pub struct ActionEvent {
 pub const MAX_ACTION_EVENTS: usize = 60;
 pub const MAX_ACTIVITY_LOGS: usize = 100;
 
+#[cfg(target_os = "macos")]
+#[derive(Debug, Clone, Serialize)]
+pub struct Proposal {
+    pub id: String,
+    pub action: skyphone::skydive::PreviewAction,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct TelemetrySnapshot {
     pub fps: f64,
@@ -204,6 +211,8 @@ pub struct AppSnapshot {
     pub activity_log: Vec<String>,
     #[serde(default)]
     pub current_instruction: Option<String>,
+    #[serde(skip)]
+    pub model_result: Option<String>,
     #[serde(default)]
     pub instruction_sent_ms: Option<f64>,
     pub error: Option<AppError>,
@@ -259,7 +268,22 @@ impl AppSnapshot {
 
     /// Permission to submit a request, independent of whether a peer exists.
     pub fn can_control_remote(&self) -> bool {
-        self.auth.signed_in && self.private_input.is_none() && self.has_local_preview()
+        self.preferences.ai.local_model().is_none()
+            && self.auth.signed_in
+            && self.private_input.is_none()
+            && self.has_local_preview()
+    }
+
+    pub fn model_active(&self) -> bool {
+        self.preferences.ai.local_model().is_some() && self.current_instruction.is_some()
+    }
+
+    pub fn ai_busy(&self) -> bool {
+        self.cloud_active || self.model_active()
+    }
+
+    pub fn requires_login(&self) -> bool {
+        !self.auth.signed_in && self.preferences.ai.local_model().is_none()
     }
 }
 
@@ -284,6 +308,8 @@ enum AutoConnect {
 }
 
 pub struct AppCore {
+    #[cfg(target_os = "macos")]
+    pending_action: Option<(Proposal, tokio::sync::oneshot::Sender<()>)>,
     cloud: cloud::Cloud,
     fastest_status: crate::fastest::Status,
     auth_file: PathBuf,
@@ -311,6 +337,8 @@ impl AppCore {
         let prefs = load_preferences(&config_path);
         let bundle = LocaleBundle::new(prefs.language.as_deref());
         let mut core = Self {
+            #[cfg(target_os = "macos")]
+            pending_action: None,
             cloud: Default::default(),
             fastest_status: Default::default(),
             auth_file,
@@ -341,6 +369,15 @@ impl AppCore {
         let mut snapshot = self.snapshot.clone();
         snapshot.fastest_plan = self.fastest_status.displayed();
         let view = derive_view(&snapshot, &self.bundle, now_epoch_ms());
+        #[cfg(target_os = "macos")]
+        let view = {
+            let mut view = view;
+            view.settings.proposal = self
+                .pending_action
+                .as_ref()
+                .map(|(action, _)| action.clone());
+            view
+        };
         DesktopState {
             snapshot,
             i18n: self.bundle.clone(),
@@ -461,7 +498,9 @@ impl AppCore {
             }
         };
         if self.snapshot.auth.account_id != previous_account {
-            self.stop_ai();
+            if !self.snapshot.model_active() {
+                self.stop_ai();
+            }
             self.clear_fastest_error();
         }
         if !self.snapshot.auth.signed_in
@@ -514,8 +553,66 @@ impl AppCore {
             self.snapshot.instruction_sent_ms = Some(now_epoch_ms());
         } else {
             self.snapshot.instruction_sent_ms = None;
+            #[cfg(target_os = "macos")]
+            {
+                self.pending_action = None;
+            }
         }
         self.snapshot.current_instruction = text;
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn propose(
+        &mut self,
+        action: skyphone::skydive::PreviewAction,
+    ) -> Result<tokio::sync::oneshot::Receiver<()>, AppError> {
+        self.snapshot.require_public()?;
+        if !self.snapshot.model_active() {
+            return Err(AppError::new("preview_ended"));
+        }
+        let id = getrandom::u64()
+            .map_err(|_| AppError::new("model_inference"))?
+            .to_string();
+        let (send, receive) = tokio::sync::oneshot::channel();
+        self.pending_action = Some((Proposal { id, action }, send));
+        Ok(receive)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn confirm(&mut self, id: &str) -> Result<(), AppError> {
+        self.snapshot.require_public()?;
+        let (_, signal) = self
+            .pending_action
+            .take_if(|(p, _)| p.id == id)
+            .ok_or_else(|| AppError::new("model_screen_changed"))?;
+        signal
+            .send(())
+            .map_err(|_| AppError::new("model_screen_changed"))
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn begin_model(&mut self, task: &str) -> Result<(), AppError> {
+        self.snapshot.require_public()?;
+        if self.snapshot.ai_busy() {
+            return Err(AppError::new("model_busy"));
+        }
+        if !self.snapshot.has_local_preview() {
+            return Err(AppError::new("not_connected"));
+        }
+        self.snapshot.error = None;
+        self.snapshot.error_kind = None;
+        self.snapshot.model_result = None;
+        self.set_instruction(Some(task.to_owned()));
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn finish_model(&mut self, outcome: Result<String, AppError>) {
+        self.set_instruction(None);
+        match outcome {
+            Ok(text) => self.snapshot.model_result = Some(text),
+            Err(err) => self.preview_only(err),
+        }
     }
 
     fn push_log_line(&mut self, line: LogLine) {
@@ -691,6 +788,8 @@ impl AppCore {
     pub fn set_private_input(&mut self, stage: Option<PrivateInput>) {
         if stage.is_none() {
             self.auto_connect = AutoConnect::Manual;
+        } else {
+            self.pending_action = None;
         }
         self.snapshot.private_input = stage;
     }
@@ -839,6 +938,7 @@ impl AppCore {
 
     pub fn on_session_ended(&mut self, error: Option<AppError>) {
         self.stop_ai();
+        self.snapshot.model_result = None;
         self.cloud = cloud::Cloud::default();
         self.snapshot.cloud_active = false;
         self.snapshot.waiting_for_unlock = false;
@@ -923,6 +1023,17 @@ impl AppCore {
 
     pub fn set_preferences(&mut self, prefs: Preferences) -> Result<(), AppError> {
         let mut prefs = prefs.validate()?;
+        let model_changed = prefs.ai != self.snapshot.preferences.ai;
+        if model_changed {
+            self.snapshot.require_public()?;
+            if self.snapshot.ai_busy() {
+                return Err(AppError::new("model_busy"));
+            }
+            #[cfg(target_os = "macos")]
+            if let Some(id) = prefs.ai.local_model() {
+                crate::omlx::require_model(id)?;
+            }
+        }
         if self.snapshot.cloud_active && prefs.mic != self.snapshot.preferences.mic {
             return Err(AppError::new("remote_unavailable"));
         }
@@ -939,6 +1050,13 @@ impl AppCore {
             self.cancel_iphone_reconnect();
         }
         self.snapshot.preferences = prefs;
+        if model_changed {
+            self.snapshot.model_result = None;
+            if self.snapshot.phase == AppPhase::PreviewOnly {
+                self.snapshot.error = None;
+                self.snapshot.error_kind = None;
+            }
+        }
         if speed_changed && self.snapshot.preferences.speed == "ultrafast" {
             self.refresh_auth();
         }
@@ -1009,6 +1127,9 @@ pub fn compute_status_line(s: &AppSnapshot, bundle: &LocaleBundle) -> String {
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| bundle.t("status.phoneFallback"));
     match s.phase {
+        AppPhase::SignedOut if s.devices.is_empty() && !s.requires_login() => {
+            bundle.t("status.idle")
+        }
         AppPhase::SignedOut => {
             if s.devices.len() == 1 {
                 bundle.format(
@@ -1189,6 +1310,141 @@ mod tests {
         core.begin_connect(&target).unwrap();
         let wake = core.local_ready();
         (core, wake)
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn local_model_runs_without_auth_or_cloud_and_can_switch_back_after_completion() {
+        use crate::config::AiChoice;
+        use tokio::sync::oneshot::error::TryRecvError;
+        for device in [sample_device("usb", "Android"), iphone("ios-usb")] {
+            let dir = tempfile::tempdir().unwrap();
+            let config = dir.path().join("config.json");
+            let local = Preferences {
+                ai: AiChoice::Omlx {
+                    model: "mlx-community/Qwen3-VL-2B-Instruct-4bit".into(),
+                },
+                ..Preferences::default()
+            };
+            save_preferences(&config, &local).unwrap();
+            let mut core = AppCore::with_config_path(dir.path().join("auth.json"), config);
+            let target = core.apply_devices(vec![device]).unwrap();
+            let view = core.desktop_state().view;
+            assert_eq!(view.onboarding.start_action, "connect_device");
+            assert!(!view.auth_required);
+            core.begin_connect(&target).unwrap();
+            let mut wake = core.local_ready();
+            let view = core.desktop_state().view;
+            assert!(view.composer.can_type && view.composer.voice_disabled);
+            assert!(view.notice.is_none() && view.session.preview_action_command.is_none());
+            assert!(!core.snapshot().auth.signed_in);
+            core.begin_model("home").unwrap();
+            let view = core.desktop_state().view;
+            assert_eq!(view.stage.badge.as_deref(), Some("oMLX"));
+            assert!(view.settings.ai_busy && !view.composer.can_type);
+            assert_eq!(
+                core.set_preferences(Preferences::default())
+                    .unwrap_err()
+                    .code,
+                "model_busy"
+            );
+            assert_eq!(core.begin_model("second").unwrap_err().code, "model_busy");
+            core.finish_model(Ok("done".into()));
+            assert_eq!(
+                core.desktop_state().view.settings.ai_result.as_deref(),
+                Some("done")
+            );
+            core.snapshot.auth.signed_in = true;
+            assert!(core.request_voice(true).is_err());
+            assert!(core.submit_instruction("never upload".into()).is_err());
+            core.begin_model("screen").unwrap();
+            core.finish_model(Err(AppError::new("model_inference")));
+            assert!(!core.snapshot().ai_busy());
+            assert!(core.snapshot().has_local_preview());
+            assert!(core.desktop_state().view.notice.is_some());
+            assert_eq!(wake.try_recv(), Err(TryRecvError::Empty));
+            core.begin_model("cancel").unwrap();
+            core.stop_ai();
+            assert!(!core.snapshot().ai_busy());
+            core.set_preferences(Preferences::default()).unwrap();
+            assert_eq!(wake.try_recv(), Err(TryRecvError::Empty));
+            core.submit_instruction("explicit cloud task".into())
+                .unwrap();
+            assert_eq!(wake.try_recv(), Ok(()));
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn local_approval_is_single_use_and_bound_to_the_current_public_preview() {
+        use crate::config::AiChoice;
+        use skyphone::skydive::PreviewAction;
+        use tokio::sync::oneshot::error::TryRecvError;
+
+        let (mut core, mut wake) = local_phone();
+        core.snapshot.preferences.ai = AiChoice::Omlx {
+            model: "mlx-community/Qwen3-VL-2B-Instruct-4bit".into(),
+        };
+        let tap = PreviewAction::Tap { x: 0.25, y: 0.75 };
+        core.begin_model("tap").unwrap();
+        let mut approved = core.propose(tap).unwrap();
+        let id = core.desktop_state().view.settings.proposal.unwrap().id;
+        assert!(core.confirm("stale").is_err());
+        assert_eq!(approved.try_recv(), Err(TryRecvError::Empty));
+        core.confirm(&id).unwrap();
+        assert_eq!(approved.try_recv(), Ok(()));
+        assert!(core.confirm(&id).is_err());
+
+        let mut cancelled = core.propose(tap).unwrap();
+        assert!(core.confirm(&id).is_err());
+        core.stop_ai();
+        assert_eq!(cancelled.try_recv(), Err(TryRecvError::Closed));
+        assert!(core.desktop_state().view.settings.proposal.is_none());
+        assert_eq!(wake.try_recv(), Err(TryRecvError::Empty));
+
+        core.begin_model("next").unwrap();
+        let mut interrupted = core.propose(tap).unwrap();
+        let mut wake = core.local_ready();
+        assert_eq!(interrupted.try_recv(), Err(TryRecvError::Closed));
+        core.finish_model(Err(AppError::new("preview_ended")));
+        core.begin_model("another").unwrap();
+        let mut blocked = core.propose(tap).unwrap();
+        let id = core.desktop_state().view.settings.proposal.unwrap().id;
+        core.set_private_input(Some(PrivateInput::Stopping));
+        assert_eq!(blocked.try_recv(), Err(TryRecvError::Closed));
+        assert_eq!(core.confirm(&id).unwrap_err().code, "privacy_active");
+        assert!(core.desktop_state().view.settings.proposal.is_none());
+        assert_eq!(wake.try_recv(), Err(TryRecvError::Empty));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn missing_models_never_trigger_cloud_or_accept_a_path() {
+        use crate::config::AiChoice;
+        let (mut core, mut wake) = local_phone();
+        let missing = Preferences {
+            ai: AiChoice::Omlx {
+                model: "../bad-model".into(),
+            },
+            ..Preferences::default()
+        };
+        assert_eq!(
+            core.set_preferences(missing).unwrap_err().code,
+            "model_missing"
+        );
+        core.snapshot.preferences.ai = AiChoice::Omlx {
+            model: "unavailable".into(),
+        };
+        assert!(core.submit_instruction("should fail".into()).is_err());
+        core.set_private_input(Some(PrivateInput::Stopping));
+        assert_eq!(
+            core.begin_model("blocked").unwrap_err().code,
+            "privacy_active"
+        );
+        assert_eq!(
+            wake.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+        );
     }
 
     #[test]

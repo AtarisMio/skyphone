@@ -179,6 +179,10 @@
         "title": "Höre dir zu",
         "sub": "Sprich ganz natürlich · {mic}"
       },
+      "omlx": {
+        "title": "Verarbeitung auf diesem Mac…",
+        "sub": "Wenn du einen Textbefehl sendest, analysiert oMLX den Bildschirm deines Telefons nur auf diesem Mac."
+      },
       "thinking": {
         "title": "Denkt nach…",
         "sub": "Skydive plant die nächsten Schritte"
@@ -297,6 +301,32 @@
       "settings": "Einstellungen"
     },
     "voiceSignInTitle": "Bei ChatGPT anmelden, um Sprachsteuerung zu nutzen"
+  },
+  "models": {
+    "stopped": "Lokale Aufgabe gestoppt",
+    "title": "KI-Modelle",
+    "cloud": "Teilt den Bildschirm während der Aufgabe mit der Cloud. Melde dich dazu bei ChatGPT an.",
+    "local": "Auf diesem Mac · oMLX",
+    "privacy": "Nur Textbefehle. Screenshots bleiben auf diesem Mac. Du bestätigst jeden Schritt. Dein Skydive-Kontingent bleibt unberührt.",
+    "review": "Nächsten Schritt prüfen",
+    "tap": "Auf die eingekreiste Stelle in der Vorschau tippen",
+    "swipe": "Vom Kreis aus in Pfeilrichtung wischen",
+    "key": "Taste „{key}“ drücken",
+    "confirm": "Schritt ausführen",
+    "setup": "Der erste Download enthält zusätzlich die oMLX-Laufzeitumgebung (ca. 400 MB). Klicke danach zum Wechseln auf „Verwenden“.",
+    "unsupported": "Lokale Modelle benötigen einen Mac mit Apple-Chip und macOS 15 oder neuer.",
+    "active": "Aktiv",
+    "use": "Verwenden",
+    "busy": "Beende vor dem Wechsel die Aufgabe oder Sprachsitzung.",
+    "download": "Laden",
+    "prepare": "Einrichten",
+    "installed": "Geladen",
+    "cancel": "Abbrechen",
+    "retry": "Erneut versuchen",
+    "runtime": "oMLX wird geladen…",
+    "installing": "oMLX wird installiert und geprüft. Das kann einige Minuten dauern.",
+    "checking": "Modell wird geprüft…",
+    "about": "skyphone {version} · oMLX"
   },
   "settings": {
     "title": "Einstellungen",
@@ -488,6 +518,14 @@
     },
     "device_not_found": "Das ausgewählte Gerät ist nicht mehr online.",
     "no_device_selected": "Kein Gerät ausgewählt.",
+    "model_busy": "Beende die aktuelle Aufgabe oder deaktiviere die Sprachsteuerung, bevor du das Modell wechselst.",
+    "model_missing": "Richte oMLX in den Einstellungen ein und lade das ausgewählte Modell herunter.",
+    "model_start_failed": "oMLX konnte nicht starten. Prüfe die Modelldateien und den verfügbaren Arbeitsspeicher.",
+    "model_inference": "Die lokale Verarbeitung ist fehlgeschlagen. Prüfe den verfügbaren Arbeitsspeicher oder wechsle das Modell.",
+    "model_action_invalid": "Die Aktion des Modells wurde nicht erkannt. Die Aufgabe wurde gestoppt.",
+    "model_limit": "Die Aufgabe wurde gestoppt, weil das Schrittlimit erreicht war oder sich eine Aktion mehrfach wiederholte.",
+    "model_review_expired": "Der Schritt wurde nach zwei Minuten ohne Bestätigung abgebrochen. Sende die Anweisung erneut, um es noch einmal zu versuchen.",
+    "model_screen_changed": "Der Bildschirminhalt hat sich geändert. Die Aufgabe wurde gestoppt, um ein versehentliches Tippen zu vermeiden.",
     "instruction_empty": "Die Anweisung darf nicht leer sein.",
     "not_connected": "Verbinde zuerst ein Telefon.",
     "session_closing": "Sitzung wird beendet.",
